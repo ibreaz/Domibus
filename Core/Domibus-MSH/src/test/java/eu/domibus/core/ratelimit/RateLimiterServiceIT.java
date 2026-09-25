@@ -14,6 +14,7 @@ import eu.domibus.api.ratelimit.RateLimitKey;
 import eu.domibus.api.ratelimit.RateLimitOutcome;
 import eu.domibus.api.ratelimit.RateLimiterService;
 import eu.domibus.core.ratelimit.hazelcast.HazelcastRateLimiterStorage;
+import eu.domibus.core.ratelimit.hazelcast.RateLimiterHazelcastMapConfiguration;
 import org.apache.commons.lang3.SerializationUtils;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -470,8 +471,8 @@ class RateLimiterServiceIT {
     @Test
     void hazelcastMembersShareQuotaWhileConsumingTheirLeasesLocally() {
         String mapName = "rate-limiter-it-" + UUID.randomUUID();
-        TestLimiter first = new TestLimiter(new HazelcastRateLimiterStorage(firstMember.getMap(mapName)));
-        TestLimiter second = new TestLimiter(new HazelcastRateLimiterStorage(secondMember.getMap(mapName)));
+        TestLimiter first = new TestLimiter(hazelcastStorage(firstMember, mapName));
+        TestLimiter second = new TestLimiter(hazelcastStorage(secondMember, mapName));
         RateLimitConfiguration configuration = configuration(5, 60_000, 10_000, 2, 5_000);
         RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
 
@@ -504,8 +505,15 @@ class RateLimiterServiceIT {
     private TestLimiter newLimiter(RateLimiterStorageType storageType) {
         RateLimiterStorage storage = storageType == RateLimiterStorageType.LOCAL
                 ? new InMemoryRateLimiterStorage()
-                : new HazelcastRateLimiterStorage(firstMember.getMap("rate-limiter-it-" + UUID.randomUUID()));
+                : hazelcastStorage(firstMember, "rate-limiter-it-" + UUID.randomUUID());
         return new TestLimiter(storage);
+    }
+
+    private HazelcastRateLimiterStorage hazelcastStorage(HazelcastInstance member, String mapName) {
+        // These deterministic accounting tests include extreme windows; exercise production map
+        // configuration with expiration disabled so elapsed wall time cannot interfere with them.
+        return new HazelcastRateLimiterStorage(member, RateLimiterHazelcastMapConfiguration.builder()
+                .mapName(mapName).backupCount(1).timeToLiveSeconds(0).maxIdleSeconds(0).build());
     }
 
     private static Config memberConfiguration(String clusterName) {

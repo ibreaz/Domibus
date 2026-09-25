@@ -6,6 +6,8 @@ import eu.domibus.api.ratelimit.DomibusRateLimitException;
 import eu.domibus.api.ratelimit.RateLimitConfiguration;
 import eu.domibus.api.ratelimit.RateLimitCostType;
 import eu.domibus.api.ratelimit.RateLimitDirection;
+import eu.domibus.core.ratelimit.hazelcast.RateLimiterHazelcastMapConfiguration;
+import eu.domibus.core.ratelimit.hazelcast.RateLimiterHazelcastMapConfigurationProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.collections4.CollectionUtils;
@@ -76,6 +78,12 @@ public class DomainRateLimiterConfigurationProvider {
         final List<RateLimiterRule> rules = createRules(readDefaults());
         if (CollectionUtils.isEmpty(rules)) {
             throw new DomibusRateLimitException("Rate limiter is enabled but no enabled rules were found for domain [" + domain + "]");
+        }
+
+        if (storageType == RateLimiterStorageType.HAZELCAST) {
+            final RateLimiterHazelcastMapConfiguration mapConfiguration =
+                    new RateLimiterHazelcastMapConfigurationProvider(domibusPropertyProvider).getConfiguration(domain);
+            rules.forEach(rule -> mapConfiguration.validateRetention(rule.getConfiguration()));
         }
 
         return new DomainRateLimiterConfiguration(enabled, storageType, storageFailureAction, rules);

@@ -11,7 +11,6 @@ import java.util.HashMap;
 import java.util.Map;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_BACKUP_COUNT;
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_MAX_ENTRIES;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_MAX_IDLE_SECONDS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_NAME;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_TTL_SECONDS;
@@ -29,10 +28,9 @@ class RateLimiterHazelcastMapConfigurationProviderTest {
     void setUp() {
         properties = new HashMap<>();
         properties.put(DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_NAME, "domibus.rateLimiter.state");
-        properties.put(DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_MAX_ENTRIES, "100000");
         properties.put(DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_TTL_SECONDS, "3600");
         properties.put(DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_MAX_IDLE_SECONDS, "3600");
-        properties.put(DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_BACKUP_COUNT, "0");
+        properties.put(DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_BACKUP_COUNT, "1");
         provider = new RateLimiterHazelcastMapConfigurationProvider(createDomibusPropertyProvider());
     }
 
@@ -41,10 +39,9 @@ class RateLimiterHazelcastMapConfigurationProviderTest {
         RateLimiterHazelcastMapConfiguration configuration = provider.getConfiguration(DOMAIN);
 
         assertEquals("domibus.rateLimiter.state", configuration.getMapName());
-        assertEquals(100_000, configuration.getMaxEntries());
         assertEquals(3_600, configuration.getTimeToLiveSeconds());
         assertEquals(3_600, configuration.getMaxIdleSeconds());
-        assertEquals(0, configuration.getBackupCount());
+        assertEquals(1, configuration.getBackupCount());
     }
 
     @Test
@@ -56,7 +53,7 @@ class RateLimiterHazelcastMapConfigurationProviderTest {
 
     @Test
     void rejectsInvalidHazelcastMapConfigurationProperties() {
-        properties.put(DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_MAX_ENTRIES, "abc");
+        properties.put(DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_TTL_SECONDS, "abc");
 
         assertThrows(DomibusRateLimitException.class, () -> provider.getConfiguration(DOMAIN));
     }

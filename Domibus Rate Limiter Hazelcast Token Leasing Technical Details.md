@@ -4,7 +4,7 @@ Technical details for clustered storage, bucketed sliding-window accounting, tok
 
 ## 1. Purpose
 
-The goal is to enforce Domibus rate limits consistently across a cluster without writing to Hazelcast on every request. The proposed version 1 design uses Hazelcast only when a node needs to reserve a small batch of tokens. The node then consumes those tokens locally.
+The goal is to enforce Domibus rate limits consistently across a cluster without writing to Hazelcast on every request. The design uses Hazelcast only when a node needs to reserve a small batch of tokens. The node then consumes those tokens locally.
 
 ## 2. High-Level Flow
 
@@ -18,7 +18,7 @@ The goal is to enforce Domibus rate limits consistently across a cluster without
 
 - Hazelcast stores aggregate reservations in compact time buckets and returns a LeaseResult.
 
-- Version 1 does not return unused tokens; reservations expire only after the lease-aware retention period in section 4.6.1.
+- Unused tokens are not returned; reservations expire only after the lease-aware retention period in section 4.6.1.
 
 ## 3. Main Runtime Objects
 
@@ -32,7 +32,7 @@ The goal is to enforce Domibus rate limits consistently across a cluster without
 
 ## 4. Design Decisions
 
-Agreed design decisions are grouped here by topic, with their implementation follow-ups. The core policy interview is complete; remaining implementation work is listed in chapter 13 and in the relevant decision sections. This chapter takes precedence over earlier illustrative examples elsewhere in the document; those examples are not a complete implementation of the accumulated decisions.
+Design requirements are grouped here by topic, with their implementation follow-ups. Remaining implementation work is listed in chapter 13 and in the relevant sections. This chapter takes precedence over illustrative examples elsewhere in the document; those examples are not a complete implementation of these requirements.
 
 ### 4.1 Rule Model and Evaluation
 
@@ -81,7 +81,7 @@ rules.stream()
 
 #### 4.1.3 Keep Earlier Consumption When a Later Rule Rejects
 
-For version 1, keep the tokens consumed from earlier matching rules even when a later matching rule rejects the same request. Do not restore those tokens to local leases or refund their reservations to Hazelcast. This retains the current sequential behavior of ConfiguredRateLimiterService and avoids a multi-rule rollback mechanism.
+Keep the tokens consumed from earlier matching rules even when a later matching rule rejects the same request. Do not restore those tokens to local leases or refund their reservations to Hazelcast. This retains the current sequential behavior of ConfiguredRateLimiterService and avoids a multi-rule rollback mechanism.
 
 Evaluate matching rules in the deterministic order described in section 4.1.2. Each rule that passes its normal quota check consumes the request cost immediately; known zero-cost payload evaluations consume nothing. An eligible storage failure bypassed under section 4.1.4 is not a successful quota debit. If a rule cannot grant admission because its quota is exhausted, reject the request and stop evaluation. The rejecting rule consumes no additional tokens, and later rules are not evaluated or charged.
 
@@ -94,7 +94,7 @@ For example, assume four matching rules evaluated in order A, B, C, D, a cost of
 | C | 0 | 0 | Rejects; consumes nothing further. |
 | D | 30 | 30 | Not evaluated. |
 
-The message is not admitted, but A and B remain charged. Six such rejected attempts can exhaust A while no message passes all checks. This is an accepted consequence of the version 1 policy: earlier rule consumption accounts for attempts reaching those rules, not exclusively for messages admitted by every rule. Changing the rule order can change which quotas are consumed.
+The message is not admitted, but A and B remain charged. Six such rejected attempts can exhaust A while no message passes all checks. This is an accepted consequence of this policy: earlier rule consumption accounts for attempts reaching those rules, not exclusively for messages admitted by every rule. Changing the rule order can change which quotas are consumed.
 
 The comparison with HAProxy concerns retaining earlier accounting, not reproducing all of its counter semantics. A track-before-deny HAProxy configuration can count the attempt in the rejecting rule too; Domibus must not grant nonexistent tokens or exceed its reservation allowance to emulate that counter update. Separate attempt and rejection metrics can describe rejected traffic without consuming unavailable quota. Rate limiter state remains aggregate counters and reservations, not a record or timestamp for every request.
 
@@ -104,7 +104,7 @@ Implementation follow-up: retain the existing behavior, add a regression test pr
 
 #### 4.1.4 Apply ALLOW Only to the Failing Rule and Continue Evaluation
 
-For version 1, when a matching rule encounters an eligible storage-availability failure or acquisition timeout and the domain action is ALLOW, continue evaluating the remaining matching rules in their normal order. Bypass quota verification only for the affected rule; do not immediately accept the whole request. Failure classification follows section 4.2.5, including errors surfaced through the availability cooldown in section 4.4.9.
+When a matching rule encounters an eligible storage-availability failure or acquisition timeout and the domain action is ALLOW, continue evaluating the remaining matching rules in their normal order. Bypass quota verification only for the affected rule; do not immediately accept the whole request. Failure classification follows section 4.2.5, including errors surfaced through the availability cooldown in section 4.4.9.
 
 A request is accepted only after every matching rule has either passed normally or qualified individually for ALLOW. A confirmed quota rejection still rejects the request and stops evaluation, whether it came from storage, a valid local rejection cache, or a full-allowance check. With action REJECT, an eligible storage failure also stops admission. Configuration, input, and programming errors must not be converted into ALLOW outcomes.
 
@@ -119,7 +119,7 @@ domibus.rateLimiter.storage.failure.action=ALLOW
 | A: receiving from a particular partyFrom | 25 requests per minute | No usable local tokens; acquisition fails because storage is unavailable. |
 | B: global receiving | 1,000 requests per minute | No usable local tokens and a still-valid cached rejection confirming quota exhaustion. |
 
-The earlier service behavior immediately accepted the whole message after A's failure, without evaluating B. Under the agreed behavior:
+The earlier service behavior immediately accepted the whole message after A's failure, without evaluating B. Under the specified behavior:
 
 ```text
 Evaluate A -> eligible storage failure -> ALLOW for A only
@@ -135,15 +135,15 @@ B does not need a new Hazelcast call in this example: its valid rejection cache 
 | Eligible failure with ALLOW | Another eligible failure with ALLOW | Accept without verified quota for either rule. |
 | Eligible failure with REJECT | Not evaluated | Do not admit the request. |
 
-Keep consumption from earlier successful rules even if a later rule rejects, as agreed in section 4.1.3. A bypassed check does not fabricate tokens, establish a successful debit, or refund reservations that an uncertain acquisition may already have made. Any valid late grant remains governed by section 4.4.8 and cannot retrospectively alter the message's completed outcome. Record the difference between normal quota-verified passage and a rule bypassed because of storage failure.
+Keep consumption from earlier successful rules even if a later rule rejects, as required in section 4.1.3. A bypassed check does not fabricate tokens, establish a successful debit, or refund reservations that an uncertain acquisition may already have made. Any valid late grant remains governed by section 4.4.8 and cannot retrospectively alter the message's completed outcome. Record the difference between normal quota-verified passage and a rule bypassed because of storage failure.
 
-Current implementation finding: ConfiguredRateLimiterService returns an accepted whole-request result from its per-rule RuntimeException catch when the action is ALLOW. The agreed implementation must instead handle only classified eligible failures and continue the loop. A missing configured storage service is a configuration error, not permission to bypass all rules.
+Current implementation finding: ConfiguredRateLimiterService returns an accepted whole-request result from its per-rule RuntimeException catch when the action is ALLOW. The implementation must instead handle only classified eligible failures and continue the loop. A missing configured storage service is a configuration error, not permission to bypass all rules.
 
-Implementation follow-up: change the per-rule failure path, preserve rule order and the shared acquisition-wait budget, and represent bypassed checks distinctly where needed. Test the A/B example, later rules consuming normally after an earlier bypass, multiple eligible failures, REJECT stopping evaluation, and earlier consumption remaining after a later rejection. No Java changes are made as part of this design decision.
+Implementation follow-up: change the per-rule failure path, preserve rule order and the shared acquisition-wait budget, and represent bypassed checks distinctly where needed. Test the A/B example, later rules consuming normally after an earlier bypass, multiple eligible failures, REJECT stopping evaluation, and earlier consumption remaining after a later rejection.
 
 #### 4.1.5 Return Explicit Per-Rule Outcomes and an Optional Retry Delay
 
-For version 1, represent each evaluated rule's outcome explicitly rather than relying only on an accepted boolean and an always-present numeric retryAfterMillis. Keep a convenient overall accepted/rejected decision for callers, while retaining the individual results in evaluation order.
+Represent each evaluated rule's outcome explicitly rather than relying only on an accepted boolean and an always-present numeric retryAfterMillis. Keep a convenient overall accepted/rejected decision for callers, while retaining the individual results in evaluation order.
 
 | Outcome | Meaning | Retry delay |
 | --- | --- | --- |
@@ -152,7 +152,7 @@ For version 1, represent each evaluated rule's outcome explicitly rather than re
 | QUOTA_EXHAUSTED | Insufficient capacity remains for the required acquisition, but the request can fit within the configured allowance. | Present, calculated under section 4.6.4. |
 | COST_EXCEEDS_LIMIT | A new lease is needed and the full request cost exceeds the configured allowance, under section 4.5.4. | Absent. |
 
-For example, under a 10 MB rule, a 3 MB message may pass using valid local units, be allowed unverified during an eligible storage failure, or be temporarily rejected because too little quota remains. A 12 MB message needing a new lease receives COST_EXCEEDS_LIMIT instead of a misleading temporary retry delay. Check usable local leases first so valid grants made before a numeric limit reduction remain usable, as already agreed.
+For example, under a 10 MB rule, a 3 MB message may pass using valid local units, be allowed unverified during an eligible storage failure, or be temporarily rejected because too little quota remains. A 12 MB message needing a new lease receives COST_EXCEEDS_LIMIT instead of a misleading temporary retry delay. Check usable local leases first so valid grants made before a numeric limit reduction remain usable, as required in section 4.3.2.
 
 Make absence of a retry delay explicit in the result contract; do not overload zero to mean both immediate retry and no meaningful retry time. Waiting alone cannot resolve COST_EXCEEDS_LIMIT under unchanged request cost and configuration. Storage cooldown and acquisition-timeout durations are not quota retry delays.
 
@@ -160,15 +160,15 @@ Retain the per-rule distinction even when a later rule changes the final message
 
 Configuration errors, missing required input, cancellation, and eligible storage failures under REJECT remain distinguishable Domibus-specific errors, not quota-rejection outcomes. Preserve causes and interruption as appropriate. An implementation or serialization error must not be converted into ALLOWED_UNVERIFIED. Transport-specific mapping of outcomes and errors remains part of the later integrations.
 
-Current implementation finding: RateLimitDecision has an accepted flag and primitive long retryAfterMillis, while RateLimiterEvaluationResult does not explicitly identify a bypassed rule. Implementation follow-up: introduce the typed outcomes and explicit optional retry semantics, preserve useful rule identity and rejection context, and align callers and metrics. Test all four outcomes, both multi-rule examples, absent retry values, zero-cost checks, the pre-reduction lease exception, and errors remaining distinct. No Java changes are made as part of this design decision.
+Current implementation finding: RateLimitDecision has an accepted flag and primitive long retryAfterMillis, while RateLimiterEvaluationResult does not explicitly identify a bypassed rule. Implementation follow-up: introduce the typed outcomes and explicit optional retry semantics, preserve useful rule identity and rejection context, and align callers and metrics. Test all four outcomes, both multi-rule examples, absent retry values, zero-cost checks, the pre-reduction lease exception, and errors remaining distinct.
 
 ### 4.2 Cluster State and Failures
 
 #### 4.2.1 Fresh Quota After a Complete Cluster Restart
 
-For version 1, a fresh quota is acceptable after the entire Hazelcast cluster stops and restarts. In the current Domibus deployment, Hazelcast runs embedded inside each Domibus JVM. Stopping all Domibus nodes therefore also stops all Hazelcast members.
+A fresh quota is acceptable after the entire Hazelcast cluster stops and restarts. In the current Domibus deployment, Hazelcast runs embedded inside each Domibus JVM. Stopping all Domibus nodes therefore also stops all Hazelcast members.
 
-Rate limiter reservations and local token leases are held in memory. After this complete shutdown, the restarted cluster can create empty reservation state and grant leases from each rule's full configured allowance. It does not need to recover previous reservations or wait for the previous sliding window to expire. Durable persistence of rate limiter state is not required for version 1.
+Rate limiter reservations and local token leases are held in memory. After this complete shutdown, the restarted cluster can create empty reservation state and grant leases from each rule's full configured allowance. It does not need to recover previous reservations or wait for the previous sliding window to expire. Durable persistence of rate limiter state is not required.
 
 For example, a rule allows 100 requests per five minutes and all 100 have been consumed. If every Domibus node stops and the cluster restarts one minute later, the rule may grant another 100 requests. Exceeding 100 requests across a five-minute period that spans this restart is an accepted consequence of this decision.
 
@@ -176,27 +176,27 @@ The configured rules and limits still apply after restart; only the usage histor
 
 #### 4.2.2 Preserve Reservations After a Single Node Crash
 
-For version 1, existing reservations should survive a single Domibus node crash while the other cluster nodes continue running. Configure the rate limiter Hazelcast map with one synchronous backup (backupCount=1), so another member holds a copy of the reservation state. This protection assumes that the backup has been established on a member that survives the failure.
+Existing reservations should survive a single Domibus node crash while the other cluster nodes continue running. Configure the rate limiter Hazelcast map with one synchronous backup (backupCount=1), so another member holds a copy of the reservation state. This protection assumes that the backup has been established on a member that survives the failure.
 
 For example, nodes A, B, and C share a limit of 100 requests per five minutes. All 100 tokens have been reserved, and node A owns the corresponding map entry. If A crashes, the surviving backup must retain those reservations. Nodes B and C must not receive a fresh allowance simply because the owner of the entry failed; capacity becomes available as the existing reservations complete their lease-aware retention period in section 4.6.1.
 
-Local leases on the crashed node are lost, but their unused tokens remain reserved in the shared state for that same retention period, as required by the version 1 no-return policy. The backup protects shared reservation state; it does not restore the crashed node's local leases.
+Local leases on the crashed node are lost, but their unused tokens remain reserved in the shared state for that same retention period, as required by the no-return policy. The backup protects shared reservation state; it does not restore the crashed node's local leases.
 
 The additional cost is storing one in-memory replica and synchronously replicating shared state updates during lease acquisition. Requests served from an existing local lease continue to consume tokens locally. These in-memory backups do not provide persistence across a complete cluster shutdown; the fresh-quota decision in section 4.2.1 still applies.
 
 #### 4.2.3 Never Evict Active Reservations to Free Space
 
-For version 1, Hazelcast must not delete reservations that still count toward a quota in order to free cache space. Configure the rate limiter map with EvictionPolicy.NONE. Size-based LRU or LFU eviction is unsuitable for this reservation store because deleting an entry would allow a subsequent lease acquisition to recreate it with a fresh allowance.
+Hazelcast must not delete reservations that still count toward a quota in order to free cache space. Configure the rate limiter map with EvictionPolicy.NONE. Size-based LRU or LFU eviction is unsuitable for this reservation store because deleting an entry would allow a subsequent lease acquisition to recreate it with a fresh allowance.
 
 For example, a rule has exhausted its 100-request allowance for a five-minute window. Removing its map entry to make room for another entry must not allow a second batch of 100 requests before the existing reservations have left the window. A backup does not prevent a deliberate eviction of the entry.
 
 Cleanup may remove an entry only after its reservations no longer count toward the limit, including the lease-aware retention in section 4.6.1. TTL and idle expiration must follow the retention requirements in section 15.8; they must not provide another way to discard active reservations prematurely.
 
-With eviction disabled, a configured maxEntries value is not an eviction-based capacity limit. Section 4.2.7 specifies that version 1 imposes no total key-count or cache-capacity limit. Deployment sizing and monitoring must account for retained state without evicting active reservations.
+The maxEntries setting has been removed from rate limiter configuration, metadata, and deployment examples. Section 4.2.7 specifies that no total key-count or cache-capacity limit is imposed. Deployment sizing and monitoring must account for retained state without evicting active reservations.
 
 #### 4.2.4 Configurable Storage Failure Behavior
 
-For version 1, use the per-domain Domibus property domibus.rateLimiter.storage.failure.action to control admission when rate limiter storage is unavailable and a request needs a new lease. Supported values are REJECT and ALLOW. The default is REJECT, so the request is not admitted when its quota cannot be verified. Explicit action names replace the previous boolean setting to make the behavior easier to understand.
+Use the per-domain Domibus property domibus.rateLimiter.storage.failure.action to control admission when rate limiter storage is unavailable and a request needs a new lease. Supported values are REJECT and ALLOW. The default is REJECT, so the request is not admitted when its quota cannot be verified. Explicit action names replace the previous boolean setting to make the behavior easier to understand.
 
 ```properties
 #Action when rate limiter storage is unavailable or lease acquisition times out.
@@ -211,11 +211,11 @@ Requests that can be served from a valid local lease continue consuming already 
 
 The property is declared in domibus-default.properties with value REJECT and is read per domain by DomainRateLimiterConfigurationProvider into RateLimiterStorageFailureAction. Deployments may override it in domibus.properties or the domain configuration. Missing or unsupported action values are configuration errors reported using DomibusRateLimitException, not a reason to assume ALLOW or supply a Java default. Update existing configuration to the new property name and action values; the old boolean property is not retained as an alias.
 
-Implementation status: the property, metadata, typed domain configuration, service checks, deployment examples, logs, and focused tests use the new action names. This naming change preserves the existing exception-handling behavior. Narrowing the broad RuntimeException catches is now an agreed requirement under section 4.2.5, but is not yet implemented. The explicit acquisition timeout remains an implementation follow-up under section 4.4.7. Transport-specific error mapping also remains to be resolved.
+Implementation status: the property, metadata, typed domain configuration, service checks, deployment examples, logs, and focused tests use the new action names. This naming change preserves the existing exception-handling behavior. Narrowing the broad RuntimeException catches is required under section 4.2.5, but is not yet implemented. The explicit acquisition timeout remains an implementation follow-up under section 4.4.7. Transport-specific error mapping also remains to be resolved.
 
 #### 4.2.5 Restrict the Storage-Failure Action to Availability Failures and Timeouts
 
-For version 1, apply domibus.rateLimiter.storage.failure.action only to explicitly classified storage-availability failures and expiry of the lease-acquisition wait budget. Do not treat every RuntimeException, every Hazelcast exception, or every DomibusRateLimitException as evidence that storage is unavailable. ALLOW is a deliberate availability trade-off, not a way to hide invalid configuration, missing input, or programming errors.
+Apply domibus.rateLimiter.storage.failure.action only to explicitly classified storage-availability failures and expiry of the lease-acquisition wait budget. Do not treat every RuntimeException, every Hazelcast exception, or every DomibusRateLimitException as evidence that storage is unavailable. ALLOW is a deliberate availability trade-off, not a way to hide invalid configuration, missing input, or programming errors.
 
 | Outcome | Treatment |
 | --- | --- |
@@ -232,13 +232,13 @@ Requests that can consume valid local tokens do not need a storage call. Failure
 
 Current implementation finding: ConfiguredRateLimiterService catches RuntimeException around both storage-service selection and rule execution. A missing service can currently produce admission with ALLOW. Configuration loading and rule resolution occur outside those catches. The property rename did not change these boundaries, and existing tests preserve that earlier behavior until this decision is implemented.
 
-Implementation follow-up: introduce the classified Domibus failure boundary, narrow the service catches, and change the missing-service test to require an error for both actions. Test recognized availability failures and timeouts with both actions, explicit quota rejections, invalid configuration and input, unexpected errors, and wrapped remote failures. No Java changes are made as part of this design decision.
+Implementation follow-up: introduce the classified Domibus failure boundary, narrow the service catches, and change the missing-service test to require an error for both actions. Test recognized availability failures and timeouts with both actions, explicit quota rejections, invalid configuration and input, unexpected errors, and wrapped remote failures.
 
 #### 4.2.6 Accept Wasted Reservations After Uncertain Acquisition Completion
 
-For version 1, accept that an uncertain lease acquisition can leave unused reservations or, if execution is repeated, more than one reservation for the attempted acquisition. Do not add shared acquisition IDs and a deduplication ledger. Do not assume that a missing reply proves the operation did not execute, and do not compensate by subtracting an unconfirmed reservation from shared counters.
+Accept that an uncertain lease acquisition can leave unused reservations or, if execution is repeated, more than one reservation for the attempted acquisition. Do not add shared acquisition IDs and a deduplication ledger. Do not assume that a missing reply proves the operation did not execute, and do not compensate by subtracting an unconfirmed reservation from shared counters.
 
-For example, a rule has 100 available units. An acquisition reserves 20, but the requesting node never receives a usable result. Those 20 remain counted. If execution is repeated and another 20 are reserved, the shared state can contain 40 reserved units while the node has received only one usable 20-unit grant. The other 20 are temporarily unavailable until their retention period ends. This conservative loss of usable capacity is accepted for version 1; it is not permission to invent or locally consume an unconfirmed grant.
+For example, a rule has 100 available units. An acquisition reserves 20, but the requesting node never receives a usable result. Those 20 remain counted. If execution is repeated and another 20 are reserved, the shared state can contain 40 reserved units while the node has received only one usable 20-unit grant. The other 20 are temporarily unavailable until their retention period ends. This conservative loss of usable capacity is accepted; it is not permission to invent or locally consume an unconfirmed grant.
 
 The current acquisition command has no deduplication identifier and adds a reservation on each successful execution. Reusing its configuration, storage key, or timestamp does not make the mutation idempotent. Hazelcast's AP data structures do not generally promise exactly-once execution, so the design must allow for an uncertain result or repeated execution during failure handling. Normal replication to a backup copy is not itself a second logical grant. See the [Hazelcast execution guarantees](https://docs.hazelcast.com/hazelcast/5.6/faq#what-guarantees-does-hazelcast-offer).
 
@@ -248,21 +248,21 @@ Retain a valid, configuration-compatible late grant under section 4.4.8 and publ
 
 This decision accepts under-utilization from lost or repeated reservations; it does not introduce an exactly-once guarantee or remove the other documented failure and configuration limitations. Local storage has no Hazelcast network retry path, but delayed or uncertain application completion must still obey once-only local publication and the no-refund policy.
 
-Implementation follow-up: retain one tracked acquisition per node and key, avoid application retries based solely on uncertain completion, and test lost replies, repeated successful reservation execution, valid late replies, duplicate callback publication, and eventual release through normal retention. Keep accounting for each actual successful reservation without adding shared deduplication state. No Java changes are made as part of this design decision.
+Implementation follow-up: retain one tracked acquisition per node and key, avoid application retries based solely on uncertain completion, and test lost replies, repeated successful reservation execution, valid late replies, duplicate callback publication, and eventual release through normal retention. Keep accounting for each actual successful reservation without adding shared deduplication state.
 
 #### 4.2.7 Do Not Impose an Aggregate Storage Capacity Limit
 
-For version 1, do not impose an application-level maximum number of retained limiter keys or a total cache-memory ceiling. Do not add a distributed capacity coordinator, a new-key admission quota, or an entry-count limit for the local storage strategy. This decision concerns aggregate storage capacity; it does not remove the previously agreed per-state bucket ceiling in section 4.6.3 or change the configured traffic quotas.
+Do not impose an application-level maximum number of retained limiter keys or a total cache-memory ceiling. Do not add a distributed capacity coordinator, a new-key admission quota, or an entry-count limit for the local storage strategy. This decision concerns aggregate storage capacity; it does not remove the per-state bucket ceiling in section 4.6.3 or change the configured traffic quotas.
 
 With the current property-based exact-match rules, each domain, rule, and accounting configuration produces one storage key, not one key per message. Additional rules and domains increase the number of entries, and historical structural configurations can coexist until safe cleanup. The generic Java API can accept additional caller-defined keys, so this observation is not a universal bound on total state.
 
 Continue safe expiration of accounting history and idle local runtime cleanup under sections 4.6.2 and 4.4.10. Never evict active reservations to free space. Deployment sizing and memory monitoring remain operational responsibilities, and there is no guarantee of a fixed total-memory footprint or graceful rejection before JVM memory exhaustion. Memory-allocation failures must not be treated as ordinary storage-availability failures that permit unverified admission under ALLOW.
 
-Implementation follow-up: retain the no-eviction policy, avoid introducing an aggregate key-count or memory-cap property, and keep cleanup consistent with reservation retention and in-flight ownership. No Java or property-file changes are made as part of this design decision.
+Implementation follow-up: retain the no-eviction policy, avoid introducing an aggregate key-count or memory-cap property, and keep cleanup consistent with reservation retention and in-flight ownership.
 
 #### 4.2.8 Preserve Shared Quota During Normal Rolling Restarts
 
-For version 1, preserve shared reservation history during a healthy rolling restart with unchanged rate limiter configuration and compatible application code. Do not reset a rule's quota merely because one Domibus node restarts. This requires a multi-member Hazelcast cluster with surviving reservation state and the synchronous backup policy in section 4.2.2.
+Preserve shared reservation history during a healthy rolling restart with unchanged rate limiter configuration and compatible application code. Do not reset a rule's quota merely because one Domibus node restarts. This requires a multi-member Hazelcast cluster with surviving reservation state and the synchronous backup policy in section 4.2.2.
 
 Restart one Domibus node at a time using graceful shutdown. Wait for partition migrations to finish, start the replacement, and wait for it to join and for migrations and backup replication to complete before proceeding to the next node. Check cluster health throughout and never stop all members as part of this procedure. Hazelcast is embedded, so restart the Domibus application rather than independently restarting its Hazelcast member. See the [Hazelcast rolling-restart procedure](https://docs.hazelcast.com/hazelcast/5.6/maintain-cluster/restart-cluster).
 
@@ -270,17 +270,17 @@ The restarted node loses its local leases, but their units remain in the shared 
 
 This does not promise preservation when all copies of reservation state are lost or when the complete cluster stops. The full-restart fresh-quota policy in section 4.2.1 still applies. With local storage, restarting a node loses its independent in-memory quota history; there is no shared backup to restore it. Changing the storage strategy follows the coordinated-restart policy in section 4.3.9, not this unchanged-configuration rolling procedure.
 
-Implementation follow-up: preserve storage identity across ordinary node restarts, verify graceful shutdown and backup readiness in deployment procedures, and test shared reservations surviving a sequential member restart without restoring lost local leases. No Java changes are made as part of this design decision.
+Implementation follow-up: preserve storage identity across ordinary node restarts, verify graceful shutdown and backup readiness in deployment procedures, and test shared reservations surviving a sequential member restart without restoring lost local leases.
 
 ### 4.3 Configuration Changes
 
 #### 4.3.1 Preserve Reservations When the Numeric Limit Changes
 
-For version 1, changing only a rule's numeric limit must preserve the reservations already recorded for that rule. The tenant, direction, rule identity, match conditions, window duration, bucket duration, and cost type remain unchanged. The new limit changes the permitted allowance; it must not create an empty usage history.
+Changing only a rule's numeric limit must preserve the reservations already recorded for that rule. The tenant, direction, rule identity, match conditions, window duration, bucket duration, and cost type remain unchanged. The new limit changes the permitted allowance; it must not create an empty usage history.
 
 For example, a rule allows 100 requests per five minutes and 80 units are already reserved within the active window. If the administrator lowers the limit to 50, those 80 units still count. No new tokens may be granted under the new limit until enough reservations leave the window to make capacity available. The rule must not start from zero and grant another 50 tokens.
 
-Increasing the limit also preserves history. If the administrator raises the limit from 100 to 150 while 80 units remain reserved, the available capacity becomes 70 units, not 150. The version 1 no-return policy continues to apply to unused leased tokens.
+Increasing the limit also preserves history. If the administrator raises the limit from 100 to 150 while 80 units remain reserved, the available capacity becomes 70 units, not 150. The no-return policy continues to apply to unused leased tokens.
 
 Implementation follow-up: RateLimitKey.toStorageKey(RateLimitConfiguration) currently includes the numeric limit, so changing it selects a different storage entry. That behavior must be adjusted when implementing this decision, for both local and Hazelcast storage. Any configuration-reset examples elsewhere in this document must not reset reservations for a limit-only change.
 
@@ -288,7 +288,7 @@ Handling already granted local leases is covered in section 4.3.2. The accepted 
 
 #### 4.3.2 Honor Existing Leases After a Limit Reduction
 
-For version 1, a node may continue consuming tokens granted before a numeric limit reduction until that lease is exhausted or reaches its original expiry. The reduction does not revoke those tokens, extend the lease, replenish it, or return unused tokens to shared storage. The previously granted units remain recorded in reservation history as required by section 4.3.1.
+A node may continue consuming tokens granted before a numeric limit reduction until that lease is exhausted or reaches its original expiry. The reduction does not revoke those tokens, extend the lease, replenish it, or return unused tokens to shared storage. The previously granted units remain recorded in reservation history as required by section 4.3.1.
 
 For example, node A holds five unused tokens in a lease that expires in three seconds. An administrator lowers the rule's limit, and the existing reservations exceed the new allowance. Node A may still use its five tokens during those remaining three seconds. It cannot obtain a new lease under the reduced limit until sufficient capacity becomes available in the sliding window.
 
@@ -298,7 +298,7 @@ After a node refreshes its configuration, its new lease acquisitions must apply 
 
 #### 4.3.3 Start Fresh Quota After Structural Rule Changes
 
-For version 1, a change to a rule's window duration, bucket duration, cost type, or matching conditions starts a new accounting configuration with fresh quota. Invalidate that rule's old local leases, temporary holds, and cached rejections when the new configuration becomes active. Do not mix old and new reservation units or bucket layouts. This differs from changing only the numeric limit, for which sections 4.3.1 and 4.3.2 preserve reservation history and honor existing leases.
+A change to a rule's window duration, bucket duration, cost type, or matching conditions starts a new accounting configuration with fresh quota. Invalidate that rule's old local leases, temporary holds, and cached rejections when the new configuration becomes active. Do not mix old and new reservation units or bucket layouts. This differs from changing only the numeric limit, for which sections 4.3.1 and 4.3.2 preserve reservation history and honor existing leases.
 
 For example, changing a rule from 100 requests per five minutes to 100 requests per minute gives the new configuration a fresh 100-request allowance. Usage under the previous window does not reduce that new allowance. Additional admissions across a structural change are an accepted consequence; administrators should not interpret the new setting as preserving the previous window's usage history.
 
@@ -310,25 +310,25 @@ This decision defines behavior once the new configuration is active on a node. S
 
 Current implementation finding: property-change listeners run on the initiating node before any cluster broadcast, and RateLimiterConfigurationChangeListener performs a local per-domain reset with lazy reconstruction on subsequent access. The composite domibus.rateLimiter.rule metadata currently declares clusterAware=false, so ordinary changes to individual rule properties are not broadcast through the cluster-aware property-change path. Defaults use cluster-aware metadata. These inspected paths provide no shared activation revision or all-node application barrier. Section 4.3.5 requires correcting broadcast coverage, while section 4.3.4 retains the accepted mixed-configuration limitation.
 
-Implementation follow-up: distinguish structural changes from numeric-limit-only changes, identify the active accounting configuration, and invalidate old per-rule local state without resetting unrelated rules. Test each structural field, numeric-only changes retaining history, equivalent match formatting not causing resets, late results from an older configuration, and switching back to previously used settings. No Java changes are made as part of this design decision.
+Implementation follow-up: distinguish structural changes from numeric-limit-only changes, identify the active accounting configuration, and invalidate old per-rule local state without resetting unrelated rules. Test each structural field, numeric-only changes retaining history, equivalent match formatting not causing resets, late results from an older configuration, and switching back to previously used settings.
 
 #### 4.3.4 No Shared Configuration-Revision Check for Lease Acquisition
 
-For version 1, do not add a shared active-configuration revision that every lease acquisition must validate. Do not require an outdated node to refresh its configuration before storage can grant its next lease. This deliberately favors a simpler design over coordinated cluster-wide activation. Consuming existing local units still requires no Hazelcast call.
+Do not add a shared active-configuration revision that every lease acquisition must validate. Do not require an outdated node to refresh its configuration before storage can grant its next lease. This deliberately favors a simpler design over coordinated cluster-wide activation. Consuming existing local units still requires no Hazelcast call.
 
 Each node acquires leases using the effective configuration it currently knows. A node that has not received or applied a change can therefore acquire additional leases under its old settings. For example, after a reduction from 100 to 50 requests per five minutes with 40 units already reserved, a refreshed node sees 10 available units. An outdated node still calculates availability against 100 and can reserve more than the reduced limit permits. Both use the preserved reservation history for a numeric-only change; the history must not be reset merely because their numeric limits differ.
 
-This is distinct from honoring already granted leases in section 4.3.2. Configuration propagation delay can allow new grants under the old limit, and that transition is not bounded by the lifetime of one existing lease. If a configuration notification is missed or never broadcast, divergence can last until the node is refreshed or reconfigured. During a structural change, nodes may temporarily use separate old and new accounting configurations; version 1 does not promise simultaneous activation or one common quota across that transition.
+This is distinct from honoring already granted leases in section 4.3.2. Configuration propagation delay can allow new grants under the old limit, and that transition is not bounded by the lifetime of one existing lease. If a configuration notification is missed or never broadcast, divergence can last until the node is refreshed or reconfigured. During a structural change, nodes may temporarily use separate old and new accounting configurations; the design does not promise simultaneous activation or one common quota across that transition.
 
 Normal configuration reloads must still invalidate incompatible local leases, holds, and cached rejections, and stale callbacks must not reinstall state that their own node has already invalidated. These local checks and the separation of structural accounting state remain required; rejecting a shared revision guard does not remove them. Numeric-only changes continue to preserve history and honor valid existing grants.
 
-Use Domibus's existing property-change broadcast mechanism as agreed in section 4.3.5, correcting the clusterAware=false finding in section 4.3.3. No new shared revision authority, all-node activation barrier, or revision-check Hazelcast call is required by this decision. Apply normal per-node refresh behavior with local storage too, where quotas are already independent per node.
+Use Domibus's existing property-change broadcast mechanism as specified in section 4.3.5, correcting the clusterAware=false finding in section 4.3.3. No new shared revision authority, all-node activation barrier, or revision-check Hazelcast call is required by this decision. Apply normal per-node refresh behavior with local storage too, where quotas are already independent per node.
 
-Implementation follow-up: document the propagation limitation, test lease acquisitions from nodes using different numeric limits without resetting history, and retain local invalidation and late-result compatibility checks. Do not implement the previously proposed shared revision validation. No Java or property-file changes are made as part of this design decision.
+Implementation follow-up: document the propagation limitation, test lease acquisitions from nodes using different numeric limits without resetting history, and retain local invalidation and late-result compatibility checks. Do not implement the previously proposed shared revision validation.
 
 #### 4.3.5 Broadcast Rule Changes Through the Existing Domibus Mechanism
 
-For version 1, make rate limiter rule properties cluster-aware and use the existing Domibus property-change broadcast mechanism to notify other nodes when their effective domain configuration changes. Include the named composite rule properties and their supported child properties, not only the shared defaults. Correct the current clusterAware=false metadata identified in section 4.3.3.
+Make rate limiter rule properties cluster-aware and use the existing Domibus property-change broadcast mechanism to notify other nodes when their effective domain configuration changes. Include the named composite rule properties and their supported child properties, not only the shared defaults. Correct the current clusterAware=false metadata identified in section 4.3.3.
 
 On a receiving node, use the normal property-change handling and domain-scoped configuration refresh. Apply the numeric-only and structural-change policies in sections 4.3.1 through 4.3.3, including local lease, hold, and rejection-cache handling. Do not reset quota history merely because a notification is received, and do not invalidate unrelated domains.
 
@@ -336,11 +336,11 @@ For example, reducing a receiving rule from 100 to 50 on node A should notify no
 
 Use the same configuration propagation with the local storage strategy in a cluster; refreshing the rules does not turn independent per-node quotas into a shared quota. This decision concerns supported Domibus property updates. It does not imply that editing a node's properties file directly automatically distributes that file to other nodes.
 
-Implementation follow-up: enable the appropriate cluster-aware metadata, verify that supported composite child updates trigger the existing broadcast path, and test domain scoping, numeric and structural changes, and delayed delivery. Preserve the no-shared-revision decision. No Java or property-file changes are made as part of this design decision.
+Implementation follow-up: enable the appropriate cluster-aware metadata, verify that supported composite child updates trigger the existing broadcast path, and test domain scoping, numeric and structural changes, and delayed delivery. Preserve the no-shared-revision decision.
 
 #### 4.3.6 Validate Replacements Before Activating Them and Keep the Last Valid Configuration
 
-For version 1, build and validate a complete replacement rate limiter configuration for the affected domain before making it active on a node. If an update is invalid, retain the last successfully validated configuration and continue enforcing it. Report the rejected update clearly so the administrator knows that the requested settings did not become effective. Do not silently disable rate limiting or switch to defaults because replacement validation failed.
+Build and validate a complete replacement rate limiter configuration for the affected domain before making it active on a node. If an update is invalid, retain the last successfully validated configuration and continue enforcing it. Report the rejected update clearly so the administrator knows that the requested settings did not become effective. Do not silently disable rate limiting or switch to defaults because replacement validation failed.
 
 For example, a domain currently enforces 100 requests per minute. An administrator enters an invalid limit value. The node continues enforcing 100 and reports the invalid property instead of replacing the working configuration or allowing traffic without enforcement. Once a corrected replacement validates successfully, activate it and apply the normal numeric-limit or structural-change policy.
 
@@ -354,11 +354,11 @@ The last-valid snapshot is local to each node and domain. This does not introduc
 
 Current implementation finding: a rate limiter property-change notification removes the cached domain provider, and the next access reconstructs and validates it. A failed reconstruction leaves no last-valid fallback. This remove-before-validate sequence must change; notifying a node must not discard its only working configuration before the replacement is known to be valid.
 
-Implementation follow-up: retain the active immutable snapshot during candidate validation, publish only a valid replacement, and expose rejected updates without reporting them as successful activation. Test invalid edits preserving enforcement and leases, successful correction, initial invalid configuration, domain isolation, malformed top-level values, concurrent reads during reload, and structural invalidation occurring only after successful validation. No Java changes are made as part of this design decision.
+Implementation follow-up: retain the active immutable snapshot during candidate validation, publish only a valid replacement, and expose rejected updates without reporting them as successful activation. Test invalid edits preserving enforcement and leases, successful correction, initial invalid configuration, domain isolation, malformed top-level values, concurrent reads during reload, and structural invalidation occurring only after successful validation.
 
 #### 4.3.7 Preserve Reservations Across Rule Disablement and Re-Enablement
 
-For version 1, disabling a rule and re-enabling it with otherwise unchanged accounting settings must not reset its still-active reservation history. Disablement stops evaluation of that rule once a node applies the valid replacement configuration. Traffic that passes while the rule is disabled is not retrospectively charged when the rule is re-enabled.
+Disabling a rule and re-enabling it with otherwise unchanged accounting settings must not reset its still-active reservation history. Disablement stops evaluation of that rule once a node applies the valid replacement configuration. Traffic that passes while the rule is disabled is not retrospectively charged when the rule is re-enabled.
 
 For example, a rule permits 100 units and has 80 reserved. It is disabled briefly, then re-enabled unchanged before those reservations expire. The 80 retained units still count, leaving at most 20 available for new leases if there has been no other relevant activity. If the reservation retention period has already ended, capacity becomes available through normal aging, not through the enablement toggle.
 
@@ -370,11 +370,11 @@ Apply disablement only after replacement validation succeeds. Under section 4.3.
 
 Current implementation finding: disabled rules are omitted from configured evaluation, and the readable storage key does not contain the enabled flag. However, configuration refresh currently does not explicitly discard local leases, so a quick re-enable can reuse them. Shared-history preservation and local-lease invalidation must be treated separately.
 
-Implementation follow-up: preserve storage identity for unchanged accounting across enablement toggles, invalidate affected local state on successful disablement, and suppress stale acquisition callbacks. Test re-enable before and after reservation aging, no retrospective charging, lost local units without shared refunds, edits while disabled, invalid last-rule disablement, and isolation of other rules. No Java changes are made as part of this design decision.
+Implementation follow-up: preserve storage identity for unchanged accounting across enablement toggles, invalidate affected local state on successful disablement, and suppress stale acquisition callbacks. Test re-enable before and after reservation aging, no retrospective charging, lost local units without shared refunds, edits while disabled, invalid last-rule disablement, and isolation of other rules.
 
 #### 4.3.8 Require Enabled Rules When the Domain Limiter Is Enabled
 
-For version 1, keep the validation that an enabled domain rate limiter must have at least one enabled rule. Do not silently accept an empty enabled configuration as a valid no-op. To stop all rate limiting for a domain explicitly, set:
+Keep the validation that an enabled domain rate limiter must have at least one enabled rule. Do not silently accept an empty enabled configuration as a valid no-op. To stop all rate limiting for a domain explicitly, set:
 
 ```properties
 domibus.rateLimiter.enabled=false
@@ -386,25 +386,25 @@ For a live update, apply the last-valid-configuration policy from section 4.3.6.
 
 A valid domain configuration with enabled=false is the explicit way to suspend all checks; it does not require an enabled rule. This decision does not require every direction to have a rule, or every message to match one. An enabled domain can have valid rules for selected traffic only; requests with no matching rule continue without a limiter debit.
 
-Current implementation finding: DomainRateLimiterConfigurationProvider.createConfiguration already rejects an enabled limiter when createRules returns no enabled rules. Preserve that guard while implementing atomic replacement and last-valid fallback. Test initial empty configuration, all rules disabled, invalid removal of the last enabled rule, explicit domain disablement, and a valid configuration whose rules do not match a particular request. No Java changes are made as part of this design decision.
+Current implementation finding: DomainRateLimiterConfigurationProvider.createConfiguration already rejects an enabled limiter when createRules returns no enabled rules. Preserve that guard while implementing atomic replacement and last-valid fallback. Test initial empty configuration, all rules disabled, invalid removal of the last enabled rule, explicit domain disablement, and a valid configuration whose rules do not match a particular request.
 
 #### 4.3.9 Require a Coordinated Restart to Change the Storage Strategy
 
-For version 1, do not activate a live change of domibus.rateLimiter.storage between local and hazelcast. Require a coordinated restart of the Domibus deployment. Do not use a rolling transition that leaves some nodes enforcing independent local quotas while others use a shared quota for the same rules.
+Do not activate a live change of domibus.rateLimiter.storage between local and hazelcast. Require a coordinated restart of the Domibus deployment. Do not use a rolling transition that leaves some nodes enforcing independent local quotas while others use a shared quota for the same rules.
 
-Reject a live candidate that changes the active storage strategy with a clear Domibus-specific configuration error and retain the last valid configuration under section 4.3.6. Do not invalidate its leases, change the destination of in-flight acquisitions, or partially apply other fields from that rejected candidate. Report that the storage change requires restart; storage.failure.action=ALLOW must not bypass this restriction. Other supported rule changes keep their agreed dynamic behavior.
+Reject a live candidate that changes the active storage strategy with a clear Domibus-specific configuration error and retain the last valid configuration under section 4.3.6. Do not invalidate its leases, change the destination of in-flight acquisitions, or partially apply other fields from that rejected candidate. Report that the storage change requires restart; storage.failure.action=ALLOW must not bypass this restriction. Other supported rule changes keep their specified dynamic behavior.
 
 For the coordinated change, stop admission and shut down the deployment before starting it with the new storage setting consistently configured on its nodes. Do not transfer or merge reservation history between strategies. The new strategy starts with fresh quota, consistent with the complete-restart policy in section 4.2.1. This is distinct from the normal rolling restart in section 4.2.8, which preserves shared history with unchanged settings.
 
-For example, three nodes each enforcing a local 100-request allowance may collectively have used more than a single shared 100-request allowance. Version 1 does not attempt to merge their histories when changing to Hazelcast, or distribute a shared history when changing back to local. The coordinated restart establishes the new behavior with fresh in-memory state.
+For example, three nodes each enforcing a local 100-request allowance may collectively have used more than a single shared 100-request allowance. The rate limiter does not attempt to merge their histories when changing to Hazelcast, or distribute a shared history when changing back to local. The coordinated restart establishes the new behavior with fresh in-memory state.
 
-Current implementation finding: the storage property is writable and cluster-aware, and configuration refresh can currently select the newly configured backend at runtime. Implementation follow-up: enforce restart-only activation through the property and configuration lifecycle, retain the old active snapshot on live changes, and test both switching directions, rejected updates leaving leases and in-flight ownership unchanged, and initial loading of the selected strategy after restart. No Java or property-file changes are made as part of this design decision.
+Current implementation finding: the storage property is writable and cluster-aware, and configuration refresh can currently select the newly configured backend at runtime. Implementation follow-up: enforce restart-only activation through the property and configuration lifecycle, retain the old active snapshot on live changes, and test both switching directions, rejected updates leaving leases and in-flight ownership unchanged, and initial loading of the selected strategy after restart.
 
 ### 4.4 Local Lease Coordination
 
 #### 4.4.1 Coordinate Concurrent Lease Acquisition per Node and Key
 
-For version 1, allow at most one lease acquisition to be in progress for the same limiter key on a given Domibus node. When concurrent request threads cannot consume from a usable local lease, one thread obtains a new lease while the others wait for that acquisition to finish and then recheck the local lease. They must not each reserve a new batch merely because they observed the same exhausted or missing lease.
+Allow at most one lease acquisition to be in progress for the same limiter key on a given Domibus node. When concurrent request threads cannot consume from a usable local lease, one thread obtains a new lease while the others wait for that acquisition to finish and then recheck the local lease. They must not each reserve a new batch merely because they observed the same exhausted or missing lease.
 
 Coordination is local to the node and the complete limiter key, including its domain, direction, rule, and matched values. Different keys remain independent, and different Domibus nodes may acquire leases concurrently. Shared storage still performs its atomic reservation check for each acquisition; this decision does not introduce a cluster-wide lock around request processing. Apply the same local coordination when using the local storage strategy.
 
@@ -414,11 +414,11 @@ Waiting does not itself grant admission. After waking, each thread must recheck 
 
 If acquisition is rejected or fails, the waiting threads must be released; quota rejection and the configured storage-failure policy still apply. This decision does not add waiting for future quota to replenish. Caching of quota rejections for one-token requests is covered in section 4.4.2, and cost-aware caching for payload-size requests is covered in section 4.4.3. The configurable total-wait bound is defined in section 4.4.7. Uncertain completion follows section 4.2.6, and availability failures use the cooldown in section 4.4.9.
 
-Implementation follow-up: coordinate acquisition and publication of local leases in DefaultRateLimiterService, with a second lease check after entering the per-key coordination mechanism. Ensure coordination state can be cleaned up without creating competing acquisitions for the same key. Add concurrent tests for a shared successful refill, insufficient grants, expiry while waiting, rejection, storage failure, and independence of different keys. No Java changes are made as part of this design decision.
+Implementation follow-up: coordinate acquisition and publication of local leases in DefaultRateLimiterService, with a second lease check after entering the per-key coordination mechanism. Ensure coordination state can be cleaned up without creating competing acquisitions for the same key. Add concurrent tests for a shared successful refill, insufficient grants, expiry while waiting, rejection, storage failure, and independence of different keys.
 
 #### 4.4.2 Cache Quota Rejections Locally for One-Token Requests
 
-For version 1, when storage confirms that a lease cannot be granted for a one-token request because the quota is exhausted, remember the rejection locally until its original retry deadline. Subsequent one-token requests for the same limiter key may reuse that rejection without making another storage call. This section covers request-count rules with a cost of one token; the cost-aware policy for variable-cost payload requests is defined in section 4.4.3.
+When storage confirms that a lease cannot be granted for a one-token request because the quota is exhausted, remember the rejection locally until its original retry deadline. Subsequent one-token requests for the same limiter key may reuse that rejection without making another storage call. This section covers request-count rules with a cost of one token; the cost-aware policy for variable-cost payload requests is defined in section 4.4.3.
 
 Store one temporary retry-not-before deadline per complete limiter key on each Domibus node, not an individual request history. Check for usable local lease tokens before consulting this deadline. If no token can be consumed and the deadline is still in the future, reject locally and report the remaining delay. Do not extend the deadline when a request uses the cached rejection. Remove expired rejection entries, and invalidate a rule's cached rejections when its configuration changes. An in-flight acquisition under an older configuration must not republish a stale rejection after that invalidation.
 
@@ -430,11 +430,11 @@ Consult each cached rejection only when its rule is reached in the normal evalua
 
 Cache only confirmed quota exhaustion, not storage exceptions, connection failures, or timeouts. Those failures continue to follow the domain's storage.failure.action policy; the separate availability-failure cooldown is described in section 4.4.9. Do not reuse a denial for a larger request cost to reject a smaller request: insufficient capacity for ten units does not establish insufficient capacity for one unit.
 
-Implementation follow-up: add the local rejection deadline alongside per-key lease coordination in DefaultRateLimiterService. Test reuse before the deadline, a new acquisition after the deadline, no deadline extension on repeated hits, decreasing retry-after values, local-token precedence, configuration invalidation including in-flight results, key isolation, normal multi-rule ordering, and storage failures not being cached as quota exhaustion. No Java changes are made as part of this design decision.
+Implementation follow-up: add the local rejection deadline alongside per-key lease coordination in DefaultRateLimiterService. Test reuse before the deadline, a new acquisition after the deadline, no deadline extension on repeated hits, decreasing retry-after values, local-token precedence, configuration invalidation including in-flight results, key isolation, normal multi-rule ordering, and storage failures not being cached as quota exhaustion.
 
 #### 4.4.3 Cache Payload Quota Rejections by Cost and Retry Deadline
 
-For version 1, extend local rejection caching to PAYLOAD_SIZE rules by retaining the cost of a temporarily rejected request together with its original retry deadline. A cached denial may reject another request for the same complete limiter key only when its byte cost is at least the rejected cost and the deadline has not passed. A smaller request must still be evaluated because it may fit the available allowance. When combining leases under section 4.4.5, also compare the additional units currently needed from storage with the minimum additional units that storage denied; the full request cost alone is not sufficient evidence for reusing a rejection.
+Extend local rejection caching to PAYLOAD_SIZE rules by retaining the cost of a temporarily rejected request together with its original retry deadline. A cached denial may reject another request for the same complete limiter key only when its byte cost is at least the rejected cost and the deadline has not passed. A smaller request must still be evaluated because it may fit the available allowance. When combining leases under section 4.4.5, also compare the additional units currently needed from storage with the minimum additional units that storage denied; the full request cost alone is not sufficient evidence for reusing a rejection.
 
 For example, under a rule allowing 100 MB per five minutes, storage temporarily denies an 8 MB request with no usable local units and supplies a retry deadline three seconds away. During those three seconds, requests costing 8 MB or 12 MB may reuse that rejection locally while their additional storage requirement remains at least 8 MB. A 2 MB request cannot be rejected using that cached result; evaluate it normally, without assuming that it will succeed. If an 8 MB request can now reuse 4 MB locally, its 4 MB shortfall must not be rejected solely because an earlier 8 MB acquisition was denied.
 
@@ -446,11 +446,11 @@ Use the same configuration invalidation, normal rule ordering, per-key acquisiti
 
 Cache only confirmed temporary capacity shortages. Do not cache missing payload-size errors, storage failures, or the full-allowance rejection as a temporary rejection record. Known zero-cost requests remain governed by section 4.5.3. The rejecting rule consumes no units, while consumption from earlier rules remains unchanged under section 4.1.3.
 
-Implementation follow-up: make the local rejection entry cost-aware and keep publication and invalidation consistent with local lease coordination. Test equal and larger costs reusing a denial, smaller costs and smaller storage shortfalls proceeding to normal evaluation, deadline expiry and non-extension, replacement of complete rejection records, configuration and successful-refill invalidation, valid local-token precedence, and full-allowance rejection taking precedence over a temporary cached result. No Java changes are made as part of this design decision.
+Implementation follow-up: make the local rejection entry cost-aware and keep publication and invalidation consistent with local lease coordination. Test equal and larger costs reusing a denial, smaller costs and smaller storage shortfalls proceeding to normal evaluation, deadline expiry and non-extension, replacement of complete rejection records, configuration and successful-refill invalidation, valid local-token precedence, and full-allowance rejection taking precedence over a temporary cached result.
 
 #### 4.4.4 Allow a Single Request to Exceed the Normal Lease Batch Size
 
-For version 1, maxLeaseUnits and maxLeasePercentage control normal lease batching, not an additional maximum request or payload size. When one eligible request needs more units than the normal batch, request enough units to cover that request. This exception must not increase the rule's total allowance or bypass the atomic available-quota check in storage.
+maxLeaseUnits and maxLeasePercentage control normal lease batching, not an additional maximum request or payload size. When one eligible request needs more units than the normal batch, request enough units to cover that request. This exception must not increase the rule's total allowance or bypass the atomic available-quota check in storage.
 
 For example, a PAYLOAD_SIZE rule allows 100 MB per five minutes, and the configured normal lease batch is 10 MB. With no usable local units, a message costing 15 MB may obtain a 15 MB lease if sufficient unreserved quota remains. It must not be rejected solely because it exceeds the 10 MB batch size. If only 12 MB is currently available in storage, the 15 MB acquisition is temporarily rejected because it cannot cover the request. If the request exceeds the entire 100 MB allowance, the distinct rejection in section 4.5.4 applies when a new lease is needed.
 
@@ -467,11 +467,11 @@ Storage may grant less than the requested batch when available quota is lower, b
 
 This interpretation applies to both local and Hazelcast storage. Units retain the meaning defined by the rule: request counts for REQUEST_COUNT and bytes for PAYLOAD_SIZE. Administrators should size byte-based batches for their expected traffic; a normal batch smaller than most payloads remains functionally valid but provides little opportunity to serve later messages from leftover local tokens.
 
-Implementation follow-up: retain the single-request exception already present in RateLimitConfiguration.calculateRequestedUnits, adapting its input to the additional units needed when combining leases. Document the semantics in property comments and JavaDoc, and add focused tests for both lease-size caps, requests below and above the normal batch, sufficient and insufficient available quota, partial local balances, and the full-allowance boundary. No Java or property-file changes are made as part of this design decision.
+Implementation follow-up: retain the single-request exception already present in RateLimitConfiguration.calculateRequestedUnits, adapting its input to the additional units needed when combining leases. Document the semantics in property comments and JavaDoc, and add focused tests for both lease-size caps, requests below and above the normal batch, sufficient and insufficient available quota, partial local balances, and the full-allowance boundary.
 
 #### 4.4.5 Combine Remaining Valid Units Across Local Leases
 
-For version 1, retain and reuse remaining valid units when a request does not fit a single local lease. A request may consume units from multiple local leases for the same limiter key and compatible configuration. Consume units in earliest-expiry order. Do not discard a valid balance merely because it cannot cover the next request on its own.
+Retain and reuse remaining valid units when a request does not fit a single local lease. A request may consume units from multiple local leases for the same limiter key and compatible configuration. Consume units in earliest-expiry order. Do not discard a valid balance merely because it cannot cover the next request on its own.
 
 For example, a node holds 4 MB of valid local units and the next request costs 6 MB. It needs at least 2 MB from a new lease, not another 6 MB. With a normal batch of 10 MB, it may request 10 MB but specify a minimum grant of 2 MB. If storage can grant only 2 MB, the request can still proceed using the existing 4 MB plus the new 2 MB, provided all units remain valid at consumption time.
 
@@ -481,11 +481,11 @@ Atomically check and consume the complete request cost across the eligible local
 
 Use the shortfall for both the minimum grant and the batch-size calculation in section 4.4.4. Keep the rejection cache aware of the denied additional-storage requirement as described in section 4.4.3. Normal rule ordering, no rollback of earlier rules, numeric-limit-change handling, and the distinct full-allowance rejection remain unchanged. Apply the same local pooling behavior with both storage strategies.
 
-Implementation follow-up: replace the one-local-lease assumption with per-key handling of multiple valid lease balances and atomic earliest-expiry consumption. Coordinate refills under section 4.4.1. Test partial balances, grants smaller than the normal batch but sufficient for the shortfall, expiry during acquisition, separate lease expiries, failed refills without partial consumption, concurrent consumers, and cache reuse after the local shortfall changes. Protect units during refill as defined in section 4.4.6 and apply the wait bound in section 4.4.7. No Java changes are made as part of this design decision.
+Implementation follow-up: replace the one-local-lease assumption with per-key handling of multiple valid lease balances and atomic earliest-expiry consumption. Coordinate refills under section 4.4.1. Test partial balances, grants smaller than the normal batch but sufficient for the shortfall, expiry during acquisition, separate lease expiries, failed refills without partial consumption, concurrent consumers, and cache reuse after the local shortfall changes. Protect units during refill as defined in section 4.4.6 and apply the wait bound in section 4.4.7.
 
 #### 4.4.6 Hold Local Units for a Request Awaiting Refill
 
-For version 1, temporarily reserve a request's contributing local units while it acquires the additional units needed from storage. Other threads must not consume those held units. This prevents a request's calculated shortfall from becoming insufficient merely because another thread spent the local contribution while the storage call was in progress.
+Temporarily reserve a request's contributing local units while it acquires the additional units needed from storage. Other threads must not consume those held units. This prevents a request's calculated shortfall from becoming insufficient merely because another thread spent the local contribution while the storage call was in progress.
 
 For example, a 6 MB request holds 4 MB from existing local leases and acquires at least another 2 MB. During the acquisition, a different request for the same key cannot spend the held 4 MB. Any other unheld valid units remain available for normal local consumption, and different limiter keys remain independent.
 
@@ -495,11 +495,11 @@ After a successful refill, atomically validate and consume the full cost from th
 
 Associate each local hold with its waiting attempt so completion and release happen at most once. A delayed callback must not consume or release that hold again after the request has finished. Keep coordination local and scoped to the key; this does not introduce a distributed lock or shared lease-return protocol. Apply the total-wait bound from section 4.4.7 so a request cannot hold units indefinitely while waiting.
 
-Implementation follow-up: add locally owned hold state and atomic hold/commit/release operations to lease pooling. Test competing consumers, unavailable held units, failed-refill release, expiry during refill, timeout and cancellation, structural invalidation, and callbacks racing with completion. Handling the newly granted lease itself when its result arrives after a timeout follows section 4.4.8. No Java changes are made as part of this design decision.
+Implementation follow-up: add locally owned hold state and atomic hold/commit/release operations to lease pooling. Test competing consumers, unavailable held units, failed-refill release, expiry during refill, timeout and cancellation, structural invalidation, and callbacks racing with completion. Handling the newly granted lease itself when its result arrives after a timeout follows section 4.4.8.
 
 #### 4.4.7 Bound the Total Wait for Lease Acquisition
 
-For version 1, use a configurable, finite timeout for waiting to acquire the units needed for admission. The default total acquisition-wait budget is 1,000 milliseconds, configurable per Domibus domain. Include time waiting behind another thread's acquisition for the same key and time waiting for the request's own storage acquisition. Do not restart the budget when moving from coordination to storage or when rechecking a result. For example, after 700 milliseconds of coordination waiting, only 300 milliseconds remain for storage waiting under the default, not another full second. This bounds acquisition waiting, not the full duration of AS4 reception or message processing, and does not add waiting for future quota to replenish.
+Use a configurable, finite timeout for waiting to acquire the units needed for admission. The default total acquisition-wait budget is 1,000 milliseconds, configurable per Domibus domain. Include time waiting behind another thread's acquisition for the same key and time waiting for the request's own storage acquisition. Do not restart the budget when moving from coordination to storage or when rechecking a result. For example, after 700 milliseconds of coordination waiting, only 300 milliseconds remain for storage waiting under the default, not another full second. This bounds acquisition waiting, not the full duration of AS4 reception or message processing, and does not add waiting for future quota to replenish.
 
 When the wait budget expires without a completed successful acquisition, apply the domain's storage.failure.action policy: with REJECT, the default, do not admit the request; with ALLOW, admission without successful quota verification is permitted. Report a timeout distinctly from confirmed quota exhaustion. Do not store the timeout in the quota-rejection cache, invent a quota retry-after value, or let ALLOW override a definitive limit rejection that has already been obtained.
 
@@ -514,11 +514,11 @@ domibus.rateLimiter.acquire.timeout.millis=1000
 
 This property controls waiting for tokens, not the AS4 processing duration or the rate-limit window. It is separate from domibus.rateLimiter.storage.failure.cooldown.millis in section 4.4.9. The two defaults do not combine into a 1,100-millisecond waiting period: requests do not wait for a cooldown to finish.
 
-Implementation follow-up: propagate one acquisition-wait budget through local coordination and storage waiting, use a Domibus-specific timeout outcome, and apply the existing failure policy. Test queueing plus storage time sharing the budget, no budget reset on wakeups, release of holds, both storage-failure actions, expiry during waiting, and an outstanding operation completing after its caller timed out. No Java or property-file changes are made as part of this design decision.
+Implementation follow-up: propagate one acquisition-wait budget through local coordination and storage waiting, use a Domibus-specific timeout outcome, and apply the existing failure policy. Test queueing plus storage time sharing the budget, no budget reset on wakeups, release of holds, both storage-failure actions, expiry during waiting, and an outstanding operation completing after its caller timed out.
 
 #### 4.4.8 Retain Valid Grants That Arrive After a Caller Times Out
 
-For version 1, a successful lease result arriving after the waiting caller has timed out may still be added to the local pool for subsequent requests. Publish the grant only if it has not expired and remains compatible with the node's active accounting configuration. Preserve its original expiry; receiving a late result does not start a new lease lifetime.
+A successful lease result arriving after the waiting caller has timed out may still be added to the local pool for subsequent requests. Publish the grant only if it has not expired and remains compatible with the node's active accounting configuration. Preserve its original expiry; receiving a late result does not start a new lease lifetime.
 
 For example, an acquisition returns 20 units with an expiry of 10:00:05. The original caller times out at 10:00:01, but the result arrives at 10:00:02. If still configuration-compatible, the 20 units can serve later requests during their remaining three seconds of validity. If the result arrives at or after 10:00:05, discard it locally. A structural configuration change that invalidated the grant also prevents publication, even if its expiry is still in the future. A numeric-only limit reduction follows the existing-grant policy in section 4.3.2 rather than automatically discarding the grant.
 
@@ -526,11 +526,11 @@ The original caller's outcome remains final. Do not turn its rejection into acce
 
 Keep the acquisition tracked until it actually completes, publish its grant at most once, and coordinate publication with timeout handling, local consumers, and configuration invalidation. This requires local completion ownership, not a shared lease-return protocol. Discarding an expired or incompatible result does not refund Hazelcast: its reservations remain until they age out under the normal accounting policy. The same late-result policy applies to the local storage strategy if completion is delayed.
 
-Implementation follow-up: separate caller completion from acquisition completion and add once-only, expiry-aware, configuration-compatible publication of late grants. Test results before and after expiry, structural invalidation, numeric limit reductions, both storage-failure actions, timeout/completion races, and no duplicate publication or hold release. No Java changes are made as part of this design decision.
+Implementation follow-up: separate caller completion from acquisition completion and add once-only, expiry-aware, configuration-compatible publication of late grants. Test results before and after expiry, structural invalidation, numeric limit reductions, both storage-failure actions, timeout/completion races, and no duplicate publication or hold release.
 
 #### 4.4.9 Use a Short Cooldown After a Storage Availability Failure
 
-For version 1, use a configurable cooldown after an explicitly recognized storage-availability failure. The default is 100 milliseconds. Keep the cooldown locally per Domibus node and complete limiter key, including its domain, so one key's failure does not automatically prevent another key or another node from attempting acquisition. This reduces repeated calls to unavailable storage when failures return quickly.
+Use a configurable cooldown after an explicitly recognized storage-availability failure. The default is 100 milliseconds. Keep the cooldown locally per Domibus node and complete limiter key, including its domain, so one key's failure does not automatically prevent another key or another node from attempting acquisition. This reduces repeated calls to unavailable storage when failures return quickly.
 
 Record a monotonic retry-not-before deadline from the observed failure. During the cooldown, do not start another storage acquisition for that key. Check valid local tokens first; requests covered by those tokens continue normally. If storage is still needed, apply the domain's current storage.failure.action immediately: REJECT refuses admission and ALLOW permits admission without verified quota. Do not sleep or queue requests until the cooldown ends.
 
@@ -550,11 +550,11 @@ domibus.rateLimiter.storage.failure.cooldown.millis=100
 
 This property limits repeated acquisition attempts after failures, whereas domibus.rateLimiter.acquire.timeout.millis limits how long a request waits for acquisition. Neither deadline permits an overlapping acquisition while the previous operation is still outstanding.
 
-Implementation follow-up: add separate availability-cooldown state beside the local lease and rejection-cache state. Test rapid failures, no storage calls before the deadline, no extension on hits, valid local-token precedence, both configured actions, key and node isolation, acquisition after expiry, success clearing the cooldown, and an outstanding acquisition preventing overlap. No Java or property-file changes are made as part of this design decision.
+Implementation follow-up: add separate availability-cooldown state beside the local lease and rejection-cache state. Test rapid failures, no storage calls before the deadline, no extension on hits, valid local-token precedence, both configured actions, key and node isolation, acquisition after expiry, success clearing the cooldown, and an outstanding acquisition preventing overlap.
 
 #### 4.4.10 Periodically Remove Only Idle Local Runtime State
 
-For version 1, periodically clean up local runtime state for limiter keys that are no longer in use. A key is eligible for removal only when it has no valid lease balances, active request users or waiters, local holds, outstanding acquisition, or unexpired cached rejection or availability cooldown. Expired balances and deadlines may be pruned, but expiration of one component does not prove that the whole key is idle.
+Periodically clean up local runtime state for limiter keys that are no longer in use. A key is eligible for removal only when it has no valid lease balances, active request users or waiters, local holds, outstanding acquisition, or unexpired cached rejection or availability cooldown. Expired balances and deadlines may be pruned, but expiration of one component does not prove that the whole key is idle.
 
 For example, a key whose last lease and cached deadlines have expired and which has no active users can be removed. A key whose lease is empty but whose acquisition is still running must remain tracked, even if every waiting caller has already timed out. Likewise, a key with an unexpired cached quota rejection must retain it so cleanup does not cause unnecessary storage calls.
 
@@ -564,11 +564,11 @@ Cleanup concerns local lease and coordination state, not quota history. It must 
 
 Run cleanup periodically without scanning every limiter key on each request. Preserve normal configuration invalidation, once-only late-grant publication, and the original expiry deadlines. This cleanup policy releases idle runtime objects; it is not a capacity policy that evicts live state when memory is tight. Scheduling details remain implementation follow-ups; the no-aggregate-capacity-limit policy is defined in section 4.2.7.
 
-Implementation follow-up: add lifecycle-managed periodic cleanup with safe ownership checks and no interference with the request hot path. Test fully idle removal, valid leases and cached decisions being retained, active waiters and holds, timed-out callers with an outstanding operation, concurrent cleanup and acquisition startup, late callbacks, and local-storage reservations surviving local-pool removal. No Java changes are made as part of this design decision.
+Implementation follow-up: add lifecycle-managed periodic cleanup with safe ownership checks and no interference with the request hot path. Test fully idle removal, valid leases and cached decisions being retained, active waiters and holds, timed-out callers with an outstanding operation, concurrent cleanup and acquisition startup, late callbacks, and local-storage reservations surviving local-pool removal.
 
 #### 4.4.11 Do Not Guarantee Quota Shares Between Nodes
 
-For version 1, do not assign a guaranteed share of a shared rule's quota to each Domibus node or introduce a distributed fairness scheduler. Storage grants acquisitions against the available allowance as it processes them. A busier node can reserve more than a quieter node, and no particular node is guaranteed to obtain tokens before another. This is not a promise of cluster-wide FIFO ordering by request arrival time.
+Do not assign a guaranteed share of a shared rule's quota to each Domibus node or introduce a distributed fairness scheduler. Storage grants acquisitions against the available allowance as it processes them. A busier node can reserve more than a quieter node, and no particular node is guaranteed to obtain tokens before another. This is not a promise of cluster-wide FIFO ordering by request arrival time.
 
 For example, a rule allows 100 requests and the normal lease batch is ten tokens. Node A can acquire ten, consume them, and acquire further batches while capacity remains. It is not restricted to ten tokens over the window merely because maxLeasePercentage is ten percent. If A reserves all 100 before B acquires a lease, B may be rejected until reservations expire, even if B previously used none of the quota.
 
@@ -576,11 +576,11 @@ The lease-size caps limit normal prefetch per acquisition, not a node's cumulati
 
 This decision concerns competition for a Hazelcast-backed shared quota. With local storage, each node enforces its own independent configured allowance; no cluster-wide allocation or fairness mechanism is implied. Local single-in-flight coordination remains required with either strategy.
 
-Implementation follow-up: preserve atomic available-quota checks without adding node shares or a distributed scheduler. Test repeated acquisitions by one node, another node encountering the remaining allowance, and batch caps not being treated as cumulative per-node quotas. No Java changes are made as part of this design decision.
+Implementation follow-up: preserve atomic available-quota checks without adding node shares or a distributed scheduler. Test repeated acquisitions by one node, another node encountering the remaining allowance, and batch caps not being treated as cumulative per-node quotas.
 
 #### 4.4.12 Stop Cancelled Requests Without Refunding Shared Reservations
 
-For version 1, request cancellation or thread interruption stops that request's rate limiter evaluation. Do not classify it as a storage-availability failure eligible for admission through storage.failure.action=ALLOW. An acquisition-wait timeout for an otherwise active request follows section 4.4.7; cancellation means the caller must stop, regardless of the configured storage-failure action.
+Request cancellation or thread interruption stops that request's rate limiter evaluation. Do not classify it as a storage-availability failure eligible for admission through storage.failure.action=ALLOW. An acquisition-wait timeout for an otherwise active request follows section 4.4.7; cancellation means the caller must stop, regardless of the configured storage-failure action.
 
 Release only the cancelled attempt's still-valid, configuration-compatible local holds, following section 4.4.6. Do not refund shared reservations, extend lease validity, restore consumption from earlier matching rules, or disturb other requests using the same key. Preserve interruption through the appropriate Java and Domibus error boundary rather than swallowing it and continuing evaluation.
 
@@ -600,13 +600,13 @@ Coordinate cancellation with the attempt's once-only completion and hold ownersh
 
 This core behavior applies when cancellation or interruption is actually signalled to the rate limiter. It does not assume that every HTTP client disconnect automatically interrupts Domibus processing; transport-specific propagation remains part of the later integrations.
 
-Implementation follow-up: separate request completion from acquisition completion, use the appropriate Domibus-specific cancellation boundary while preserving interruption, and test cancellation before refill, during coordination and storage waiting, races with successful consumption, multiple waiters, once-only hold release, valid and expired late grants, and both storage-failure actions. No Java changes are made as part of this design decision.
+Implementation follow-up: separate request completion from acquisition completion, use the appropriate Domibus-specific cancellation boundary while preserving interruption, and test cancellation before refill, during coordination and storage waiting, races with successful consumption, multiple waiters, once-only hold release, valid and expired late grants, and both storage-failure actions.
 
 ### 4.5 Request Cost and Payload Size
 
 #### 4.5.1 Calculate Request Cost per Matching Rule
 
-For version 1, select the request cost separately for each matching rule using that rule's effective costType. A REQUEST_COUNT rule consumes one unit per message/request evaluated by that rule. A PAYLOAD_SIZE rule consumes the supplied payload size in bytes. When both types apply to the same message, do not pass one common numeric cost to all rules.
+Select the request cost separately for each matching rule using that rule's effective costType. A REQUEST_COUNT rule consumes one unit per message/request evaluated by that rule. A PAYLOAD_SIZE rule consumes the supplied payload size in bytes. When both types apply to the same message, do not pass one common numeric cost to all rules.
 
 For example, a message with a 2,000-byte payload matches two rules:
 
@@ -623,7 +623,7 @@ For PAYLOAD_SIZE rules, the configured limit, lease sizes in units, local remain
 
 Variable byte costs use the cost-aware rejection cache in section 4.4.3 rather than an unconditional per-key denial: a rejection for a large payload does not establish that a smaller payload cannot fit. The receiving metric for AS4 attachment payloads is defined in section 4.5.2, absence of attachments versus unavailable size is covered in section 4.5.3, and requests exceeding the entire allowance are covered in section 4.5.4. Measurement for other integration points remains a separate decision.
 
-Implementation follow-up: replace the single shared request-cost assumption in ConfiguredRateLimiterService with per-rule cost selection. Test a message matching both cost types, request-count rules always costing one, exact byte charging for payload-size rules, and consistent behavior with both storage strategies. No Java changes are made as part of this design decision.
+Implementation follow-up: replace the single shared request-cost assumption in ConfiguredRateLimiterService with per-rule cost selection. Test a message matching both cost types, request-count rules always costing one, exact byte charging for payload-size rules, and consistent behavior with both storage strategies.
 
 #### 4.5.2 Count Received Attachment Bytes Before AS4 Decompression
 
@@ -641,11 +641,11 @@ The intended enforcement point is after the complete attachment counts are known
 
 This decision covers receiving AS4 attachment payloads. Absence of attachments versus unavailable size is covered in section 4.5.3. Inline SOAP-body payloads, split-and-join accounting, and submission and sending measurement need separate decisions. In particular, the existing SOAP-body handling reserializes a DOM node, so its DataHandler length is not automatically the original received byte count.
 
-Implementation follow-up: retain the separate byte counts through the receiving pipeline and test compressed and uncompressed attachments, multiple payloads, encrypted messages, already-cached attachments, and repeated stream reads. Verify that the quota excludes packaging/encryption overhead, counts before AS4 decompression, and leaves PartInfo.length semantics unchanged. The feasibility findings are based on static code inspection; no runtime validation or Java changes were performed for this decision.
+Implementation follow-up: retain the separate byte counts through the receiving pipeline and test compressed and uncompressed attachments, multiple payloads, encrypted messages, already-cached attachments, and repeated stream reads. Verify that the quota excludes packaging/encryption overhead, counts before AS4 decompression, and leaves PartInfo.length semantics unchanged. The feasibility findings are based on static code inspection and have not been validated at runtime.
 
 #### 4.5.3 Distinguish Absent Attachments from Unavailable Payload Size
 
-For version 1, a PAYLOAD_SIZE rule must not reject an AS4 message solely because the message has no payload attachments. Confirmed absence of attachments means a known byte cost of zero for the attachment-based metric in section 4.5.2. If payload attachments are present but their complete size is unavailable at the rate-limit check, reject with a clear Domibus-specific error instead of silently skipping the rule or inventing a byte count.
+A PAYLOAD_SIZE rule must not reject an AS4 message solely because the message has no payload attachments. Confirmed absence of attachments means a known byte cost of zero for the attachment-based metric in section 4.5.2. If payload attachments are present but their complete size is unavailable at the rate-limit check, reject with a clear Domibus-specific error instead of silently skipping the rule or inventing a byte count.
 
 | Payload attachment state | PAYLOAD_SIZE behavior |
 | --- | --- |
@@ -659,11 +659,11 @@ Treat a known zero-byte cost as a no-consumption outcome for the PAYLOAD_SIZE ru
 
 Unavailable size for an attached payload is missing required input, not temporary quota exhaustion or a storage failure. Report it distinctly and do not cache it as a quota rejection. The storage-failure action in section 4.2.4 must not bypass this error.
 
-Implementation follow-up: represent attachment presence and size availability separately in the receiving request context, and handle zero-cost payload-rule evaluations before the positive-cost leasing path. DefaultRateLimiterService currently rejects requestCost <= 0, so do not pass zero to that existing path or substitute one token. Test absent attachments, known sizes, a known zero total, a mix of known and unknown attachment sizes, missing metadata, concurrent request-count rules, exhausted byte quota, and unavailable storage. No Java changes are made as part of this design decision.
+Implementation follow-up: represent attachment presence and size availability separately in the receiving request context, and handle zero-cost payload-rule evaluations before the positive-cost leasing path. DefaultRateLimiterService currently rejects requestCost <= 0, so do not pass zero to that existing path or substitute one token. Test absent attachments, known sizes, a known zero total, a mix of known and unknown attachment sizes, missing metadata, concurrent request-count rules, exhausted byte quota, and unavailable storage.
 
 #### 4.5.4 Reject Requests Exceeding the Full Allowance When a New Lease Is Needed
 
-For version 1, if a request needs a new lease and its cost exceeds the rule's entire configured allowance, return a distinct rejection indicating that the payload exceeds the configured allowance. This is not temporary quota exhaustion: even an empty reservation window cannot provide enough units. Do not call local or Hazelcast storage to acquire a lease that cannot fit under the active configuration.
+If a request needs a new lease and its cost exceeds the rule's entire configured allowance, return a distinct rejection indicating that the payload exceeds the configured allowance. This is not temporary quota exhaustion: even an empty reservation window cannot provide enough units. Do not call local or Hazelcast storage to acquire a lease that cannot fit under the active configuration.
 
 For example, a PAYLOAD_SIZE rule allows 10 MB per five minutes, but the message costs 12 MB according to section 4.5.2. Without enough usable existing local units to cover that cost, reject the message without a retry-after value. Waiting for current reservations to expire cannot make a 12 MB request fit a 10 MB allowance. The request can become eligible only if its cost or the applicable configuration changes.
 
@@ -675,13 +675,13 @@ Return the rule identity, request cost, and configured allowance so the caller c
 
 Do not use this result to block smaller requests for the same key through a key-wide temporary rejection cache. It is a confirmed limit decision, not a storage failure, so storage.failure.action=ALLOW must not override it. Normal rule order and earlier token consumption remain unchanged under section 4.1.3.
 
-Implementation follow-up: add the pre-acquisition full-allowance check after the local-lease attempt, and extend the decision contract with a distinguishable rejection reason and no-retry-after semantics. RateLimitDecision currently exposes only a rejection flag and a numeric retryAfterMillis, so that distinction is not yet implemented. Test costs above and equal to the limit, absence of storage calls for impossible acquisitions, smaller subsequent requests, temporary capacity shortages, and valid leases granted before a limit reduction. No Java changes are made as part of this design decision.
+Implementation follow-up: add the pre-acquisition full-allowance check after the local-lease attempt, and extend the decision contract with a distinguishable rejection reason and no-retry-after semantics. RateLimitDecision currently exposes only a rejection flag and a numeric retryAfterMillis, so that distinction is not yet implemented. Test costs above and equal to the limit, absence of storage calls for impossible acquisitions, smaller subsequent requests, temporary capacity shortages, and valid leases granted before a limit reduction.
 
 ### 4.6 Reservation Accounting and Retention
 
 #### 4.6.1 Retain Reservations Through Lease Expiry Plus the Window
 
-For version 1, count every granted unit as reserved immediately and keep it counted until at least its original lease expiry plus the configured window duration. Bucket aggregation may conservatively keep units longer, but never release them earlier. This covers requests that consume tokens near the end of their lease rather than at the time the lease was granted. Apply the same retention with local and Hazelcast storage.
+Count every granted unit as reserved immediately and keep it counted until at least its original lease expiry plus the configured window duration. Bucket aggregation may conservatively keep units longer, but never release them earlier. This covers requests that consume tokens near the end of their lease rather than at the time the lease was granted. Apply the same retention with local and Hazelcast storage.
 
 Reservation-time buckets alone do not provide this protection. For example, take a limit of 100 requests per 60 seconds, five-second buckets, and a five-second lease:
 
@@ -693,19 +693,19 @@ Reservation-time buckets alone do not provide this protection. For example, take
 
 The requests at seconds 8 and 65 total 119 within a 60-second interval. The original immediate consumption at second 4 is not needed for that counterexample. The issue is delayed local consumption, not a ring-buffer collision or a Hazelcast write race.
 
-Under the agreed policy, the original 20 units must count until at least second 69, calculated as lease expiry 9 plus window 60. At second 65, at most 80 new units are available if there is no other usage. Releasing the original reservation at second 69, or at a later conservative bucket boundary, cannot expose quota while a permitted consumption from that lease remains in the preceding 60-second window.
+Under this policy, the original 20 units must count until at least second 69, calculated as lease expiry 9 plus window 60. At second 65, at most 80 new units are available if there is no other usage. Releasing the original reservation at second 69, or at a later conservative bucket boundary, cannot expose quota while a permitted consumption from that lease remains in the preceding 60-second window.
 
-This deliberately retains some quota longer than necessary when tokens were consumed early or not consumed at all. That utilization cost is accepted in exchange for avoiding this timing overshoot without storing per-request timestamps, updating Hazelcast per request, or returning unused leases. Preserve aggregate bucket accounting using the fixed extra-bucket allowance agreed in section 4.6.2.
+This deliberately retains some quota longer than necessary when tokens were consumed early or not consumed at all. That utilization cost is accepted in exchange for avoiding this timing overshoot without storing per-request timestamps, updating Hazelcast per request, or returning unused leases. Preserve aggregate bucket accounting using the fixed extra-bucket allowance specified in section 4.6.2.
 
 Apply the longer horizon consistently to counting active reservations, ring-buffer sizing and slot reuse, retry-after calculations, rejection-cache deadlines, and entry cleanup. Merely keeping the map entry alive longer is insufficient if its bucket counters stop contributing too soon. Every counted bucket must remain representable until its obligations expire. Lowering the configured lease TTL must not shorten the retention owed to leases already granted with a longer original lifetime.
 
-The existing policies for complete cluster restarts, structural configuration changes, mixed configurations, numeric limit reductions, and admission under storage.failure.action=ALLOW remain unchanged. Earlier rule consumption retained after a later rejection remains charged as already agreed.
+The existing policies for complete cluster restarts, structural configuration changes, mixed configurations, numeric limit reductions, and admission under storage.failure.action=ALLOW remain unchanged. Earlier rule consumption retained after a later rejection remains charged as required in section 4.1.3.
 
-Implementation follow-up: extend the current reservation-time algorithm and retry calculations together, validate storage expiration against the longer horizon, and test late consumption, boundary buckets, ring wraparound, partial leases, unused grants, and TTL reductions. The older bucket formulas and pseudocode in chapters 7 and 9 require adaptation before implementation of this decision. No Java changes are made as part of this design decision.
+Implementation follow-up: extend the current reservation-time algorithm and retry calculations together, validate storage expiration against the longer horizon, and test late consumption, boundary buckets, ring wraparound, partial leases, unused grants, and TTL reductions. The older bucket formulas and pseudocode in chapters 7 and 9 require adaptation before implementation of this decision.
 
 #### 4.6.2 Use a Fixed Extra Bucket for the Accounting Horizon
 
-For version 1, implement the lease-aware retention in section 4.6.1 by extending the accounting horizon by one bucket duration. The effective lifetime of every lease is already capped at bucketMillis, so one extra bucket provides a fixed allowance for delayed consumption. Do not add shared per-lease IDs or per-bucket lease-expiry metadata for this purpose.
+Implement the lease-aware retention in section 4.6.1 by extending the accounting horizon by one bucket duration. The effective lifetime of every lease is already capped at bucketMillis, so one extra bucket provides a fixed allowance for delayed consumption. Do not add shared per-lease IDs or per-bucket lease-expiry metadata for this purpose.
 
 ```text
 effectiveLeaseMillis = min(bucketMillis, leaseTtlMillis)
@@ -732,11 +732,11 @@ This can keep capacity reserved longer than necessary, particularly for leases s
 
 Use this horizon in reservation sums, slot cleanup, and retry calculations, and make map TTL and max-idle expiration cover the full rounded retention. Releasing a bucket may make some capacity available, not necessarily enough for a particular request or still available after another node acquires it. This decision introduces no per-request shared writes and applies equally to local storage.
 
-Implementation follow-up: update RateLimiterClusterState and acquisition/retry logic consistently, use overflow-safe arithmetic with Domibus-specific validation errors, and revise the earlier illustrative formulas in chapters 7 and 9 during the implementation pass. Test exact and non-divisible windows, the second-4/second-70 example, ring wraparound, early and late consumption, short leases, and TTL reductions. No Java changes are made as part of this design decision.
+Implementation follow-up: update RateLimiterClusterState and acquisition/retry logic consistently, use overflow-safe arithmetic with Domibus-specific validation errors, and revise the earlier illustrative formulas in chapters 7 and 9 during the implementation pass. Test exact and non-divisible windows, the second-4/second-70 example, ring wraparound, early and late consumption, short leases, and TTL reductions.
 
 #### 4.6.3 Bound the Number of Buckets per Accounting State
 
-For version 1, impose a configurable maximum bucket count with a default of 10,000 buckets per RateLimiterClusterState. Validate the effective count before allocating the epoch and reservation arrays, using the lease-aware formula in section 4.6.2 rather than the earlier window-only formula:
+Impose a configurable maximum bucket count with a default of 10,000 buckets per RateLimiterClusterState. Validate the effective count before allocating the epoch and reservation arrays, using the lease-aware formula in section 4.6.2 rather than the earlier window-only formula:
 
 ```text
 accountingHorizonMillis = windowMillis + bucketMillis
@@ -760,11 +760,11 @@ domibus.rateLimiter.max.buckets=10000
 
 The bound must not cause active reservations to be evicted or quota history to be reset. Validate each rule against the effective domain ceiling. An invalid live edit, including a ceiling reduction that makes the replacement configuration invalid, retains the last valid configuration under section 4.3.6. Section 4.2.7 separately specifies that there is no aggregate key-count or cache-memory ceiling; that decision leaves this per-state bucket limit unchanged.
 
-Current implementation finding: RateLimiterClusterState.calculateBucketCount checks only against Integer.MAX_VALUE and uses arithmetic that can overflow before that check. It has no practical allocation bound. Implementation follow-up: validate the new horizon and slot count safely, add the configurable ceiling, and test the exact maximum, one slot over, non-divisible windows, extreme long values, both storage strategies, and preservation of the last valid configuration. No Java or property-file changes are made as part of this design decision.
+Current implementation finding: RateLimiterClusterState.calculateBucketCount checks only against Integer.MAX_VALUE and uses arithmetic that can overflow before that check. It has no practical allocation bound. Implementation follow-up: validate the new horizon and slot count safely, add the configurable ceiling, and test the exact maximum, one slot over, non-divisible windows, extreme long values, both storage strategies, and preservation of the last valid configuration.
 
 #### 4.6.4 Calculate Retry Delay for the Denied Minimum Grant
 
-For version 1, calculate a temporary quota rejection's retry delay from the earliest bucket-release boundary at which cumulative expiration could make enough capacity available for the denied minimumUnits. Do not return only the first occupied bucket's expiration when it would release too few units. Use the minimum additional units required by the request, not the larger desired prefetch batch.
+Calculate a temporary quota rejection's retry delay from the earliest bucket-release boundary at which cumulative expiration could make enough capacity available for the denied minimumUnits. Do not return only the first occupied bucket's expiration when it would release too few units. Use the minimum additional units required by the request, not the larger desired prefetch batch.
 
 For example, a rule allows 10 MB, its active shared reservations total 9 MB, and a request with no usable local tokens needs a 5 MB grant. Two MB of reservations expire after two seconds and another two MB after four seconds. Assuming no other acquisitions or configuration changes:
 
@@ -782,13 +782,13 @@ Reject the current request immediately rather than waiting for that boundary. Th
 
 This is an estimate for the denied minimum grant, not a reservation of future capacity or a promise that a later request will succeed. Other nodes can acquire the released capacity first. Local lease contributions can expire, changing the units needed on retry, and configuration changes require reevaluation and cache invalidation. Recheck the request normally at retry time. Requests exceeding the full allowance when a new lease is needed receive the no-retry outcome in section 4.5.4 instead.
 
-Current implementation finding: RateLimiterClusterState.calculateRetryAfterMillis uses only the oldest occupied eligible bucket and receives no minimum grant or deficit. Implementation follow-up: include the denied minimum requirement, accumulate bucket releases using the longer horizon, and test the example, a prefetch batch larger than the required grant, limits reduced below existing reservations, exact boundaries, local-balance expiry, and cost-aware rejection-cache reuse. No Java changes are made as part of this design decision.
+Current implementation finding: RateLimiterClusterState.calculateRetryAfterMillis uses only the oldest occupied eligible bucket and receives no minimum grant or deficit. Implementation follow-up: include the denied minimum requirement, accumulate bucket releases using the longer horizon, and test the example, a prefetch batch larger than the required grant, limits reduced below existing reservations, exact boundaries, local-balance expiry, and cost-aware rejection-cache reuse.
 
 ### 4.7 Operational Visibility
 
 #### 4.7.1 Use Aggregate Metrics and Controlled Diagnostic Logging
 
-For version 1, count rate limiter outcomes by domain, rule, and direction. Distinguish a normal quota-verified pass, a quota rejection, and a check bypassed because the storage-failure action is ALLOW. Retain useful distinctions for operational failures and timeouts so admitted traffic without verified quota is visible instead of being indistinguishable from ordinary successful checks. Exact metric names and error categories remain implementation details.
+Count rate limiter outcomes by domain, rule, and direction. Distinguish a normal quota-verified pass, a quota rejection, and a check bypassed because the storage-failure action is ALLOW. Retain useful distinctions for operational failures and timeouts so admitted traffic without verified quota is visible instead of being indistinguishable from ordinary successful checks. Exact metric names and error categories remain implementation details.
 
 Rule-evaluation counts are not the same as final message-admission counts. One message can pass and consume quota under rule A, then be rejected by B. Another can bypass A after an eligible failure and pass B. Do not add per-rule counters together and present that sum as a count of admitted messages. Earlier consumption and per-rule ALLOW behavior remain as defined in sections 4.1.3 and 4.1.4.
 
@@ -800,7 +800,7 @@ For example, 10,000 requests rejected by a quota should remain visible in reject
 
 Keep metric updates local to each node and expose them through the monitoring integration; do not introduce a Hazelcast update for every request solely to maintain diagnostic counters. Monitoring can aggregate node-level observations separately from the authoritative reservation mechanism.
 
-Implementation follow-up: add outcome counters and logging controls while preserving readable debugging context. Test outcome classification, early termination of multi-rule evaluation, bypass followed by rejection, warning suppression under repeated failures, counters continuing while warnings are suppressed, and exclusion of request-specific values from metric labels. No Java changes are made as part of this design decision.
+Implementation follow-up: add outcome counters and logging controls while preserving readable debugging context. Test outcome classification, early termination of multi-rule evaluation, bypass followed by rejection, warning suppression under repeated failures, counters continuing while warnings are suppressed, and exclusion of request-specific values from metric labels.
 
 ## 5. Hazelcast Storage Key
 
@@ -910,7 +910,7 @@ A token lease reserves capacity in Hazelcast before requests are processed local
 
 - Leased tokens are treated as already consumed from the cluster quota.
 
-- Unused tokens are not returned in version 1.
+- Unused tokens are not returned.
 
 - Used and unused reservations remain counted for the lease-aware retention period in section 4.6.1.
 
@@ -1020,30 +1020,30 @@ This illustrates a short local lease lifetime; the effective configurable lifeti
 | domibus.rateLimiter.storage.distributed.lease.maxPercent | Caps lease size as a percentage of the configured quota. |
 | domibus.rateLimiter.storage.distributed.lease.ttl | Optional explicit local lease TTL; otherwise use min(bucketMillis, 5s). |
 | domibus.rateLimiter.storage.failure.action | Per-domain storage-failure action. REJECT (default) prevents admission when a needed lease cannot be obtained; ALLOW permits admission without successful quota verification. See section 4.2.4. |
-| domibus.rateLimiter.acquire.timeout.millis | Agreed per-domain total acquisition-wait budget, default 1000 milliseconds. Includes coordination and storage waiting; see section 4.4.7. Implementation pending. |
-| domibus.rateLimiter.storage.failure.cooldown.millis | Agreed per-domain cooldown duration, default 100 milliseconds, maintained locally per node and key after a storage availability failure. Requests do not wait for it; see section 4.4.9. Implementation pending. |
-| domibus.rateLimiter.max.buckets | Agreed per-domain ceiling of 10000 buckets per accounting state, applying to all rules without per-rule overrides. See section 4.6.3. Implementation pending. |
+| domibus.rateLimiter.acquire.timeout.millis | Per-domain total acquisition-wait budget, default 1000 milliseconds. Includes coordination and storage waiting; see section 4.4.7. Implementation pending. |
+| domibus.rateLimiter.storage.failure.cooldown.millis | Per-domain cooldown duration, default 100 milliseconds, maintained locally per node and key after a storage availability failure. Requests do not wait for it; see section 4.4.9. Implementation pending. |
+| domibus.rateLimiter.max.buckets | Per-domain ceiling of 10000 buckets per accounting state, applying to all rules without per-rule overrides. See section 4.6.3. Implementation pending. |
 | domibus.rateLimiter.storage.distributed.backupCount | Controls whether ephemeral limiter state has Hazelcast backup replicas. |
 
-## 12. Questions and Answers
+## 12. Design Rationale
 
-| Question | Answer |
+| Topic | Explanation |
 | --- | --- |
-| Why not store individual timestamps? | It grows with request volume and causes high serialization/network cost. Bucket counters keep memory bounded. |
-| Why multiple buckets? | A single counter gives a fixed window. Multiple buckets approximate a sliding window. |
-| What is bucketEpoch? | A numeric label for the time slice: nowMillis / bucketMillis. |
-| Why can a bucket contain stale data? | The array is a ring buffer. Slots are reused lazily, so old values remain until overwritten or ignored. |
-| Why do we store bucketEpochs? | To know which time slice each reusable slot represents and whether it is still inside the window. |
-| Who passes entry.getKey() and entry.getValue()? | Hazelcast passes the map entry into the EntryProcessor running on the key owner. |
-| Why not return unused tokens? | Safe returns require lease IDs and idempotency. By not implementing them it avoids that complexity by using small leases and natural expiry. |
+| Bucket counters instead of individual timestamps | Individual timestamp histories grow with request volume and cause high serialization/network cost. Bucket counters keep memory bounded. |
+| Multiple buckets | A single counter gives a fixed window. Multiple buckets approximate a sliding window. |
+| bucketEpoch | A numeric label for the time slice: nowMillis / bucketMillis. |
+| Stale bucket data | The array is a ring buffer. Slots are reused lazily, so old values remain until overwritten or ignored. |
+| Stored bucketEpochs | To know which time slice each reusable slot represents and whether it is still inside the window. |
+| EntryProcessor access to entry.getKey() and entry.getValue() | Hazelcast passes the map entry into the EntryProcessor running on the key owner. |
+| No return of unused tokens | Safe returns require lease IDs and idempotency. Small leases and natural expiry avoid that complexity. |
 
 ## 13. Implementation Follow-Ups
 
-The core policy interview is complete; there are no remaining queued core-design questions. Chapter 4 records the agreed policies and identifies implementation gaps. Completing the interview does not mean those changes have been implemented or verified in the running system.
+Chapter 4 defines the core policies and identifies implementation gaps. These requirements do not imply that all changes have been implemented or verified in the running system.
 
-Routine engineering follow-ups include bucket and lease sizing guidance for different traffic volumes, monitoring integration, cleanup scheduling, and concrete result representation. Structural reactivation must satisfy the already agreed fresh-accounting and no-shared-revision-check policies; choosing a compatible identity mechanism is implementation work, not a request to reopen those decisions. Submission, sending, and receiving transport integration questions remain outside the current core-design interview.
+Routine engineering follow-ups include bucket and lease sizing guidance for different traffic volumes, monitoring integration, cleanup scheduling, and concrete result representation. Structural reactivation must satisfy the fresh-accounting and no-shared-revision-check policies; the identity mechanism is an implementation detail constrained by those requirements. Submission, sending, and receiving transport integrations remain outside the current core scope.
 
-Payload-size units are settled in section 4.5.1. Metric label policy is settled in section 4.7.1: do not use full readable keys or request-specific values as metric labels. The per-state bucket ceiling, its property name, and domain scope are settled in section 4.6.3. Explicit result outcomes and retry semantics are settled in sections 4.1.5 and 4.6.4. Section 4.2.7 settles aggregate capacity: impose no total key-count or cache-memory limit. Rolling restarts and restart-only storage switching are settled in sections 4.2.8 and 4.3.9. Monitoring integration details remain implementation work.
+Payload-size units are defined in section 4.5.1. Metric label policy is defined in section 4.7.1: do not use full readable keys or request-specific values as metric labels. The per-state bucket ceiling, its property name, and domain scope are defined in section 4.6.3. Explicit result outcomes and retry semantics are defined in sections 4.1.5 and 4.6.4. Section 4.2.7 defines aggregate capacity: impose no total key-count or cache-memory limit. Rolling restarts and restart-only storage switching are defined in sections 4.2.8 and 4.3.9. Monitoring integration details remain implementation work.
 
 ## 14. EntryProcessor Allocation and Serialization
 
@@ -1185,12 +1185,14 @@ public class RateLimiterHazelcastConfiguration {
             MapConfig mapConfig = new MapConfig(RATE_LIMITER_MAP);
 
             mapConfig.setBackupCount(1);
+            mapConfig.setAsyncBackupCount(0);
             mapConfig.setTimeToLiveSeconds(3600);
             mapConfig.setMaxIdleSeconds(3600);
             mapConfig.setNearCacheConfig(null);
 
             EvictionConfig evictionConfig = new EvictionConfig()
-                    .setEvictionPolicy(EvictionPolicy.NONE);
+                    .setEvictionPolicy(EvictionPolicy.NONE)
+                    .setMaxSizePolicy(MaxSizePolicy.PER_NODE);
 
             mapConfig.setEvictionConfig(evictionConfig);
             config.addMapConfig(mapConfig);
@@ -1201,13 +1203,37 @@ public class RateLimiterHazelcastConfiguration {
 }
 ```
 
-Use backupCount=1 for version 1 so limiter reservations have one synchronous backup on another Hazelcast member. This supports preserving the quota when one Domibus node crashes while the remaining nodes continue running. Replication occurs when shared reservation state is updated during lease acquisition; consuming an existing local lease does not require replication. See section 4.2.2.
+Use backupCount=1 so limiter reservations have one synchronous backup on another Hazelcast member. This supports preserving the quota when one Domibus node crashes while the remaining nodes continue running. Replication occurs when shared reservation state is updated during lease acquisition; consuming an existing local lease does not require replication. See section 4.2.2.
+
+The production RateLimiterHazelcastMapFactory also validates any pre-existing map configuration before reuse, including wildcard matches. It rejects incompatible backups, capacity eviction, near caches, or expiration settings rather than changing a live map. HazelcastRateLimiterStorage is constructed with the Hazelcast instance and validated map settings, and opens its map through this factory. All domains sharing a map must agree on its expiration settings.
 
 ### 15.8 TTL Guidance
 
 Set the Hazelcast map TTL to cover the longest lease-aware reservation retention among all rules using the map. Under section 4.6.2, this includes the accounting horizon of windowMillis + bucketMillis and the conservative rounding to the reservation bucket's end. Do not size expiration using only the window or a currently shortened lease TTL. For example, with a 10-minute window and five-second buckets, retention can extend to 10 minutes and 10 seconds from the start of a reservation bucket. A 15-minute map TTL provides sufficient retention for those settings; it is not a universal default for every rule.
 
 Apply the same retention requirement to any enabled max-idle timeout. Validate expiration settings against all rules and domains sharing the map, including bucket-boundary retention and local lease lifetime. The 3600-second values in the example are illustrative and must not be used for rules whose reservations need to be retained longer. An entry may be removed only when none of its reservations still counts toward a quota.
+
+The implementation requires each finite setting to be at least ceil((windowMillis + 2 * bucketMillis) / 1000) + 1 seconds, allowing an extra second for Hazelcast's record timestamp precision. Thus, five-minute windows with five-second buckets require 311 seconds, and ten-minute windows with five-second buckets require 611 seconds. Zero disables the respective expiration policy. Validation runs when reading enabled Hazelcast rules and before shared acquisitions, using overflow-safe arithmetic and Domibus-specific errors. Local-only configuration does not require Hazelcast settings. Hazelcast's expiration behavior is described in [Managing Map Memory](https://docs.hazelcast.com/hazelcast/5.6/data-structures/managing-map-memory).
+
+#### Why Two Bucket Durations?
+
+The two allowances serve different purposes; they do not give an individual token two lease periods:
+
+- **One bucket for leasing:** a reserved token may be consumed later, up to `min(bucketMillis, leaseTtlMillis)` after reservation. The accounting horizon is therefore `H = windowMillis + bucketMillis`.
+- **One bucket for aggregation:** individual reservation timestamps are not stored, so all reservations in a bucket remain counted until `bucketEnd + H`. For a reservation at the bucket's start, reaching that end adds another full bucket duration.
+
+For a 300-second window and 5-second buckets, with time zero at a bucket boundary and a lease TTL allowing 5 seconds:
+
+| Time | Meaning |
+| --- | --- |
+| From 0s to just before 5s | Reservations belong to the same bucket. |
+| Just before 10s | Tokens reserved near the bucket's end may still be consumed. |
+| Just before 310s | The 300-second window after that late consumption is still covered. |
+| 310s | The whole bucket stops counting, including reservations made at 0s. |
+
+The longest retention from a reservation timestamp is consequently `5 + 5 + 300 = 310` seconds, or `windowMillis + 2 * bucketMillis`. Converting to whole seconds with ceiling division and adding the Hazelcast precision margin gives 311 seconds. Shorter leases do not reduce this conservative bound.
+
+Deleting the map entry earlier could erase reservations still counted by the limiter and give a fresh quota prematurely. Conversely, a longer map TTL does not make expired buckets count longer: quota accounting and map-entry cleanup are separate. Both TTL and max-idle must independently satisfy the minimum or be disabled, because either policy can expire the entry.
 
 ## 16. Readable Composite Keys in Hazelcast
 

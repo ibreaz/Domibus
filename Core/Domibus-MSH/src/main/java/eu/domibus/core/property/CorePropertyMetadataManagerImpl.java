@@ -129,7 +129,6 @@ public class CorePropertyMetadataManagerImpl implements DomibusPropertyMetadataM
             new DomibusPropertyMetadata(DOMIBUS_RATE_LIMITER_DEFAULT_LEASE_TTL_MILLIS, Type.NUMERIC, Usage.DOMAIN, true),
             new DomibusPropertyMetadata(DOMIBUS_RATE_LIMITER_RULE, Module.MSH, true, Usage.DOMAIN, true, false, false, true),
             new DomibusPropertyMetadata(DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_NAME, Usage.DOMAIN, true),
-            new DomibusPropertyMetadata(DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_MAX_ENTRIES, Type.NUMERIC, Usage.DOMAIN, true),
             new DomibusPropertyMetadata(DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_TTL_SECONDS, Type.NUMERIC, Usage.DOMAIN, true),
             new DomibusPropertyMetadata(DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_MAX_IDLE_SECONDS, Type.NUMERIC, Usage.DOMAIN, true),
             new DomibusPropertyMetadata(DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_BACKUP_COUNT, Type.NUMERIC, Usage.DOMAIN, true),

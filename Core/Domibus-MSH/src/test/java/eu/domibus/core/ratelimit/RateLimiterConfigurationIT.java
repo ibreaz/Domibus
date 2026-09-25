@@ -35,7 +35,6 @@ import java.util.Properties;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DATABASE_GENERAL_SCHEMA;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_ENABLED;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_BACKUP_COUNT;
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_MAX_ENTRIES;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_MAX_IDLE_SECONDS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_NAME;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_TTL_SECONDS;
@@ -272,33 +271,122 @@ class RateLimiterConfigurationIT {
     }
 
     @Test
+    void hazelcastDefaultsRequireOneSynchronousBackup() {
+        assertEquals(1, new RateLimiterHazelcastMapConfigurationProvider(propertyProvider)
+                .getConfiguration(BLUE).getBackupCount());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ttlSeconds", "maxIdleSeconds"})
+    void hazelcastRejectsExpirationBeforeFullRetention(String setting) {
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_STORAGE, "hazelcast");
+        overrides.setProperty("domibus.rateLimiter.hazelcast.map." + setting, "310");
+
+        DomibusRateLimitException exception = assertThrows(DomibusRateLimitException.class,
+                () -> configuration(BLUE));
+
+        assertTrue(exception.getMessage().contains("311"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "300000, 5000, 311, 311",
+            "300001, 5000, 312, 312",
+            "100, 100, 2, 2",
+            "300000, 5000, 0, 311",
+            "300000, 5000, 311, 0",
+            "4611686018427387903, 4611686018427387903, 0, 0"
+    })
+    void acceptsSufficientOrDisabledExpiration(long window, long bucket, int ttl, int idle) {
+        configureSingleHazelcastRule(window, bucket);
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_TTL_SECONDS, Integer.toString(ttl));
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_MAX_IDLE_SECONDS, Integer.toString(idle));
+
+        assertEquals(window, receivingConfiguration(BLUE).getWindowMillis());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "300001, 5000, 311",
+            "4611686018427387903, 4611686018427387903, 2147483647"
+    })
+    void rejectsInsufficientExpirationWithoutArithmeticOverflow(long window, long bucket, int seconds) {
+        configureSingleHazelcastRule(window, bucket);
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_TTL_SECONDS, Integer.toString(seconds));
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_MAX_IDLE_SECONDS, "0");
+
+        DomibusRateLimitException exception = assertThrows(DomibusRateLimitException.class,
+                () -> configuration(BLUE));
+        assertTrue(exception.getMessage().contains("ttlSeconds must be 0 or at least"));
+    }
+
+    @Test
+    void longerDomainRuleCannotUseAnotherDomainsShortRetention() {
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_STORAGE, "hazelcast");
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_TTL_SECONDS, "311");
+        overrides.setProperty("blue." + RECEIVING_RULE + ".window.millis", "600000");
+
+        assertEquals(300_000, receivingConfiguration(RED).getWindowMillis());
+        DomibusRateLimitException exception = assertThrows(DomibusRateLimitException.class,
+                () -> configuration(BLUE));
+        assertTrue(exception.getMessage().contains("611"));
+        assertTrue(exception.getMessage().contains("receivingGlobal"));
+    }
+
+    @Test
+    void localStrategyDoesNotReadHazelcastPolicy() {
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_STORAGE, "local");
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_BACKUP_COUNT, "invalid");
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_TTL_SECONDS, "1");
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_MAX_IDLE_SECONDS, "1");
+
+        assertEquals(RateLimiterStorageType.LOCAL, configuration(BLUE).getStorageType());
+    }
+
+    @Test
+    void legacyEntryCountPropertyIsNotUsedAsALimiterSetting() {
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_STORAGE, "hazelcast");
+        overrides.setProperty("domibus.rateLimiter.hazelcast.map.maxEntries", "not-a-number");
+
+        assertEquals(RateLimiterStorageType.HAZELCAST, configuration(BLUE).getStorageType());
+        assertFalse(defaults.containsKey("domibus.rateLimiter.hazelcast.map.maxEntries"));
+    }
+
+    private void configureSingleHazelcastRule(long window, long bucket) {
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_STORAGE, "hazelcast");
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_RULE + ".submissionGlobal.enabled", "false");
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_RULE + ".sendingGlobal.enabled", "false");
+        overrides.setProperty(RECEIVING_RULE + ".window.millis", Long.toString(window));
+        overrides.setProperty(RECEIVING_RULE + ".bucket.millis", Long.toString(bucket));
+    }
+
+    @Test
     void hazelcastConfigurationTrimsTextAndAllowsZeroForNonNegativeSettings() {
         overrides.setProperty(DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_NAME, "  limiter-state  ");
-        overrides.setProperty(DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_MAX_ENTRIES, " 42 ");
         overrides.setProperty(DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_TTL_SECONDS, "0");
         overrides.setProperty(DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_MAX_IDLE_SECONDS, "0");
-        overrides.setProperty(DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_BACKUP_COUNT, "0");
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_BACKUP_COUNT, "1");
 
         RateLimiterHazelcastMapConfiguration configuration =
                 new RateLimiterHazelcastMapConfigurationProvider(propertyProvider).getConfiguration(BLUE);
 
         assertEquals("limiter-state", configuration.getMapName());
-        assertEquals(42, configuration.getMaxEntries());
         assertEquals(0, configuration.getTimeToLiveSeconds());
         assertEquals(0, configuration.getMaxIdleSeconds());
-        assertEquals(0, configuration.getBackupCount());
+        assertEquals(1, configuration.getBackupCount());
     }
 
     @ParameterizedTest
     @CsvSource({
             "name, '', is required for domain",
-            "maxEntries, 0, maxEntries must be greater than zero",
-            "maxEntries, -1, maxEntries must be greater than zero",
-            "maxEntries, abc, must be an integer value",
-            "maxEntries, 2147483648, must be an integer value",
+            "ttlSeconds, abc, must be an integer value",
+            "ttlSeconds, 2147483648, must be an integer value",
             "ttlSeconds, -1, timeToLiveSeconds must not be negative",
             "maxIdleSeconds, -1, maxIdleSeconds must not be negative",
-            "backupCount, -1, backupCount must not be negative"
+            "backupCount, -1, backupCount must not be negative",
+            "backupCount, 0, backupCount must be 1",
+            "backupCount, 2, backupCount must be 1",
+            "maxIdleSeconds, 1, maxIdleSeconds must be 0 or at least 2"
     })
     void rejectsInvalidHazelcastPropertiesWithDomibusValidationMessages(String suffix, String value, String message) {
         overrides.setProperty("domibus.rateLimiter.hazelcast.map." + suffix, value);
@@ -314,7 +402,7 @@ class RateLimiterConfigurationIT {
         DomibusRateLimitException exception = assertThrows(DomibusRateLimitException.class,
                 () -> RateLimiterHazelcastMapConfiguration.builder().mapName("limiter-state").build());
 
-        assertTrue(exception.getMessage().contains("maxEntries is required"));
+        assertTrue(exception.getMessage().contains("timeToLiveSeconds is required"));
     }
 
     private RateLimitConfiguration receivingConfiguration(Domain domain) {

@@ -1,5 +1,6 @@
 package eu.domibus.core.ratelimit.hazelcast;
 
+import com.hazelcast.core.HazelcastInstance;
 import com.hazelcast.map.IMap;
 import eu.domibus.api.ratelimit.RateLimitConfiguration;
 import eu.domibus.core.ratelimit.RateLimitLeaseResult;
@@ -14,9 +15,17 @@ import static eu.domibus.api.ratelimit.RateLimitValidation.requireNotNull;
 public class HazelcastRateLimiterStorage implements RateLimiterStorage {
 
     protected final IMap<String, RateLimiterClusterState> map;
+    protected final RateLimiterHazelcastMapConfiguration mapConfiguration;
 
-    public HazelcastRateLimiterStorage(IMap<String, RateLimiterClusterState> map) {
-        this.map = requireNotNull(map, "map");
+    /**
+     * Opens storage only after the production factory has verified its map policy.
+     * Retention is also checked for each acquisition, including rules supplied directly through
+     * RateLimiterService or changed after this storage instance was created.
+     */
+    public HazelcastRateLimiterStorage(HazelcastInstance hazelcastInstance,
+                                      RateLimiterHazelcastMapConfiguration mapConfiguration) {
+        this.mapConfiguration = requireNotNull(mapConfiguration, "mapConfiguration");
+        this.map = new RateLimiterHazelcastMapFactory(hazelcastInstance).createRateLimiterMap(mapConfiguration);
     }
 
     @Override
@@ -25,6 +34,8 @@ public class HazelcastRateLimiterStorage implements RateLimiterStorage {
                                              long requestedUnits,
                                              long minimumUnits,
                                              long nowMillis) {
+        // Local arithmetic only; no extra distributed lookup or write is needed for this validation.
+        mapConfiguration.validateRetention(configuration);
         return map.executeOnKey(storageKey, new AcquireRateLimitLeaseEntryProcessor(configuration, requestedUnits, minimumUnits, nowMillis));
     }
 }

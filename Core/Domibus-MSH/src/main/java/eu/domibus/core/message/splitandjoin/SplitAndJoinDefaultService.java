@@ -259,7 +259,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
             throw new SplitAndJoinException("Error getting the pmodeKey for source message [" + userMessage.getMessageId() + "]", e);
         }
 
-        incomingSourceMessageHandler.processMessage(sourceRequest, ebms3MessagingWithSecurityProfileMetadata); // TODO: EDELIVERY-4092 pass processingType to the processMessage method
+        incomingSourceMessageHandler.processMessage(sourceRequest, ebms3MessagingWithSecurityProfileMetadata);
 
         final String sourceMessageId = userMessage.getMessageId();
         messageGroupService.setSourceMessageId(sourceMessageId, groupId);

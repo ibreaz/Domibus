@@ -309,7 +309,12 @@ public class MessageSubmitterHelper {
 
         userMessageLogService.updateUserMessageStatus(userMessage, userMessageLog, targetStatus);
 
-        scheduleForPushOrPull(userMessage, userMessageLog, legConfiguration, targetStatus);
+        if (userMessage.isSourceMessage()) {
+            LOG.debug("[submitScheduledMessage]: Message [{}] is a split-and-join source message; scheduling source message preparation instead of push/pull", userMessage.getMessageId());
+            userMessageService.scheduleSourceMessageSending(userMessage.getMessageId(), userMessage.getEntityId());
+        } else {
+            scheduleForPushOrPull(userMessage, userMessageLog, legConfiguration, targetStatus);
+        }
     }
 
 }

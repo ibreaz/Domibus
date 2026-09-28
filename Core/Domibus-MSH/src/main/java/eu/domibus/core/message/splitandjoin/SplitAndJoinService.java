@@ -1,6 +1,7 @@
 package eu.domibus.core.message.splitandjoin;
 
 import eu.domibus.api.ebms3.model.mf.Ebms3MessageFragmentType;
+import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.ProcessingType;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.common.model.configuration.LegConfiguration;
@@ -61,8 +62,9 @@ public interface SplitAndJoinService {
      * Marks a specific MessageFragment as failed
      *
      * @param messageId
+     * @param mshRole
      */
-    void setUserMessageFragmentAsFailed(String messageId);
+    void setUserMessageFragmentAsFailed(String messageId, MSHRole mshRole);
 
     /**
      * Marks all the MessageFragment messages associated to a specific group as failed, including the SourceMessage

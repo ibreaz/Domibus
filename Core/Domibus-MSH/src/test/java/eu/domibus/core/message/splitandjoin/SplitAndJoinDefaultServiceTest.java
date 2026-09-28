@@ -394,11 +394,11 @@ public class SplitAndJoinDefaultServiceTest {
         UserMessageLog messageLog = mock(UserMessageLog.class);
         String messageId = "123";
         // the service resolves the user message before its log
-        when(userMessageDao.findByMessageId(messageId, MSHRole.RECEIVING)).thenReturn(userMessage);
-        when(userMessageLogDao.findByMessageIdSafely(messageId, MSHRole.RECEIVING)).thenReturn(messageLog);
+        when(userMessageDao.findByMessageId(messageId, MSHRole.SENDING)).thenReturn(userMessage);
+        when(userMessageLogDao.findByEntityId(anyLong())).thenReturn(messageLog);
         when(messageLog.getMessageStatus()).thenReturn(MessageStatus.ACKNOWLEDGED);
 
-        splitAndJoinDefaultService.setUserMessageFragmentAsFailed(messageId);
+        splitAndJoinDefaultService.setUserMessageFragmentAsFailed(messageId, MSHRole.SENDING);
         verify(updateRetryLoggingService, never()).messageFailed(any(), eq(messageLog));
     }
 
@@ -406,11 +406,11 @@ public class SplitAndJoinDefaultServiceTest {
                                                   UserMessageLog messageLog, MessageStatus messageStatus) {
         String messageId = "123";
         // the service resolves the user message before its log
-        when(userMessageDao.findByMessageId(messageId, MSHRole.RECEIVING)).thenReturn(userMessage);
-        when(userMessageLogDao.findByMessageIdSafely(messageId, MSHRole.RECEIVING)).thenReturn(messageLog);
+        when(userMessageDao.findByMessageId(messageId, MSHRole.SENDING)).thenReturn(userMessage);
+        when(userMessageLogDao.findByEntityId(anyLong())).thenReturn(messageLog);
         when(messageLog.getMessageStatus()).thenReturn(messageStatus);
 
-        splitAndJoinDefaultService.setUserMessageFragmentAsFailed(messageId);
+        splitAndJoinDefaultService.setUserMessageFragmentAsFailed(messageId, MSHRole.SENDING);
 
         verify(updateRetryLoggingService, times(1)).messageFailed(userMessage, messageLog);
     }
@@ -421,11 +421,11 @@ public class SplitAndJoinDefaultServiceTest {
         UserMessageLog messageLog = mock(UserMessageLog.class);
         String messageId = "123";
         // the service resolves the user message before its log
-        when(userMessageDao.findByMessageId(messageId, MSHRole.RECEIVING)).thenReturn(userMessage);
-        when(userMessageLogDao.findByMessageIdSafely(messageId, MSHRole.RECEIVING)).thenReturn(messageLog);
+        when(userMessageDao.findByMessageId(messageId, MSHRole.SENDING)).thenReturn(userMessage);
+        when(userMessageLogDao.findByEntityId(anyLong())).thenReturn(messageLog);
         when(messageLog.getMessageStatus()).thenReturn(MessageStatus.ACKNOWLEDGED);
 
-        splitAndJoinDefaultService.setUserMessageFragmentAsFailed(messageId);
+        splitAndJoinDefaultService.setUserMessageFragmentAsFailed(messageId, MSHRole.SENDING);
         verify(updateRetryLoggingService, never()).messageFailed(any(), eq(messageLog));
     }
 

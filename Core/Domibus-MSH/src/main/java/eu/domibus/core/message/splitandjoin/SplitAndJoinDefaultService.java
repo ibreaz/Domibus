@@ -410,26 +410,32 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
     }
 
     @Override
-    public void setUserMessageFragmentAsFailed(String messageId) {
+    public void setUserMessageFragmentAsFailed(String messageId, MSHRole mshRole) {
         LOG.debug("Setting the UserMessage fragment [{}] as failed", messageId);
 
-        final UserMessage userMessage = userMessageDao.findByMessageId(messageId, MSHRole.RECEIVING);
-        if (userMessage == null) {
-            LOG.error("UserMessage not found for message [{}]: could not mark the message as failed", messageId);
+        if (mshRole == MSHRole.RECEIVING) {
+            LOG.error("Invalid MSHRole [{}] for message fragment [{}]: we can only mark SENDING message fragments as failed", mshRole, messageId);
             return;
         }
 
-        final UserMessageLog messageLog = userMessageLogDao.findByMessageIdSafely(messageId, MSHRole.RECEIVING);
+        final UserMessage userMessage = userMessageDao.findByMessageId(messageId, mshRole);
+        if (userMessage == null) {
+            LOG.error("UserMessage not found for message fragment [{}]: could not mark the message fragment as failed", messageId);
+            return;
+        }
+
+        final UserMessageLog messageLog = userMessageLogDao.findByEntityId(userMessage.getEntityId());
         if (messageLog == null) {
-            LOG.error("UserMessageLogEntity not found for message [{}]: could not mark the message as failed", messageId);
+            LOG.error("UserMessageLogEntity not found for message [{}] with entityId [{}]: could not mark the message fragment as failed", messageId, userMessage.getEntityId());
             return;
         }
         final MessageStatus messageStatus = messageLog.getMessageStatus();
         if (MessageStatus.ACKNOWLEDGED == messageStatus || MessageStatus.SEND_FAILURE == messageStatus) {
-            LOG.debug("UserMessage fragment [{}] was not scheduled to be marked as failed: status is [{}]", messageId, messageStatus);
+            LOG.debug("UserMessage fragment [{}] not scheduled to be marked as failed: status is already [{}]", messageId, messageStatus);
             return;
         }
 
+        LOG.info("[Split-and-Join] Changing status of message fragment [{}] from [{}] to [{}]", messageId, messageStatus, MessageStatus.SEND_FAILURE);
         updateRetryLoggingService.messageFailed(userMessage, messageLog);
     }
 

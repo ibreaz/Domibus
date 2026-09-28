@@ -8,6 +8,8 @@ import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pki.CertificateService;
 import eu.domibus.api.pki.MultiDomainCryptoService;
 import eu.domibus.api.pmode.PModeEventListener;
+import eu.domibus.common.model.configuration.Identifier;
+import eu.domibus.common.model.configuration.Party;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -17,6 +19,7 @@ import org.apache.commons.lang3.time.DateUtils;
 import org.springframework.stereotype.Service;
 
 import java.security.cert.X509Certificate;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -169,23 +172,92 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
             return;
         }
 
-        LOG.info("Deleting [{}] from truststore the DDC certificates not discovered more recently than [{}] with the following CNs: [{}]", certificateCNs.size(), dateLimit, certificateCNs);
-        deleteCertificatesFromTruststore(certificateCNs);
+        final List<String> certificateCNsToDelete = getCertificateCNsNotUsedByStaticParties(certificateCNs);
+        if (CollectionUtils.isEmpty(certificateCNsToDelete)) {
+            LOG.info("No expired DDC certificates can be deleted because they are used by static parties");
+            return;
+        }
+
+        LOG.info("Deleting [{}] from truststore the DDC certificates not discovered more recently than [{}] with the following CNs: [{}]", certificateCNsToDelete.size(), dateLimit, certificateCNsToDelete);
+        deleteCertificatesFromTruststore(certificateCNsToDelete);
     }
 
     protected void deleteFromPmodeExpiredDdcParties(Date dateLimit) {
         LOG.info("Getting the DDC parties which were not discovered more recently than [{}]", dateLimit);
-        List<String> partyNames = dynamicDiscoveryLookupDao.findPartiesNotDiscoveredInTheLastPeriod(dateLimit);
+        final List<String> partyNames = dynamicDiscoveryLookupDao.findPartiesNotDiscoveredInTheLastPeriod(dateLimit);
         final String accessPointPartyName = pModeProvider.getGatewayParty().getName();
-        List<String> partyNamesToDelete = partyNames.stream().filter(partyName -> !StringUtils.equalsIgnoreCase(partyName, accessPointPartyName)).collect(Collectors.toList());
+        final List<String> partyNamesToDelete = new ArrayList<>();
+        for (String partyName : partyNames) {
+            if (StringUtils.equalsIgnoreCase(partyName, accessPointPartyName)) {
+                LOG.info("Keeping expired DDC party [{}] because it is the access point party", partyName);
+                continue;
+            }
+
+            final Party party = pModeProvider.getPartyByName(partyName);
+            if (party == null) {
+                LOG.debug("Expired DDC party [{}] is not present in the current PMode; deleting its persisted dynamic-party row", partyName);
+                partyNamesToDelete.add(partyName);
+                continue;
+            }
+            if (!party.isDynamic()) {
+                LOG.info("Keeping expired DDC party [{}] because it is statically configured", partyName);
+                continue;
+            }
+            partyNamesToDelete.add(partyName);
+        }
 
         if (CollectionUtils.isEmpty(partyNamesToDelete)) {
-            LOG.info("No DDC parties not discovered more recently than [{}] found", dateLimit);
+            LOG.info("No expired DDC parties can be deleted because they are statically configured");
             return;
         }
 
         LOG.info("Deleting [{}] from PMode the DDC parties not discovered more recently than [{}] with the following party names: [{}]", partyNamesToDelete.size(), dateLimit, partyNamesToDelete);
         pModeProvider.removePartiesAndPersist(partyNamesToDelete);
+    }
+
+    protected List<String> getCertificateCNsNotUsedByStaticParties(List<String> certificateCNs) {
+        final List<String> certificateCNsToDelete = new ArrayList<>();
+        for (String certificateCN : certificateCNs) {
+            if (isCertificateUsedByStaticParty(certificateCN)) {
+                LOG.info("Keeping expired DDC certificate with CN [{}] because it is used by a static party", certificateCN);
+                continue;
+            }
+            LOG.debug("Expired DDC certificate with CN [{}] is not used by a static party and can be deleted", certificateCN);
+            certificateCNsToDelete.add(certificateCN);
+        }
+        LOG.debug("Found [{}] expired DDC certificate CNs which are not used by static parties: [{}]",
+                certificateCNsToDelete.size(), certificateCNsToDelete);
+        return certificateCNsToDelete;
+    }
+
+    protected boolean isCertificateUsedByStaticParty(String certificateCN) {
+        for (Party party : pModeProvider.findAllParties()) {
+            if (party.isDynamic()) {
+                LOG.debug("Skipping dynamic party [{}] when checking ownership of certificate CN [{}]", party.getName(), certificateCN);
+                continue;
+            }
+            if (StringUtils.equalsIgnoreCase(certificateCN, party.getName())) {
+                LOG.debug("Certificate CN [{}] matches static party name [{}]", certificateCN, party.getName());
+                return true;
+            }
+            if (hasIdentifier(party, certificateCN)) {
+                LOG.debug("Certificate CN [{}] matches an identifier of static party [{}]", certificateCN, party.getName());
+                return true;
+            }
+        }
+        LOG.debug("Certificate CN [{}] does not match the name or an identifier of any static party", certificateCN);
+        return false;
+    }
+
+    protected boolean hasIdentifier(Party party, String partyIdentifier) {
+        for (Identifier identifier : party.getIdentifiers()) {
+            if (StringUtils.equalsIgnoreCase(partyIdentifier, identifier.getPartyId())) {
+                LOG.debug("Party identifier [{}] belongs to party [{}]", partyIdentifier, party.getName());
+                return true;
+            }
+        }
+        LOG.debug("Party identifier [{}] does not belong to party [{}]", partyIdentifier, party.getName());
+        return false;
     }
 
     public void deleteExpiredDdcFinalRecipients(Date dateLimit) {

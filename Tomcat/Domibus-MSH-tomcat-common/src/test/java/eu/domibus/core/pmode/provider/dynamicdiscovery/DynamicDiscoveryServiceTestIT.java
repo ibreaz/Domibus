@@ -270,12 +270,11 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     }
 
     /**
-     * EDELIVERY-17331: document the remaining 5.2.2 defect after discovery cleanup.
-     * The static gateway row survives, but its certificate alias is removed.
+     * EDELIVERY-17392: discovery cleanup must preserve a static gateway and its certificate alias.
      * Only the remote SMP lookup is replaced; no AS4 message is transmitted.
      */
     @Test
-    public void lookupFinalRecipientInAnotherDomainWithSharedCertificateCleanupRemovesStaticCertificate() throws Exception {
+    public void lookupFinalRecipientInAnotherDomainWithSharedCertificateCleanupPreservesStaticCertificate() throws Exception {
         final Domain red = new Domain("red", "red");
         final String finalRecipient = "0208:17331";
         final String secondFinalRecipient = "0208:17335";
@@ -402,9 +401,26 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             assertNull(dynamicDiscoveryLookupDao.findByFinalRecipient(secondFinalRecipient));
             assertStaticSharedCertificateParty(bluePartyId, blueEndpoint, List.of(partyName, senderIdentifier));
             assertEquals(blueRows, readSharedCertificatePartyRows("test_domain1"));
-            assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, partyName),
-                    "Cleanup incorrectly removes the static gateway's truststore alias");
+            assertEquals(sharedCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, partyName),
+                    "Cleanup must preserve the static gateway's truststore alias");
             assertOnlyStaticPartyHasIdentifier("test_domain1", partyName, partyName);
+
+            refreshPmode();
+            assertStaticSharedCertificateParty(bluePartyId, blueEndpoint, List.of(partyName, senderIdentifier));
+            assertEquals(blueRows, readSharedCertificatePartyRows("test_domain1"));
+            assertEquals(sharedCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, partyName));
+            assertOnlyStaticPartyHasIdentifier("test_domain1", partyName, partyName);
+
+            // A repeated cleanup attempt must be idempotent for the static configuration.
+            dynamicDiscoveryLookupService.deleteDDCLookupEntriesNotDiscoveredInTheLastPeriod(
+                    DateUtils.addHours(new Date(), 1), () -> false);
+            assertStaticSharedCertificateParty(bluePartyId, blueEndpoint, List.of(partyName, senderIdentifier));
+            assertEquals(blueRows, readSharedCertificatePartyRows("test_domain1"));
+            assertEquals(sharedCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, partyName));
+
+            final UserMessage postCleanupIncomingMessage = buildStaticUserMessage(finalRecipient, partnerIdentifier, senderIdentifier);
+            assertNotNull(multiDomainPModeProvider.findUserMessageExchangeContext(postCleanupIncomingMessage, MSHRole.RECEIVING,
+                    ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO));
 
             domainContextProvider.setCurrentDomain(red);
             assertStaticSharedCertificateParty(redPartyId, redEndpoint, List.of(partyName));
@@ -427,11 +443,11 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     }
 
     /**
-     * EDELIVERY-17331: document the remaining 5.2.2 defect for a static receiver.
-     * Discovery preserves it, but cleanup removes it from the active PMode and truststore.
+     * EDELIVERY-17392: discovery cleanup must preserve a static receiver in the active PMode
+     * and preserve its certificate alias.
      */
     @Test
-    public void lookupFinalRecipientInAnotherDomainWithSharedCertificateCleanupRemovesStaticReceiver() throws Exception {
+    public void lookupFinalRecipientInAnotherDomainWithSharedCertificateCleanupPreservesStaticReceiver() throws Exception {
         final Domain red = new Domain("red", "red");
         final String finalRecipient = "0208:17332";
         final String senderIdentifier = "domibus-blue";
@@ -516,11 +532,29 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             dynamicDiscoveryLookupService.deleteDDCLookupEntriesNotDiscoveredInTheLastPeriod(
                     DateUtils.addHours(new Date(), 1), () -> false);
             assertNull(dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient));
-            assertNull(multiDomainPModeProvider.getCurrentPModeProvider().getPartyByName(receiverPartyName),
-                    "Cleanup incorrectly removes the static receiver from the active PMode");
+            assertStaticParty(staticReceiverId, receiverPartyName, staticReceiverEndpoint,
+                    List.of(receiverIdentifier, receiverPartyName));
             assertEquals(staticReceiverRows, readPartyRows("test_domain1", receiverPartyName));
-            assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, receiverPartyName),
-                    "Cleanup incorrectly removes the static receiver's certificate alias");
+            assertEquals(sharedReceiverCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, receiverPartyName),
+                    "Cleanup must preserve the static receiver's certificate alias");
+
+            refreshPmode();
+            assertStaticParty(staticReceiverId, receiverPartyName, staticReceiverEndpoint,
+                    List.of(receiverIdentifier, receiverPartyName));
+            assertEquals(staticReceiverRows, readPartyRows("test_domain1", receiverPartyName));
+            assertEquals(sharedReceiverCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, receiverPartyName));
+
+            // A repeated cleanup attempt must be idempotent for the static configuration.
+            dynamicDiscoveryLookupService.deleteDDCLookupEntriesNotDiscoveredInTheLastPeriod(
+                    DateUtils.addHours(new Date(), 1), () -> false);
+            assertStaticParty(staticReceiverId, receiverPartyName, staticReceiverEndpoint,
+                    List.of(receiverIdentifier, receiverPartyName));
+            assertEquals(staticReceiverRows, readPartyRows("test_domain1", receiverPartyName));
+            assertEquals(sharedReceiverCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, receiverPartyName));
+
+            final UserMessage postCleanupStaticMessage = buildStaticUserMessage(finalRecipient, senderIdentifier, receiverIdentifier);
+            assertNotNull(multiDomainPModeProvider.findUserMessageExchangeContext(postCleanupStaticMessage, MSHRole.SENDING,
+                    ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO));
 
             domainContextProvider.setCurrentDomain(red);
             assertStaticParty(redPartyId, receiverPartyName, discoveredReceiverEndpoint, List.of(receiverPartyName));
@@ -613,6 +647,32 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             refreshPmode();
             assertStaticParty(staticPartyId, staticPartyName, staticEndpoint,
                     List.of(certificateCn, senderIdentifier));
+            assertOnlyStaticPartyHasIdentifier("test_domain1", certificateCn, staticPartyName);
+            assertEquals(sharedCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, certificateCn));
+
+            dynamicDiscoveryLookupService.deleteDDCLookupEntriesNotDiscoveredInTheLastPeriod(
+                    DateUtils.addHours(new Date(), 1), () -> false);
+            assertNull(dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient));
+            assertStaticParty(staticPartyId, staticPartyName, staticEndpoint,
+                    List.of(certificateCn, senderIdentifier));
+            assertEquals(staticPartyRows, readPartyRows("test_domain1", staticPartyName));
+            assertEquals(sharedCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, certificateCn),
+                    "Cleanup must preserve a certificate alias owned by a renamed static party identifier");
+
+            refreshPmode();
+            assertStaticParty(staticPartyId, staticPartyName, staticEndpoint,
+                    List.of(certificateCn, senderIdentifier));
+            assertOnlyStaticPartyHasIdentifier("test_domain1", certificateCn, staticPartyName);
+
+            // Retry discovery after cleanup and reload. The SMP endpoint cache is still valid, so the remote lookup
+            // is not repeated; the cached endpoint must recreate the DDC row without duplicating the static identity.
+            doLookupForFinalRecipient(finalRecipient);
+            assertEquals(1, getLookupCounter(finalRecipient));
+            assertNotNull(dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient));
+            assertStaticParty(staticPartyId, staticPartyName, staticEndpoint,
+                    List.of(certificateCn, senderIdentifier));
+            assertEquals(staticPartyRows, readPartyRows("test_domain1", staticPartyName));
+            assertEquals(sharedCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, certificateCn));
             assertOnlyStaticPartyHasIdentifier("test_domain1", certificateCn, staticPartyName);
         } finally {
             participantConfigurations.remove(finalRecipient);

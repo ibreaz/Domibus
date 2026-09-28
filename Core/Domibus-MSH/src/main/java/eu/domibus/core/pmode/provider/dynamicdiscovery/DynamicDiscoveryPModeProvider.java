@@ -839,10 +839,12 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         // get the party type from Pmode; add it if party type doesn't exist
         PartyIdType partyIdType = getOrAddPartyIdTypeInPmode(partyType);
 
-        // search if the party exists in the pMode
-        Party party = doGetConfiguration().getBusinessProcesses().getParties()
-                .stream().filter(p -> StringUtils.equalsIgnoreCase(p.getName(), name))
-                .findFirst().orElse(null);
+        // PartyId and type define the party identity. Resolve by identity first so that
+        // dynamic discovery does not create a duplicate when a static party has a different name.
+        Party party = findPartyByIdentifierAndType(name, partyType);
+        if (party == null) {
+            party = getPartyByName(name);
+        }
 
         // set the new endpoint if exists, otherwise copy the old one if exists
         String newEndpoint = endpoint;
@@ -883,6 +885,17 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
             doGetConfiguration().getBusinessProcesses().addParty(newParty);
             return newParty;
         }
+    }
+
+    protected Party findPartyByIdentifierAndType(String partyIdentifier, String partyIdentifierType) {
+        for (Party party : findAllParties()) {
+            if (identifiersMatching(partyIdentifier, partyIdentifierType, party.getIdentifiers())) {
+                LOG.debug("Found party [{}] by identifier [{}] and type [{}]", party.getName(), partyIdentifier, partyIdentifierType);
+                return party;
+            }
+        }
+        LOG.debug("Could not find party by identifier [{}] and type [{}]", partyIdentifier, partyIdentifierType);
+        return null;
     }
 
     @Override

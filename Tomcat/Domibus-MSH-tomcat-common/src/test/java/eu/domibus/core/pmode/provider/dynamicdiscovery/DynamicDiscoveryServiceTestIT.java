@@ -539,12 +539,11 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     }
 
     /**
-     * EDELIVERY-17331: document the remaining 5.2.2 duplicate-identifier defect.
-     * Renaming the static party avoids overwrite, but discovery creates a dynamic party
-     * with the same identifier and type as the preserved static party.
+     * EDELIVERY-17392: a renamed static party must remain the sole owner of its PartyId/type
+     * when dynamic discovery derives a different party name from the certificate CN.
      */
     @Test
-    public void lookupFinalRecipientWithRenamedStaticPartyDuplicatesItsIdentifier() throws Exception {
+    public void lookupFinalRecipientWithRenamedStaticPartyDoesNotDuplicateItsIdentifier() throws Exception {
         final Domain red = new Domain("red", "red");
         final String finalRecipient = "0208:17336";
         final String staticPartyName = "blue_static_gw";
@@ -609,14 +608,12 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             assertStaticParty(staticPartyId, staticPartyName, staticEndpoint,
                     List.of(certificateCn, senderIdentifier));
             assertEquals(staticPartyRows, readPartyRows("test_domain1", staticPartyName));
-            assertPartyNamesWithIdentifier("test_domain1", certificateCn,
-                    List.of(certificateCn, staticPartyName));
+            assertOnlyStaticPartyHasIdentifier("test_domain1", certificateCn, staticPartyName);
 
             refreshPmode();
             assertStaticParty(staticPartyId, staticPartyName, staticEndpoint,
                     List.of(certificateCn, senderIdentifier));
-            assertPartyNamesWithIdentifier("test_domain1", certificateCn,
-                    List.of(certificateCn, staticPartyName));
+            assertOnlyStaticPartyHasIdentifier("test_domain1", certificateCn, staticPartyName);
         } finally {
             participantConfigurations.remove(finalRecipient);
             lookupCounter.remove(finalRecipient);

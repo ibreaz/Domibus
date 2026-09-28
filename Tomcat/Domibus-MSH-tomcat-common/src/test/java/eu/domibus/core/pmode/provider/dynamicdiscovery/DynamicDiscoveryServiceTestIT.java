@@ -1145,6 +1145,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                 multiDomainPModeProvider.findUserMessageExchangeContext(discoveredMessage, MSHRole.SENDING,
                         ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO);
             } catch (EbMS3Exception e) {
+                LOG.info("PMode resolution failed after PARTY_TO discovery; verifying static receiver preservation", e);
                 resolutionError = e;
             }
             assertEquals(1, getLookupCounter(staticPartyName), "The outgoing flow must execute the SMP lookup");

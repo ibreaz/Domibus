@@ -433,7 +433,7 @@ public class PullMessageServiceImpl implements PullMessageService {
             LOG.debug("[PULL_RECEIPT]:Message:[{}] will be available for pull at [{}]", userMessage.getMessageId(), userMessageLog.getNextAttempt());
         } else {
             LOG.debug("[PULL_RECEIPT]:Message:[{}] has no more attempt, it has been pulled [{}] times", userMessage.getMessageId(), userMessageLog.getSendAttempts() + 1);
-            sendFailed(userMessageLog, userMessage, ErrorCode.EBMS_0004, String.format("[PULL_RECEIPT]: Message has no more attempt, it has been pulled [%d] times", userMessageLog.getSendAttempts() + 1));
+            sendFailed(userMessageLog, userMessage, ErrorCode.EBMS_0004, String.format("[PULL_RECEIPT]: has no more attempt, it has been pulled [%d] times", userMessageLog.getSendAttempts() + 1));
         }
 
         LOG.debug("[PULL_RECEIPT]: handled PULL_FAILED [{}]", userMessage.getMessageId());

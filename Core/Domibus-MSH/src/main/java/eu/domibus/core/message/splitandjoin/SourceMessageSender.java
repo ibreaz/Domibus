@@ -35,8 +35,11 @@ import org.springframework.stereotype.Service;
 
 import jakarta.xml.soap.SOAPMessage;
 import jakarta.xml.ws.soap.SOAPFaultException;
+
 import java.sql.Timestamp;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Class responsible for sending SourceMessages on the local endpoint(SplitAndJoin)
@@ -81,6 +84,12 @@ public class SourceMessageSender implements MessageSender {
 
     @Autowired
     protected PartInfoDao partInfoDao;
+
+    @Override
+    public Set<MessageStatus> getAllowedStatusesForSending() {
+        // Source messages are sent to the local endpoint when SEND_ENQUEUED or WAITING_FOR_RETRY as regular PUSH messages, but also when READY_TO_PULL for PULL messages
+        return EnumSet.of(MessageStatus.SEND_ENQUEUED, MessageStatus.WAITING_FOR_RETRY, MessageStatus.READY_TO_PULL);
+    }
 
     @Override
     public void sendMessage(final UserMessage userMessage, final UserMessageLog userMessageLog) {

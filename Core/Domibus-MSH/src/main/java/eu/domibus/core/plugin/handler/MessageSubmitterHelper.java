@@ -1,8 +1,8 @@
 package eu.domibus.core.plugin.handler;
 
-import eu.domibus.api.model.*;
 import eu.domibus.api.ebms3.Ebms3Constants;
 import eu.domibus.api.message.validation.UserMessageValidatorSpiService;
+import eu.domibus.api.model.*;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.common.ErrorCode;
@@ -157,13 +157,17 @@ public class MessageSubmitterHelper {
      * @param messageStatus    the target message status (READY_TO_PULL or SEND_ENQUEUED)
      */
     private void scheduleForPushOrPull(UserMessage userMessage, UserMessageLog userMessageLog,
-                                      LegConfiguration legConfiguration, MessageStatus messageStatus) {
+                                       LegConfiguration legConfiguration, MessageStatus messageStatus) {
+        if (userMessage.isSourceMessage()) {
+            LOG.debug("[submit]: Message [{}] is a split-and-join source message; scheduling source message preparation instead of push/pull", userMessage.getMessageId());
+            userMessageService.scheduleSourceMessageSending(userMessage.getMessageId(), userMessage.getEntityId());
+            return;
+        }
         if (MessageStatus.READY_TO_PULL != messageStatus) {
             // Sends message to the proper queue if not a message to be pulled.
             userMessageService.scheduleSending(userMessage, userMessageLog);
         } else {
             LOG.debug("[submit]:Message:[{}] add pull message lock", userMessage.getMessageId());
-            // TODO: EDELIVERY-4092 for split-and-join with PULL, we shouldn't add a pull lock for the source message, but for each fragment
             pullMessageService.addPullMessageLock(userMessage, userMessage.getPartyInfo().getToParty(), legConfiguration, userMessageLog);
         }
     }
@@ -309,12 +313,7 @@ public class MessageSubmitterHelper {
 
         userMessageLogService.updateUserMessageStatus(userMessage, userMessageLog, targetStatus);
 
-        if (userMessage.isSourceMessage()) {
-            LOG.debug("[submitScheduledMessage]: Message [{}] is a split-and-join source message; scheduling source message preparation instead of push/pull", userMessage.getMessageId());
-            userMessageService.scheduleSourceMessageSending(userMessage.getMessageId(), userMessage.getEntityId());
-        } else {
-            scheduleForPushOrPull(userMessage, userMessageLog, legConfiguration, targetStatus);
-        }
+        scheduleForPushOrPull(userMessage, userMessageLog, legConfiguration, targetStatus);
     }
 
 }

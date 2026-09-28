@@ -172,14 +172,24 @@ public class PullMessageServiceImpl implements PullMessageService {
                 pullFailedOnRequest(userMessage, legConfiguration, userMessageLog, lock);
                 break;
             case ABORT:
-                errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0004, String.format("[PULL_REQUEST]:Message aborted by reliability check. Increased send attempts to [%d]", sendAttempts), MSHRole.SENDING, userMessage);
-                pullMessageStateService.sendFailed(userMessageLog, userMessage);
+                sendFailed(userMessageLog, userMessage, ErrorCode.EBMS_0004, String.format("[PULL_REQUEST]:Message aborted by reliability check. Increased send attempts to [%d]", sendAttempts));
                 reprogrammableService.removeRescheduleInfo(lock);
                 lock.setMessageState(MessageState.DEL);
                 messagingLockDao.save(lock);
                 break;
             default:
                 throw new IllegalStateException(String.format("Status:[%s] should never occur here", state.name()));
+        }
+    }
+
+    private void sendFailed(UserMessageLog userMessageLog, UserMessage userMessage, ErrorCode errorCode, String errorMessage) {
+        errorLogService.createErrorLog(userMessage.getMessageId(), errorCode, errorMessage, MSHRole.SENDING, userMessage);
+
+        pullMessageStateService.sendFailed(userMessageLog, userMessage);
+
+        if (userMessage.isMessageFragment()) {
+            String groupId = messageGroupDao.findGroupIdByUserMessageEntityId(userMessage.getEntityId());
+            userMessageService.scheduleSplitAndJoinSendFailed(groupId, String.format("Message fragment [%s] has failed to be sent", userMessage.getMessageId()));
         }
     }
 
@@ -338,12 +348,10 @@ public class PullMessageServiceImpl implements PullMessageService {
      * @param legConfiguration processing information for the message
      * @param userMessageLog   the user message
      */
-    protected void waitingForCallBack(UserMessage userMessage, LegConfiguration legConfiguration, UserMessageLog
-            userMessageLog, MessagingLock lock) {
+    protected void waitingForCallBack(UserMessage userMessage, LegConfiguration legConfiguration, UserMessageLog userMessageLog, MessagingLock lock) {
         if (updateRetryLoggingService.isExpired(legConfiguration, userMessageLog)) {
-            LOG.debug("[WAITING_FOR_CALLBACK]:Message:[{}] expired]", userMessage.getMessageId());
-            errorLogService.createErrorLog(userMessage.getMessageId(), ErrorCode.EBMS_0004, "[WAITING_FOR_CALLBACK]:Message expired", MSHRole.SENDING, userMessage);
-            pullMessageStateService.sendFailed(userMessageLog, userMessage);
+            LOG.debug("[WAITING_FOR_CALLBACK]:Message:[{}] expired for leg [{}]", userMessage.getMessageId(), legConfiguration.getName());
+            sendFailed(userMessageLog, userMessage, ErrorCode.EBMS_0004, "[WAITING_FOR_CALLBACK]:Message expired");
             reprogrammableService.removeRescheduleInfo(lock);
             lock.setMessageState(MessageState.DEL);
             messagingLockDao.save(lock);
@@ -411,8 +419,7 @@ public class PullMessageServiceImpl implements PullMessageService {
             reprogrammableService.removeRescheduleInfo(lock);
             lock.setMessageState(MessageState.DEL);
             LOG.debug("[PULL_REQUEST]:Message:[{}] has no more attempt, it has been pulled [{}] times", userMessage.getMessageId(), userMessageLog.getSendAttempts() + 1);
-            errorLogService.createErrorLog(userMessage.getMessageId(), ErrorCode.EBMS_0004, String.format("[PULL_REQUEST]: Message has no more attempt, it has been pulled [%d] times", userMessageLog.getSendAttempts() + 1), MSHRole.SENDING, userMessage);
-            pullMessageStateService.sendFailed(userMessageLog, userMessage);
+            sendFailed(userMessageLog, userMessage, ErrorCode.EBMS_0004, String.format("[PULL_REQUEST]: Message has no more attempt, it has been pulled [%d] times", userMessageLog.getSendAttempts() + 1));
         }
         messagingLockDao.save(lock);
     }
@@ -426,8 +433,7 @@ public class PullMessageServiceImpl implements PullMessageService {
             LOG.debug("[PULL_RECEIPT]:Message:[{}] will be available for pull at [{}]", userMessage.getMessageId(), userMessageLog.getNextAttempt());
         } else {
             LOG.debug("[PULL_RECEIPT]:Message:[{}] has no more attempt, it has been pulled [{}] times", userMessage.getMessageId(), userMessageLog.getSendAttempts() + 1);
-            errorLogService.createErrorLog(userMessage.getMessageId(), ErrorCode.EBMS_0004, String.format("[PULL_RECEIPT]: has no more attempt, it has been pulled [%d] times", userMessageLog.getSendAttempts() + 1), MSHRole.SENDING, userMessage);
-            pullMessageStateService.sendFailed(userMessageLog, userMessage);
+            sendFailed(userMessageLog, userMessage, ErrorCode.EBMS_0004, String.format("[PULL_RECEIPT]: Message has no more attempt, it has been pulled [%d] times", userMessageLog.getSendAttempts() + 1));
         }
 
         LOG.debug("[PULL_RECEIPT]: handled PULL_FAILED [{}]", userMessage.getMessageId());
@@ -482,15 +488,11 @@ public class PullMessageServiceImpl implements PullMessageService {
             lock.setMessageState(MessageState.DEL);
             reprogrammableService.removeRescheduleInfo(lock);
             messagingLockDao.save(lock);
-            errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0004,
+            sendFailed(userMessageLog, userMessage, ErrorCode.EBMS_0004,
                     String.format("[resetWaitingForReceiptPullMessages]: Message has no more attempt or is expired. Send Attempts: [%d]; Send Attempts max: [%d]. Staled [%s]",
                             lock.getSendAttempts(),
                             lock.getSendAttemptsMax(),
-                            DateUtil.DEFAULT_FORMATTER.withZone(ZoneOffset.UTC).format(lock.getStaled().toInstant())),
-                    MSHRole.SENDING,
-                    userMessage);
-
-            pullMessageStateService.sendFailed(userMessageLog, userMessage);
+                            DateUtil.DEFAULT_FORMATTER.withZone(ZoneOffset.UTC).format(lock.getStaled().toInstant())));
         }
         if (userMessageLog.getMessageStatus() == MessageStatus.WAITING_FOR_RECEIPT) {
             errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0301, "Receipt is missing", MSHRole.SENDING, userMessage);
@@ -512,11 +514,10 @@ public class PullMessageServiceImpl implements PullMessageService {
             } else {
                 UserMessage userMessage = userMessageLog.getUserMessage();
                 if (userMessageLog.getMessageStatus() == MessageStatus.WAITING_FOR_RECEIPT) {
-                    errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0301, "Receipt is missing", MSHRole.SENDING, userMessage);
+                    sendFailed(userMessageLog, userMessage, ErrorCode.EBMS_0301, "Receipt is missing");
                 } else {
-                    errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0004, "Message expired before being pulled", MSHRole.SENDING, userMessage);
+                    sendFailed(userMessageLog, userMessage, ErrorCode.EBMS_0004, "Message expired before being pulled");
                 }
-                pullMessageStateService.sendFailed(userMessageLog, userMessage);
             }
             delete(lock);
         }

@@ -126,9 +126,9 @@ public interface PullMessageService {
     /**
      * Handle message expiration when expiration date is reached.
      * @param messageId the message id.
-     * @param receiving
+     * @param mshRole the msh role (we expect SENDING)
      */
-    void expireMessage(String messageId, MSHRole receiving);
+    void expireMessage(String messageId, MSHRole mshRole);
 
     /**
      * Handles the lock in regards of message receipt status.

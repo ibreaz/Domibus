@@ -46,6 +46,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.jms.Queue;
 import jakarta.xml.soap.SOAPMessage;
+
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -470,9 +471,10 @@ public class PullMessageServiceImpl implements PullMessageService {
         if (userMessageLog == null) {
             throw new MessageNotFoundException(messageId);
         }
+        UserMessage userMessage = userMessageLog.getUserMessage();
         if (lock.getSendAttempts() < lock.getSendAttemptsMax() && lock.getStaled().getTime() > System.currentTimeMillis()) {
             LOG.debug("[resetWaitingForReceiptPullMessages]:Message:[{}] set ready for pulling", lock.getMessageId());
-            pullMessageStateService.reset(userMessageLog, userMessageLog.getUserMessage());
+            pullMessageStateService.reset(userMessageLog, userMessage);
             lock.setMessageState(MessageState.READY);
             messagingLockDao.save(lock);
         } else {
@@ -486,12 +488,12 @@ public class PullMessageServiceImpl implements PullMessageService {
                             lock.getSendAttemptsMax(),
                             DateUtil.DEFAULT_FORMATTER.withZone(ZoneOffset.UTC).format(lock.getStaled().toInstant())),
                     MSHRole.SENDING,
-                    userMessageLog.getUserMessage());
+                    userMessage);
 
-            pullMessageStateService.sendFailed(userMessageLog, messageId);
+            pullMessageStateService.sendFailed(userMessageLog, userMessage);
         }
         if (userMessageLog.getMessageStatus() == MessageStatus.WAITING_FOR_RECEIPT) {
-            errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0301, "Receipt is missing", MSHRole.SENDING, null);
+            errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0301, "Receipt is missing", MSHRole.SENDING, userMessage);
         }
     }
 
@@ -508,12 +510,13 @@ public class PullMessageServiceImpl implements PullMessageService {
             if (userMessageLog == null) {
                 LOG.error("PULL message to expire: [{}] not found any more", lock.getMessageId());
             } else {
+                UserMessage userMessage = userMessageLog.getUserMessage();
                 if (userMessageLog.getMessageStatus() == MessageStatus.WAITING_FOR_RECEIPT) {
-                    errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0301, "Receipt is missing", MSHRole.SENDING, userMessageLog.getUserMessage());
+                    errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0301, "Receipt is missing", MSHRole.SENDING, userMessage);
                 } else {
-                    errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0004, "Message expired before being pulled", MSHRole.SENDING, userMessageLog.getUserMessage());
+                    errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0004, "Message expired before being pulled", MSHRole.SENDING, userMessage);
                 }
-                pullMessageStateService.sendFailed(userMessageLog, messageId);
+                pullMessageStateService.sendFailed(userMessageLog, userMessage);
             }
             delete(lock);
         }
@@ -634,7 +637,7 @@ public class PullMessageServiceImpl implements PullMessageService {
 
         int deletedCount = pullRequestDao.deletePullRequestsOlderThan(expirationCutoff);
         LOG.info("Deleted [{}] stale pull requests older than [{}] on cleanup node [{}]; stale requests by creator node [{}]",
-            deletedCount, expirationCutoff, clusterNodeIdentifierService.getNodeId(), staleRequestCountByCreatorNodeId);
+                deletedCount, expirationCutoff, clusterNodeIdentifierService.getNodeId(), staleRequestCountByCreatorNodeId);
     }
 
     /**

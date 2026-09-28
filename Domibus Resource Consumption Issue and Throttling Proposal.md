@@ -56,7 +56,7 @@ Rate limiting is applied at system boundaries to ensure early enforcement. Reque
 
 ##### Default Rate Limiting at Reverse Proxy/WAF
 
-- **Description**: A generic rate limiter is implemented at the reverse proxy (e.g., NGINX, HAProxy) or WAF to enforce broad request limits for all incoming traffic to Domibus.
+- **Description**: A generic rate limiter is implemented at the reverse proxy (e.g., NGINX) or WAF to enforce broad request limits for all incoming traffic to Domibus.
 
 - **Implementation**:
 

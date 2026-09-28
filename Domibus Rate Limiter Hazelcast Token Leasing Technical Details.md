@@ -96,11 +96,9 @@ For example, assume four matching rules evaluated in order A, B, C, D, a cost of
 
 The message is not admitted, but A and B remain charged. Six such rejected attempts can exhaust A while no message passes all checks. This is an accepted consequence of this policy: earlier rule consumption accounts for attempts reaching those rules, not exclusively for messages admitted by every rule. Changing the rule order can change which quotas are consumed.
 
-The comparison with HAProxy concerns retaining earlier accounting, not reproducing all of its counter semantics. A track-before-deny HAProxy configuration can count the attempt in the rejecting rule too; Domibus must not grant nonexistent tokens or exceed its reservation allowance to emulate that counter update. Separate attempt and rejection metrics can describe rejected traffic without consuming unavailable quota. Rate limiter state remains aggregate counters and reservations, not a record or timestamp for every request.
+Domibus keeps quota consumption separate from attempt and rejection metrics: earlier successful rules remain charged, while the rejecting rule consumes no tokens. Separate attempt and rejection metrics can describe rejected traffic without consuming unavailable quota. Rate limiter state remains aggregate counters and reservations, not a record or timestamp for every request.
 
 This policy does not require a Hazelcast update per request. Requests consume valid local lease tokens as before; shared state is updated only when acquiring a lease. Existing reservations, including unused units in a newly acquired batch, remain for the lease-aware retention period in section 4.6.1. The same no-rollback behavior applies with local storage.
-
-Implementation follow-up: retain the existing behavior, add a regression test proving that earlier consumption remains after a later rejection, and align the evaluation-order JavaDoc with section 4.1.2. No local refund API or shared lease-return mechanism is required for this decision.
 
 #### 4.1.4 Apply ALLOW Only to the Failing Rule and Continue Evaluation
 
@@ -119,14 +117,16 @@ domibus.rateLimiter.storage.failure.action=ALLOW
 | A: receiving from a particular partyFrom | 25 requests per minute | No usable local tokens; acquisition fails because storage is unavailable. |
 | B: global receiving | 1,000 requests per minute | No usable local tokens and a still-valid cached rejection confirming quota exhaustion. |
 
-The earlier service behavior immediately accepted the whole message after A's failure, without evaluating B. Under the specified behavior:
+Under the specified per-rule ALLOW policy, evaluation proceeds as follows:
 
 ```text
 Evaluate A -> eligible storage failure -> ALLOW for A only
 Continue to B -> confirmed quota rejection -> reject the message
 ```
 
-B does not need a new Hazelcast call in this example: its valid rejection cache supplies the decision. A's inability to contact storage does not invalidate B's known rejection. The example assumes the rejection remains valid for B's current configuration and request cost, as required by sections 4.4.2 and 4.4.3.
+This example assumes the proposed local rejection cache, which is not currently implemented: an in-memory record on each Domibus node, per complete limiter key, of a previous confirmed storage QUOTA_EXHAUSTED denial and its original retry deadline. It is not Hazelcast Near Cache and does not record a storage exception as quota exhaustion.
+
+For example, storage previously denied B a one-unit grant at 10:04:57 with a retry deadline of 10:05:00. An incoming one-unit request at 10:04:58 with no usable local B tokens can therefore be rejected by B without another shared-storage call, even if A separately fails to contact storage. Reusing that confirmed shortage avoids repeated calls until the original deadline; cache hits do not extend it. Usable local tokens take precedence, and reuse requires compatibility with the current configuration and request cost, including any additional units needed from storage. After expiry, the next eligible request may attempt acquisition again, but admission is not guaranteed. See [section 4.4.2](#442-cache-quota-rejections-locally-for-one-token-requests) and [section 4.4.3](#443-cache-payload-quota-rejections-by-cost-and-retry-deadline) for the cache validity and cost-aware reuse rules.
 
 | A's outcome | B's outcome | Final result, assuming no other rules |
 | --- | --- | --- |

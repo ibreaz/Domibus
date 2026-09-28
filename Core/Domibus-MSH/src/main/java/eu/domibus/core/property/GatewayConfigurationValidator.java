@@ -1,8 +1,8 @@
 package eu.domibus.core.property;
 
 import eu.domibus.api.multitenancy.Domain;
-import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomainService;
+import eu.domibus.api.multitenancy.DomibusTaskExecutor;
 import eu.domibus.api.multitenancy.DomainsAware;
 import eu.domibus.api.pki.MultiDomainCryptoService;
 import eu.domibus.api.pki.SecurityProfileProvider;
@@ -57,7 +57,7 @@ public class GatewayConfigurationValidator implements DomainsAware {
     protected DomibusPropertyProvider domibusPropertyProvider;
 
     @Autowired
-    protected DomainContextProvider domainContextProvider;
+    protected DomibusTaskExecutor domibusTaskExecutor;
 
     public void validateConfiguration() {
         LOG.info("Checking Domibus configuration");
@@ -93,16 +93,15 @@ public class GatewayConfigurationValidator implements DomainsAware {
         validateCertificates(domains);
     }
 
+    /**
+     * Validates each domain on a worker thread so its temporary domain context does not alter the caller's context.
+     * {@link DomibusTaskExecutor#submit(Runnable, Domain)} waits for completion and clears only the worker context.
+     */
     private void validateCertificates(List<Domain> domains) {
         LOG.info("Started checking gateway configuration.");
 
         for (Domain domain : domains) {
-            domainContextProvider.setCurrentDomain(domain);
-            try {
-                validateCerts(domain);
-            } finally {
-                domainContextProvider.clearCurrentDomain();
-            }
+            domibusTaskExecutor.submit(() -> validateCerts(domain), domain);
         }
 
         LOG.info("Finished checking gateway configuration.");

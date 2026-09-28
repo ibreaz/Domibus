@@ -21,7 +21,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
 
-import javax.crypto.BadPaddingException;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;

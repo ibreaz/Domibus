@@ -1,6 +1,7 @@
 package eu.domibus.test.common;
 
 import eu.domibus.api.pki.DomibusCertificateException;
+import eu.domibus.core.certificate.CertificateHelper;
 
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
@@ -13,6 +14,8 @@ import java.security.cert.Certificate;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
 import java.util.Optional;
+
+import static eu.domibus.core.certificate.CertificateHelper.StoreType.JKS;
 
 import static eu.domibus.core.certificate.CertificateHelper.StoreType.JKS;
 

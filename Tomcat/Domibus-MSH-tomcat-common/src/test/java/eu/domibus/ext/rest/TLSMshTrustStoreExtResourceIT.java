@@ -126,7 +126,7 @@ public class TLSMshTrustStoreExtResourceIT extends StoreExtResourceBaseIT {
         uploadStore("keystores/gateway_truststore2.p12", "gateway_truststore2.p12", TEST_ENDPOINT_RESOURCE);
 
         //when
-        MvcResult result = legacyRestUtil.addCertificateToStore(TEST_ENDPOINT_ADD);
+        MvcResult result = legacyRestUtil.addCertificateToStore(TEST_ENDPOINT_ADD, "red_gw");
 
         //then
         String content = result.getResponse().getContentAsString();
@@ -161,7 +161,7 @@ public class TLSMshTrustStoreExtResourceIT extends StoreExtResourceBaseIT {
         uploadStore("keystores/gateway_truststore2.p12", "gateway_truststore2.p12", TEST_ENDPOINT_RESOURCE);
 
         //when
-        MvcResult result = restUtil.addCertificateToStore(TEST_ENDPOINT_ADD_WITH_SECURITY_PROFILES);
+        MvcResult result = restUtil.addCertificateToStore(TEST_ENDPOINT_ADD_WITH_SECURITY_PROFILES, "red_gw");
 
         //then
         String content = result.getResponse().getContentAsString();
@@ -174,7 +174,7 @@ public class TLSMshTrustStoreExtResourceIT extends StoreExtResourceBaseIT {
         uploadStore("keystores/default.p12", "default.p12", TEST_ENDPOINT_RESOURCE);
 
         //when
-        MvcResult result = legacyRestUtil.deleteCertificateFromStore(TEST_ENDPOINT_DELETE);
+        MvcResult result = legacyRestUtil.deleteEntryFromStore(TEST_ENDPOINT_DELETE, "blue_gw");
 
         //then
         String content = result.getResponse().getContentAsString();
@@ -185,10 +185,10 @@ public class TLSMshTrustStoreExtResourceIT extends StoreExtResourceBaseIT {
     public void deleteWithSecurityProfiles() throws Exception {
         //given
         uploadStore("keystores/default.p12", "default.p12", TEST_ENDPOINT_RESOURCE);
-        restUtil.addCertificateToStore(TEST_ENDPOINT_ADD_WITH_SECURITY_PROFILES);
+        restUtil.addCertificateToStore(TEST_ENDPOINT_ADD_WITH_SECURITY_PROFILES, "red_gw");
 
         //when
-        MvcResult result = restUtil.deleteCertificateFromStore(TEST_ENDPOINT_DELETE_WITH_SECURITY_PROFILES);
+        MvcResult result = restUtil.deleteEntryFromStore(TEST_ENDPOINT_DELETE_WITH_SECURITY_PROFILES, "red_gw");
 
         //then
         String content = result.getResponse().getContentAsString();

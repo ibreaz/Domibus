@@ -11,14 +11,16 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
+import java.security.NoSuchProviderException;
 import java.security.cert.CertificateEncodingException;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
-import java.util.Arrays;
-import java.util.List;
+import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * @author Ion Perpegel
@@ -29,28 +31,104 @@ public class CertificateHelper {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(CertificateHelper.class);
 
-    public static final String PKCS_12 = "pkcs12";
+    public enum StoreType {
+        PKCS12("p12", "pfx"),
+        JKS("jks");
 
-    public static final String P_12 = "p12";
-    public static final String PFX = "pfx";
-    public static final String JKS = "jks";
+        // set of enum names
+        private static final Set<String> NAMES = Arrays.stream(values())
+                .map(Enum::name)
+                .collect(Collectors.toUnmodifiableSet());
+
+        // reverse lookup map
+        private static final Map<String, StoreType> BY_FILE_EXTENSION = Arrays.stream(values())
+                .flatMap(type -> type.acceptedFileExtensions.stream()
+                        .map(ext -> Map.entry(ext, type)))
+                .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
+
+        private final String fileExtension;
+
+        private final Set<String> acceptedFileExtensions = new HashSet<>();
+
+        StoreType(String fileExtension, String... extraFileExtensions) {
+            this.fileExtension = fileExtension;
+            this.acceptedFileExtensions.add(fileExtension);
+            Optional.ofNullable(extraFileExtensions).map(Arrays::asList).ifPresent(acceptedFileExtensions::addAll);
+        }
+
+        /** Main lower-case file extensions for stores of this type. */
+        public String fileExtension() {
+            return fileExtension;
+        }
+
+        /** Set of lower-case file extensions accepted for stores of this type. */
+        public Set<String> allowedFileExtensions() {
+            return Collections.unmodifiableSet(acceptedFileExtensions);
+        }
+
+        /**
+         * Resolves a store type name, ignoring case.
+         *
+         * @return the store type corresponding to the provided value
+         * @throws DomibusCertificateException if the name is not a supported store type
+         */
+        public static StoreType fromName(String storeType) {
+            try {
+                return StoreType.valueOf(storeType.toUpperCase());
+            } catch (IllegalArgumentException | NullPointerException ex) {
+                LOG.warn("Unknown store type: [{}]. Supported store types are: [{}]", storeType, NAMES);
+                throw new DomibusCertificateException("Invalid store type: " + storeType);
+            }
+        }
+
+        /**
+         * Resolves a store type from a store file's extension, ignoring case.
+         *
+         * @return the store type corresponding to the provided value
+         * @throws DomibusCertificateException if no store type matches the file's extension
+         */
+        public static StoreType fromFileExtension(String fileExtension) {
+            StoreType type = BY_FILE_EXTENSION.get(fileExtension.toLowerCase());
+            if (type == null) {
+                throw new DomibusCertificateException("Unsupported store file extension: [" + fileExtension + "]");
+            }
+            return type;
+        }
+
+    }
 
     public KeyStore getNewKeystore(String type) throws KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException {
-        KeyStore instance = KeyStore.getInstance(type);
-        instance.load(null, null);
-        return instance;
+        return getNewKeystore(type, null, null, null);
     }
 
     public KeyStore getNewKeystore(String type, String provider) throws KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException {
-        KeyStore instance;
-        try {
-            instance = KeyStore.getInstance(type, provider);
-        } catch (Exception ex) {
-            LOG.debug("The provider [{}] not available for keystore type [{}], falling back to default provider", provider, type, ex);
-            instance = KeyStore.getInstance(type);
-        }
-        instance.load(null, null);
+        return getNewKeystore(type, provider, null, null);
+    }
+
+    public KeyStore getNewKeystore(String type, InputStream content, String storePassword) throws KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException {
+        return getNewKeystore(type, null, content, storePassword);
+    }
+
+    public KeyStore getNewKeystore(String type, String provider, InputStream content, String storePassword) throws KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException {
+        KeyStore instance = createKeystore(type, provider);
+        char[] storePasswordChars = Optional.ofNullable(storePassword)
+                .map(String::toCharArray)
+                .orElse(new char[0]); // The JDK PKCS12 keystore (the BC variants seem fine) fail when provided with a null password
+        instance.load(content, storePasswordChars);
         return instance;
+    }
+
+    private KeyStore createKeystore(String type, String provider) throws KeyStoreException {
+        if (StringUtils.isBlank(provider)) {
+            LOG.debug("The provider [{}] is blank for keystore type [{}], using the default provider", provider, type);
+            return KeyStore.getInstance(type);
+        }
+        try {
+            return KeyStore.getInstance(type, provider);
+        } catch (NoSuchProviderException | KeyStoreException ex) {
+            LOG.debug("The provider [{}] not available for keystore type [{}], falling back to default provider", provider, type, ex);
+            return KeyStore.getInstance(type);
+        }
     }
 
     /**
@@ -70,52 +148,36 @@ public class CertificateHelper {
             throw new DomibusCertificateException("Store file extension is empty for the file named [" + storeFileName + "]");
         }
 
-        switch (storeType.toLowerCase()) {
-            case PKCS_12:
-                if (Arrays.asList(P_12, PFX).contains(fileType)) {
-                    return;
-                }
-                break;
-            case JKS:
-                if (Arrays.asList(JKS).contains(fileType)) {
-                    return;
-                }
-                break;
-            default:
-                LOG.warn("Unknown store type: [{}].  Supported store types are: [{}]", storeType, Arrays.asList(PKCS_12, JKS));
+        Set<String> storeFileExtensions = getAllowedStoreFileExtensions(storeType);
+        if (!storeFileExtensions.contains(fileType)) {
+            throw new DomibusCertificateException("Store file extension [" + fileType + "] should match the configured truststore type [" + storeType + "].");
         }
-        throw new DomibusCertificateException("Store file extension [" + fileType + "] should match the configured truststore type [" + storeType + "].");
     }
 
     public void validateStoreFileName(String storeFileName) {
-        String fileType = FilenameUtils.getExtension(storeFileName);
-        List<String> validTypes = Arrays.asList(P_12, PFX, JKS);
-        if (validTypes.contains(fileType)) {
-            LOG.debug("Valid file type [{}]", fileType);
-            return;
+        String fileExtension = FilenameUtils.getExtension(storeFileName).toLowerCase();
+        StoreType.fromFileExtension(fileExtension);
+        LOG.debug("Valid file type [{}]", fileExtension);
+    }
+
+    public String getStoreTypeSafely(String storeFileName) {
+        try {
+            return getStoreType(storeFileName);
+        } catch (DomibusCertificateException e) {
+            return null;
         }
-        throw new DomibusCertificateException("Keystore file type [" + fileType + "] is not a valid type. Valid types are " + validTypes);
     }
 
     public String getStoreType(String storeFileName) {
-        String fileExtension = FilenameUtils.getExtension(storeFileName).toLowerCase();
-        if (Arrays.asList(P_12, PFX).contains(fileExtension)) {
-            return PKCS_12;
-        }
-        if (Arrays.asList(JKS).contains(fileExtension)) {
-            return JKS;
-        }
-        throw new DomibusCertificateException("Invalid store file name:" + storeFileName);
+        return StoreType.fromFileExtension(FilenameUtils.getExtension(storeFileName)).name().toLowerCase();
     }
 
     public String getStoreFileExtension(String storeType) {
-        if (StringUtils.equalsIgnoreCase(storeType, PKCS_12)) {
-            return P_12;
-        } else if (StringUtils.equalsIgnoreCase(storeType, JKS)) {
-            return JKS;
-        } else {
-            throw new DomibusCertificateException("Invalid store type:" + storeType);
-        }
+        return StoreType.fromName(storeType).fileExtension();
+    }
+
+    public Set<String> getAllowedStoreFileExtensions(String storeType) {
+        return StoreType.fromName(storeType).allowedFileExtensions();
     }
 
     public boolean containsAndIdentical(KeyStore keystore, String alias, X509Certificate certificate) {

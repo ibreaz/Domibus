@@ -29,6 +29,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
 
@@ -154,11 +155,16 @@ public class TruststoreExtResource extends AbstractStoreExtResource {
         return super.removeEntryByAlias(alias);
     }
 
-    @Operation(summary = "Remove Certificate", description = "Remove Certificate from the truststore",
+    @Operation(summary = "Remove Certificate", description = """
+            Remove Certificate from the truststore.
+            If security profiles are disabled for the current domain then remove the certificate with the alias partyName.
+            If security profiles are enabled for the current domain then remove the certificate with the alias partyName_securityProfile_certificatePurpose (e.g. blue_gw_rsa_sign).
+            SecurityProfile is case insensitive.
+            """,
             security = @SecurityRequirement(name = "DomibusBasicAuth"))
     @DeleteMapping(value = "/certificates/{partyName:.+}")
     public String removeCertificate(@ValidString @PathVariable(name = "partyName") String partyName,
-                                    @RequestParam("securityProfile") @NotNull String securityProfile,
+                                    @RequestParam("securityProfile") @NotBlank String securityProfile,
                                     @RequestParam("certificatePurpose") @NotNull CertificatePurposeDTO certificatePurposeDTO) throws RequestValidationException {
         return super.removeCertificateByParty(partyName, securityProfile, certificatePurposeDTO);
     }

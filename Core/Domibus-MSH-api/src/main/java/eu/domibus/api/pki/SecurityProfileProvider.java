@@ -30,4 +30,6 @@ public interface SecurityProfileProvider {
     List<SecurityProfile> getDefinedSecurityProfiles();
 
     SecurityProfile getSecurityProfileBasedOnTransportProfile(String transportProfile);
+
+    boolean areSecurityProfilesDisabled();
 }

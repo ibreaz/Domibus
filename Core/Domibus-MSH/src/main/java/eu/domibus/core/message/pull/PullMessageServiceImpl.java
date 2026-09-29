@@ -262,30 +262,38 @@ public class PullMessageServiceImpl implements PullMessageService {
         try {
             pullMessageId = messagingLockDao.getNextPullMessageToProcess(initiator, mpc);
         } catch (Exception ex) {
-            LOG.error("Error while locking message ", ex);
+            LOG.error("Error while locking message for initiator [{}] and mpc [{}]", initiator, mpc, ex);
         }
-        if (pullMessageId != null) {
-            LOG.debug("[PULL_REQUEST]:Message:[{}] retrieved", pullMessageId.getMessageId());
-            final String messageId = pullMessageId.getMessageId();
-            switch (pullMessageId.getState()) {
-                case EXPIRED:
-                    UserMessage userMessageStaled = userMessageService.getByMessageId(messageId, MSHRole.SENDING);
-                    errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0004, String.format("Message expired on pull request for initiator [%s] and mpc [%s]. Reason: [%s]", initiator, mpc, pullMessageId.getStaledReason()), MSHRole.SENDING, userMessageStaled);
-                    pullMessageStateService.expirePullMessage(messageId);
-                    LOG.debug("[PULL_REQUEST]:Message:[{}] is staled for reason:[{}].", pullMessageId.getMessageId(), pullMessageId.getStaledReason());
-                    break;
-                case FIRST_ATTEMPT:
-                    LOG.debug("[PULL_REQUEST]:Message:[{}] first pull attempt.", pullMessageId.getMessageId());
-                    return messageId;
-                case RETRY:
-                    LOG.debug("[PULL_REQUEST]:message:[{}] retry pull attempt.", pullMessageId.getMessageId());
-                    final UserMessage userMessage = userMessageService.getByMessageId(messageId, MSHRole.SENDING);
-                    rawEnvelopeLogDao.deleteUserMessageRawEnvelope(userMessage.getEntityId());
-                    return messageId;
-            }
+        if (pullMessageId == null) {
+            LOG.trace("[PULL_REQUEST]:No message found.");
+            return null;
         }
-        LOG.trace("[PULL_REQUEST]:No message found.");
-        return null;
+
+        LOG.debug("[PULL_REQUEST]:Message:[{}] retrieved", pullMessageId.getMessageId());
+        final String messageId = pullMessageId.getMessageId();
+        switch (pullMessageId.getState()) {
+            case EXPIRED:
+                UserMessage userMessageStaled = userMessageService.getByMessageId(messageId, MSHRole.SENDING);
+                errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0004, String.format("Message expired on pull request for initiator [%s] and mpc [%s]. Reason: [%s]", initiator, mpc, pullMessageId.getStaledReason()), MSHRole.SENDING, userMessageStaled);
+                pullMessageStateService.expirePullMessage(messageId);
+                LOG.debug("[PULL_REQUEST]:Message:[{}] is staled for reason:[{}].", pullMessageId.getMessageId(), pullMessageId.getStaledReason());
+                if (userMessageStaled.isMessageFragment()) {
+                    String groupId = messageGroupDao.findGroupIdByUserMessageEntityId(userMessageStaled.getEntityId());
+                    userMessageService.scheduleSplitAndJoinSendFailed(groupId, String.format("Message fragment [%s] has expired on pull request for initiator [%s] and mpc [%s]. Reason: [%s]", messageId, initiator, mpc, pullMessageId.getStaledReason()));
+                }
+                return null;
+            case FIRST_ATTEMPT:
+                LOG.debug("[PULL_REQUEST]:Message:[{}] first pull attempt.", pullMessageId.getMessageId());
+                return messageId;
+            case RETRY:
+                LOG.debug("[PULL_REQUEST]:message:[{}] retry pull attempt.", pullMessageId.getMessageId());
+                final UserMessage userMessage = userMessageService.getByMessageId(messageId, MSHRole.SENDING);
+                rawEnvelopeLogDao.deleteUserMessageRawEnvelope(userMessage.getEntityId());
+                return messageId;
+            default:
+                LOG.error("[PULL_REQUEST]:Message:[{}] has unknown state:[{}]", pullMessageId.getMessageId(), pullMessageId.getState());
+                return null;
+        }
     }
 
     /**

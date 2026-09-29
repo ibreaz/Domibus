@@ -338,7 +338,7 @@ public class UserMessageDefaultService implements UserMessageService {
 
     @Override
     public void scheduleSplitAndJoinSendFailed(String groupId, String errorDetail) {
-        LOG.debug("Scheduling marking the group [{}] as failed", groupId);
+        LOG.debug("Scheduling marking the group [{}] as failed. Reason: {}", groupId, errorDetail);
 
         final JmsMessage jmsMessage = JMSMessageBuilder
                 .create()

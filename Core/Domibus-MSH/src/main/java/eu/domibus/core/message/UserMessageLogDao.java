@@ -239,7 +239,9 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
         //initialize values from the second level cache
         userMessageLog.getMessageStatus();
         userMessageLog.getMshRole().getRole();
-        userMessageLog.getNotificationStatus();
+        if (userMessageLog.getNotificationStatus() != null) {
+            userMessageLog.getNotificationStatus().getStatus();
+        }
     }
 
 

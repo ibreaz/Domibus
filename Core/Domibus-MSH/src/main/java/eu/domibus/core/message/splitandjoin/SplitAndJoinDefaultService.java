@@ -206,7 +206,11 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
             legConfiguration = pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg());
             LOG.debug("Leg found : [{}]", legConfiguration.getName());
         } catch (EbMS3Exception e) {
-            throw new SplitAndJoinException("Could not get LegConfiguration", e);
+            throw new SplitAndJoinException("Could not split SourceMessage " + userMessage.getMessageId() + ". Could not get LegConfiguration", e);
+        }
+
+        if (legConfiguration.getSplitting() == null) {
+            throw new SplitAndJoinException("Could not split SourceMessage " + userMessage.getMessageId() + ". Splitting configuration is missing for leg " + legConfiguration.getName());
         }
 
         List<SplitAndJoinFragmentMetadata> fragmentFiles;
@@ -409,6 +413,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
         updateRetryLoggingService.setSourceMessageAsFailed(userMessage);
     }
 
+    @Transactional
     @Override
     public void setUserMessageFragmentAsFailed(String messageId, MSHRole mshRole) {
         LOG.debug("Setting the UserMessage fragment [{}] as failed", messageId);
@@ -533,7 +538,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
             MessageExchangeConfiguration exchangeConfig = pModeProvider.findUserMessageExchangeContext(userMessage, mshRole, processingType);
             legConfiguration = pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg());
         } catch (EbMS3Exception e) {
-            throw new SplitAndJoinException("Error getting the pmodeKey", e);
+            throw new SplitAndJoinException("Error getting the pmodeKey for group " + groupId, e);
         }
         if (legConfiguration.getSplitting() == null) {
             LOG.debug("Could not find Splitting configuration");
@@ -583,7 +588,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
     @Transactional
     @Override
     public void splitAndJoinSendFailed(final String groupId, final String errorDetail) {
-        LOG.debug("SplitAndJoin send failed for group [{}]", groupId);
+        LOG.info("SplitAndJoin send failed for group [{}]. Reason: {}", groupId, errorDetail);
 
         sendSplitAndJoinFailed(groupId);
 

@@ -29,7 +29,6 @@ import javax.net.ssl.KeyManager;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.TrustManager;
 import java.security.KeyStore;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -124,7 +123,7 @@ public class TLSMshCertificateManagerImpl implements TLSMshCertificateManager {
 
     @Override
     public synchronized boolean removeCertificate(String alias) {
-        boolean removed = certificateService.removeCertificate(getPersistenceInfo(), alias);
+        boolean removed = certificateService.removeEntry(getPersistenceInfo(), alias);
         if (removed) {
             LOG.debug("Removed certificate [{}] from the TLS MSH truststore; resetting it.", alias);
             resetTLSTruststore();

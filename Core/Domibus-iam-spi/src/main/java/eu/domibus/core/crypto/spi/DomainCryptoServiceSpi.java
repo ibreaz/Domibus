@@ -1,6 +1,7 @@
 package eu.domibus.core.crypto.spi;
 
 import eu.domibus.core.crypto.spi.model.KeyStoreContentInfoDTO;
+import eu.domibus.core.crypto.spi.model.TrustContext;
 import eu.domibus.ext.domain.SecurityProfileDTO;
 import eu.domibus.ext.domain.UserMessageDTO;
 import eu.domibus.ext.domain.ValidationIssueDTO;
@@ -49,6 +50,10 @@ public interface DomainCryptoServiceSpi {
                              Collection<Pattern> issuerCertConstraints,
                              UserMessageDTO userMessageDTO,
                              SecurityProfileDTO securityProfileDTO) throws WSSecurityException {
+        //to be implemented by the custom implementation
+    }
+
+    default void verifyTrust(TrustContext trustContext) throws WSSecurityException {
         //to be implemented by the custom implementation
     }
 

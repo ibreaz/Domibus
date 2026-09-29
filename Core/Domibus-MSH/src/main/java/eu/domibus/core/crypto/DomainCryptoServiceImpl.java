@@ -15,10 +15,9 @@ import eu.domibus.common.ErrorCode;
 import eu.domibus.core.converter.DomibusCoreMapper;
 import eu.domibus.core.crypto.api.DomainCryptoService;
 import eu.domibus.core.crypto.spi.*;
-import eu.domibus.core.crypto.spi.model.AuthenticationError;
-import eu.domibus.core.crypto.spi.model.AuthenticationException;
-import eu.domibus.core.crypto.spi.model.KeyStoreContentInfoDTO;
+import eu.domibus.core.crypto.spi.model.*;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
+import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.message.mapper.Ebms3MessagingUserMessageDtoMapper;
 import eu.domibus.ext.domain.SecurityProfileDTO;
 import eu.domibus.ext.domain.UserMessageDTO;
@@ -26,6 +25,7 @@ import eu.domibus.ext.domain.ValidationIssueDTO;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.cxf.message.Exchange;
 import org.apache.cxf.phase.PhaseInterceptorChain;
 import org.apache.wss4j.common.crypto.Crypto;
 import org.apache.wss4j.common.crypto.CryptoType;
@@ -43,7 +43,7 @@ import java.util.List;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-import static eu.domibus.api.pmode.PModeConstants.SECURITY_PROFILE_CONFIGURATION;
+import static eu.domibus.api.pmode.PModeConstants.*;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static eu.domibus.core.crypto.spi.AbstractCryptoServiceSpi.DEFAULT_AUTHENTICATION_SPI;
 import static eu.domibus.messaging.MessageConstants.EMBS3_MESSAGING_OBJECT;
@@ -154,19 +154,35 @@ public class DomainCryptoServiceImpl implements DomainCryptoService {
             LOG.debug("Trust verification is disabled, certificates will not be validated at this stage");
             return;
         }
-        Ebms3Messaging ebms3Messaging = (Ebms3Messaging) PhaseInterceptorChain.getCurrentMessage().getExchange().get(EMBS3_MESSAGING_OBJECT);
+        Ebms3Messaging ebms3Messaging = null;
+        SecurityProfileDTO securityProfileDTO = null;
+        UserMessagePmodeData userMessagePmodeData = null;
+
+        if (PhaseInterceptorChain.getCurrentMessage() != null && PhaseInterceptorChain.getCurrentMessage().getExchange() != null) {
+            Exchange exchange = PhaseInterceptorChain.getCurrentMessage().getExchange();
+            ebms3Messaging = (Ebms3Messaging) exchange.get(EMBS3_MESSAGING_OBJECT);
+
+            SecurityProfileConfiguration securityProfileConfiguration = (SecurityProfileConfiguration) exchange.get(SECURITY_PROFILE_CONFIGURATION);
+            if (securityProfileConfiguration != null) {
+                final SecurityProfile securityProfile = securityProfileConfiguration.getSecurityProfile();
+                securityProfileDTO = coreMapper.securityProfileApiToDTO(securityProfile);
+            }
+
+            userMessagePmodeData = (UserMessagePmodeData) exchange.get(USER_MESSAGE_PMODE_DATA);
+            if (userMessagePmodeData == null) {
+                String pModeKey = (String) exchange.get(PMODE_KEY_CONTEXT_PROPERTY);
+                if (StringUtils.isNotBlank(pModeKey)) {
+                    MessageExchangeConfiguration config = MessageExchangeConfiguration.fromPmodeKey(pModeKey);
+                    if (config != null) {
+                        userMessagePmodeData = new UserMessagePmodeData(config.getService(), config.getAction(), config.getSenderParty());
+                    }
+                }
+            }
+        }
         UserMessageDTO userMessageDTO = ebms3MessagingUserMessageDtoMapper.convertFromEbms3MessagingToUserMessageDto(ebms3Messaging);
 
-        SecurityProfileConfiguration securityProfileConfiguration = (SecurityProfileConfiguration) PhaseInterceptorChain.getCurrentMessage().getExchange().get(SECURITY_PROFILE_CONFIGURATION);
-
-        SecurityProfileDTO securityProfileDTO = null;
-        if (securityProfileConfiguration != null) {
-            final SecurityProfile securityProfile = securityProfileConfiguration.getSecurityProfile();
-            securityProfileDTO = coreMapper.securityProfileApiToDTO(securityProfile);
-        }
-
         try {
-            //we need to call both methods below because we don't know which one is implemented by the custom implementation
+            //we need to call all methods below because we don't know which one is implemented by the custom implementation
 
             //we call the method which existed initially
             LOG.debug("Verifying trust");
@@ -175,6 +191,13 @@ public class DomainCryptoServiceImpl implements DomainCryptoService {
             //we need to call this method which was added later with an extra UserMessageDTO and SecurityProfileDTO parameters
             LOG.debug("Verifying trust using an extra parameters UserMessageDTO and SecurityProfileDTO");
             iamProvider.verifyTrust(certs, enableRevocation, subjectCertConstraints, issuerCertConstraints, userMessageDTO, securityProfileDTO);
+
+            //we need to call this method which was added with TrustContext parameter
+            LOG.debug("Verifying trust using TrustContext parameter");
+            TrustVerificationData trustVerificationData = new TrustVerificationData(certs, enableRevocation, subjectCertConstraints, issuerCertConstraints);
+            UserMessageContext userMessageContext = new UserMessageContext(userMessageDTO, securityProfileDTO, userMessagePmodeData);
+            TrustContext trustContext = new TrustContext(trustVerificationData, userMessageContext);
+            iamProvider.verifyTrust(trustContext);
         } catch (AuthenticationException e) {
             if (e.getCause() != null) {
                 throw e;

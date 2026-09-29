@@ -5,6 +5,7 @@ import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.messaging.MessagingException;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.pmode.PModeConstants;
+import eu.domibus.core.crypto.spi.model.UserMessagePmodeData;
 import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -42,6 +43,9 @@ public abstract class AbstractLegConfigurationExtractor implements LegConfigurat
             message.put(PModeConstants.PMODE_KEY_CONTEXT_PROPERTY, exchangeConfig.getPmodeKey());
             //FIXME: Test!!!!
             message.getExchange().put(PModeConstants.PMODE_KEY_CONTEXT_PROPERTY, exchangeConfig.getPmodeKey());
+            UserMessagePmodeData userMessagePmodeData = new UserMessagePmodeData(exchangeConfig.getService(), exchangeConfig.getAction(), exchangeConfig.getSenderParty());
+            message.put(PModeConstants.USER_MESSAGE_PMODE_DATA, userMessagePmodeData);
+            message.getExchange().put(PModeConstants.USER_MESSAGE_PMODE_DATA, userMessagePmodeData);
         }
     }
 

@@ -273,7 +273,7 @@ public class TLSMshTruststoreResourceIT extends BaseResourceIT {
             domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_TYPE, "pkcs12");
             domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_PASSWORD, "test123");
 
-            KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(TLS_MSH_TRUSTSTORE_NAME, KEYSTORES + "/mykeystore.p12", content, storePassword);
+            KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(TLS_MSH_TRUSTSTORE_NAME, KEYSTORES + "/mykeystore.p12", content, storePassword, false);
             tlsMshTruststoreResource.doUploadStore(storeInfo);
         } catch (Exception e) {
             LOG.info("Error restoring initial keystore", e);

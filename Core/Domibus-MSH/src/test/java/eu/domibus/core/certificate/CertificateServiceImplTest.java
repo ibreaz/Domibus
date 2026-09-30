@@ -801,7 +801,8 @@ public class CertificateServiceImplTest {
             throws KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException {
         KeyStoreContentInfo storeInfo = new KeyStoreContentInfo(certificateHelper);
         storeInfo.setContent("content".getBytes());
-        when(certificateHelper.getNewKeystore(anyString())).thenThrow(new IOException());
+        when(certificateHelper.getNewKeystore(any(), any(), any(), any())).thenThrow(new IOException());
+        when(certificateHelper.getNewKeystore(any(), any(), any())).thenThrow(new IOException());
 
         // When
         CryptoException cryptoException = assertThrows(CryptoException.class, () -> certificateService.loadStore(storeInfo));

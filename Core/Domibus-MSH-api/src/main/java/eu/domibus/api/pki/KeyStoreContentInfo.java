@@ -2,6 +2,8 @@ package eu.domibus.api.pki;
 
 import eu.domibus.api.crypto.CryptoException;
 import eu.domibus.core.certificate.CertificateHelper;
+import eu.domibus.logging.DomibusLogger;
+import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.builder.EqualsBuilder;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
 
@@ -10,6 +12,8 @@ import java.io.InputStream;
 import java.security.KeyStore;
 
 public class KeyStoreContentInfo {
+
+    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(KeyStoreContentInfo.class);
 
     private final CertificateHelper certificateHelper;
 
@@ -120,12 +124,34 @@ public class KeyStoreContentInfo {
     }
 
     public KeyStore loadKeyStore() {
+        // Try the default provider first (which respects domibus.security.provider.bouncyCastle.position),
+        // falling back to BouncyCastle if the default provider cannot load the store:
+        // - PKCS#12: Supports both Oracle/SUN stores (UTF-16BE password encoding, loaded directly by
+        //   the default SUN provider) and modern OpenSSL 3 stores (PBKDF2 with UTF-8 password encoding,
+        //   which fail on WebLogic/SUN with BadPaddingException and fall back to BC).
+        // - JKS: Loaded directly by the default provider (BC does not support JKS).
+        KeyStore keyStore = null;
         try (InputStream contentStream = new ByteArrayInputStream(getContent())) {
-            KeyStore keystore = certificateHelper.getNewKeystore(getType());
-            keystore.load(contentStream, getPassword().toCharArray());
-            return keystore;
+            keyStore = certificateHelper.getNewKeystore(type, contentStream, getPassword());
+        } catch (Exception ex) {
+            LOG.warn("Could not load store [{}] with default provider, attempting fallback to BouncyCastle provider: {}",
+                    getName(), ex.getMessage());
+        }
+
+        if (keyStore != null) {
+            return keyStore;
+        }
+
+        try (InputStream contentStream = new ByteArrayInputStream(getContent())) {
+            keyStore = certificateHelper.getNewKeystore(type, "BC", contentStream, getPassword());
         } catch (Exception ex) {
             throw new CryptoException("Could not load store named " + getName(), ex);
         }
+
+        if (keyStore == null) {
+            throw new CryptoException("Could not load store named " + getName());
+        }
+
+        return keyStore;
     }
 }

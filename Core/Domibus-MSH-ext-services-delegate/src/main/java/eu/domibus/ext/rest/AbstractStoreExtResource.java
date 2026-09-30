@@ -143,6 +143,12 @@ public abstract class AbstractStoreExtResource {
         if (securityProfileProvider.areSecurityProfilesDisabled()) {
             return removeEntryByAlias(partyName);
         }
+        if (StringUtils.isBlank(securityProfile)) {
+            throw new RequestValidationException("The security profile parameter shouldn't be empty because security profiles are enabled for this domain.");
+        }
+        if (certificatePurposeDTO == null) {
+            throw new RequestValidationException("The certificate purpose parameter shouldn't be null because security profiles are enabled for this domain.");
+        }
         CertificatePurpose certificatePurpose = domibusExtMapper.certificatePurposeDTOToApi(certificatePurposeDTO);
         SecurityProfileConfiguration securityProfileConfiguration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(securityProfile);
         if (securityProfileConfiguration == null) {

@@ -125,11 +125,11 @@ public class KeyStoreContentInfo {
 
     public KeyStore loadKeyStore() {
         // Try the default provider first (which respects domibus.security.provider.bouncyCastle.position),
-        // falling back to BouncyCastle if the default provider cannot load the store.
-        // PKCS#12: Supports both modern OpenSSL 3 stores (PBKDF2 with UTF-8 password encoding, which
-        //   fails on WebLogic/SUN with BadPaddingException but loads with BC) and Oracle/SUN stores
-        //   (UTF-16BE password encoding, which fails on BC and falls back to the default SUN provider).
-        // JKS: Loaded by BC if supported, otherwise falls back seamlessly to the default SUN provider.
+        // falling back to BouncyCastle if the default provider cannot load the store:
+        // - PKCS#12: Supports both Oracle/SUN stores (UTF-16BE password encoding, loaded directly by
+        //   the default SUN provider) and modern OpenSSL 3 stores (PBKDF2 with UTF-8 password encoding,
+        //   which fail on WebLogic/SUN with BadPaddingException and fall back to BC).
+        // - JKS: Loaded directly by the default provider (BC does not support JKS).
         KeyStore keyStore = null;
         try (InputStream contentStream = new ByteArrayInputStream(getContent())) {
             keyStore = certificateHelper.getNewKeystore(type, contentStream, getPassword());

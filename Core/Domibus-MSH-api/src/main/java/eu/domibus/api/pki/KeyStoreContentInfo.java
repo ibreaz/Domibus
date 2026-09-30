@@ -2,6 +2,8 @@ package eu.domibus.api.pki;
 
 import eu.domibus.api.crypto.CryptoException;
 import eu.domibus.core.certificate.CertificateHelper;
+import eu.domibus.logging.DomibusLogger;
+import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.builder.EqualsBuilder;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
 
@@ -10,6 +12,8 @@ import java.io.InputStream;
 import java.security.KeyStore;
 
 public class KeyStoreContentInfo {
+
+    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(KeyStoreContentInfo.class);
 
     private final CertificateHelper certificateHelper;
 
@@ -120,11 +124,20 @@ public class KeyStoreContentInfo {
     }
 
     public KeyStore loadKeyStore() {
+        // Prefer BouncyCastle (BC) first, falling back to the default provider:
+        // - PKCS#12: Supports both modern OpenSSL 3 stores (PBKDF2 with UTF-8 password encoding, which
+        //   fails on WebLogic/SUN with BadPaddingException but loads with BC) and Oracle/SUN stores
+        //   (UTF-16BE password encoding, which fails on BC and falls back to the default SUN provider).
+        // - JKS: Loaded by BC if supported, otherwise falls back seamlessly to the default SUN provider.
         try (InputStream contentStream = new ByteArrayInputStream(getContent())) {
-            // Prefer BouncyCastle provider for loading the keystore just in this method
-            KeyStore keystore = certificateHelper.getNewKeystore(type, "BC");
-            keystore.load(contentStream, getPassword().toCharArray());
-            return keystore;
+            return certificateHelper.getNewKeystore(type, "BC", contentStream, getPassword());
+        } catch (Exception ex) {
+            LOG.warn("Could not load store [{}] with BouncyCastle provider, attempting fallback to default provider: {}",
+                    getName(), ex.getMessage());
+        }
+
+        try (InputStream contentStream = new ByteArrayInputStream(getContent())) {
+            return certificateHelper.getNewKeystore(type, contentStream, getPassword());
         } catch (Exception ex) {
             throw new CryptoException("Could not load store named " + getName(), ex);
         }

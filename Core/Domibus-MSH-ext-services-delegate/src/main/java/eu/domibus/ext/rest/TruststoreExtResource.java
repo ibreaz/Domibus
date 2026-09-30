@@ -21,6 +21,7 @@ import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.security.SecurityScheme;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -29,7 +30,6 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-import jakarta.validation.constraints.NotNull;
 import java.util.List;
 
 /**
@@ -154,12 +154,18 @@ public class TruststoreExtResource extends AbstractStoreExtResource {
         return super.removeEntryByAlias(alias);
     }
 
-    @Operation(summary = "Remove Certificate", description = "Remove Certificate from the truststore",
+    @Operation(summary = "Remove Certificate", description = """
+            Remove Certificate from the truststore.
+            If security profiles are disabled for the current domain then remove the certificate with the alias partyName.
+            If security profiles are enabled for the current domain then remove the certificate with the alias partyName_securityProfile_certificatePurpose (e.g. blue_gw_rsa_sign).
+            In this case the securityProfile and certificatePurpose are required parameters.
+            SecurityProfile is case insensitive.
+            """,
             security = @SecurityRequirement(name = "DomibusBasicAuth"))
     @DeleteMapping(value = "/certificates/{partyName:.+}")
     public String removeCertificate(@ValidString @PathVariable(name = "partyName") String partyName,
-                                    @RequestParam("securityProfile") @NotNull String securityProfile,
-                                    @RequestParam("certificatePurpose") @NotNull CertificatePurposeDTO certificatePurposeDTO) throws RequestValidationException {
+                                    @RequestParam(value = "securityProfile", required = false) String securityProfile,
+                                    @RequestParam(value = "certificatePurpose", required = false) CertificatePurposeDTO certificatePurposeDTO) throws RequestValidationException {
         return super.removeCertificateByParty(partyName, securityProfile, certificatePurposeDTO);
     }
 

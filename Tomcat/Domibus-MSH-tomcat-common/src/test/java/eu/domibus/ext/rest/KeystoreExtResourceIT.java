@@ -73,7 +73,7 @@ public class KeystoreExtResourceIT extends StoreExtResourceBaseIT {
             Domain domain = DomainService.DEFAULT_DOMAIN;
             Path path = Paths.get(domibusConfigurationService.getConfigLocation(), "domains", domain.getCode(), KEYSTORES, "gateway_keystore_original.p12");
             byte[] content = Files.readAllBytes(path);
-            KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(DOMIBUS_KEYSTORE_NAME, "gateway_keystore.p12", content, "test123");
+            KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(DOMIBUS_KEYSTORE_NAME, "gateway_keystore.p12", content, "test123", false);
             multiDomainCryptoService.replaceKeyStore(domain, storeInfo);
         } catch (SameResourceCryptoException e) {
             LOG.info("Keystore already reset");

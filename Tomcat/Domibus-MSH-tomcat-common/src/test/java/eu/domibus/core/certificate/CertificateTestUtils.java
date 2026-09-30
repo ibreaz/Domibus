@@ -37,7 +37,7 @@ public class CertificateTestUtils {
         Domain domain = DomainService.DEFAULT_DOMAIN;
         final InputStream resourceAsStream = this.getClass().getClassLoader().getResourceAsStream(truststoreClasspath);
         final byte[] truststoreBytes = IOUtils.toByteArray(resourceAsStream);
-        KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(DOMIBUS_TRUSTSTORE_NAME, "gateway_truststore.p12", truststoreBytes, password);
+        KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(DOMIBUS_TRUSTSTORE_NAME, "gateway_truststore.p12", truststoreBytes, password, false);
         try {
             multiDomainCryptoService.replaceTrustStore(domain, storeInfo);
         } catch (SameResourceCryptoException e) {

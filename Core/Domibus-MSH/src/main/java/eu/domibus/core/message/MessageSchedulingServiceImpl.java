@@ -12,6 +12,8 @@ import eu.domibus.core.plugin.handler.MessageSubmitterHelper;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.MessagingProcessingException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,7 +52,8 @@ public class MessageSchedulingServiceImpl implements MessageSchedulingService {
     }
 
     @Override
-    @Transactional(propagation = Propagation.REQUIRED)
+    @Retryable(retryFor = {ObjectOptimisticLockingFailureException.class}, maxAttempts = 3)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void scheduleIfAutoSendEnabled(UserMessage userMessage) {
         Long messageEntityId = userMessage.getEntityId();
         if (!isAutoSendEnabled(messageEntityId)) {

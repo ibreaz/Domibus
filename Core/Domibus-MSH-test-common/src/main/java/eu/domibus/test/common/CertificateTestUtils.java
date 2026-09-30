@@ -17,8 +17,6 @@ import java.util.Optional;
 
 import static eu.domibus.core.certificate.CertificateHelper.StoreType.JKS;
 
-import static eu.domibus.core.certificate.CertificateHelper.StoreType.JKS;
-
 /**
  * @author Sebastian-Ion TINCU
  * @since 5.2.2

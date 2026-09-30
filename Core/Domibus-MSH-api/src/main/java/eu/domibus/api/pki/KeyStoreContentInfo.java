@@ -124,16 +124,17 @@ public class KeyStoreContentInfo {
     }
 
     public KeyStore loadKeyStore() {
-        // Prefer BouncyCastle (BC) first, falling back to the default provider:
-        // - PKCS#12: Supports both modern OpenSSL 3 stores (PBKDF2 with UTF-8 password encoding, which
+        // Try the default provider first (which respects domibus.security.provider.bouncyCastle.position),
+        // falling back to BouncyCastle if the default provider cannot load the store.
+        // PKCS#12: Supports both modern OpenSSL 3 stores (PBKDF2 with UTF-8 password encoding, which
         //   fails on WebLogic/SUN with BadPaddingException but loads with BC) and Oracle/SUN stores
         //   (UTF-16BE password encoding, which fails on BC and falls back to the default SUN provider).
-        // - JKS: Loaded by BC if supported, otherwise falls back seamlessly to the default SUN provider.
+        // JKS: Loaded by BC if supported, otherwise falls back seamlessly to the default SUN provider.
         KeyStore keyStore = null;
         try (InputStream contentStream = new ByteArrayInputStream(getContent())) {
-            keyStore = certificateHelper.getNewKeystore(type, "BC", contentStream, getPassword());
+            keyStore = certificateHelper.getNewKeystore(type, contentStream, getPassword());
         } catch (Exception ex) {
-            LOG.warn("Could not load store [{}] with BouncyCastle provider, attempting fallback to default provider: {}",
+            LOG.warn("Could not load store [{}] with default provider, attempting fallback to BouncyCastle provider: {}",
                     getName(), ex.getMessage());
         }
 
@@ -142,7 +143,7 @@ public class KeyStoreContentInfo {
         }
 
         try (InputStream contentStream = new ByteArrayInputStream(getContent())) {
-            keyStore = certificateHelper.getNewKeystore(type, contentStream, getPassword());
+            keyStore = certificateHelper.getNewKeystore(type, "BC", contentStream, getPassword());
         } catch (Exception ex) {
             throw new CryptoException("Could not load store named " + getName(), ex);
         }

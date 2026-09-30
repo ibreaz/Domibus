@@ -70,7 +70,7 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2008 - 2024 FasterXML (http://fasterxml.com/), Tatu Saloranta
 
-***com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.22.1*** 
+***com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.22.2*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
@@ -97,6 +97,13 @@ This product includes dynamically linked software developed by third parties whi
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2024 FasterXML.com (http://fasterxml.com), Tatu Saloranta
+
+***com.fasterxml.woodstox:woodstox-core:7.0.0*** 
+- License: Apache-2.0
+- Url: http://www.apache.org/licenses/LICENSE-2.0.txt
+- File: license/third-party-licenses/Apache-2.0.txt
+- Copyright:
+  - Copyright (c) 2024 FasterXML (http://fasterxml.com), Tatu Saloranta
 
 ***com.fasterxml.woodstox:woodstox-core:7.1.1*** 
 - License: Apache-2.0
@@ -228,12 +235,37 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2017 - 2024 Eclipse Foundation (https://www.eclipse.org), Lukas Jungmann
 
+***com.sun.xml.fastinfoset:FastInfoset:2.1.1*** 
+- License: Apache-2.0
+- Url: http://www.opensource.org/licenses/apache2.0.php
+- File: license/third-party-licenses/Apache-2.0.txt
+- Copyright:
+- License: EDL-1.0
+- Url: http://www.eclipse.org/org/documents/edl-v10.php
+- File: license/third-party-licenses/EDL-1.0.txt
+- Copyright:
+  - Copyright (c) 2017 - 2024 Eclipse Foundation (https://www.eclipse.org), Roman Grigoriadi
+
 ***com.sun.xml.messaging.saaj:saaj-impl:3.0.4*** 
 - License: EDL-1.0
 - Url: http://www.eclipse.org/org/documents/edl-v10.php
 - File: license/third-party-licenses/EDL-1.0.txt
 - Copyright:
   - Copyright (c) 2017 - 2024 Eclipse Foundation (https://www.eclipse.org), Lukas Jungmann, Roman Grigoriadi
+
+***com.sun.xml.stream.buffer:streambuffer:2.1.0*** 
+- License: EDL-1.0
+- Url: http://www.eclipse.org/org/documents/edl-v10.php
+- File: license/third-party-licenses/EDL-1.0.txt
+- Copyright:
+  - Copyright (c) 2017 - 2024 Eclipse Foundation (https://www.eclipse.org), Lukas Jungmann
+
+***com.sun.xml.ws:jaxws-rt:4.0.3*** 
+- License: EDL-1.0
+- Url: http://www.eclipse.org/org/documents/edl-v10.php
+- File: license/third-party-licenses/EDL-1.0.txt
+- Copyright:
+  - Copyright (c) 2017 - 2024 Eclipse Foundation (https://www.eclipse.org), Lukas Jungmann, Roman Grigoriadi, Zheng Jun Li
 
 ***com.zaxxer:HikariCP:7.0.2*** 
 - License: Apache-2.0
@@ -297,6 +329,13 @@ This product includes dynamically linked software developed by third parties whi
 - File: license/third-party-licenses/BSD-3-Clause.txt
 - Copyright:
   - Copyright (c) 2024 dnsjava.org (https://github.com/dnsjava/dnsjava), Brian Wellington, Ingo Bauersachs
+
+***eu.europa.ec.dynamic-discovery:dynamic-discovery-client:3.4*** 
+- License: LGPL-2.1+
+- Url: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt
+- File: license/third-party-licenses/LGPL-2.1+.txt
+- Copyright:
+  - Copyright (c) 2024
 
 ***eu.europa.ec.edelivery.vault:edelivery-vault-api:2.1*** 
 - License: EUPL-1.2
@@ -672,7 +711,7 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2014 - 2024, Rafael Winterhalter
 
-***net.bytebuddy:byte-buddy:1.18.11-jdk5*** 
+***net.bytebuddy:byte-buddy:1.18.12-jdk5*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
@@ -1088,7 +1127,7 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2024, The Legion of the Bouncy Castle Inc.
 
-***org.bouncycastle:bcpkix-jdk18on:1.84*** 
+***org.bouncycastle:bcpkix-jdk18on:1.85*** 
 - License: BCL
 - Url: https://www.bouncycastle.org/licence.html
 - File: license/third-party-licenses/BCL.txt
@@ -1102,7 +1141,7 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2024, The Legion of the Bouncy Castle Inc.
 
-***org.bouncycastle:bcprov-jdk18on:1.84*** 
+***org.bouncycastle:bcprov-jdk18on:1.85*** 
 - License: BCL
 - Url: https://www.bouncycastle.org/licence.html
 - File: license/third-party-licenses/BCL.txt
@@ -1116,7 +1155,7 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2024, The Legion of the Bouncy Castle Inc.
 
-***org.bouncycastle:bcutil-jdk18on:1.84*** 
+***org.bouncycastle:bcutil-jdk18on:1.85*** 
 - License: BCL
 - Url: https://www.bouncycastle.org/licence.html
 - File: license/third-party-licenses/BCL.txt
@@ -1197,6 +1236,31 @@ This product includes dynamically linked software developed by third parties whi
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2010 - 2024 FuseSource, Corp. (http://fusesource.com/), Hiram Chirino
+
+***org.glassfish.external:management-api:3.2.3*** 
+- License: EDL-1.0
+- Url: http://www.eclipse.org/org/documents/edl-v10.php
+- File: license/third-party-licenses/EDL-1.0.txt
+- Copyright:
+  - Copyright (c) 2017 - 2024 Eclipse Foundation (https://www.eclipse.org), Eclipse EE4J Developers
+
+***org.glassfish.gmbal:gmbal-api-only:4.0.3*** 
+- License: EDL-1.0
+- Url: http://www.eclipse.org/org/documents/edl-v10.php
+- File: license/third-party-licenses/EDL-1.0.txt
+- Copyright:
+  - Copyright (c) 2017 - 2024 Eclipse Foundation (https://www.eclipse.org), Yamini K B
+
+***org.glassfish.ha:ha-api:3.1.13*** 
+- License: EPL-2.0
+- Url: http://www.eclipse.org/legal/epl-2.0
+- File: license/third-party-licenses/EPL-2.0.txt
+- Copyright:
+- License: CDDL+GPLv2-with-classpath-exception
+- Url: https://www.gnu.org/software/classpath/license.html
+- File: license/third-party-licenses/CDDL+GPLv2-with-classpath-exception.txt
+- Copyright:
+  - Copyright (c) 2017 - 2024 Eclipse Foundation (https://www.eclipse.org), Yamini K B
 
 ***org.glassfish.jaxb:jaxb-core:4.0.7*** 
 - License: EDL-1.0
@@ -1408,6 +1472,13 @@ This product includes dynamically linked software developed by third parties whi
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2024, Kevin Bourrillion
+
+***org.jvnet.mimepull:mimepull:1.10.0*** 
+- License: EDL-1.0
+- Url: http://www.eclipse.org/org/documents/edl-v10.php
+- File: license/third-party-licenses/EDL-1.0.txt
+- Copyright:
+  - Copyright (c) 2017 - 2024 Eclipse Foundation (https://www.eclipse.org), Roman Grigoriadi
 
 ***org.jvnet.staxex:stax-ex:2.1.0*** 
 - License: EDL-1.0

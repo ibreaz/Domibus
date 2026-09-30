@@ -62,8 +62,7 @@ public class DomainSecurityProfileProvider {
         securityProfileAliasConfigurations.clear();
 
         //without Security Profiles
-        boolean areSecurityProfilesDisabled = securityProfileHelper.areSecurityProfilesDisabled(domain);
-        if (areSecurityProfilesDisabled) {
+        if (areSecurityProfilesDisabled()) {
             LOG.info("Security profiles are disabled for domain [{}]: initializing the default configuration by creating a default RSA Security Profile alias configuration", domain);
             final SecurityProfileConfiguration defaultRSASecurityProfileAliasConfiguration = createDefaultRSASecurityProfileAliasConfiguration();
             addSecurityProfileAliasConfiguration(defaultRSASecurityProfileAliasConfiguration);
@@ -85,7 +84,7 @@ public class DomainSecurityProfileProvider {
         //for the sending side it can be that the security profile is not set on the leg in the PMode(for backward compatibility reasons)
         if (StringUtils.isBlank(securityProfileCode)) {
             //if no security profiles are used we get the default legacy RSA configuration
-            if (securityProfileHelper.areSecurityProfilesDisabled(domain)) {
+            if (areSecurityProfilesDisabled()) {
                 LOG.debug("No security profiles are used: defaulting to RSA profile for domain [{}]", domain);
                 return securityProfileAliasConfigurations.stream()
                         .filter(SecurityProfileConfiguration::isLegacyConfiguration)
@@ -99,6 +98,10 @@ public class DomainSecurityProfileProvider {
 
         LOG.debug("Searching for security profile configuration with code [{}] for domain [{}]", securityProfileCode, domain);
         return getSecurityProfileConfiguration(securityProfileCode);
+    }
+
+    public boolean areSecurityProfilesDisabled() {
+        return securityProfileHelper.areSecurityProfilesDisabled(domain);
     }
 
     public SecurityProfile getSecurityProfileBasedOnTransportProfile(String transportProfile) {

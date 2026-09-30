@@ -50,7 +50,7 @@ public abstract class RestUtilBase {
         }
     }
 
-    protected MvcResult deleteCertificateFromStore(String deleteEndpoint, final MultiValueMap<String, String> params, String partyName) throws Exception {
+    protected MvcResult deleteEntryFromStore(String deleteEndpoint, final MultiValueMap<String, String> params, String partyName) throws Exception {
         try (InputStream resourceAsStream = this.getClass().getClassLoader().getResourceAsStream("keystores/default.p12")) {
             MockMultipartFile multiPartFile = getMultiPartFile("default.p12", resourceAsStream);
             return mockMvc.perform(multipart(HttpMethod.DELETE, deleteEndpoint, partyName)
@@ -63,6 +63,6 @@ public abstract class RestUtilBase {
         }
     }
 
-    public abstract MvcResult addCertificateToStore(String addEndpoint) throws Exception;
-    public abstract MvcResult deleteCertificateFromStore(String deleteEndpoint) throws Exception;
+    public abstract MvcResult addCertificateToStore(String addEndpoint, String alias) throws Exception;
+    public abstract MvcResult deleteEntryFromStore(String deleteEndpoint, String alias) throws Exception;
 }

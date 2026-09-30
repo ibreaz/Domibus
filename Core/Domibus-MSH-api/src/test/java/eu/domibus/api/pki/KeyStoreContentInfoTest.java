@@ -6,7 +6,9 @@ import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.security.KeyStore;
 import java.security.Security;
@@ -31,13 +33,32 @@ public class KeyStoreContentInfoTest {
     }
 
     @Test
-    public void testLoadKeyStore_RealP12FileFromClasspath() throws Exception {
+    public void testLoadKeyStore_OracleSunP12_FailsOnBCAndFallsBackToSun() throws Exception {
         byte[] content;
         try (InputStream is = getClass().getClassLoader().getResourceAsStream("testkeystore.p12")) {
-            assertNotNull(is, "testkeystore.p12 should exist on test classpath");
+            assertNotNull(is, "testkeystore.p12 (Oracle SUN PKCS#12 store) should exist on test classpath");
             content = IOUtils.toByteArray(is);
         }
 
+        // 1. Verify that Bouncy Castle directly fails to load this Oracle SUN PKCS#12 store due to PBES2 padding mismatch
+        KeyStore bcStore = KeyStore.getInstance("PKCS12", "BC");
+        IOException bcException = assertThrows(IOException.class, () -> {
+            try (InputStream is = new ByteArrayInputStream(content)) {
+                bcStore.load(is, STORE_PASSWORD.toCharArray());
+            }
+        });
+        assertTrue(bcException.getMessage().contains("pad block corrupted"),
+                "BouncyCastle must fail with 'pad block corrupted' on Oracle SUN PKCS#12 store");
+
+        // 2. Verify that the default SUN provider can load this Oracle SUN store directly
+        KeyStore sunStore = KeyStore.getInstance("PKCS12", "SUN");
+        try (InputStream is = new ByteArrayInputStream(content)) {
+            sunStore.load(is, STORE_PASSWORD.toCharArray());
+        }
+        assertTrue(sunStore.containsAlias("cn_available"));
+
+        // 3. Verify that KeyStoreContentInfo.loadKeyStore() catches the BC failure,
+        // falls back to the default SUN provider, and loads the store cleanly
         KeyStoreContentInfo contentInfo = new KeyStoreContentInfo();
         contentInfo.setName("testkeystore.p12");
         contentInfo.setType("PKCS12");
@@ -49,6 +70,28 @@ public class KeyStoreContentInfoTest {
         assertEquals("PKCS12", loadedStore.getType());
         assertTrue(loadedStore.containsAlias("cn_available"));
         assertTrue(loadedStore.containsAlias("cn_not_available"));
+    }
+
+    @Test
+    public void testLoadKeyStore_RealP12WithEdDSAFrom15953() throws Exception {
+        byte[] content;
+        try (InputStream is = getClass().getClassLoader().getResourceAsStream("gateway_keystore_EDELIVERY-15953.p12")) {
+            assertNotNull(is, "gateway_keystore_EDELIVERY-15953.p12 should exist on test classpath");
+            content = IOUtils.toByteArray(is);
+        }
+
+        KeyStoreContentInfo contentInfo = new KeyStoreContentInfo();
+        contentInfo.setName("gateway_keystore_EDELIVERY-15953.p12");
+        contentInfo.setType("PKCS12");
+        contentInfo.setPassword("security");
+        contentInfo.setContent(content);
+
+        KeyStore loadedStore = contentInfo.loadKeyStore();
+        assertNotNull(loadedStore);
+        assertEquals("PKCS12", loadedStore.getType());
+        assertTrue(loadedStore.containsAlias("iep_domibus_red_ap_eddsa_sign"));
+        assertTrue(loadedStore.containsAlias("iep_domibus_red_ap_eddsa_decrypt"));
+        assertTrue(loadedStore.containsAlias("iep_domibus_green_ap_ecdsa_sign"));
     }
 
     @Test

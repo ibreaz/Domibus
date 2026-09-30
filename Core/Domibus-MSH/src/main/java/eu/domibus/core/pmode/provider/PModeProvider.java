@@ -840,7 +840,7 @@ public abstract class PModeProvider {
         if (matchingLegs.isEmpty()) {
             throw new PModeMismatchException(ErrorCode.EbMS3ErrorCode.EBMS_0001, "Matching leg configurations are empty");
         }
-        return getMatchingLegConfiguration(mshRole, securityProfile, matchingLegs);
+        return getMatchingLegConfiguration(mshRole, securityProfile, receiverParty, matchingLegs);
     }
 
     private Set<LegConfiguration> findMatchingLegs(String senderParty, String receiverParty, String agreementName, String serviceName, String actionName, String mpcName,
@@ -887,7 +887,7 @@ public abstract class PModeProvider {
         return agreementName;
     }
 
-    private Optional<LegConfiguration> getMatchingLegConfiguration(MSHRole mshRole, SecurityProfile securityProfile, Set<LegConfiguration> matchingLegs) throws PModeMismatchException {
+    private Optional<LegConfiguration> getMatchingLegConfiguration(MSHRole mshRole, SecurityProfile securityProfile, String receiverParty, Set<LegConfiguration> matchingLegs) throws PModeMismatchException {
         if (areSecurityProfilesDisabled()) { //no security profiles are used
             if (matchingLegs.size() > 1) {
                 throw new PModeMismatchException(ErrorCode.EbMS3ErrorCode.EBMS_0001,
@@ -898,12 +898,12 @@ public abstract class PModeProvider {
         if (matchingLegs.size() == 1) {
             final Optional<LegConfiguration> legConfiguration = matchingLegs.stream().findFirst();
 
-            //if the provided security profile is not null and the leg configuration has a security profile, check if they match
-            final String legSecurityProfile = legConfiguration.get().getSecurity().getSecurityProfile();
-            if (securityProfile != null && StringUtils.isNotBlank(legSecurityProfile)) {
-                if (!StringUtils.equalsIgnoreCase(securityProfile.getCode(), legSecurityProfile)) {
+            //if the provided security profile is not null and a security profile is configured (on the receiver party or on the leg), check if they match
+            if (securityProfile != null) {
+                final String configuredSecurityProfile = getConfiguredSecurityProfile(receiverParty, legConfiguration.get());
+                if (StringUtils.isNotBlank(configuredSecurityProfile) && !StringUtils.equalsIgnoreCase(securityProfile.getCode(), configuredSecurityProfile)) {
                     throw new PModeMismatchException(ErrorCode.EbMS3ErrorCode.EBMS_0001,
-                            "The matched legConfiguration security profile [" + legSecurityProfile + "] does not match the security profile [" + securityProfile + "]");
+                            "The matched legConfiguration security profile [" + configuredSecurityProfile + "] does not match the security profile [" + securityProfile + "]");
                 }
             }
 
@@ -955,6 +955,18 @@ public abstract class PModeProvider {
 
     private String getLegNamesAsString(Set<LegConfiguration> matchingLegs) {
         return matchingLegs.stream().map(LegConfiguration::getName).collect(Collectors.joining(","));
+    }
+
+    /**
+     * As when sending (see AbstractUserMessageSender#getSecurityProfile), the security profile configured on the receiver party
+     * takes precedence over the one configured on the leg.
+     */
+    private String getConfiguredSecurityProfile(String receiverPartyName, LegConfiguration legConfiguration) {
+        final Party receiverParty = getPartyByName(receiverPartyName);
+        if (receiverParty != null && StringUtils.isNotBlank(receiverParty.getSecurityProfile())) {
+            return receiverParty.getSecurityProfile();
+        }
+        return legConfiguration.getSecurity().getSecurityProfile();
     }
 
     private LegConfiguration getLegConfigurationMatchingSecurityProfile(Set<LegConfiguration> matchingLegs, SecurityProfile securityProfile) {

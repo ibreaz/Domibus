@@ -129,17 +129,28 @@ public class KeyStoreContentInfo {
         //   fails on WebLogic/SUN with BadPaddingException but loads with BC) and Oracle/SUN stores
         //   (UTF-16BE password encoding, which fails on BC and falls back to the default SUN provider).
         // - JKS: Loaded by BC if supported, otherwise falls back seamlessly to the default SUN provider.
+        KeyStore keyStore = null;
         try (InputStream contentStream = new ByteArrayInputStream(getContent())) {
-            return certificateHelper.getNewKeystore(type, "BC", contentStream, getPassword());
+            keyStore = certificateHelper.getNewKeystore(type, "BC", contentStream, getPassword());
         } catch (Exception ex) {
             LOG.warn("Could not load store [{}] with BouncyCastle provider, attempting fallback to default provider: {}",
                     getName(), ex.getMessage());
         }
 
+        if (keyStore != null) {
+            return keyStore;
+        }
+
         try (InputStream contentStream = new ByteArrayInputStream(getContent())) {
-            return certificateHelper.getNewKeystore(type, contentStream, getPassword());
+            keyStore = certificateHelper.getNewKeystore(type, contentStream, getPassword());
         } catch (Exception ex) {
             throw new CryptoException("Could not load store named " + getName(), ex);
         }
+
+        if (keyStore == null) {
+            throw new CryptoException("Could not load store named " + getName());
+        }
+
+        return keyStore;
     }
 }

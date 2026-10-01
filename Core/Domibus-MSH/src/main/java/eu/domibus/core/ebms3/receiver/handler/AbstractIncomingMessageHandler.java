@@ -101,8 +101,7 @@ public abstract class AbstractIncomingMessageHandler implements IncomingMessageH
                 Object fromRequest = request.getProperty(ProcessingType.class.getName());
                 return (fromRequest instanceof ProcessingType type) ? type : ProcessingType.PUSH;
             } catch (Exception e) {
-                LOG.error("Unexpected exception retrieving processing type", e);
-                return ProcessingType.PUSH;
+                throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "Unexpected exception retrieving processing type", e);
             }
         }).get();
 

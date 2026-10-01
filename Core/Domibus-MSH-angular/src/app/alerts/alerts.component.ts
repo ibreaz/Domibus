@@ -215,10 +215,10 @@ export class AlertsComponent extends mix(BaseListComponent)
       }
     ];
 
-    this.columnPicker.selectedColumns = this.columnPicker.allColumns.filter(col => {
+    const defaultColumns = this.columnPicker.allColumns.filter(col => {
       return ['Processed', 'Alert Type', 'Alert Level', 'Alert Status', 'Creation Time', 'Parameters', 'Actions'].indexOf(col.name) != -1
     });
-
+    this.columnPicker.initColumns(this.columnPicker.allColumns, defaultColumns, this.name);
   }
 
   ngAfterViewChecked() {

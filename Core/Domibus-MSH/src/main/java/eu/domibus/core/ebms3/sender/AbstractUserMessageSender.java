@@ -272,13 +272,14 @@ public abstract class AbstractUserMessageSender implements MessageSender {
             return null;
         }
 
-        DynamicDiscoveryValueSource dynamicDiscoveryValueSource = null;
-        //if the user didn't provide a dynamicDiscoveryValueSource from the plugins, we use the default one
-        if (userProvidedDynamicDiscoveryValueSource == null) {
-            final String dynamicDiscoveryLookupSourceConfigurationValue = domibusPropertyProvider.getProperty(DOMIBUS_DYNAMICDISCOVERY_LOOKUP_SOURCE);
-            dynamicDiscoveryValueSource = DynamicDiscoveryValueSource.valueOf(dynamicDiscoveryLookupSourceConfigurationValue);
-            getLog().debug("Retrieved the configured dynamic discovery lookup source [{}]", dynamicDiscoveryValueSource);
+        if (userProvidedDynamicDiscoveryValueSource != null) {
+            getLog().debug("Using explicitly provided dynamic discovery value source [{}]", userProvidedDynamicDiscoveryValueSource);
+            return userProvidedDynamicDiscoveryValueSource;
         }
+
+        final String dynamicDiscoveryLookupSourceConfigurationValue = domibusPropertyProvider.getProperty(DOMIBUS_DYNAMICDISCOVERY_LOOKUP_SOURCE);
+        final DynamicDiscoveryValueSource dynamicDiscoveryValueSource = DynamicDiscoveryValueSource.valueOf(dynamicDiscoveryLookupSourceConfigurationValue);
+        getLog().debug("Retrieved the configured dynamic discovery lookup source [{}]", dynamicDiscoveryValueSource);
         getLog().debug("Using dynamic discovery value source [{}] for dynamic discovery", dynamicDiscoveryValueSource);
         return dynamicDiscoveryValueSource;
     }

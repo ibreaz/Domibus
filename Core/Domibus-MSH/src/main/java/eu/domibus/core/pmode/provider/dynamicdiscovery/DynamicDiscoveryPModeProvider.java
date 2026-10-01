@@ -693,6 +693,20 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
                     .build();
         }
 
+        X509Certificate encryptionCertificate = null;
+        if (!securityProfileConfiguration.isLegacyConfiguration() && securityProfileConfiguration.isEncryptionEnabled()) {
+            encryptionCertificate = getEncryptionCertificate(allCertificates);
+            if (encryptionCertificate == null) {
+                LOG.error("Rejecting SMP certificates for party [{}]: required encryption certificate is missing; truststore has not been modified", certificateCn);
+                throw EbMS3ExceptionBuilder.getInstance()
+                        .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0010)
+                        .message("Could not find the encryption certificate")
+                        .mshRole(MSHRole.SENDING)
+                        .build();
+            }
+            LOG.debug("Resolved the required encryption certificate for party [{}] before writing SMP certificates", certificateCn);
+        }
+
         if (securityProfileConfiguration.isLegacyConfiguration()) {
             String alias = securityProfileService.getCertificateAliasForPurpose(certificateCn, securityProfileConfiguration, CertificatePurpose.SIGN);
             addCertificate(alias, signatureCertificate);
@@ -702,14 +716,6 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
 
             if (securityProfileConfiguration.isEncryptionEnabled()) {
                 String encryptionAlias = securityProfileService.getCertificateAliasForPurpose(certificateCn, securityProfileConfiguration, CertificatePurpose.ENCRYPT);
-                final X509Certificate encryptionCertificate = getEncryptionCertificate(allCertificates);
-                if (encryptionCertificate == null) {
-                    throw EbMS3ExceptionBuilder.getInstance()
-                            .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0010)
-                            .message("Could not find the encryption certificate")
-                            .mshRole(MSHRole.SENDING)
-                            .build();
-                }
                 addCertificate(encryptionAlias, encryptionCertificate);
             }
         }

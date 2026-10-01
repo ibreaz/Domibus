@@ -16,12 +16,17 @@ import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.party.PartyService;
 import eu.domibus.api.pki.MultiDomainCryptoService;
 import eu.domibus.api.pki.KeyStoreContentInfo;
+import eu.domibus.api.pki.SecurityProfileProvider;
+import eu.domibus.api.pki.SecurityProfileService;
 import eu.domibus.api.pmode.PModeArchiveInfo;
 import eu.domibus.api.pmode.PModeService;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.AuthenticationException;
+import eu.domibus.api.security.CertificatePurpose;
+import eu.domibus.api.security.SecurityProfileConfiguration;
 import eu.domibus.api.security.StoreEntry;
+import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.Configuration;
 import eu.domibus.common.model.configuration.Identifier;
 import eu.domibus.common.model.configuration.Party;
@@ -136,6 +141,12 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 
     @Autowired
     MultiDomainCryptoService multiDomainCertificateProvider;
+
+    @Autowired
+    SecurityProfileProvider securityProfileProvider;
+
+    @Autowired
+    SecurityProfileService securityProfileService;
 
     @Autowired
     DynamicDiscoveryLookupDao dynamicDiscoveryLookupDao;
@@ -713,9 +724,14 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                     }
                 }
             }
-            domainContextProvider.setCurrentDomain(red);
-            domibusPropertyProvider.setProperty(red, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS, originalRedPrivateKeyAlias);
+            if (originalRedPrivateKeyAlias != null) {
+                domainContextProvider.setCurrentDomain(red);
+                domibusPropertyProvider.setProperty(red, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS, originalRedPrivateKeyAlias);
+            } else {
+                LOG.debug("No red-domain private key alias was captured; skipping its restoration");
+            }
             if (redKeystoreReplaced) {
+                domainContextProvider.setCurrentDomain(red);
                 multiDomainCertificateProvider.replaceKeyStore(red, originalRedKeystore);
             }
 
@@ -875,6 +891,129 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                 endpoint.getAddress(), certificates);
         assertEquals("rsa", dynamicDiscoveryPModeProvider.getPartyEndpointInfo(endpointInfo, "fixture-check").getSecurityProfile(),
                 "This IT uses the legacy security profile; the fixture does not prove AS4 2.0 dispatch");
+    }
+
+    @Test
+    public void lookupWithMissingEncryptionCertificateMustNotModifyTruststore() throws Exception {
+        final String finalRecipient = "0208:2001";
+        final String signatureTypeCode = "http://www.w3.org/2002/03/xkms#Signature";
+        final String unsupportedTypeCode = "urn:example:unsupported-certificate-purpose";
+        final String transportProfile = "bdxr-transport-ebms3-as4-v1p0";
+        final boolean originalSecurityProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
+        originalDefaultTruststore.setFileName("gateway_truststore.p12");
+
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            cleanBeforeLookup();
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
+
+            final SecurityProfileConfiguration securityProfileConfiguration =
+                    securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault("rsa");
+            assertFalse(securityProfileConfiguration.isLegacyConfiguration());
+            assertTrue(securityProfileConfiguration.isEncryptionEnabled());
+
+            final Map<String, X509Certificate> completeCertificates =
+                    participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint().getCertificates();
+            final X509Certificate signatureCertificate = completeCertificates.get(signatureTypeCode);
+            final X509Certificate additionalCertificate = completeCertificates.get("http://www.w3.org/2002/03/xkms#Exchange");
+            assertNotNull(signatureCertificate);
+            assertNotNull(additionalCertificate);
+
+            final Map<String, X509Certificate> certificatesWithoutEncryptionPurpose = Map.of(
+                    signatureTypeCode, signatureCertificate,
+                    unsupportedTypeCode, additionalCertificate);
+            addParticipantConfiguration(finalRecipient, PARTY_NAME_20, transportProfile, PROCESS_IDENTIFIER,
+                    certificatesWithoutEncryptionPurpose);
+
+            final String signatureAlias = securityProfileService.getCertificateAliasForPurpose(
+                    PARTY_NAME_20, securityProfileConfiguration, CertificatePurpose.SIGN);
+            final List<StoreEntry> truststoreEntriesBeforeLookup =
+                    new ArrayList<>(multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
+            assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, signatureAlias));
+
+            final EbMS3Exception exception = assertThrows(EbMS3Exception.class,
+                    () -> doLookupForFinalRecipient(finalRecipient));
+            LOG.info("Expected rejection of an incomplete SMP certificate bundle for final recipient [{}]",
+                    finalRecipient, exception);
+            assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0010, exception.getEbMS3ErrorCode());
+            MatcherAssert.assertThat(exception.getMessage(), containsString("Could not find the encryption certificate"));
+
+            assertEquals(truststoreEntriesBeforeLookup, multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN),
+                    "The incomplete SMP certificate bundle must not modify the truststore");
+            assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, signatureAlias),
+                    "The signature certificate must not be written before the required encryption certificate is validated");
+        } finally {
+            participantConfigurations.remove(finalRecipient);
+            lookupCounter.remove(finalRecipient);
+            domainContextProvider.setCurrentDomain(DOMAIN);
+            domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT,
+                    getFinalRecipientCacheKey(finalRecipient));
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE,
+                    originalSecurityProfilesActive);
+        }
+    }
+
+    /**
+     * Controlled endpoint-map fixtures verify certificate selection and real truststore writes,
+     * not SMP parsing or AS4 algorithm compatibility.
+     */
+    @ParameterizedTest
+    @CsvSource({
+            "http://www.w3.org/2002/03/xkms#Encryption",
+            "http://www.w3.org/2002/03/xkms#Exchange",
+            "single-certificate"
+    })
+    public void lookupWithSupportedCertificatesWritesRequiredProfileAliases(String encryptionTypeCode) throws Exception {
+        final String finalRecipient = "0208:2002";
+        final String signatureTypeCode = "http://www.w3.org/2002/03/xkms#Signature";
+        final boolean originalSecurityProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
+        originalDefaultTruststore.setFileName("gateway_truststore.p12");
+
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            cleanBeforeLookup();
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
+            final SecurityProfileConfiguration configuration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault("rsa");
+            assertFalse(configuration.isLegacyConfiguration());
+            assertTrue(configuration.isEncryptionEnabled());
+
+            final Map<String, X509Certificate> existingCertificates = participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint().getCertificates();
+            final X509Certificate signatureCertificate = existingCertificates.get(signatureTypeCode);
+            final Map<String, X509Certificate> certificates = new HashMap<>();
+            certificates.put(signatureTypeCode, signatureCertificate);
+            X509Certificate expectedEncryptionCertificate = signatureCertificate;
+            if (!"single-certificate".equals(encryptionTypeCode)) {
+                expectedEncryptionCertificate = existingCertificates.get("http://www.w3.org/2002/03/xkms#Exchange");
+                certificates.put(encryptionTypeCode, expectedEncryptionCertificate);
+            }
+            assertNotNull(signatureCertificate);
+            assertNotNull(expectedEncryptionCertificate);
+            addParticipantConfiguration(finalRecipient, PARTY_NAME_20, "bdxr-transport-ebms3-as4-v1p0", PROCESS_IDENTIFIER, certificates);
+            final int initialEntryCount = multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN).size();
+
+            doLookupForFinalRecipient(finalRecipient);
+
+            assertEquals(signatureCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN,
+                    securityProfileService.getCertificateAliasForPurpose(PARTY_NAME_20, configuration, CertificatePurpose.SIGN)));
+            assertEquals(expectedEncryptionCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN,
+                    securityProfileService.getCertificateAliasForPurpose(PARTY_NAME_20, configuration, CertificatePurpose.ENCRYPT)));
+            assertEquals(initialEntryCount + 2, multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN).size());
+        } finally {
+            participantConfigurations.remove(finalRecipient);
+            lookupCounter.remove(finalRecipient);
+            domainContextProvider.setCurrentDomain(DOMAIN);
+            domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT,
+                    getFinalRecipientCacheKey(finalRecipient));
+            try {
+                deleteAllFinalRecipients();
+            } finally {
+                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalSecurityProfilesActive);
+            }
+        }
     }
 
     protected void assertPartyIsConfiguredInPmode(String expectedGatewayParty) {

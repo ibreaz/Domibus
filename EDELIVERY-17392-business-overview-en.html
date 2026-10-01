@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Executive Business Overview of Domibus Dynamic Discovery improvements: business objectives, core rules, operational risk mitigation, and delivery roadmap.">
+  <title>EDELIVERY-17392 — Dynamic Discovery: Executive Business Overview</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --accent: #0284c7;
+      --accent-hover: #0369a1;
+      --soft: #f0f9ff;
+      --green: #15803d;
+      --green-bg: #f0fdf4;
+      --green-border: #bbf7d0;
+      --amber: #b45309;
+      --amber-bg: #fffbeb;
+      --amber-border: #fde68a;
+      --red: #b91c1c;
+      --red-bg: #fef2f2;
+      --red-border: #fecaca;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120;
+        --surface: #1e293b;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --border: #334155;
+        --accent: #38bdf8;
+        --accent-hover: #7dd3fc;
+        --soft: #0c4a6e33;
+        --green: #4ade80;
+        --green-bg: #052e1633;
+        --green-border: #166534;
+        --amber: #fbbf24;
+        --amber-bg: #451a0333;
+        --amber-border: #92400e;
+        --red: #f87171;
+        --red-bg: #450a0a33;
+        --red-border: #991b1b;
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 16px/1.6 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .container {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 40px 24px;
+    }
+    header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 36px;
+      margin-bottom: 28px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 9999px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      background: var(--soft);
+      color: var(--accent);
+      margin-bottom: 12px;
+    }
+    h1 {
+      font-size: 32px;
+      font-weight: 750;
+      line-height: 1.25;
+      margin: 0 0 12px;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      font-size: 19px;
+      color: var(--muted);
+      margin: 0 0 20px;
+    }
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+      margin-top: 24px;
+    }
+    .summary-card {
+      padding: 18px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+    }
+    .summary-card strong {
+      display: block;
+      font-size: 15px;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+    .summary-card p {
+      margin: 0;
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 32px;
+      margin-bottom: 28px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    h2 {
+      font-size: 22px;
+      font-weight: 700;
+      margin: 0 0 16px;
+      letter-spacing: -0.01em;
+      color: var(--text);
+    }
+    h3 {
+      font-size: 17px;
+      font-weight: 650;
+      margin: 20px 0 10px;
+      color: var(--text);
+    }
+    p {
+      margin: 0 0 16px;
+      color: var(--text);
+    }
+    .rule-item {
+      display: flex;
+      gap: 16px;
+      margin-bottom: 18px;
+      padding: 16px;
+      border-radius: 8px;
+      background: var(--bg);
+      border-left: 4px solid var(--accent);
+    }
+    .rule-num {
+      flex-shrink: 0;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .rule-content strong {
+      display: block;
+      font-size: 16px;
+      margin-bottom: 4px;
+      color: var(--text);
+    }
+    .rule-content p {
+      margin: 0;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .rule-example {
+      margin-top: 8px !important;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+      font-size: 13.5px !important;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .rule-example strong {
+      display: inline !important;
+      font-size: 13.5px !important;
+      color: var(--accent) !important;
+    }
+    .table-container {
+      overflow-x: auto;
+      margin: 16px 0;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      text-align: left;
+    }
+    th, td {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: var(--soft);
+      font-weight: 650;
+      color: var(--text);
+    }
+    tr:last-child td {
+      border-bottom: none;
+    }
+    .status-pill {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .pill-green { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-border); }
+    .pill-amber { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-border); }
+    .pill-red { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+
+    .callout {
+      padding: 16px 20px;
+      border-radius: 8px;
+      margin: 20px 0;
+      border-left: 4px solid var(--accent);
+      background: var(--soft);
+    }
+    .callout strong { display: block; margin-bottom: 4px; color: var(--text); }
+    .callout p { margin: 0; font-size: 14px; color: var(--muted); }
+    .callout.warning {
+      border-left-color: var(--amber);
+      background: var(--amber-bg);
+    }
+
+    footer {
+      text-align: center;
+      padding: 20px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 0.9em;
+      background: var(--bg);
+      padding: 2px 5px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="badge">EDELIVERY-17392 · Executive Business Overview</div>
+    <h1>Dynamic Discovery: Protecting Business Configuration &amp; Seamless Network Operations</h1>
+    <p class="subtitle">A guide to Domibus Dynamic Discovery rules, risk prevention, and business outcomes.</p>
+
+    <div class="summary-grid">
+      <div class="summary-card">
+        <strong>The Problem</strong>
+        <p>Dynamic Discovery (automatic party lookup via SMP) could accidentally overwrite manually verified static parties, cause identity confusion from shared names, or delete active certificates during cleanup.</p>
+      </div>
+      <div class="summary-card">
+        <strong>The Business Value</strong>
+        <p>Protects operational continuity for critical business parties. Administrator configurations remain authoritative. Dynamic destinations update transparently without manual intervention.</p>
+      </div>
+      <div class="summary-card">
+        <strong>Key Objectives</strong>
+        <p>Prevent duplicate identities, eliminate silent data corruption, and ensure clear separation between static agreements and dynamic network lookups.</p>
+      </div>
+    </div>
+  </header>
+
+  <section>
+    <h2>1. The Problems Addressed &amp; Core Operational Modes</h2>
+    <div class="callout warning">
+      <p>In dynamic eDelivery networks, automatic party discovery (via SMP) previously exhibited critical operational defects:</p>
+      <ul style="margin: 8px 0 0; padding-left: 20px; font-size: 14px; color: var(--text);">
+        <li><strong>Static Overwrite &amp; Duplication:</strong> Automatic lookup could overwrite manually verified static configurations or generate duplicate identities.</li>
+        <li><strong>Certificate Purge at Cleanup:</strong> Background housekeeping automatically deleted security certificates still actively required by static business parties.</li>
+        <li><strong>Risk of Partial Truststore Updates:</strong> Current code attempts to add the signing certificate before checking whether a required encryption certificate is present. Whether that write remains after the send fails still requires a focused test; upfront validation is planned to prevent any write for an incomplete bundle.</li>
+        <li><strong>Delivery Risks:</strong> These defects can cause incorrect routing or certificate selection and rejected messages. Their exact effect on completed exchanges still needs end-to-end verification.</li>
+      </ul>
+    </div>
+
+    <h3>Four operational contexts</h3>
+    <p>The two outbound Dynamic Discovery modes are <code>FINAL_RECIPIENT</code> and <code>PARTY_TO</code>. Incoming receiving and maintenance are separate contexts, not additional SMP lookup modes:</p>
+
+    <div class="summary-grid" style="margin-top: 14px;">
+      <div class="summary-card">
+        <strong>1. Outbound · Mode: FINAL_RECIPIENT</strong>
+        <p><strong>Role:</strong> Sending Access Point (C2). Addresses the ultimate end recipient (C4). Domibus queries SMP using <code>finalRecipient</code>, retrieves the receiving Access Point's (C3) endpoint URL and certificates, and derives C3's identity from the certificate Common Name (CN).</p>
+      </div>
+      <div class="summary-card">
+        <strong>2. Outbound · Mode: PARTY_TO</strong>
+        <p><strong>Role:</strong> Sending Access Point (C2). Targets the receiving gateway directly via <code>To</code> PartyId and type. In the normal flow for a dynamic process, an eligible static party with that identity is used without an SMP lookup. If no eligible party with that identity is found, Domibus queries SMP using the <code>To</code> PartyId while preserving the message's PartyId and type. A newly discovered PartyId can still match an unrelated static party's <em>internal name</em>; that is a name collision, not a match on PartyId and type.</p>
+      </div>
+      <div class="summary-card">
+        <strong>3. Inbound Receiving · MSHRole.RECEIVING</strong>
+        <p><strong>Role:</strong> Receiving Access Point (C3). Receives messages from sender (C2). Validates digital signatures against truststore / accredited Root CA (<strong>0 SMP lookups</strong>). Strictly protects C2's outgoing routing configuration.</p>
+      </div>
+      <div class="summary-card">
+        <strong>4. Shared &amp; Maintenance</strong>
+        <p><strong>Role:</strong> Cluster concurrency, gateway restart, and Quartz cleanup. All newly created dynamic parties use the same deterministic naming rule on every node (see Rule 4); cleanup purges only obsolete dynamic records, strictly shielding static parties.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>2. The Five Golden Business Rules</h2>
+    <p>To eliminate operational risks while keeping network onboarding fully automatic, the target design defines five core principles:</p>
+
+    <div class="rule-item">
+      <div class="rule-num">1</div>
+      <div class="rule-content">
+        <strong>True Protocol Identity: PartyId and Type, Never Internal Names</strong>
+        <p>Parties are matched and evaluated strictly by their official protocol identity (<code>PartyId</code> and <code>type</code>), never by internal PMode party names. In <code>PARTY_TO</code> mode, the identity is taken directly from the message <code>To</code> header and is strictly preserved (never replaced by certificate Common Names). In <code>FINAL_RECIPIENT</code> mode, Domibus derives the receiving Access Point's (C3) identifier from the signing certificate's Common Name (CN) and pairs it with the configured type. Internal party names never dictate protocol identity in either mode.</p>
+        <p class="rule-example"><strong>Example:</strong> In <code>PARTY_TO</code> mode, a local static gateway is named <code>blue_gw</code> but has PartyId <code>domibus-blue</code>. The message's <code>To</code> PartyId is <code>blue_gw</code>. That is not the static gateway's PartyId: if SMP resolves it, the new dynamic party needs a separate internal name.</p>
+      </div>
+    </div>
+
+    <div class="rule-item">
+      <div class="rule-num">2</div>
+      <div class="rule-content">
+        <strong>Static Configurations Are Sovereign: Zero Silent Overwrite &amp; Full Certificate Integrity</strong>
+        <p>In <code>FINAL_RECIPIENT</code> mode, Domibus queries SMP for the final recipient (C4) before the receiving Access Point (C3) is known. When the SMP result identifies a C3 that already exists as a static party in local PMode, the target design compares the discovered URL and required certificates with the static configuration. If they match, the static party is reused. If the URL or a required certificate differs, the send is rejected and the difference is reported in the Admin Console Error Log page; the static configuration is not changed. This comparison is not part of the normal <code>PARTY_TO</code> flow: an eligible static party with the message's PartyId and type is used before any SMP lookup.</p>
+        <p>Section 3.2 of <a href="https://ec.europa.eu/digital-building-blocks/sites/spaces/DIGITAL/pages/930451568/eDelivery+SMP+-+2.1" target="_blank" rel="noopener">eDelivery SMP 2.x</a> distinguishes certificates by purpose. For the certificate used for AS4 message confidentiality, the required <code>TypeCode</code> is <code>http://www.w3.org/2002/03/xkms#Exchange</code> with eDelivery AS4 2.0, or <code>http://www.w3.org/2002/03/xkms#Encryption</code> with earlier eDelivery AS4 versions. The specification also sets requirements for the certificate's key usage and public key. Separately, the planned upfront check in this task would detect a missing certificate required by the selected security profile before writing discovered certificates to the truststore. Any additional certificate-conformance validation must be assessed against what Domibus already checks; it is not assumed here.</p>
+        <p class="rule-example"><strong>Example:</strong> In <code>FINAL_RECIPIENT</code> mode, SMP resolves recipient C4 to gateway <code>Bank A</code>, which is already configured statically with URL-1 and Cert-1. If SMP returns URL-2 or a renewed Cert-2, Domibus stops the transfer and logs the conflict in the Admin Console Error Log page rather than silently swapping keys or redirecting traffic.</p>
+      </div>
+    </div>
+
+    <div class="rule-item">
+      <div class="rule-num">3</div>
+      <div class="rule-content">
+        <strong>Dynamic Parties Update Automatically with Audit Notifications &amp; Multitenant URL Routing</strong>
+        <p>If a previously discovered dynamic receiving party changes its endpoint URL or renews its certificate in SMP, the target behaviour is to validate and update its details and log the normal change at INFO level, not as a warning.</p>
+        <p>When multiple final recipients share the <strong>same receiving Access Point (C3) identity</strong> (e.g. C4-A and C4-B), they can use one internal party. Domibus stores an endpoint URL on that party for <code>PARTY_TO</code> and as a fallback when no recipient-specific URL is available. For <code>FINAL_RECIPIENT</code>, it selects each message's URL by <code>finalRecipient</code> from <code>TB_DDC_LOOKUP</code>. Certificates are held in the truststore under aliases associated with the party, not in the party record. Consistent URL and certificate selection for an active message during concurrent updates still needs implementation and end-to-end verification.</p>
+        <p class="rule-example"><strong>Example:</strong> C4-A and C4-B share C3 and publish the same certificate but different URLs. A message for C4-A uses <code>https://c3.eu/msh?domain=tenantA</code>; a message for C4-B uses <code>https://c3.eu/msh?domain=tenantB</code>. Both may refer to the same internal C3 party and certificate alias while the URL is selected separately for each <code>finalRecipient</code>.</p>
+      </div>
+    </div>
+
+    <div class="rule-item">
+      <div class="rule-num">4</div>
+      <div class="rule-content">
+        <strong>Conflict-Free Naming for Distinct Parties</strong>
+        <p>Every new dynamic party, whether discovered for sending or registered when receiving, gets an internal name in the form <code>dyn_disc_&lt;readable-PartyId&gt;_&lt;identity-hash&gt;</code>. The readable PartyId portion is shortened if needed. The proposed hash is at least <strong>16 hexadecimal characters from SHA-256</strong> of an unambiguous representation of PartyId and party type; it does not depend on the URL, certificate, time, or node. The exact encoding of that identity remains to be fixed in implementation. An existing dynamic party keeps its current name.</p>
+        <p class="rule-example"><strong>Example:</strong> A static gateway has party name <code>red_gw</code> and PartyId <code>domibus-red</code>. Dynamic Discovery resolves a different receiving party with PartyId <code>red_gw</code>. Its separate internal name would look like <code>dyn_disc_red_gw_&lt;16-hex-hash&gt;</code>; the suffix shown is a placeholder, not a calculated value. The static party keeps its name, and the message retains PartyId <code>red_gw</code>. If the generated name belongs to another identity, Domibus reports a conflict rather than overwriting it.</p>
+      </div>
+    </div>
+
+    <div class="rule-item">
+      <div class="rule-num">5</div>
+      <div class="rule-content">
+        <strong>Safe Housekeeping: Zero Impact on Active or Static Exchanges</strong>
+        <p>Automated cleanup tasks and startup certificate scans target only expired dynamic data. They never remove certificates or routing details needed by static parties, active exchanges, or local access point keys.</p>
+        <p class="rule-example"><strong>Example:</strong> If a temporary dynamic lookup expires after its retention period, cleanup purges only its unused dynamic alias; any certificates shared with static parties or required for ongoing transmissions remain untouched.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>3. Impact on Business Applications &amp; REST Users</h2>
+    <div class="summary-grid">
+      <div class="summary-card">
+        <strong>Configurable Discovery Mode &amp; Parity (Planned for 5.2.2)</strong>
+        <p>Planned for Domibus 5.2.2: REST callers will be able to select <code>FINAL_RECIPIENT</code> (lookup by end recipient C4) or <code>PARTY_TO</code> (lookup by receiving AP C3). As with the WS Plugin contract, omitting the field will use the domain default from <code>domibus.dynamicdiscovery.lookup.source</code>; a supplied value will act as an optional per-message override. REST currently ignores that value, and Core currently loses an explicit value, so the override is not yet working end to end.</p>
+        <p class="rule-example"><strong>Example:</strong> When no mode is provided in the REST payload, Domibus defaults to the domain property (e.g. <code>FINAL_RECIPIENT</code>). An ERP can supply an optional override per message when targeting an access point directly via <code>PARTY_TO</code>.</p>
+      </div>
+      <div class="summary-card">
+        <strong>Transparent Diagnostics &amp; Atomic Updates</strong>
+        <p>If a <code>FINAL_RECIPIENT</code> lookup reveals a static URL or certificate conflict, or SMP metadata lacks a required certificate, the target behavior is a clear, actionable diagnostic. Upfront checking of required certificates is planned to prevent partial truststore writes when the discovered bundle is incomplete.</p>
+        <p class="rule-example"><strong>Example:</strong> The Admin Console Error Log page reports: <em>"Static party 'Bank A': registry returned new URL 'https://new-bank.eu' (expected 'https://bank-a.eu'). Transfer halted; static settings preserved."</em></p>
+      </div>
+      <div class="summary-card">
+        <strong>Multi-Tenancy &amp; Shared Access Point Routing</strong>
+        <p>When multiple final recipients share one receiving AP (C3), Domibus selects each message's URL by <code>FINAL_RECIPIENT</code> from <code>TB_DDC_LOOKUP</code>. The party-level URL is used for <code>PARTY_TO</code> and as a fallback if no recipient-specific URL is available. Across multi-domain installations, dynamic discovery and cleanup must respect each domain's configuration.</p>
+        <p class="rule-example"><strong>Example:</strong> Recipients C4-A and C4-B share Access Point C3, but receive messages at <code>.../msh?domain=tenantA</code> and <code>.../msh?domain=tenantB</code>. In a multi-domain installation, routing for Domain "Red" must not affect Domain "Blue"; this isolation still needs verification.</p>
+      </div>
+      <div class="summary-card">
+        <strong>Inbound Reply Encryption at Receiver (C3 &rarr; C2)</strong>
+        <p>Receiving an AS4 message does not trigger an SMP lookup for its sender (C2). If C3 must encrypt the AS4 receipt, it selects C2's encryption certificate through the sender's configured party name and local truststore alias; it does not automatically use the certificate from the incoming message. The required encryption certificate must already be available under the correct alias.</p>
+        <p class="rule-example"><strong>Example:</strong> An incoming message arrives signed by C2. C3 sends an encrypted receipt only if C2's encryption certificate is resolvable under the sender's alias in C3's truststore.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>4. Implementation Status &amp; Delivery Plan</h2>
+    <p>“Implemented” identifies behavior already present in the current development branch. “Planned” identifies work still requiring production changes and IT/E2E evidence.</p>
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>Area</th>
+            <th>Status</th>
+            <th>Operational Meaning</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Static Party Overwrite Protection</td>
+            <td><span class="status-pill pill-green">Implemented</span></td>
+            <td>Safeguards active in 5.2.2 development branch; static parties survive collisions.</td>
+          </tr>
+          <tr>
+            <td>Duplicate Identity Prevention</td>
+            <td><span class="status-pill pill-green">Implemented</span></td>
+            <td>Commit <code>fad94614f5</code> prevents creating a duplicate dynamic party for the same PartyId and party type.</td>
+          </tr>
+          <tr>
+            <td>Cleanup Protection for Static Records</td>
+            <td><span class="status-pill pill-green">Implemented</span></td>
+            <td>Commit <code>0175249edb</code> protects static parties and their certificates during cleanup under the current naming conventions; new alias schemes still need coverage.</td>
+          </tr>
+          <tr>
+            <td>Static vs. Discovered Conflict Detection</td>
+            <td><span class="status-pill pill-amber">Planned</span></td>
+            <td>For <code>FINAL_RECIPIENT</code> lookups, comparing the SMP URL and required certificates with a matching static C3, rejecting differences and reporting them in the Admin Console Error Log page.</td>
+          </tr>
+          <tr>
+            <td>Known Static Receiver (0 SMP Lookups)</td>
+            <td><span class="status-pill pill-green">Implemented</span></td>
+            <td>An otherwise compatible dynamic process can use a matching static receiver without querying SMP solely because it is absent from the process's explicit receiver list.</td>
+          </tr>
+          <tr>
+            <td>Upfront Validation &amp; Atomic Truststore Protection</td>
+            <td><span class="status-pill pill-amber">Planned</span></td>
+            <td>Checking that certificates required by the selected security profile are present before writing discovered certificates to the truststore. Any further SMP 2.x conformance checks require a separate assessment of existing validation.</td>
+          </tr>
+          <tr>
+            <td>Multitenant URL Routing per Final Recipient</td>
+            <td><span class="status-pill pill-green">Implemented</span></td>
+            <td>Querying and caching endpoint URLs by <code>FINAL_RECIPIENT</code> in <code>TB_DDC_LOOKUP</code> for tenant routing.</td>
+          </tr>
+          <tr>
+            <td>Security Profile Persistence at Restart</td>
+            <td><span class="status-pill pill-amber">Planned</span></td>
+            <td>Saving <code>SECURITY_PROFILE</code> in <code>DynamicPartyDao</code> and restoring PartyId at gateway boot.</td>
+          </tr>
+          <tr>
+            <td>Seamless Dynamic Party Updates</td>
+            <td><span class="status-pill pill-amber">Planned</span></td>
+            <td>Enabling safe in-place updates with informative audit logging when dynamic parties change endpoints or renew credentials.</td>
+          </tr>
+          <tr>
+            <td>Deterministic Conflict Naming</td>
+            <td><span class="status-pill pill-amber">Planned</span></td>
+            <td>Using a readable PartyId and a minimum 16-hex-character SHA-256 identity hash for every new dynamic party, consistently across cluster nodes.</td>
+          </tr>
+          <tr>
+            <td>REST Plugin Discovery Source Support</td>
+            <td><span class="status-pill pill-amber">Planned</span></td>
+            <td>Using the domain's <code>domibus.dynamicdiscovery.lookup.source</code> default when REST omits the field, exposing an optional per-message source override, and fixing Core sender source retention.</td>
+          </tr>
+          <tr>
+            <td>Startup Dynamic Certificate Scanning</td>
+            <td><span class="status-pill pill-amber">Planned</span></td>
+            <td>Adding idempotent cleanup at boot time to purge redundant dynamic certificate aliases safely.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>
+    <p>Domibus 5.2.2 · EDELIVERY-17392 · Executive Business Overview · European Commission eDelivery</p>
+  </footer>
+
+</div>
+</body>
+</html>

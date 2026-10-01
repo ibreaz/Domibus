@@ -904,8 +904,6 @@ public class UserMessageDefaultService implements UserMessageService {
     public static void setMDCContext(UserMessage userMessage) {
         clearMDCContext();
 
-        LOG.removeMDC(DomibusLogger.MDC_ACTION);
-
         if (isNotBlank(userMessage.getMessageId())) {
             LOG.putMDC(DomibusLogger.MDC_MESSAGE_ID, userMessage.getMessageId());
         }

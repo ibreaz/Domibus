@@ -520,6 +520,10 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
         messageGroupEntity.setExpired(true);
         messageGroupDao.update(messageGroupEntity);
         UserMessage sourceMessage = userMessageDao.findByGroupEntityId(messageGroupEntity.getEntityId());
+        if (sourceMessage == null) {
+            LOG.warn("Source message not found for group [{}]: could not schedule receive failed", messageGroupEntity.getGroupId());
+            return;
+        }
         userMessageService.scheduleSplitAndJoinReceiveFailed(messageGroupEntity.getGroupId(), sourceMessage.getMessageId(), ErrorCode.EbMS3ErrorCode.EBMS_0051.getCode().getErrorCode().getErrorCodeName(), ERROR_MESSAGE_GROUP_HAS_EXPIRED);
     }
 
@@ -529,7 +533,24 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
 
     protected boolean isSendGroupExpired(MessageGroupEntity messageGroupEntity) {
         final UserMessage sourceUserMessage = userMessageDao.findByGroupEntityId(messageGroupEntity.getEntityId());
+        if (sourceUserMessage == null) {
+            LOG.warn("Source message not found for group [{}]: could not check if the group is expired", messageGroupEntity.getGroupId());
+            return false;
+        }
         return isGroupExpired(sourceUserMessage, messageGroupEntity.getGroupId(), MSHRole.SENDING, messageGroupEntity.getProcessingType());
+    }
+
+    protected boolean isReceivedGroupExpired(MessageGroupEntity messageGroupEntity) {
+        final String groupId = messageGroupEntity.getGroupId();
+        final List<UserMessage> fragments = userMessageDao.findUserMessageByGroupId(groupId, MSHRole.RECEIVING);
+        if (CollectionUtils.isEmpty(fragments)) {
+            LOG.debug("No fragments found for group [{}]", groupId);
+            return false;
+        }
+
+        fragments.sort(Comparator.comparing(UserMessage::getTimestamp));
+        final UserMessage firstFragment = fragments.get(0);
+        return isGroupExpired(firstFragment, groupId, MSHRole.RECEIVING, messageGroupEntity.getProcessingType());
     }
 
     protected boolean isGroupExpired(final UserMessage userMessage, String groupId, final MSHRole mshRole, final ProcessingType processingType) {
@@ -570,19 +591,6 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
             return true;
         }
         return false;
-    }
-
-    protected boolean isReceivedGroupExpired(MessageGroupEntity messageGroupEntity) {
-        final String groupId = messageGroupEntity.getGroupId();
-        final List<UserMessage> fragments = userMessageDao.findUserMessageByGroupId(groupId, MSHRole.RECEIVING);
-        if (CollectionUtils.isEmpty(fragments)) {
-            LOG.debug("No fragments found for group [{}]", groupId);
-            return false;
-        }
-
-        fragments.sort(Comparator.comparing(UserMessage::getTimestamp));
-        final UserMessage firstFragment = fragments.get(0);
-        return isGroupExpired(firstFragment, groupId, MSHRole.RECEIVING, messageGroupEntity.getProcessingType());
     }
 
     @Transactional

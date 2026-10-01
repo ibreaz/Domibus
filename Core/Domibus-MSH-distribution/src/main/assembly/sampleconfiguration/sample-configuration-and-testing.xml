@@ -34,8 +34,8 @@
             <useDefaultExcludes>false</useDefaultExcludes>
             <outputDirectory>conf/domibus/keystores</outputDirectory>
             <!-- excludes/-->
-            <fileMode>0444</fileMode>
-            <directoryMode>0555</directoryMode>
+            <fileMode>0644</fileMode>
+            <directoryMode>0755</directoryMode>
             <!-- directory/-->
             <!--lineEnding>unix</lineEnding-->
             <filtered>false</filtered>

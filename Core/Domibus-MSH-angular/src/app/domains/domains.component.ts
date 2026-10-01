@@ -91,7 +91,7 @@ export class DomainsComponent extends mix(BaseListComponent).with(ClientPageable
         sortable: false
       },
     ];
-    this.columnPicker.selectedColumns = this.columnPicker.allColumns;
+    this.columnPicker.initColumns(this.columnPicker.allColumns, this.columnPicker.allColumns, this.name);
   }
 
   async toggleActiveState(domain: Domain, newActiveState: boolean) {

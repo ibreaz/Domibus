@@ -341,7 +341,7 @@
       <div class="rule-content">
         <strong>Dynamic Parties Update Automatically with Audit Notifications &amp; Multitenant URL Routing</strong>
         <p>If a previously discovered dynamic receiving party changes its endpoint URL or renews its certificate in SMP, the target behaviour is to validate and update its details and log the normal change at INFO level, not as a warning.</p>
-        <p>When multiple final recipients share the <strong>same receiving Access Point (C3) identity</strong> (e.g. C4-A and C4-B), they can use one internal party. Domibus stores an endpoint URL on that party for <code>PARTY_TO</code> and as a fallback when no recipient-specific URL is available. For <code>FINAL_RECIPIENT</code>, it selects each message's URL by <code>finalRecipient</code> from <code>TB_DDC_LOOKUP</code>. Certificates are held in the truststore under aliases associated with the party, not in the party record. Consistent URL and certificate selection for an active message during concurrent updates still needs implementation and end-to-end verification.</p>
+        <p>When multiple final recipients share the <strong>same receiving Access Point (C3) identity</strong> (e.g. C4-A and C4-B), they can use one internal party. Today, Domibus selects each <code>FINAL_RECIPIENT</code> message's URL by <code>finalRecipient</code> from <code>TB_DDC_LOOKUP</code>, but sends <code>PARTY_TO</code> messages to the URL on the PMode party. The new requirement is to store a dynamically discovered <code>PARTY_TO</code> URL in <code>TB_DDC_LOOKUP</code> and use that URL when sending; the dynamic party's PMode URL would be a technical placeholder. Static parties keep their configured URLs. Certificates are held in the truststore under aliases associated with the party, not in the party record. Consistent URL and certificate selection for an active message during concurrent updates still needs implementation and end-to-end verification.</p>
         <p class="rule-example"><strong>Example:</strong> C4-A and C4-B share C3 and publish the same certificate but different URLs. A message for C4-A uses <code>https://c3.eu/msh?domain=tenantA</code>; a message for C4-B uses <code>https://c3.eu/msh?domain=tenantB</code>. Both may refer to the same internal C3 party and certificate alias while the URL is selected separately for each <code>finalRecipient</code>.</p>
       </div>
     </div>
@@ -370,7 +370,7 @@
     <div class="summary-grid">
       <div class="summary-card">
         <strong>Configurable Discovery Mode &amp; Parity (Planned for 5.2.2)</strong>
-        <p>Planned for Domibus 5.2.2: REST callers will be able to select <code>FINAL_RECIPIENT</code> (lookup by end recipient C4) or <code>PARTY_TO</code> (lookup by receiving AP C3). As with the WS Plugin contract, omitting the field will use the domain default from <code>domibus.dynamicdiscovery.lookup.source</code>; a supplied value will act as an optional per-message override. REST currently ignores that value, and Core currently loses an explicit value, so the override is not yet working end to end.</p>
+        <p>Planned for Domibus 5.2.2: REST callers will be able to select <code>FINAL_RECIPIENT</code> (lookup by end recipient C4) or <code>PARTY_TO</code> (lookup by receiving AP C3). As with the WS Plugin contract, omitting the field will use the domain default from <code>domibus.dynamicdiscovery.lookup.source</code>; a supplied value will act as an optional per-message override. Core now preserves an explicit source, but REST still ignores the field, so the REST override is not yet working end to end.</p>
         <p class="rule-example"><strong>Example:</strong> When no mode is provided in the REST payload, Domibus defaults to the domain property (e.g. <code>FINAL_RECIPIENT</code>). An ERP can supply an optional override per message when targeting an access point directly via <code>PARTY_TO</code>.</p>
       </div>
       <div class="summary-card">
@@ -380,8 +380,13 @@
       </div>
       <div class="summary-card">
         <strong>Multi-Tenancy &amp; Shared Access Point Routing</strong>
-        <p>When multiple final recipients share one receiving AP (C3), Domibus selects each message's URL by <code>FINAL_RECIPIENT</code> from <code>TB_DDC_LOOKUP</code>. The party-level URL is used for <code>PARTY_TO</code> and as a fallback if no recipient-specific URL is available. Across multi-domain installations, dynamic discovery and cleanup must respect each domain's configuration.</p>
+        <p>When multiple final recipients share one receiving AP (C3), Domibus selects each <code>FINAL_RECIPIENT</code> message's URL from <code>TB_DDC_LOOKUP</code>. Today, <code>PARTY_TO</code> sends use the party-level PMode URL. The planned change makes dynamically discovered <code>PARTY_TO</code> sends use their saved lookup URL instead; known static parties continue to use their configured URL. Across multi-domain installations, discovery and cleanup must respect each domain's configuration.</p>
         <p class="rule-example"><strong>Example:</strong> Recipients C4-A and C4-B share Access Point C3, but receive messages at <code>.../msh?domain=tenantA</code> and <code>.../msh?domain=tenantB</code>. In a multi-domain installation, routing for Domain "Red" must not affect Domain "Blue"; this isolation still needs verification.</p>
+      </div>
+      <div class="summary-card">
+        <strong>Direct Access Point Discovery · PARTY_TO (Planned)</strong>
+        <p>If no eligible party is already known, Domibus queries SMP using the message's <code>To</code> PartyId and type. Today it saves the discovered URL on the dynamic PMode party and uses that URL to send. The target is to save the URL under a distinct <code>PARTY_TO</code> lookup and route from that saved value. The dynamic party's PMode endpoint would then be the technical placeholder <code>http://dummy</code>, never the dispatch destination. A missing or expired lookup must not cause delivery to the placeholder.</p>
+        <p class="rule-example"><strong>Example:</strong> SMP returns <code>https://ap-new.example/msh</code> for <code>To=AP-New</code>, even when the message has no <code>finalRecipient</code> property. Domibus stores that address in the lookup and sends the message there; the internal dynamic party retains its identity, certificates and process association without using its placeholder URL for delivery. An eligible static <code>AP-New</code> is still used directly without SMP.</p>
       </div>
       <div class="summary-card">
         <strong>Inbound Reply Encryption at Receiver (C3 &rarr; C2)</strong>
@@ -440,6 +445,11 @@
             <td>Querying and caching endpoint URLs by <code>FINAL_RECIPIENT</code> in <code>TB_DDC_LOOKUP</code> for tenant routing.</td>
           </tr>
           <tr>
+            <td>Lookup URL Routing for Dynamic PARTY_TO</td>
+            <td><span class="status-pill pill-amber">Planned</span></td>
+            <td>Save and resolve the discovered URL separately for <code>PARTY_TO</code>; only after that route is safe, use a placeholder URL on dynamic PMode parties. Static parties keep their own endpoint. Verify delivery, retry, restart and cleanup without dispatching to the placeholder.</td>
+          </tr>
+          <tr>
             <td>Security Profile Persistence at Restart</td>
             <td><span class="status-pill pill-amber">Planned</span></td>
             <td>Saving <code>SECURITY_PROFILE</code> in <code>DynamicPartyDao</code> and restoring PartyId at gateway boot.</td>
@@ -457,7 +467,12 @@
           <tr>
             <td>REST Plugin Discovery Source Support</td>
             <td><span class="status-pill pill-amber">Planned</span></td>
-            <td>Using the domain's <code>domibus.dynamicdiscovery.lookup.source</code> default when REST omits the field, exposing an optional per-message source override, and fixing Core sender source retention.</td>
+            <td>Using the domain's <code>domibus.dynamicdiscovery.lookup.source</code> default when REST omits the field and exposing an optional per-message source override; Core sender source retention is already fixed.</td>
+          </tr>
+          <tr>
+            <td>Core Sender Discovery Source</td>
+            <td><span class="status-pill pill-green">Implemented</span></td>
+            <td>An explicit <code>FINAL_RECIPIENT</code> or <code>PARTY_TO</code> value is retained; when absent, the domain default is used. Focused integration tests passed. This does not establish REST end-to-end support.</td>
           </tr>
           <tr>
             <td>Startup Dynamic Certificate Scanning</td>
@@ -467,6 +482,16 @@
         </tbody>
       </table>
     </div>
+    <p>The <code>PARTY_TO</code> URL change belongs between identity/persistence preparation and the introduction of new dynamic party names. First make the lookup unambiguous and compatible with cleanup; then switch routing and introduce the placeholder together. It is neither a prerequisite for the already completed safeguards nor work to leave until after end-to-end delivery testing.</p>
+  </section>
+
+  <section>
+    <h2>5. Known Limitations</h2>
+    <p>The following known limitations concern scenarios that are expected to be uncommon in typical deployments:</p>
+    <ul>
+      <li><strong>Different certificates discovered through <code>FINAL_RECIPIENT</code> and <code>PARTY_TO</code> for the same party.</strong> For example, discovery through <code>FINAL_RECIPIENT</code> returns a certificate with <code>CN=domibus-blue</code>, while discovery through <code>PARTY_TO</code> for <code>domibus-blue</code> returns a different certificate. Both resolve to the same dynamic party, and certificates sharing the same truststore alias can overwrite each other.</li>
+      <li><strong>Different certificates associated with multiple transport profiles for the same party.</strong> With SMP 2.0, a final recipient or party can advertise multiple transport profiles with different certificates. Domibus does not maintain a separate party configuration per transport profile, so subsequent discovery can overwrite the party’s endpoint and security-profile association. Although certificate aliases can distinguish security profiles and certificate purposes, the shared party configuration is not fully isolated between transport profiles.</li>
+    </ul>
   </section>
 
   <footer>

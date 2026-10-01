@@ -96,14 +96,13 @@ public abstract class AbstractIncomingMessageHandler implements IncomingMessageH
             throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "Cannot find PModeKey property for incoming Message", soapEx);
         }
 
-        final ProcessingType processingType = ((Supplier<ProcessingType>) () -> {
-            try {
-                Object fromRequest = request.getProperty(ProcessingType.class.getName());
-                return (fromRequest instanceof ProcessingType type) ? type : ProcessingType.PUSH;
-            } catch (Exception e) {
-                throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "Unexpected exception retrieving processing type", e);
-            }
-        }).get();
+        final ProcessingType processingType;
+        try {
+            Object fromRequest = request.getProperty(ProcessingType.class.getName());
+            processingType = (fromRequest instanceof ProcessingType type) ? type : ProcessingType.PUSH;
+        } catch (Exception e) {
+            throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "Unexpected exception retrieving processing type", e);
+        }
 
         Ebms3Messaging ebms3Messaging = ebms3MessagingWithSecurityProfileMetadata.getEbms3Messaging();
         final UserMessage userMessage = ebms3Converter.convertFromEbms3(ebms3Messaging.getUserMessage());

@@ -8,14 +8,24 @@ import eu.domibus.test.common.PKIUtil;
 import eu.europa.ec.dynamicdiscovery.model.SMPEndpoint;
 import eu.europa.ec.dynamicdiscovery.model.identifiers.SMPProcessIdentifier;
 import org.apache.commons.lang3.time.DateUtils;
+import org.bouncycastle.asn1.x509.KeyUsage;
+import org.bouncycastle.operator.OperatorCreationException;
 import org.junit.jupiter.api.Assertions;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 
+import java.io.IOException;
 import java.math.BigInteger;
+import java.security.InvalidAlgorithmParameterException;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.NoSuchAlgorithmException;
+import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
+import java.security.spec.ECGenParameterSpec;
 import java.util.Calendar;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -51,7 +61,7 @@ public class DynamicDiscoveryServicePEPPOLConfigurationMockup {
     public static final String PARTY_NAME1 = "party1";
     public static final Long PARTY_NAME1_CERTIFICATE_SERIAL_NUMBER = 100L;
     public static final Long PARTY_NAME20_SIGNATURE_CERTIFICATE_SERIAL_NUMBER = 200000L;
-    public static final Long PARTY_NAME20_ENCRYPTION_CERTIFICATE_SERIAL_NUMBER = 300000L;
+    public static final Long PARTY_NAME20_EXCHANGE_CERTIFICATE_SERIAL_NUMBER = 300000L;
     public static final String PARTY_NAME_MULTIPLE_THREADS_CERTIFICATE_SERIAL_NUMBER_FORMAT = "1000%s";
     public static final String PARTY_NAME2 = "party2";
     public static final String PARTY_NAME3 = "party3";
@@ -67,10 +77,10 @@ public class DynamicDiscoveryServicePEPPOLConfigurationMockup {
     public static final String PARTY_NAME_MULTIPLE_THREADS_FORMAT = "threadParty%s";
     public static final Long PARTY_NAME2_CERTIFICATE_SERIAL_NUMBER = 200L;
     public static final String TRANSPORT_PROFILE = "peppol-transport-as4-v2_0";
-    public static final String BDXR_TRANSPORT_PROFILE_AS4_20 = "bdxr-transport-ebms3-as4-v2p0";
+    public static final String BDXR_TRANSPORT_PROFILE_AS4_20 = "bdxr-transport-ebms3-as4-v2p0-ecdsa";
     public static final SMPProcessIdentifier PROCESS_IDENTIFIER = new SMPProcessIdentifier("bdx:noprocess", "tc1");
     private static final String SIGNATURE_TYPE_CODE = "http://www.w3.org/2002/03/xkms#Signature";
-    private static final String ENCRYPTION_TYPE_CODE = "http://www.w3.org/2002/03/xkms#Encryption";
+    private static final String EXCHANGE_TYPE_CODE = "http://www.w3.org/2002/03/xkms#Exchange";
 
     public static Map<String, FinalRecipientConfiguration> participantConfigurations = new HashMap<>();
 
@@ -81,7 +91,7 @@ public class DynamicDiscoveryServicePEPPOLConfigurationMockup {
 
     @Primary
     @Bean
-    public DynamicDiscoveryServicePEPPOL dynamicDiscoveryServicePEPPOL() {
+    public DynamicDiscoveryServicePEPPOL dynamicDiscoveryServicePEPPOL() throws CertificateException, IOException, NoSuchAlgorithmException, OperatorCreationException, InvalidAlgorithmParameterException {
         PKIUtil pkiUtil = new PKIUtil();
         //we create the certificate for party 1 and party 2 Access Points
         final X509Certificate party1Certificate = pkiUtil.createCertificateWithSubject(BigInteger.valueOf(PARTY_NAME1_CERTIFICATE_SERIAL_NUMBER), "CN=" + PARTY_NAME1 + ",OU=Domibus,O=eDelivery,C=EU");
@@ -113,10 +123,28 @@ public class DynamicDiscoveryServicePEPPOLConfigurationMockup {
         addParticipantConfiguration(PARTY_NAME7, PARTY_NAME7, TRANSPORT_PROFILE, PROCESS_IDENTIFIER, party7Certificate);//PARTY_NAME6 with a certificate with a different CN than the party name
 
         Map<String, X509Certificate> finalRecipient20Certificates = new HashMap<>();
-        final X509Certificate part20SignatureCertificate = pkiUtil.createCertificateWithSubject(BigInteger.valueOf(PARTY_NAME20_SIGNATURE_CERTIFICATE_SERIAL_NUMBER), "CN=" + PARTY_NAME_20 + ",OU=Domibus,O=eDelivery,C=EU");
-        final X509Certificate part20EncryptionCertificate = pkiUtil.createCertificateWithSubject(BigInteger.valueOf(PARTY_NAME20_ENCRYPTION_CERTIFICATE_SERIAL_NUMBER), "CN=" + PARTY_NAME_20 + ",OU=Domibus,O=eDelivery,C=EU");
+        final Date validFrom = DateUtils.addDays(Calendar.getInstance().getTime(), -30);
+        final Date validTo = DateUtils.addDays(Calendar.getInstance().getTime(), 30);
+        final KeyPair issuerKeyPair = PKIUtil.generateKeyPair();
+        final X509Certificate issuerCertificate = pkiUtil.generateCertificate(
+                "CN=party20-test-issuer,OU=Domibus,O=eDelivery,C=EU", BigInteger.valueOf(400000L),
+                validFrom, validTo, null, null, null, null,
+                new KeyUsage(KeyUsage.keyCertSign), PKIUtil.SIGNATURE_ALGORITHM, null, true, issuerKeyPair);
+        final KeyPairGenerator keyPairGenerator = KeyPairGenerator.getInstance("EC");
+        keyPairGenerator.initialize(new ECGenParameterSpec("secp256r1"));
+        final String party20Subject = "CN=" + PARTY_NAME_20 + ",OU=Domibus,O=eDelivery,C=EU";
+        final X509Certificate part20SignatureCertificate = pkiUtil.generateCertificate(
+                party20Subject, BigInteger.valueOf(PARTY_NAME20_SIGNATURE_CERTIFICATE_SERIAL_NUMBER),
+                validFrom, validTo, issuerCertificate, issuerKeyPair.getPrivate(), null, null,
+                new KeyUsage(KeyUsage.digitalSignature), PKIUtil.SIGNATURE_ALGORITHM, null, false,
+                keyPairGenerator.generateKeyPair());
+        final X509Certificate part20ExchangeCertificate = pkiUtil.generateCertificate(
+                party20Subject, BigInteger.valueOf(PARTY_NAME20_EXCHANGE_CERTIFICATE_SERIAL_NUMBER),
+                validFrom, validTo, issuerCertificate, issuerKeyPair.getPrivate(), null, null,
+                new KeyUsage(KeyUsage.keyAgreement), PKIUtil.SIGNATURE_ALGORITHM, null, false,
+                keyPairGenerator.generateKeyPair());
         finalRecipient20Certificates.put(SIGNATURE_TYPE_CODE, part20SignatureCertificate);
-        finalRecipient20Certificates.put(ENCRYPTION_TYPE_CODE, part20EncryptionCertificate);
+        finalRecipient20Certificates.put(EXCHANGE_TYPE_CODE, part20ExchangeCertificate);
         addParticipantConfiguration(FINAL_RECIPIENT20, PARTY_NAME_20, BDXR_TRANSPORT_PROFILE_AS4_20, PROCESS_IDENTIFIER, finalRecipient20Certificates);
 
         return new DynamicDiscoveryServicePEPPOL() {

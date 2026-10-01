@@ -57,6 +57,7 @@ import eu.europa.ec.dynamicdiscovery.core.locator.PublisherLookupResult;
 import eu.europa.ec.dynamicdiscovery.core.locator.impl.DefaultBDXRLocator;
 import eu.europa.ec.dynamicdiscovery.core.locator.impl.StaticMapMetadataLocator;
 import eu.europa.ec.dynamicdiscovery.exception.TechnicalException;
+import eu.europa.ec.dynamicdiscovery.model.SMPEndpoint;
 import eu.europa.ec.dynamicdiscovery.model.identifiers.SMPProcessIdentifier;
 import eu.europa.ec.dynamicdiscovery.service.impl.DynamicDiscoveryService;
 import jakarta.jms.Topic;
@@ -86,6 +87,7 @@ import java.math.BigInteger;
 import java.security.KeyPair;
 import java.security.KeyStoreException;
 import java.security.cert.X509Certificate;
+import java.security.interfaces.ECPublicKey;
 import java.time.OffsetDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -827,7 +829,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     public void lookupFinalRecipientRegisteredOnSmp20() throws EbMS3Exception, XmlProcessingException, IOException {
         initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
 
-        domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_TRANSPORTPROFILEAS_4, "bdxr-transport-ebms3-as4-v2p0");
+        domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_TRANSPORTPROFILEAS_4, BDXR_TRANSPORT_PROFILE_AS4_20);
 
         certificateTestUtils.resetTruststore(KEYSTORES_GATEWAY_TRUSTSTORE_DYN_DISC_PKCS12, KEYSTORES_GATEWAY_TRUSTSTORE_DYN_DISC_PKCS12_PASSWORD);
 
@@ -845,6 +847,34 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         //we expect the party blue_gw certificate is not added in the truststore because it already exists
         //we expect the blue_gw is added in the Pmode responder parties
         doLookupForFinalRecipient(FINAL_RECIPIENT20, finalRecipient1PartyName, 3, 2, 1, 1);
+
+        final SMPEndpoint endpoint = participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint();
+        final Map<String, X509Certificate> certificates = endpoint.getCertificates();
+        final X509Certificate signatureCertificate = certificates.get("http://www.w3.org/2002/03/xkms#Signature");
+        final X509Certificate exchangeCertificate = certificates.get("http://www.w3.org/2002/03/xkms#Exchange");
+
+        assertEquals("bdxr-transport-ebms3-as4-v2p0-ecdsa", endpoint.getTransportProfile().getIdentifier());
+        assertEquals(Set.of("http://www.w3.org/2002/03/xkms#Signature", "http://www.w3.org/2002/03/xkms#Exchange"), certificates.keySet());
+        assertNotNull(signatureCertificate);
+        assertNotNull(exchangeCertificate);
+        assertInstanceOf(ECPublicKey.class, signatureCertificate.getPublicKey());
+        assertInstanceOf(ECPublicKey.class, exchangeCertificate.getPublicKey());
+        assertEquals(256, ((ECPublicKey) signatureCertificate.getPublicKey()).getParams().getCurve().getField().getFieldSize());
+        assertEquals(256, ((ECPublicKey) exchangeCertificate.getPublicKey()).getParams().getCurve().getField().getFieldSize());
+        assertNotNull(signatureCertificate.getKeyUsage());
+        assertNotNull(exchangeCertificate.getKeyUsage());
+        assertTrue(signatureCertificate.getKeyUsage()[0], "Signing certificate must allow digital signatures");
+        assertTrue(exchangeCertificate.getKeyUsage()[4], "Exchange certificate must allow key agreement");
+        assertNotEquals(signatureCertificate.getPublicKey(), exchangeCertificate.getPublicKey());
+
+        final DynamicDiscoveryPModeProvider dynamicDiscoveryPModeProvider =
+                (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
+        assertEquals(signatureCertificate, dynamicDiscoveryPModeProvider.getSignatureCertificate(certificates));
+        assertEquals(exchangeCertificate, dynamicDiscoveryPModeProvider.getEncryptionCertificate(certificates));
+        final EndpointInfo endpointInfo = new EndpointInfo(endpoint.getTransportProfile().getIdentifier(),
+                endpoint.getAddress(), certificates);
+        assertEquals("rsa", dynamicDiscoveryPModeProvider.getPartyEndpointInfo(endpointInfo, "fixture-check").getSecurityProfile(),
+                "This IT uses the legacy security profile; the fixture does not prove AS4 2.0 dispatch");
     }
 
     protected void assertPartyIsConfiguredInPmode(String expectedGatewayParty) {

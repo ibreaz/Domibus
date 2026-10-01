@@ -93,7 +93,7 @@ public class TLSMshCertificateManagerIT extends AbstractTomcatTestIT {
 
         byte[] content = Files.readAllBytes(path);
         String fileName = relativePath;
-        KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(TLS_MSH_TRUSTSTORE_NAME, fileName, content, "test123");
+        KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(TLS_MSH_TRUSTSTORE_NAME, fileName, content, "test123", false);
 
         tlsMshCertificateManager.replaceTrustStore(storeInfo);
 
@@ -113,7 +113,7 @@ public class TLSMshCertificateManagerIT extends AbstractTomcatTestIT {
             domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_TYPE, "pkcs12");
             domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_PASSWORD, "test123");
 
-            KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(TLS_MSH_TRUSTSTORE_NAME, KEYSTORES + "/mykeystore.p12", content, storePassword);
+            KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(TLS_MSH_TRUSTSTORE_NAME, KEYSTORES + "/mykeystore.p12", content, storePassword, false);
             tlsMshCertificateManager.replaceTrustStore(storeInfo);
         } catch (Exception e) {
             LOG.info("Error restoring initial keystore", e);

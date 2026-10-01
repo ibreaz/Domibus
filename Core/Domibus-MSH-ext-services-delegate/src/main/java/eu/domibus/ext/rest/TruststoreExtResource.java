@@ -6,6 +6,7 @@ import eu.domibus.api.pki.SecurityProfileProvider;
 import eu.domibus.api.pki.SecurityProfileService;
 import eu.domibus.api.util.MultiPartFileUtil;
 import eu.domibus.api.validators.SkipWhiteListed;
+import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.ext.delegate.mapper.DomibusExtMapper;
 import eu.domibus.ext.domain.CertificatePurposeDTO;
 import eu.domibus.ext.domain.KeyStoreContentInfoDTO;
@@ -20,6 +21,7 @@ import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.security.SecurityScheme;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -28,7 +30,6 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-import jakarta.validation.constraints.NotNull;
 import java.util.List;
 
 /**
@@ -67,12 +68,12 @@ public class TruststoreExtResource extends AbstractStoreExtResource {
         }
 
         @Override
-        public void addCertificate(byte[] fileContent, String alias) {
+        public void addEntry(byte[] fileContent, String sourceStoreType, String password, String alias) {
             truststoreExtService.addCertificate(fileContent, alias);
         }
 
         @Override
-        public void removeCertificate(String alias) {
+        public void removeEntry(String alias) {
             truststoreExtService.removeCertificate(alias);
         }
 
@@ -90,9 +91,11 @@ public class TruststoreExtResource extends AbstractStoreExtResource {
                                  SecurityProfileProvider securityProfileProvider,
                                  DomibusExtMapper domibusExtMapper,
                                  DomainContextProvider domainContextProvider,
-                                 SecurityProfileService securityProfileService) {
+                                 SecurityProfileService securityProfileService,
+                                 CertificateHelper certificateHelper) {
         super(extExceptionHelper, multiPartFileUtil, domainContextExtService, domibusPropertyExtService,
-                securityProfileProvider, domibusExtMapper, domainContextProvider, securityProfileService);
+                securityProfileProvider, domibusExtMapper, domainContextProvider, securityProfileService,
+                certificateHelper);
         this.truststoreExtService = truststoreExtService;
     }
 
@@ -130,7 +133,7 @@ public class TruststoreExtResource extends AbstractStoreExtResource {
     @PostMapping(value = "/entries", consumes = {"multipart/form-data"})
     public String addCertificate(@RequestPart("file") MultipartFile certificateFile,
                                  @RequestParam("alias") @ValidString @NotNull String alias) throws RequestValidationException {
-        return super.addCertificateByAlias(certificateFile, alias);
+        return super.addEntryByAlias(certificateFile, null, alias);
     }
 
     @Operation(summary = "Add Certificate", description = "Add Certificate to the truststore",
@@ -148,15 +151,21 @@ public class TruststoreExtResource extends AbstractStoreExtResource {
             security = @SecurityRequirement(name = "DomibusBasicAuth"))
     @DeleteMapping(value = "/entries/{alias:.+}")
     public String removeCertificate(@ValidString @PathVariable(name = "alias") String alias) throws RequestValidationException {
-        return super.removeCertificateByAlias(alias);
+        return super.removeEntryByAlias(alias);
     }
 
-    @Operation(summary = "Remove Certificate", description = "Remove Certificate from the truststore",
+    @Operation(summary = "Remove Certificate", description = """
+            Remove Certificate from the truststore.
+            If security profiles are disabled for the current domain then remove the certificate with the alias partyName.
+            If security profiles are enabled for the current domain then remove the certificate with the alias partyName_securityProfile_certificatePurpose (e.g. blue_gw_rsa_sign).
+            In this case the securityProfile and certificatePurpose are required parameters.
+            SecurityProfile is case insensitive.
+            """,
             security = @SecurityRequirement(name = "DomibusBasicAuth"))
     @DeleteMapping(value = "/certificates/{partyName:.+}")
     public String removeCertificate(@ValidString @PathVariable(name = "partyName") String partyName,
-                                    @RequestParam("securityProfile") @NotNull String securityProfile,
-                                    @RequestParam("certificatePurpose") @NotNull CertificatePurposeDTO certificatePurposeDTO) throws RequestValidationException {
+                                    @RequestParam(value = "securityProfile", required = false) String securityProfile,
+                                    @RequestParam(value = "certificatePurpose", required = false) CertificatePurposeDTO certificatePurposeDTO) throws RequestValidationException {
         return super.removeCertificateByParty(partyName, securityProfile, certificatePurposeDTO);
     }
 
@@ -186,7 +195,7 @@ public class TruststoreExtResource extends AbstractStoreExtResource {
     }
 
     @Override
-    protected String getRemoveCertificateSuccessMessage(String alias) {
+    protected String getRemoveEntrySuccessMessage(String alias) {
         return "Certificate [" + alias + "] has been successfully removed from the truststore.";
     }
 }

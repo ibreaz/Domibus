@@ -6,6 +6,7 @@ import eu.domibus.api.pki.SecurityProfileProvider;
 import eu.domibus.api.pki.SecurityProfileService;
 import eu.domibus.api.util.MultiPartFileUtil;
 import eu.domibus.api.validators.SkipWhiteListed;
+import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.ext.delegate.mapper.DomibusExtMapper;
 import eu.domibus.ext.domain.*;
 import eu.domibus.ext.rest.error.ExtExceptionHelper;
@@ -26,6 +27,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
 
@@ -65,12 +67,12 @@ public class TLSMshTrustStoreExtResource extends AbstractStoreExtResource {
         }
 
         @Override
-        public void addCertificate(byte[] fileContent, String alias) {
+        public void addEntry(byte[] fileContent, String sourceStoreType, String password, String alias) {
             tlsMshTruststoreExtService.addCertificate(fileContent, alias);
         }
 
         @Override
-        public void removeCertificate(String alias) {
+        public void removeEntry(String alias) {
             tlsMshTruststoreExtService.removeCertificate(alias);
         }
 
@@ -88,9 +90,11 @@ public class TLSMshTrustStoreExtResource extends AbstractStoreExtResource {
                                        SecurityProfileService securityProfileService,
                                        DomibusExtMapper domibusExtMapper,
                                        DomainContextProvider domainContextProvider,
-                                       SecurityProfileProvider securityProfileProvider) {
+                                       SecurityProfileProvider securityProfileProvider,
+                                       CertificateHelper certificateHelper) {
         super(extExceptionHelper, multiPartFileUtil, domainContextExtService, domibusPropertyExtService,
-                securityProfileProvider, domibusExtMapper, domainContextProvider, securityProfileService);
+                securityProfileProvider, domibusExtMapper, domainContextProvider, securityProfileService,
+                certificateHelper);
         this.tlsMshTruststoreExtService = tlsMshTruststoreExtService;
     }
 
@@ -128,7 +132,7 @@ public class TLSMshTrustStoreExtResource extends AbstractStoreExtResource {
     @PostMapping(value = "/entries", consumes = {"multipart/form-data"})
     public String addTLSCertificate(@RequestPart("file") MultipartFile certificateFile,
                         @RequestParam("alias") @ValidString @NotNull String alias) throws RequestValidationException {
-        return super.addCertificateByAlias(certificateFile, alias);
+        return super.addEntryByAlias(certificateFile, null, alias);
     }
 
     @Operation(summary = "Add Certificate", description = "Add Certificate to the TLS truststore",
@@ -146,15 +150,21 @@ public class TLSMshTrustStoreExtResource extends AbstractStoreExtResource {
             security = @SecurityRequirement(name = "DomibusBasicAuth"))
     @DeleteMapping(value = "/entries/{alias:.+}")
     public String removeTLSCertificate(@ValidString @PathVariable(name = "alias") String alias) throws RequestValidationException {
-        return super.removeCertificateByAlias(alias);
+        return super.removeEntryByAlias(alias);
     }
 
-    @Operation(summary = "Remove Certificate", description = "Remove Certificate from the TLS truststore",
+    @Operation(summary = "Remove Certificate", description = """
+            Remove Certificate from the truststore.
+            If security profiles are disabled for the current domain then remove the certificate with the alias partyName.
+            If security profiles are enabled for the current domain then remove the certificate with the alias partyName_securityProfile_certificatePurpose (e.g. blue_gw_rsa_sign).
+            In this case the securityProfile and certificatePurpose are required parameters.
+            SecurityProfile is case insensitive.
+            """,
             security = @SecurityRequirement(name = "DomibusBasicAuth"))
     @DeleteMapping(value = "/certificates/{partyName:.+}")
     public String removeTLSCertificate(@ValidString @PathVariable(name = "partyName") String partyName,
-                                       @RequestParam("securityProfile") @NotNull String securityProfile,
-                                       @RequestParam("certificatePurpose") @NotNull CertificatePurposeDTO certificatePurposeDTO) throws RequestValidationException {
+                                       @RequestParam(value = "securityProfile", required = false) String securityProfile,
+                                       @RequestParam(value = "certificatePurpose", required = false) CertificatePurposeDTO certificatePurposeDTO) throws RequestValidationException {
         return super.removeCertificateByParty(partyName, securityProfile, certificatePurposeDTO);
     }
 
@@ -184,7 +194,7 @@ public class TLSMshTrustStoreExtResource extends AbstractStoreExtResource {
     }
 
     @Override
-    protected String getRemoveCertificateSuccessMessage(String alias) {
+    protected String getRemoveEntrySuccessMessage(String alias) {
         return "Certificate [" + alias + "] has been successfully removed from the [" + TLS_MSH_TRUSTSTORE_NAME + "].";
     }
 }

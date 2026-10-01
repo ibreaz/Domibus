@@ -1,8 +1,10 @@
 package eu.domibus.ext.services;
 
+import eu.domibus.api.exceptions.RequestValidationException;
 import eu.domibus.ext.domain.KeyStoreContentInfoDTO;
 import eu.domibus.ext.domain.StoreEntryDTO;
 
+import java.security.KeyStoreException;
 import java.util.List;
 
 /**
@@ -35,19 +37,23 @@ public interface KeyStoreExtService {
     void uploadKeystoreFile(KeyStoreContentInfoDTO contentInfo);
 
     /**
-     * Adds the specified certificate to the keystore pointed by the parameters
+     * Adds the specified entry to the keystore pointed by the parameters.
      *
-     * @param certificateFile the content of the certificate
-     * @param alias           the name of the certificate
+     * @param certificateFile   the content of the certificate
+     * @param password          the keystore password
+     * @param alias             the name of the entry
+     * @throws KeyStoreException when the destination keystore cannot be loaded or its entries cannot be updated
      */
-    void addCertificate(byte[] certificateFile, String alias);
+    void addEntry(byte[] certificateFile, String storeType, String password, String alias);
 
     /**
-     * Removes the specified certificate from the keystore by the alias name
+     * Removes the specified entry from the keystore by its alias name.
      *
-     * @param alias the certificate name
+     * <p>In case of a keystore, the entry can be a key-pair or certificate; for a truststore, it is a certificate.</p>
+     *
+     * @param alias the entry name
      */
-    void removeCertificate(String alias);
+    void removeEntry(String alias);
 
     String getStoreFileExtension();
 }

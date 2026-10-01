@@ -125,7 +125,7 @@ public class TLSGenericCertificateManagerImpl implements TLSGenericCertificateMa
 
     @Override
     public boolean removeCertificate(String alias) {
-        boolean removed = certificateService.removeCertificate(getPersistenceInfo(), alias);
+        boolean removed = certificateService.removeEntry(getPersistenceInfo(), alias);
         if (removed) {
             LOG.debug("Removed certificate [{}] from the TLS Generic truststore; resetting it.", alias);
             resetTLSTruststore();

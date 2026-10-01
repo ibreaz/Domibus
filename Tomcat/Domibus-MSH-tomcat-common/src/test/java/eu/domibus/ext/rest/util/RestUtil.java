@@ -1,7 +1,6 @@
 package eu.domibus.ext.rest.util;
 
 import eu.domibus.ext.domain.CertificatePurposeDTO;
-import eu.domibus.ext.domain.SecurityProfileDTO;
 import eu.domibus.test.common.MessageTestUtility;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -21,9 +20,9 @@ public class RestUtil extends RestUtilBase {
     }
 
     @Override
-    public MvcResult addCertificateToStore(String addEndpoint) throws Exception {
+    public MvcResult addCertificateToStore(String addEndpoint, String alias) throws Exception {
         MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
-        params.add("partyName", "red_gw");
+        params.add("partyName", alias);
         params.add("securityProfile", MessageTestUtility.SECURITY_PROFILE_RSA.getCode());
         params.add("certificatePurpose", CertificatePurposeDTO.DECRYPT.getCertificatePurpose());
 
@@ -31,11 +30,11 @@ public class RestUtil extends RestUtilBase {
     }
 
     @Override
-    public MvcResult deleteCertificateFromStore(String deleteEndpoint) throws Exception {
+    public MvcResult deleteEntryFromStore(String deleteEndpoint, String alias) throws Exception {
         MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
         params.add("securityProfile", MessageTestUtility.SECURITY_PROFILE_RSA.getCode());
         params.add("certificatePurpose", CertificatePurposeDTO.DECRYPT.getCertificatePurpose());
 
-        return deleteCertificateFromStore(deleteEndpoint, params, "red_gw");
+        return deleteEntryFromStore(deleteEndpoint, params, alias);
     }
 }

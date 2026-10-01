@@ -1,6 +1,7 @@
 package eu.domibus.test.common;
 
 import eu.domibus.api.pki.DomibusCertificateException;
+import eu.domibus.core.certificate.CertificateHelper;
 
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
@@ -12,6 +13,9 @@ import java.security.NoSuchAlgorithmException;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
+import java.util.Optional;
+
+import static eu.domibus.core.certificate.CertificateHelper.StoreType.JKS;
 
 /**
  * @author Sebastian-Ion TINCU
@@ -42,7 +46,7 @@ public class CertificateTestUtils {
      */
     public static KeyStore loadKeyStoreFromJKSFile(String filePath, String password) {
         try {
-            return loadKeyStoreFromFile(filePath, password, "JKS");
+            return loadKeyStoreFromFile(filePath, password, JKS.name());
         } catch (KeyStoreException | CertificateException | IOException | NoSuchAlgorithmException e) {
             throw new DomibusCertificateException("Could not load keystore from file " + filePath, e);
         }
@@ -52,6 +56,18 @@ public class CertificateTestUtils {
      * Loads a keystore from a file
      */
     public static KeyStore loadKeyStoreFromFile(String filePath, String password, String keystoreType) throws CertificateException, IOException, NoSuchAlgorithmException, KeyStoreException {
+        InputStream inputStream = getKeystoreContent(filePath);
+
+        try (InputStream in = inputStream) {
+            KeyStore keyStore = KeyStore.getInstance(keystoreType);
+            keyStore.load(in, Optional.ofNullable(password)
+                                            .map(String::toCharArray)
+                                            .orElse(new char[0]));
+            return keyStore;
+        }
+    }
+
+    public static InputStream getKeystoreContent(String filePath) throws FileNotFoundException {
         InputStream inputStream;
         try {
             inputStream = new FileInputStream(filePath);
@@ -61,11 +77,6 @@ public class CertificateTestUtils {
                 throw new FileNotFoundException("Keystore not found at [" + filePath + "] on the filesystem or classpath");
             }
         }
-
-        try (InputStream in = inputStream) {
-            KeyStore keyStore = KeyStore.getInstance(keystoreType);
-            keyStore.load(in, password.toCharArray());
-            return keyStore;
-        }
+        return inputStream;
     }
 }

@@ -20,6 +20,7 @@ import eu.domibus.api.pki.SecurityProfileProvider;
 import eu.domibus.api.pki.SecurityProfileService;
 import eu.domibus.api.pmode.PModeArchiveInfo;
 import eu.domibus.api.pmode.PModeService;
+import eu.domibus.api.pmode.PModeValidationException;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.AuthenticationException;
@@ -89,6 +90,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import javax.sql.DataSource;
 import java.math.BigInteger;
+import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.security.KeyStoreException;
 import java.security.cert.X509Certificate;
@@ -644,7 +646,11 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                             discoveredEndpoint, sharedCertificate), certificateCn));
             resetLookupCounter(finalRecipient);
 
-            doLookupForFinalRecipient(finalRecipient);
+            final DynamicDiscoveryPModeProvider provider = (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
+            final UserMessage lookupMessage = buildUserMessage(finalRecipient);
+            final String lookupCacheKey = dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(
+                    lookupMessage, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+            provider.lookupAndUpdateConfigurationForToPartyId(lookupCacheKey, lookupMessage, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
             assertEquals(1, getLookupCounter(finalRecipient));
             final DynamicDiscoveryLookupEntity lookup = dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient);
             assertNotNull(lookup);
@@ -656,6 +662,22 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                     List.of(certificateCn, senderIdentifier));
             assertEquals(staticPartyRows, readPartyRows("test_domain1", staticPartyName));
             assertOnlyStaticPartyHasIdentifier("test_domain1", certificateCn, staticPartyName);
+
+            final UserMessage cachedMessage = buildUserMessage(finalRecipient);
+            final DynamicDiscoveryCheckResult cachedResult = provider.checkIfDynamicDiscoveryShouldBePerformed(
+                    cachedMessage, provider.findDynamicCandidateProcesses(cachedMessage, ProcessingType.PUSH, MSHRole.SENDING),
+                    DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+            assertNotNull(cachedResult.getEndpointInfo(), "This assertion must exercise an actual endpoint cache hit");
+            assertFalse(cachedResult.isPerformDynamicDiscovery(),
+                    "A cached receiving identity must resolve its static party despite a different internal name");
+            assertEquals(staticPartyName, cachedResult.getPmodeReceiverParty().getName());
+            final MessageExchangeConfiguration cachedExchange = multiDomainPModeProvider.findUserMessageExchangeContext(
+                    cachedMessage, MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+            assertEquals(staticPartyName, cachedExchange.getReceiverParty());
+            assertEquals(certificateCn, cachedMessage.getPartyInfo().getTo().getToPartyId().getValue(),
+                    "Cache reuse must retain the discovered PartyId, not substitute the internal static name");
+            assertEquals(AP_PARTY_ID_TYPE, cachedMessage.getPartyInfo().getTo().getToPartyId().getType());
+            assertEquals(1, getLookupCounter(finalRecipient), "Cache reuse must not repeat the SMP call");
 
             refreshPmode();
             assertStaticParty(staticPartyId, staticPartyName, staticEndpoint,
@@ -679,7 +701,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 
             // Retry discovery after cleanup and reload. The SMP endpoint cache is still valid, so the remote lookup
             // is not repeated; the cached endpoint must recreate the DDC row without duplicating the static identity.
-            doLookupForFinalRecipient(finalRecipient);
+            provider.lookupAndUpdateConfigurationForToPartyId(lookupCacheKey, buildUserMessage(finalRecipient), DynamicDiscoveryValueSource.FINAL_RECIPIENT);
             assertEquals(1, getLookupCounter(finalRecipient));
             assertNotNull(dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient));
             assertStaticParty(staticPartyId, staticPartyName, staticEndpoint,
@@ -693,6 +715,183 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             domainContextProvider.setCurrentDomain(DOMAIN);
             deleteAllFinalRecipients();
         }
+    }
+
+    @ParameterizedTest
+    @CsvSource(value = {
+            "domibus-red|urn:fdc:peppol.eu:2017:identifiers:ap|true",
+            "DOMIBUS-RED|URN:FDC:PEPPOL.EU:2017:IDENTIFIERS:AP|true",
+            "red-secondary|urn:fdc:peppol.eu:2017:identifiers:ap|true",
+            "domibus-red|urn:example:wrong-type|false",
+            "domibus-red|<null>|false",
+            "red_internal|urn:fdc:peppol.eu:2017:identifiers:ap|false",
+            "urn:example:untyped-red|<null>|true",
+            "urn:example:untyped-red|''|true"
+    }, delimiter = '|', nullValues = "<null>")
+    public void partyIdentityResolutionPreservesIdentifierAndTypeSemantics(String identifier, String type, boolean matches) throws Exception {
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+        uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
+                Map.of("</parties>", """
+                        <party name="red_internal" endpoint="http://red.example.test/msh" allowChunking="false">
+                            <identifier partyId="domibus-red" partyIdType="partyTypeUrn"/>
+                            <identifier partyId="red-secondary" partyIdType="partyTypeUrn"/>
+                            <identifier partyId="urn:example:untyped-red"/>
+                        </party></parties>
+                        """));
+
+        if (matches) {
+            assertEquals("red_internal", multiDomainPModeProvider.findPartyName(identifier, type));
+        } else {
+            final EbMS3Exception error = assertThrows(EbMS3Exception.class,
+                    () -> multiDomainPModeProvider.findPartyName(identifier, type));
+            LOG.info("Identity [{}] with type [{}] correctly rejected without a name or value-only fallback", identifier, type, error);
+            assertEquals(ErrorCode.EBMS_0003, error.getErrorCodeObject());
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"false", "true"})
+    public void staticPartyToResolutionPreservesProcessRestrictionsWithoutSmp(boolean restrictiveProcess) throws Exception {
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+        final Map<String, String> replacements = new HashMap<>();
+        replacements.put("</parties>", """
+                <party name="red_internal" endpoint="http://red.example.test/msh" allowChunking="false">
+                    <identifier partyId="domibus-red" partyIdType="partyTypeUrn"/>
+                </party></parties>
+                """);
+        if (restrictiveProcess) {
+            replacements.put("</initiatorParties>", """
+                    </initiatorParties>
+                    <responderParties><responderParty name="blue_gw"/></responderParties>
+                    """);
+        }
+        uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION, replacements);
+        final Map<String, Integer> countersBefore = new HashMap<>(lookupCounter);
+        final Party receiver = multiDomainPModeProvider.getPartyByName("red_internal");
+        final List<Map<String, Object>> rowsBefore = readPartyRows("test_domain1", "red_internal");
+        assertTrue(multiDomainPModeProvider.findAllProcesses().stream()
+                .flatMap(process -> process.getResponderParties().stream())
+                .noneMatch(party -> party.getName().equals("red_internal")));
+        final UserMessage message = buildStaticUserMessage(null, "blue_gw", "domibus-red");
+        if (restrictiveProcess) {
+            final EbMS3Exception error = assertThrows(EbMS3Exception.class,
+                    () -> multiDomainPModeProvider.findUserMessageExchangeContext(message, MSHRole.SENDING,
+                            ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO));
+            LOG.info("Known static receiver correctly rejected by the restrictive process without SMP lookup", error);
+        } else {
+            final MessageExchangeConfiguration exchange = multiDomainPModeProvider.findUserMessageExchangeContext(
+                    message, MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO);
+            assertEquals("red_internal", exchange.getReceiverParty());
+        }
+        assertEquals(countersBefore, lookupCounter, "Known static PARTY_TO must not trigger any SMP lookup");
+        assertStaticParty(receiver.getEntityId(), "red_internal", "http://red.example.test/msh", List.of("domibus-red"));
+        assertEquals(rowsBefore, readPartyRows("test_domain1", "red_internal"));
+        assertEquals("domibus-red", message.getPartyInfo().getTo().getToPartyId().getValue());
+        assertEquals(AP_PARTY_ID_TYPE, message.getPartyInfo().getTo().getToPartyId().getType());
+    }
+
+    @Test
+    public void incomingDynamicNameCollisionPreservesExistingIdentity() throws Exception {
+        final String senderId = "yellow_step5";
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+        uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
+                Map.of("<initiatorParties>", "<responderParties>",
+                        "</initiatorParties>", "</responderParties>",
+                        "<initiatorParty name=\"blue_gw\"/>", "<responderParty name=\"blue_gw\"/>"));
+        final Map<String, Integer> countersBefore = new HashMap<>(lookupCounter);
+        try {
+            final UserMessage firstMessage = buildStaticUserMessage(null, senderId, "blue_gw");
+            final MessageExchangeConfiguration firstExchange = multiDomainPModeProvider.findUserMessageExchangeContext(
+                    firstMessage, MSHRole.RECEIVING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO);
+            assertEquals(senderId, firstExchange.getSenderParty());
+            final Party sender = multiDomainPModeProvider.getPartyByName(senderId);
+            assertTrue(sender.isDynamic());
+            final List<Map<String, Object>> rowsBefore = readPartyRows("test_domain1", senderId);
+            assertEquals(1, rowsBefore.size(), "Receiving must persist the dynamic identity through the normal service flow");
+
+            final UserMessage conflictingMessage = buildStaticUserMessage(null, senderId, "blue_gw");
+            conflictingMessage.setMessageId("incoming-name-collision-step5@domibus.eu");
+            conflictingMessage.getPartyInfo().getFrom().getFromPartyId().setType("urn:example:other-ap-type");
+            final EbMS3Exception error = assertThrows(EbMS3Exception.class,
+                    () -> multiDomainPModeProvider.findUserMessageExchangeContext(conflictingMessage, MSHRole.RECEIVING,
+                            ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO));
+            LOG.info("Incoming identity with a different type rejected because its name is owned by an existing dynamic party", error);
+            assertEquals(ErrorCode.EBMS_0003, error.getErrorCodeObject());
+            assertEquals(conflictingMessage.getMessageId(), error.getRefToMessageId());
+            assertTrue(error.getMessage().contains("Party name [" + senderId + "] is already used by a different identity"));
+            assertEquals(rowsBefore, readPartyRows("test_domain1", senderId));
+            final Party preservedSender = multiDomainPModeProvider.getPartyByName(senderId);
+            assertTrue(preservedSender.isDynamic());
+            assertEquals(sender.getEntityId(), preservedSender.getEntityId());
+            assertEquals(senderId, preservedSender.getIdentifiers().getFirst().getPartyId());
+            assertEquals(AP_PARTY_ID_TYPE, preservedSender.getIdentifiers().getFirst().getPartyIdType().getValue());
+            assertEquals(countersBefore, lookupCounter, "Neither receiving request may perform an SMP lookup");
+            assertEquals(senderId, multiDomainPModeProvider.findUserMessageExchangeContext(
+                    buildStaticUserMessage(null, senderId, "blue_gw"), MSHRole.RECEIVING,
+                    ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO).getSenderParty());
+        } finally {
+            multiDomainPModeProvider.removePartiesAndPersist(List.of(senderId));
+        }
+    }
+
+    @Test
+    public void incomingUnknownSenderIsRejectedByRestrictiveProcessWithoutSmp() throws Exception {
+        final String senderId = "unknown_step5";
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+        uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
+                Map.of("</parties>", """
+                                <party name="red_internal" endpoint="http://red.example.test/msh" allowChunking="false">
+                                    <identifier partyId="domibus-red" partyIdType="partyTypeUrn"/>
+                                </party></parties>
+                                """,
+                        "<initiatorParty name=\"blue_gw\"/>", "<initiatorParty name=\"red_internal\"/>",
+                        "</initiatorParties>", "</initiatorParties><responderParties><responderParty name=\"blue_gw\"/></responderParties>"));
+        final Map<String, Integer> countersBefore = new HashMap<>(lookupCounter);
+        final List<Map<String, Object>> staticRowsBefore = readPartyRows("test_domain1", "red_internal");
+        final UserMessage message = buildStaticUserMessage(null, senderId, "blue_gw");
+        final EbMS3Exception error = assertThrows(EbMS3Exception.class,
+                () -> multiDomainPModeProvider.findUserMessageExchangeContext(message, MSHRole.RECEIVING,
+                        ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO));
+        LOG.info("Unknown incoming sender rejected by the static initiator restriction without SMP or party registration", error);
+        assertEquals(ErrorCode.EBMS_0010, error.getErrorCodeObject());
+        assertEquals("No matching dynamic discovery processes found for message.", error.getMessage());
+        assertNull(multiDomainPModeProvider.getPartyByName(senderId));
+        assertTrue(readPartyRows("test_domain1", senderId).isEmpty());
+        assertEquals(staticRowsBefore, readPartyRows("test_domain1", "red_internal"));
+        assertEquals(countersBefore, lookupCounter);
+        assertEquals("red_internal", multiDomainPModeProvider.findUserMessageExchangeContext(
+                buildStaticUserMessage(null, "domibus-red", "blue_gw"), MSHRole.RECEIVING,
+                ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO).getSenderParty());
+    }
+
+    @Test
+    public void pmodeUploadRejectsDuplicatePartyIdWithDifferentTypes() throws Exception {
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+        final PModeArchiveInfo activePmode = pModeService.getCurrentPMode();
+        final byte[] originalPmode = pModeService.getPModeFile(activePmode.getId());
+        final List<Map<String, Object>> rowsBefore = readPartyRows("test_domain1", "blue_gw");
+        final String duplicatePmode = new String(originalPmode, StandardCharsets.UTF_8)
+                .replace("</partyIdTypes>", "<partyIdType name=\"otherType\" value=\"urn:example:other-ap-type\"/></partyIdTypes>")
+                .replace("</parties>", """
+                        <party name="different_internal_name" endpoint="http://red.example.test/msh" allowChunking="false">
+                            <identifier partyId="blue_gw" partyIdType="otherType"/>
+                        </party></parties>
+                        """);
+        final PModeValidationException error = assertThrows(PModeValidationException.class,
+                () -> pModeService.updatePModeFile(duplicatePmode.getBytes(StandardCharsets.UTF_8), "Reject duplicate identifier with different type"));
+        LOG.info("PMode upload correctly rejects a duplicate PartyId value even when its type differs", error);
+        assertTrue(error.getIssues().stream().anyMatch(issue ->
+                issue.getMessage().equals("Duplicate party identifier [blue_gw] found.")),
+                "The rejection must identify the duplicated PartyId, not an unrelated validation failure");
+        assertEquals(activePmode.getId(), pModeService.getCurrentPMode().getId());
+        assertArrayEquals(originalPmode, pModeService.getPModeFile(activePmode.getId()));
+        assertEquals(rowsBefore, readPartyRows("test_domain1", "blue_gw"));
+        assertNull(multiDomainPModeProvider.getPartyByName("different_internal_name"));
     }
 
     private Map<Domain, byte[]> captureCurrentPmodes(List<Domain> domains) {
@@ -1361,11 +1560,14 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             final X509Certificate discoveredCertificate = participantConfigurations.get(staticPartyName).getCertificate();
             assertTrue(discoveredCertificate.getSubjectX500Principal().getName().contains("CN=domibus-dyn-disc-party-with-different-cn"));
             assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, staticPartyName));
+            assertFalse(isPartyPresentInTheResponderParties(staticPartyName),
+                    "The unrelated static party must not initially belong to a dynamic responder process");
             resetLookupCounter(staticPartyName);
 
             final UserMessage discoveredMessage = buildStaticUserMessage(null, "blue_gw", staticPartyName);
-            // The current 5.2.2 implementation cannot resolve this To PartyId after preserving
-            // the static party. A future routing fix may allow this exchange to succeed.
+            discoveredMessage.setMessageId("outgoing-name-collision-step5@domibus.eu");
+            // Generated dynamic names are not enabled yet: reject the name-only collision
+            // before associating the unrelated static party with a dynamic process.
             EbMS3Exception resolutionError = null;
             try {
                 multiDomainPModeProvider.findUserMessageExchangeContext(discoveredMessage, MSHRole.SENDING,
@@ -1375,10 +1577,18 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                 resolutionError = e;
             }
             assertEquals(1, getLookupCounter(staticPartyName), "The outgoing flow must execute the SMP lookup");
-            if (resolutionError != null) {
-                assertTrue(StringUtils.contains(resolutionError.getMessage(), "No matching party found"),
-                        "Only the known post-discovery To PartyId mismatch is expected");
-            }
+            assertNotNull(resolutionError,
+                    "A name-only collision with a different static identity must be rejected");
+            assertEquals(ErrorCode.EBMS_0003, resolutionError.getErrorCodeObject());
+            assertEquals(discoveredMessage.getMessageId(), resolutionError.getRefToMessageId());
+            assertTrue(StringUtils.contains(resolutionError.getMessage(),
+                            "Party name [" + staticPartyName + "] is already used by a different identity"),
+                    "The name-only collision must be reported explicitly");
+            assertAll(
+                    () -> assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, staticPartyName),
+                            "A name-only collision must be rejected before writing the discovered certificate under the static party name"),
+                    () -> assertFalse(isPartyPresentInTheResponderParties(staticPartyName),
+                            "A name-only collision must not associate the unrelated static party with a dynamic responder process"));
 
             assertStaticParty(staticPartyId, staticPartyName, staticEndpoint,
                     List.of(originalStaticIdentifier));

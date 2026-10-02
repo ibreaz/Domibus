@@ -9,11 +9,14 @@ import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.party.PartyService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.common.model.configuration.Party;
+import eu.domibus.common.ErrorCode;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.party.PartyResponseRo;
 import eu.domibus.core.pmode.multitenancy.MultiDomainPModeProvider;
 import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryPModeProvider;
 import eu.domibus.messaging.XmlProcessingException;
+import eu.domibus.logging.DomibusLogger;
+import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.test.common.MessageTestUtility;
 import eu.domibus.web.rest.PModeResource;
 import eu.domibus.web.rest.PartyResource;
@@ -43,6 +46,8 @@ import static org.junit.jupiter.api.Assertions.*;
  * @since 5.2
  */
 public class DynamicDiscoveryPModeProviderTestIT extends AbstractTomcatTestIT {
+
+    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DynamicDiscoveryPModeProviderTestIT.class);
 
     @Autowired
     private DomainContextProvider domainContextProvider;
@@ -116,12 +121,16 @@ public class DynamicDiscoveryPModeProviderTestIT extends AbstractTomcatTestIT {
         assertEquals(selfParty, initialBlueGw.getIdentifiers().get(0).getPartyId(), "blue_gw identifier should initially be domibus-blue");
 
         // act - simulate dynamic discovery resolving to the static party name (blue_gw)
-        try {
-            simulateReceivingPushMessageFromDynamicParty(selfPartyName);
-        } catch (EbMS3Exception ignored) {
-            // Expected: blue_gw's identifier was NOT overwritten to "blue_gw",
-            // so an incoming message claiming partyId "blue_gw" cannot match sender party.
-        }
+        final EbMS3Exception collision = assertThrows(EbMS3Exception.class,
+                () -> simulateReceivingPushMessageFromDynamicParty(selfPartyName));
+        LOG.info("Incoming name-only collision rejected; checking static own party preservation", collision);
+        assertEquals(ErrorCode.EBMS_0003, collision.getErrorCodeObject());
+        assertTrue(collision.getMessage().contains("Party name [" + selfPartyName + "] is already used by a different identity"));
+        assertFalse(pmodeProvider.findAllProcesses().stream()
+                .filter(process -> process.getName().equals("tc1DynamicProcess"))
+                .flatMap(process -> process.getInitiatorParties().stream())
+                .anyMatch(party -> party.getName().equals(selfPartyName)),
+                "The unrelated static party must not be added as a dynamic initiator");
 
         // assert in-memory: blue_gw must still be static and retain its original identifier
         Party blueGwAfter = pmodeProvider.findAllParties().stream().filter(p -> p.getName().equals(selfPartyName)).findFirst().orElse(null);
@@ -166,15 +175,16 @@ public class DynamicDiscoveryPModeProviderTestIT extends AbstractTomcatTestIT {
         final String initialEndpoint = initialRedGw.getEndpoint();
 
         // act - simulate dynamic discovery resolving to the static partner party name (red_gw) via incoming message
-        try {
-            simulateReceivingPushMessageFromDynamicParty(staticPartnerPartyName);
-        } catch (EbMS3Exception ignored) {
-            // Expected: red_gw's identifier was NOT overwritten to "red_gw",
-            // so an incoming message claiming partyId "red_gw" cannot match sender party.
-        }
+        final EbMS3Exception collision = assertThrows(EbMS3Exception.class,
+                () -> simulateReceivingPushMessageFromDynamicParty(staticPartnerPartyName));
+        LOG.info("Incoming name-only collision rejected; checking static partner preservation", collision);
+        assertEquals(ErrorCode.EBMS_0003, collision.getErrorCodeObject());
+        assertTrue(collision.getMessage().contains("Party name [" + staticPartnerPartyName + "] is already used by a different identity"));
 
-        // act 2 - directly simulate dynamic discovery createOrUpdateParty with a different endpoint on red_gw
-        Party redGwReturned = createOrUpdateParty(staticPartnerPartyName, "partyTypeUrn", "http://malicious-overwrite:8080/msh", null);
+        // An actual identity match must reuse the static party without changing its endpoint.
+        final String staticPartnerType = initialRedGw.getIdentifiers().get(0).getPartyIdType().getValue();
+        Party redGwReturned = createOrUpdateParty(staticPartnerIdentifier, staticPartnerType, "http://malicious-overwrite:8080/msh", null);
+        assertSame(initialRedGw, redGwReturned);
         persistAndSignal(redGwReturned);
 
         // assert in-memory: red_gw must still be static and retain its original identifier and endpoint
@@ -239,7 +249,9 @@ public class DynamicDiscoveryPModeProviderTestIT extends AbstractTomcatTestIT {
 
         // act - rediscovery / update of the existing dynamic party with a new endpoint
         final String updatedEndpoint = "http://localhost:9999/domibus/services/msh_updated";
-        Party yellowGwUpdated = createOrUpdateParty(dynamicPartyName, "partyTypeUrn", updatedEndpoint, null);
+        final String dynamicPartyType = yellowGwInitial.getIdentifiers().get(0).getPartyIdType().getValue();
+        Party yellowGwUpdated = createOrUpdateParty(dynamicPartyName, dynamicPartyType, updatedEndpoint, null);
+        assertSame(yellowGwInitial, yellowGwUpdated);
         persistAndSignal(yellowGwUpdated);
 
         // assert in-memory: yellow_gw must remain dynamic and have its endpoint updated

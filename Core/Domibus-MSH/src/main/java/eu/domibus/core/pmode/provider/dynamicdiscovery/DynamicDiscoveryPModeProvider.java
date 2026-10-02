@@ -382,8 +382,8 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
                 if (DynamicDiscoveryValueSource.FINAL_RECIPIENT == dynamicDiscoveryValueSource) {
                     LOG.debug("Skip DDC lookup and add 'To Party' to UserMessage retrieved from the cache using key [{}]", dynamicDiscoveryLookupCacheKey);
 
-                    final Party receiverPartyFromPmode = dynamicDiscoveryCheckResult.getPmodeReceiverParty();
-                    final PartyId receiverPartyTo = getPartyToIdForDynamicDiscovery(dynamicDiscoveryValueSource, receiverPartyFromPmode.getName(), null);
+                    final PartyId receiverPartyTo = getPartyToIdForDynamicDiscovery(dynamicDiscoveryValueSource,
+                            dynamicDiscoveryCheckResult.getPartyEndpointInfo().getCertificateCn(), userMessage);
 
                     addPartyToInUserMessage(userMessage, receiverPartyTo);
                 } else {
@@ -492,7 +492,7 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         Collection<Process> candidates = getCandidateProcesses(userMessage, ProcessingType.PUSH, MSHRole.RECEIVING);
 
         PartyId fromPartyId = getFromPartyId(userMessage);
-        Party party = createOrUpdateParty(fromPartyId.getValue(), fromPartyId.getType(), null, null);
+        Party party = createOrUpdatePartyForMessage(userMessage, fromPartyId.getValue(), fromPartyId.getType(), null, null);
         updateInitiatorPartiesInPmode(candidates, party);
 
         //we persist the party so that it can be retrieved on any node
@@ -523,47 +523,32 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         final PartyEndpointInfo partyEndpointInfo = getPartyEndpointInfo(endpointInfo, userMessage.getMessageId());
         result.setPartyEndpointInfo(partyEndpointInfo);
 
-        final String dynamicDiscoveryPartyName = getDynamicDiscoveryPartyName(partyEndpointInfo, userMessage, dynamicDiscoveryValueSource);
-        final Party pmodeReceiverParty = findPartyInTheProcessResponderParties(foundProcesses, dynamicDiscoveryPartyName);
+        final PartyId discoveredIdentity = getPartyToIdForDynamicDiscovery(dynamicDiscoveryValueSource,
+                partyEndpointInfo.getCertificateCn(), userMessage);
+        final Party pmodeReceiverParty = findEligibleReceiverByIdentity(foundProcesses, discoveredIdentity);
         result.setPmodeReceiverParty(pmodeReceiverParty);
 
         //receiver party was not found in the Pmode receiver parties; it could be that the Pmode was overridden after the final recipient was discovered
         if (pmodeReceiverParty == null) {
-            LOG.debug("Dynamic discovery will be performed: could not find Party [{}] in Pmode in none of the processes [{}]", dynamicDiscoveryPartyName, getProcessNames(foundProcesses));
+            LOG.debug("Dynamic discovery will be performed: no eligible party for identifier [{}] and type [{}] in processes [{}]", discoveredIdentity.getValue(), discoveredIdentity.getType(), getProcessNames(foundProcesses));
             result.setPerformDynamicDiscovery(true);
             return result;
         }
 
-        X509Certificate receiverCertificateFromTruststore = getCertificateFromTruststore(dynamicDiscoveryPartyName, userMessage.getMessageId());
+        // Keep the existing DDC certificate alias convention; internal party names are not wire identities.
+        final String certificateAlias = discoveredIdentity.getValue();
+        X509Certificate receiverCertificateFromTruststore = getCertificateFromTruststore(certificateAlias, userMessage.getMessageId());
         result.setReceiverCertificate(receiverCertificateFromTruststore);
 
         //the public certificate of the receiver was not found in the truststore; it could be that the truststore was overridden after the final recipient was discovered
         if (receiverCertificateFromTruststore == null) {
-            LOG.debug("Dynamic discovery will be performed: could not find public certificate with alias [{}] in the truststore", dynamicDiscoveryPartyName);
+            LOG.debug("Dynamic discovery will be performed: could not find public certificate with alias [{}] in the truststore", certificateAlias);
             result.setPerformDynamicDiscovery(true);
             return result;
         }
         LOG.debug("Dynamic discovery will be skipped: found all details in cache/pmode/truststore");
         result.setPerformDynamicDiscovery(false);
         return result;
-    }
-
-    protected String getDynamicDiscoveryPartyName(PartyEndpointInfo partyEndpointInfo, UserMessage userMessage, DynamicDiscoveryValueSource dynamicDiscoveryValueSource) throws EbMS3Exception {
-        if (DynamicDiscoveryValueSource.FINAL_RECIPIENT == dynamicDiscoveryValueSource) {
-            final String certificateCn = partyEndpointInfo.getCertificateCn();
-            LOG.debug("Using the certificate common name [{}] as the dynamic discovery party name", certificateCn);
-            return certificateCn;
-        }
-        if (DynamicDiscoveryValueSource.PARTY_TO == dynamicDiscoveryValueSource) {
-            final String toParty = userMessage.getPartyInfo().getToParty();
-            LOG.debug("Using the party to [{}] as the dynamic discovery party name", toParty);
-            return toParty;
-        }
-        throw EbMS3ExceptionBuilder.getInstance()
-                .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0003)
-                .message("Error while getting the party name for dynamic discovery")
-                .refToMessageId(userMessage.getMessageId())
-                .build();
     }
 
     protected X509Certificate getCertificateFromTruststore(String alias, String messageId) throws EbMS3Exception {
@@ -654,7 +639,7 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
                                   String partyEndpointUrl, String partySecurityProfile) throws EbMS3Exception {
         Collection<Process> processes = getCandidateProcesses(userMessage, processingType, MSHRole.SENDING);
 
-        Party party = createOrUpdateParty(partyName, partyType, partyEndpointUrl, partySecurityProfile);
+        Party party = createOrUpdatePartyForMessage(userMessage, partyName, partyType, partyEndpointUrl, partySecurityProfile);
 
         //party is added in the responder parties only if it doesn't exist; synchronized
         updateToPartyInPmodeResponderParties(processes, party);
@@ -840,17 +825,31 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     /**
      * Update party in the in-memory Pmode with the latest discovered values
      */
-    protected synchronized Party createOrUpdateParty(String name, String partyType, String endpoint, String securityProfile) {
-        LOG.info("Update the configuration party with [{}] [{}] [{}] [{}]", name, partyType, endpoint, securityProfile);
-        // get the party type from Pmode; add it if party type doesn't exist
-        PartyIdType partyIdType = getOrAddPartyIdTypeInPmode(partyType);
+    private Party createOrUpdatePartyForMessage(UserMessage userMessage, String name, String partyType,
+                                              String endpoint, String securityProfile) throws EbMS3Exception {
+        try {
+            return createOrUpdateParty(name, partyType, endpoint, securityProfile);
+        } catch (EbMS3Exception e) {
+            e.setRefToMessageId(userMessage.getMessageId());
+            LOG.debug("Dynamic party registration failed for message [{}], identifier [{}] and type [{}]",
+                    userMessage.getMessageId(), name, partyType, e);
+            throw e;
+        }
+    }
 
-        // PartyId and type define the party identity. Resolve by identity first so that
-        // dynamic discovery does not create a duplicate when a static party has a different name.
+    protected synchronized Party createOrUpdateParty(String name, String partyType, String endpoint, String securityProfile) throws EbMS3Exception {
+        LOG.info("Update the configuration party with [{}] [{}] [{}] [{}]", name, partyType, endpoint, securityProfile);
         Party party = findPartyByIdentifierAndType(name, partyType);
         if (party == null) {
-            party = getPartyByName(name);
+            validatePartyNameAvailable(name, partyType);
         }
+        if (party != null && !party.isDynamic()) {
+            LOG.info("Party [{}] already exists as a static party with identifier [{}] and type [{}]; keeping the static configuration", party.getName(), name, partyType);
+            return party;
+        }
+
+        // Register a type only after identity and name checks have succeeded.
+        PartyIdType partyIdType = getOrAddPartyIdTypeInPmode(partyType);
 
         // set the new endpoint if exists, otherwise copy the old one if exists
         String newEndpoint = endpoint;
@@ -865,11 +864,6 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
 
         if (party != null) {
             LOG.debug("Party [{}] exists in the in-memory Pmode", party.getName());
-
-            if (!party.isDynamic()) {
-                LOG.info("Party [{}] already exists as a static party in the in-memory PMode; keeping the static configuration", party.getName());
-                return party;
-            }
 
             final Identifier partyIdentifier = new Identifier();
             partyIdentifier.setPartyId(name);
@@ -893,15 +887,17 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         }
     }
 
-    protected Party findPartyByIdentifierAndType(String partyIdentifier, String partyIdentifierType) {
-        for (Party party : findAllParties()) {
-            if (identifiersMatching(partyIdentifier, partyIdentifierType, party.getIdentifiers())) {
-                LOG.debug("Found party [{}] by identifier [{}] and type [{}]", party.getName(), partyIdentifier, partyIdentifierType);
-                return party;
-            }
+    protected void validatePartyNameAvailable(String partyName, String partyIdentifierType) throws EbMS3Exception {
+        final Party nameOwner = getPartyByName(partyName);
+        if (nameOwner == null) {
+            LOG.debug("Party name [{}] is available for dynamic registration", partyName);
+            return;
         }
-        LOG.debug("Could not find party by identifier [{}] and type [{}]", partyIdentifier, partyIdentifierType);
-        return null;
+        LOG.error("Cannot register dynamic party with identifier [{}] and type [{}]: name [{}] is already used by a different identity with dynamic status [{}]", partyName, partyIdentifierType, nameOwner.getName(), nameOwner.isDynamic());
+        throw EbMS3ExceptionBuilder.getInstance()
+                .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0003)
+                .message("Party name [" + partyName + "] is already used by a different identity; requested PartyId [" + partyName + "] and type [" + partyIdentifierType + "]")
+                .build();
     }
 
     @Override
@@ -986,7 +982,12 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
             LOG.warn("Multiple identifiers found for dynamic party [{}]. Only the first one will be used: [{}]", dynamicParty.getName(), firstIdentifier);
         }
 
-        Party configurationParty = createOrUpdateParty(dynamicParty.getName(), firstIdentifier.getPartyIdTypeValue(), dynamicParty.getEndpoint(), dynamicParty.getSecurityProfile());
+        final Party configurationParty;
+        try {
+            configurationParty = createOrUpdateParty(dynamicParty.getName(), firstIdentifier.getPartyIdTypeValue(), dynamicParty.getEndpoint(), dynamicParty.getSecurityProfile());
+        } catch (EbMS3Exception e) {
+            throw new ConfigurationException("Cannot restore dynamic party [" + dynamicParty.getName() + "]", e);
+        }
 
         // update the initiator and responder parties in the in-memory processes
         dynamicParty.getProcessNamesWherePartyIsInitiator().forEach(processName -> {
@@ -1105,14 +1106,19 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         }
     }
 
-    protected Party findPartyInTheProcessResponderParties(Collection<eu.domibus.common.model.configuration.Process> candidates, String partyName) {
+    protected Party findEligibleReceiverByIdentity(Collection<Process> candidates, PartyId identity) {
+        final Party receiver = findPartyByIdentifierAndType(identity.getValue(), identity.getType());
+        if (receiver == null) {
+            LOG.debug("No receiver matches identifier [{}] and type [{}]", identity.getValue(), identity.getType());
+            return null;
+        }
         for (final Process candidate : candidates) {
-            final Party responderParty = findResponderPartyInProcess(candidate, partyName);
-            if (responderParty != null) {
-                LOG.info("Found existing party [{}] in the process responder parties [{}]", partyName, candidate.getName());
-                return responderParty;
+            if (matchResponder(candidate, receiver.getName())) {
+                LOG.debug("Resolved receiver [{}] by identity for process [{}]", receiver.getName(), candidate.getName());
+                return receiver;
             }
         }
+        LOG.debug("Receiver [{}] is not eligible for processes [{}]", receiver.getName(), getProcessNames(candidates));
         return null;
     }
 

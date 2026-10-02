@@ -58,7 +58,7 @@ public class DynamicDiscoveryLookupHelper {
                                                String certificateCn,
                                                final X509Certificate certificate,
                                                DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
-        LOG.debug("Saving the certificate discovery date for certificate with alias [{}]", finalRecipientValue);
+        LOG.debug("Saving the discovery time for final recipient [{}] and party name [{}]", finalRecipientValue, partyName);
 
         DynamicDiscoveryLookupEntity lookupEntity = getDynamicDiscoveryLookupEntity(finalRecipientValue, partyName, dynamicDiscoveryValueSource);
         if (lookupEntity == null) {

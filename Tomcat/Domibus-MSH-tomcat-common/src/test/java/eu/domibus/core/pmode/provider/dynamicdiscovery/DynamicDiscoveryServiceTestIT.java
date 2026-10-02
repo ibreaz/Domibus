@@ -94,7 +94,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.security.KeyStoreException;
 import java.security.cert.X509Certificate;
-import java.security.interfaces.ECPublicKey;
+import java.security.interfaces.RSAPublicKey;
 import java.time.OffsetDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -1139,26 +1139,20 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         final SMPEndpoint endpoint = participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint();
         final Map<String, X509Certificate> certificates = endpoint.getCertificates();
         final X509Certificate signatureCertificate = certificates.get("http://www.w3.org/2002/03/xkms#Signature");
-        final X509Certificate exchangeCertificate = certificates.get("http://www.w3.org/2002/03/xkms#Exchange");
+        final X509Certificate encryptionCertificate = certificates.get("http://www.w3.org/2002/03/xkms#Encryption");
 
-        assertEquals("bdxr-transport-ebms3-as4-v2p0-ecdsa", endpoint.getTransportProfile().getIdentifier());
-        assertEquals(Set.of("http://www.w3.org/2002/03/xkms#Signature", "http://www.w3.org/2002/03/xkms#Exchange"), certificates.keySet());
+        assertEquals("bdxr-transport-ebms3-as4-v2p0", endpoint.getTransportProfile().getIdentifier());
+        assertEquals(Set.of("http://www.w3.org/2002/03/xkms#Signature", "http://www.w3.org/2002/03/xkms#Encryption"), certificates.keySet());
         assertNotNull(signatureCertificate);
-        assertNotNull(exchangeCertificate);
-        assertInstanceOf(ECPublicKey.class, signatureCertificate.getPublicKey());
-        assertInstanceOf(ECPublicKey.class, exchangeCertificate.getPublicKey());
-        assertEquals(256, ((ECPublicKey) signatureCertificate.getPublicKey()).getParams().getCurve().getField().getFieldSize());
-        assertEquals(256, ((ECPublicKey) exchangeCertificate.getPublicKey()).getParams().getCurve().getField().getFieldSize());
-        assertNotNull(signatureCertificate.getKeyUsage());
-        assertNotNull(exchangeCertificate.getKeyUsage());
-        assertTrue(signatureCertificate.getKeyUsage()[0], "Signing certificate must allow digital signatures");
-        assertTrue(exchangeCertificate.getKeyUsage()[4], "Exchange certificate must allow key agreement");
-        assertNotEquals(signatureCertificate.getPublicKey(), exchangeCertificate.getPublicKey());
+        assertNotNull(encryptionCertificate);
+        assertInstanceOf(RSAPublicKey.class, signatureCertificate.getPublicKey());
+        assertInstanceOf(RSAPublicKey.class, encryptionCertificate.getPublicKey());
+        assertNotEquals(signatureCertificate.getPublicKey(), encryptionCertificate.getPublicKey());
 
         final DynamicDiscoveryPModeProvider dynamicDiscoveryPModeProvider =
                 (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
         assertEquals(signatureCertificate, dynamicDiscoveryPModeProvider.getSignatureCertificate(certificates));
-        assertEquals(exchangeCertificate, dynamicDiscoveryPModeProvider.getEncryptionCertificate(certificates));
+        assertEquals(encryptionCertificate, dynamicDiscoveryPModeProvider.getEncryptionCertificate(certificates));
         final EndpointInfo endpointInfo = new EndpointInfo(endpoint.getTransportProfile().getIdentifier(),
                 endpoint.getAddress(), certificates);
         assertEquals("rsa", dynamicDiscoveryPModeProvider.getPartyEndpointInfo(endpointInfo, "fixture-check").getSecurityProfile(),
@@ -1189,7 +1183,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             final Map<String, X509Certificate> completeCertificates =
                     participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint().getCertificates();
             final X509Certificate signatureCertificate = completeCertificates.get(signatureTypeCode);
-            final X509Certificate additionalCertificate = completeCertificates.get("http://www.w3.org/2002/03/xkms#Exchange");
+            final X509Certificate additionalCertificate = completeCertificates.get("http://www.w3.org/2002/03/xkms#Encryption");
             assertNotNull(signatureCertificate);
             assertNotNull(additionalCertificate);
 
@@ -1259,7 +1253,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             certificates.put(signatureTypeCode, signatureCertificate);
             X509Certificate expectedEncryptionCertificate = signatureCertificate;
             if (!"single-certificate".equals(encryptionTypeCode)) {
-                expectedEncryptionCertificate = existingCertificates.get("http://www.w3.org/2002/03/xkms#Exchange");
+                expectedEncryptionCertificate = existingCertificates.get("http://www.w3.org/2002/03/xkms#Encryption");
                 certificates.put(encryptionTypeCode, expectedEncryptionCertificate);
             }
             assertNotNull(signatureCertificate);

@@ -105,8 +105,4 @@ public interface SplitAndJoinService {
      */
     void handleExpiredGroups(BooleanSupplier shouldStop);
 
-    void incrementSentFragments(String groupId);
-
-    void incrementReceivedFragments(String groupId, String backendName);
-
 }

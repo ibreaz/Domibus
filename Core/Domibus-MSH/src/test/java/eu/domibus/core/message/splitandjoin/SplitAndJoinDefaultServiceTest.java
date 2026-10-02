@@ -661,35 +661,6 @@ public class SplitAndJoinDefaultServiceTest {
     }
 
     @Test
-    void incrementSentFragments() {
-        String groupId = "123";
-        MessageGroupEntity messageGroupEntity = mock(MessageGroupEntity.class);
-        // the increment and the update now happen inside the DAO
-        when(messageGroupDao.incrementSentFragments(groupId)).thenReturn(messageGroupEntity);
-
-        splitAndJoinDefaultService.incrementSentFragments(groupId);
-
-        verify(messageGroupDao).incrementSentFragments(groupId);
-    }
-
-    @Test
-    void incrementReceivedFragments() {
-        String groupId = "123";
-        String backendName = "mybackend";
-        MessageGroupEntity messageGroupEntity = mock(MessageGroupEntity.class);
-        when(messageGroupEntity.getGroupId()).thenReturn(groupId);
-        // the increment and the update now happen inside the DAO
-        when(messageGroupDao.incrementReceivedFragments(groupId)).thenReturn(messageGroupEntity);
-        when(messageGroupEntity.getReceivedFragments()).thenReturn(2L);
-        when(messageGroupEntity.getFragmentCount()).thenReturn(2L);
-
-        splitAndJoinDefaultService.incrementReceivedFragments(groupId, backendName);
-
-        verify(messageGroupDao).incrementReceivedFragments(groupId);
-        verify(userMessageService).scheduleSourceMessageRejoinFile(groupId, backendName);
-    }
-
-    @Test
     // Note for running this test on Mac OS with JDK 8: before trying to fix this test or marking it as @Disabledd,
     // ensure that you have the ".mime.types" file in your user home folder (please check the JDK implementation
     // for Mac OS sun.nio.fs.MacOSXFileSystemProvider); this file is used to determine the MIME type of files from

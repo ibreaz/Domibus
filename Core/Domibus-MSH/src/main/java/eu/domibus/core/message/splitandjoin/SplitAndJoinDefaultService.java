@@ -50,8 +50,6 @@ import org.apache.cxf.message.Message;
 import org.apache.cxf.message.MessageImpl;
 import org.apache.http.entity.ContentType;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
-import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -71,7 +69,6 @@ import java.util.stream.Collectors;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
-import static eu.domibus.api.model.ProcessingType.PUSH;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_ATTACHMENT_TEMP_STORAGE_LOCATION;
 
 /**
@@ -442,6 +439,8 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
 
         LOG.info("[Split-and-Join] Changing status of message fragment [{}] from [{}] to [{}]", messageId, messageStatus, MessageStatus.SEND_FAILURE);
         updateRetryLoggingService.messageFailed(userMessage, messageLog);
+
+        // TODO: EDELIVERY-4092 delete/update to DEL the messagingLock record
     }
 
     @Transactional(propagation = Propagation.REQUIRED)
@@ -662,32 +661,6 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
                 throw new SplitAndJoinException(ERROR_GENERATING_THE_SIGNAL_SOAPMESSAGE_FOR_SOURCE_MESSAGE + sourceMessageId + "]: could not get the MessageExchangeConfiguration", e);
             }
             userMessageDefaultService.scheduleSendingSignalError(sourceMessageId, ebMS3ErrorCode, errorDetail, exchangeConfig.getReversePmodeKey());
-        }
-    }
-
-    @Override
-    @Retryable(retryFor = {ObjectOptimisticLockingFailureException.class}, maxAttempts = 3)
-    public synchronized void incrementSentFragments(String groupId) {
-        LOG.debug("Incrementing the sentFragments count for group [{}]", groupId);
-
-        final MessageGroupEntity groupEntity = messageGroupDao.incrementSentFragments(groupId);
-
-        LOG.debug("Sent fragments [{}] out of [{}] for group [{}]", groupEntity.getSentFragments(), groupEntity.getFragmentCount(), groupId);
-    }
-
-    @Override
-    @Retryable(retryFor = {ObjectOptimisticLockingFailureException.class}, maxAttempts = 3)
-    public synchronized void incrementReceivedFragments(String groupId, String backendName) {
-        LOG.debug("Incrementing receivedFragments count for group [{}]", groupId);
-
-        final MessageGroupEntity groupEntity = messageGroupDao.incrementReceivedFragments(groupId);
-
-        LOG.debug("Received fragments [{}] out of expected [{}] for group [{}]", groupEntity.getReceivedFragments(), groupEntity.getFragmentCount(), groupEntity.getGroupId());
-
-        if (groupEntity.getReceivedFragments().equals(groupEntity.getFragmentCount())) {
-            LOG.info("All fragment files received for group [{}], scheduling the source message rejoin", groupEntity.getGroupId());
-
-            userMessageService.scheduleSourceMessageRejoinFile(groupEntity.getGroupId(), backendName);
         }
     }
 

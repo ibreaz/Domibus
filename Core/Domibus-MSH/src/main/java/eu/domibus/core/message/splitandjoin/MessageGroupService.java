@@ -7,4 +7,8 @@ package eu.domibus.core.message.splitandjoin;
 public interface MessageGroupService {
 
     void setSourceMessageId(String sourceMessageId, String groupId);
+
+    void incrementSentFragments(String groupId);
+
+    void incrementReceivedFragments(String groupId, String backendName);
 }

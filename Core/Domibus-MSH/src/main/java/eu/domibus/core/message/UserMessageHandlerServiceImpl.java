@@ -20,7 +20,7 @@ import eu.domibus.core.message.dictionary.MshRoleDao;
 import eu.domibus.core.message.nonrepudiation.NonRepudiationService;
 import eu.domibus.core.message.receipt.AS4ReceiptService;
 import eu.domibus.core.message.splitandjoin.MessageGroupDao;
-import eu.domibus.core.message.splitandjoin.SplitAndJoinService;
+import eu.domibus.core.message.splitandjoin.MessageGroupService;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.core.payload.PayloadProfileValidator;
@@ -108,7 +108,7 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
     protected AS4ReceiptService as4ReceiptService;
 
     @Autowired
-    protected SplitAndJoinService splitAndJoinService;
+    protected MessageGroupService messageGroupService;
 
     @Autowired
     protected DomibusPayloadManagerSpiProviderImpl domibusPayloadManagerSpiProvider;
@@ -316,7 +316,7 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
         if (ebms3MessageFragmentType != null) {
             LOG.debug("Received UserMessage fragment [{}/{}] for group [{}]", ebms3MessageFragmentType.getFragmentNum(), ebms3MessageFragmentType.getFragmentCount(), ebms3MessageFragmentType.getGroupId());
 
-            splitAndJoinService.incrementReceivedFragments(ebms3MessageFragmentType.getGroupId(), backendName);
+            messageGroupService.incrementReceivedFragments(ebms3MessageFragmentType.getGroupId(), backendName);
         }
     }
 

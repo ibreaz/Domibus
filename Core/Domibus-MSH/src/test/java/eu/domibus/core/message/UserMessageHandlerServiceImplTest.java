@@ -20,7 +20,7 @@ import eu.domibus.core.message.dictionary.MshRoleDao;
 import eu.domibus.core.message.nonrepudiation.NonRepudiationService;
 import eu.domibus.core.message.receipt.AS4ReceiptService;
 import eu.domibus.core.message.splitandjoin.MessageGroupDao;
-import eu.domibus.core.message.splitandjoin.SplitAndJoinService;
+import eu.domibus.core.message.splitandjoin.MessageGroupService;
 import eu.domibus.core.payload.PayloadProfileValidator;
 import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;
 import eu.domibus.core.payload.persistence.InvalidPayloadSizeException;
@@ -97,7 +97,7 @@ public class UserMessageHandlerServiceImplTest {
     @Mock
     AS4ReceiptService as4ReceiptService;
     @Mock
-    SplitAndJoinService splitAndJoinService;
+    MessageGroupService messageGroupService;
     @Mock
     MessagePropertyValidator messagePropertyValidator;
     @Mock
@@ -185,7 +185,7 @@ public class UserMessageHandlerServiceImplTest {
                 Mockito.eq("backEndName"), Mockito.isNull(), Mockito.isNull(), Mockito.any(), Mockito.any());
         Mockito.verify(messageFragmentDao).create(Mockito.argThat(record -> record.getUserMessage() == userMessage
                 && record.getFragmentNumber() == 2L && "source-message-group".equals(record.getGroup().getGroupId())));
-        Mockito.verify(splitAndJoinService, Mockito.times(1)).incrementReceivedFragments("source-message-group", "backEndName");
+        Mockito.verify(messageGroupService, Mockito.times(1)).incrementReceivedFragments("source-message-group", "backEndName");
     }
 
     public static Ebms3PartInfo getPartInfo(String name, String value, String href) {

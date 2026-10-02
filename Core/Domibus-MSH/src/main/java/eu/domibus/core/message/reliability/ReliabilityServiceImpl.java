@@ -12,7 +12,7 @@ import eu.domibus.core.message.UserMessageLogDefaultService;
 import eu.domibus.core.message.nonrepudiation.NonRepudiationService;
 import eu.domibus.core.message.retention.MessageRetentionDefaultService;
 import eu.domibus.core.message.splitandjoin.MessageGroupDao;
-import eu.domibus.core.message.splitandjoin.SplitAndJoinService;
+import eu.domibus.core.message.splitandjoin.MessageGroupService;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -53,7 +53,7 @@ public class ReliabilityServiceImpl implements ReliabilityService {
     protected UserMessageService userMessageService;
 
     @Autowired
-    protected SplitAndJoinService splitAndJoinService;
+    protected MessageGroupService messageGroupService;
 
     @Autowired
     protected ResponseHandler responseHandler;
@@ -91,7 +91,7 @@ public class ReliabilityServiceImpl implements ReliabilityService {
 
                         if (userMessage.isMessageFragment()) {
                             String groupId = messageGroupDao.findGroupIdByUserMessageEntityId(userMessage.getEntityId());
-                            splitAndJoinService.incrementSentFragments(groupId);
+                            messageGroupService.incrementSentFragments(groupId);
                         }
                         break;
                     case WARNING:

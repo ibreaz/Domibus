@@ -28,7 +28,7 @@ import eu.domibus.core.message.nonrepudiation.UserMessageRawEnvelopeDao;
 import eu.domibus.core.message.reliability.ReliabilityChecker;
 import eu.domibus.core.message.retention.MessageRetentionDefaultService;
 import eu.domibus.core.message.splitandjoin.MessageGroupDao;
-import eu.domibus.core.message.splitandjoin.SplitAndJoinService;
+import eu.domibus.core.message.splitandjoin.MessageGroupService;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.core.pulling.PullRequest;
 import eu.domibus.core.pulling.PullRequestDao;
@@ -39,7 +39,6 @@ import eu.domibus.logging.DomibusMessageCode;
 import org.apache.commons.lang3.time.DateUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -115,8 +114,7 @@ public class PullMessageServiceImpl implements PullMessageService {
     private MessageGroupDao messageGroupDao;
 
     @Autowired
-    @Lazy // TODO: remove the lazy annotation when the SplitAndJoinService is refactored to not cause circular dependencies anymore
-    private SplitAndJoinService splitAndJoinService;
+    private MessageGroupService messageGroupService;
 
     @Autowired
     protected MessageStatusDao messageStatusDao;
@@ -222,7 +220,7 @@ public class PullMessageServiceImpl implements PullMessageService {
                         userMessageLogService.setMessageAsAcknowledged(userMessage, userMessageLog);
                         if (userMessage.isMessageFragment()) {
                             String groupId = messageGroupDao.findGroupIdByUserMessageEntityId(userMessage.getEntityId());
-                            splitAndJoinService.incrementSentFragments(groupId);
+                            messageGroupService.incrementSentFragments(groupId);
                             LOG.debug("[PULL_RECEIPT]:Message fragment:[{}] of group [{}] acknowledged.", messageId, groupId);
                         } else {
                             LOG.debug("[PULL_RECEIPT]:Message:[{}] acknowledged.", messageId);

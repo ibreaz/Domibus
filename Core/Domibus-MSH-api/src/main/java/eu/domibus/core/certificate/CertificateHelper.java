@@ -8,8 +8,10 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.springframework.stereotype.Service;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.security.KeyStore;
@@ -98,18 +100,40 @@ public class CertificateHelper {
     }
 
     public KeyStore getNewKeystore(String type) throws KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException {
-        return getNewKeystore(type, null, null, null);
+        return getNewKeystoreInternally(type, null, null, null);
     }
 
     public KeyStore getNewKeystore(String type, String provider) throws KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException {
-        return getNewKeystore(type, provider, null, null);
+        return getNewKeystoreInternally(type, provider, null, null);
     }
 
-    public KeyStore getNewKeystore(String type, InputStream content, String storePassword) throws KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException {
-        return getNewKeystore(type, null, content, storePassword);
+    public KeyStore getNewKeystore(String type, byte[] content, String storePassword) {
+        KeyStore keyStore = null;
+        try (InputStream stream = new ByteArrayInputStream(content)) {
+            keyStore = getNewKeystoreInternally(type, null, stream, storePassword);
+        } catch (Exception e) {
+            LOG.warn("Could not load store having type [{}] with default provider, attempting fallback to BouncyCastle provider: {}",
+                    type, e.getMessage());
+        }
+
+        if (keyStore != null) {
+            return keyStore;
+        }
+
+        try (InputStream stream = new ByteArrayInputStream(content)) {
+            keyStore = getNewKeystoreInternally(type, BouncyCastleProvider.PROVIDER_NAME, stream, storePassword);
+        } catch (Exception ex) {
+            throw new CryptoException("Could not load store having type " + type, ex);
+        }
+
+        if (keyStore == null) {
+            throw new CryptoException("Could not load store having type" + type);
+        }
+
+        return keyStore;
     }
 
-    public KeyStore getNewKeystore(String type, String provider, InputStream content, String storePassword) throws KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException {
+    protected KeyStore getNewKeystoreInternally(String type, String provider, InputStream content, String storePassword) throws KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException {
         KeyStore instance = createKeystore(type, provider);
         char[] storePasswordChars = Optional.ofNullable(storePassword)
                 .map(String::toCharArray)
@@ -118,7 +142,7 @@ public class CertificateHelper {
         return instance;
     }
 
-    private KeyStore createKeystore(String type, String provider) throws KeyStoreException {
+    protected KeyStore createKeystore(String type, String provider) throws KeyStoreException {
         if (StringUtils.isBlank(provider)) {
             LOG.debug("The provider [{}] is blank for keystore type [{}], using the default provider", provider, type);
             return KeyStore.getInstance(type);

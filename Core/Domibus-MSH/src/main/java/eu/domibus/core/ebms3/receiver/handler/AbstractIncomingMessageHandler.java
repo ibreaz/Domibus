@@ -99,7 +99,10 @@ public abstract class AbstractIncomingMessageHandler implements IncomingMessageH
         final ProcessingType processingType;
         try {
             Object fromRequest = request.getProperty(ProcessingType.class.getName());
-            processingType = (fromRequest instanceof ProcessingType type) ? type : ProcessingType.PUSH;
+            if (fromRequest == null) {
+                LOG.warn("ProcessingType property is not set on the request, defaulting to PUSH");
+            }
+            processingType = fromRequest == null ? ProcessingType.PUSH : (ProcessingType) fromRequest;
         } catch (Exception e) {
             throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "Unexpected exception retrieving processing type", e);
         }

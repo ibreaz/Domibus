@@ -43,7 +43,7 @@ public class MessageSenderService {
     public void sendUserMessage(final String messageId, Long messageEntityId) {
         final UserMessage userMessage = userMessageDao.findByEntityId(messageEntityId);
         if (userMessage == null) {
-            LOG.warn("User message with id [{}] and entity id [{}] not found. Cannot send message.", messageId, messageEntityId);
+            LOG.error("User message with id [{}] and entity id [{}] not found. Cannot send message.", messageId, messageEntityId);
             throw new MessageNotFoundException(messageId, " when trying to send from C2 to C3");
         }
         UserMessageDefaultService.setMDCContext(userMessage);
@@ -51,7 +51,7 @@ public class MessageSenderService {
         LOG.debug("Searching user message log with id [{}] and entity id [{}].", messageId, messageEntityId);
         final UserMessageLog userMessageLog = userMessageLogDao.findByEntityId(messageEntityId);
         if (userMessageLog == null) {
-            LOG.warn("User message log with id [{}] and entity id [{}] not found. Cannot send message.", messageId, messageEntityId);
+            LOG.error("User message log with id [{}] and entity id [{}] not found. Cannot send message.", messageId, messageEntityId);
             throw new MessageNotFoundException(messageId, " when trying to send from C2 to C3");
         }
 

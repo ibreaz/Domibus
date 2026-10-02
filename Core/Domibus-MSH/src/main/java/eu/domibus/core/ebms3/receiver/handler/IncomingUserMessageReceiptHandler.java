@@ -97,12 +97,12 @@ public class IncomingUserMessageReceiptHandler implements IncomingMessageHandler
     protected SOAPMessage handleIncomingReceipt(SOAPMessage request, String messageId) {
         final UserMessageLog userMessageLog = userMessageLogDao.findByMessageId(messageId, MSHRole.SENDING);
         if (userMessageLog == null) {
-            LOG.warn("Could not handle incoming receipt: UserMessageLog not found for messageId [{}]", messageId);
+            LOG.error("Could not handle incoming receipt: UserMessageLog not found for messageId [{}]", messageId);
             throw new MessageNotFoundException(messageId);
         }
         final UserMessage userMessage = userMessageDao.findByEntityId(userMessageLog.getEntityId());
         if (userMessage == null) {
-            LOG.warn("Could not handle incoming receipt: UserMessage not found for entityId [{}] with messageId [{}]", userMessageLog.getEntityId(), messageId);
+            LOG.error("Could not handle incoming receipt: UserMessage not found for entityId [{}] with messageId [{}]", userMessageLog.getEntityId(), messageId);
             throw new MessageNotFoundException(messageId);
         }
         UserMessageDefaultService.setMDCContext(userMessage);

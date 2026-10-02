@@ -267,7 +267,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
 
         userMessageService.scheduleSourceMessageReceipt(sourceMessageId, exchangeConfig.getReversePmodeKey());
 
-        LOG.debug("Finished rejoining SourceMessage for group [{}]", groupId);
+        LOG.info("Finished rejoining SourceMessage for group [{}]", groupId);
     }
 
     @Override
@@ -520,7 +520,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
         messageGroupDao.update(messageGroupEntity);
         UserMessage sourceMessage = userMessageDao.findByGroupEntityId(messageGroupEntity.getEntityId());
         if (sourceMessage == null) {
-            LOG.warn("Source message not found for group [{}]: could not schedule receive failed", messageGroupEntity.getGroupId());
+            LOG.error("Source message not found for group [{}]: could not schedule receive failed", messageGroupEntity.getGroupId());
             return;
         }
         userMessageService.scheduleSplitAndJoinReceiveFailed(messageGroupEntity.getGroupId(), sourceMessage.getMessageId(), ErrorCode.EbMS3ErrorCode.EBMS_0051.getCode().getErrorCode().getErrorCodeName(), ERROR_MESSAGE_GROUP_HAS_EXPIRED);
@@ -533,7 +533,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
     protected boolean isSendGroupExpired(MessageGroupEntity messageGroupEntity) {
         final UserMessage sourceUserMessage = userMessageDao.findByGroupEntityId(messageGroupEntity.getEntityId());
         if (sourceUserMessage == null) {
-            LOG.warn("Source message not found for group [{}]: could not check if the group is expired", messageGroupEntity.getGroupId());
+            LOG.error("Source message not found for group [{}]: could not check if the group is expired", messageGroupEntity.getGroupId());
             return false;
         }
         return isGroupExpired(sourceUserMessage, messageGroupEntity.getGroupId(), MSHRole.SENDING, messageGroupEntity.getProcessingType());
@@ -561,7 +561,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
             throw new SplitAndJoinException("Error getting the pmodeKey for group " + groupId, e);
         }
         if (legConfiguration.getSplitting() == null) {
-            LOG.debug("Could not find Splitting configuration");
+            LOG.warn("Could not find Splitting configuration");
             return false;
         }
 
@@ -611,7 +611,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
     protected void sendSplitAndJoinFailed(final String groupId) {
         final MessageGroupEntity messageGroupEntity = messageGroupDao.findByGroupId(groupId);
         if (messageGroupEntity == null) {
-            LOG.warn("Group not found [{}]: couldn't clear SplitAndJoin messages for group", groupId);
+            LOG.error("Group not found [{}]: couldn't clear SplitAndJoin messages for group", groupId);
             return;
         }
 
@@ -635,7 +635,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
 
         final MessageGroupEntity messageGroupEntity = messageGroupDao.findByGroupId(groupId);
         if (messageGroupEntity == null) {
-            LOG.warn("Group not found [{}]: could not handle splitAndJoinReceiveFailed", groupId);
+            LOG.error("Group not found [{}]: could not handle splitAndJoinReceiveFailed", groupId);
             return;
         }
 

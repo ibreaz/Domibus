@@ -50,7 +50,7 @@ public class ReceiptLegConfigurationExtractor extends AbstractSignalLegConfigura
         //@thom check it the MessageAcknowledge service is not a better choice here. The getMessage is not exposed via the api.
         final UserMessage userMessage = userMessageDao.findByMessageId(messageId, MSHRole.SENDING);
         if (userMessage == null) {
-            LOG.warn("No message found for message id [{}]; could not process incoming receipt with id [{}] and timestamp [{}]", messageId, ebms3Messaging.getSignalMessage().getMessageInfo().getMessageId(), ebms3Messaging.getSignalMessage().getMessageInfo().getTimestamp());
+            LOG.error("No message found for message id [{}]; could not process incoming receipt with id [{}] and timestamp [{}]", messageId, ebms3Messaging.getSignalMessage().getMessageInfo().getMessageId(), ebms3Messaging.getSignalMessage().getMessageInfo().getTimestamp());
             throw new MessageAcknowledgeException(DomibusCoreErrorCode.DOM_001, "Message with ID [" + messageId + "] does not exist");
         }
         MessageExchangeConfiguration exchangeConfig;
@@ -59,7 +59,7 @@ public class ReceiptLegConfigurationExtractor extends AbstractSignalLegConfigura
             // for split and join messages, we need to retrieve the UserMessageLog to find out the processing type (PUSH or PULL)
             final UserMessageLog userMessageLog = userMessageLogDao.findByEntityId(userMessage.getEntityId());
             if (userMessageLog == null) {
-                LOG.warn("No message log found for message id [{}] by message entity id [{}]; could not process incoming receipt with id [{}] and timestamp [{}]", messageId, userMessage.getEntityId(), ebms3Messaging.getSignalMessage().getMessageInfo().getMessageId(), ebms3Messaging.getSignalMessage().getMessageInfo().getTimestamp());
+                LOG.error("No message log found for message id [{}] by message entity id [{}]; could not process incoming receipt with id [{}] and timestamp [{}]", messageId, userMessage.getEntityId(), ebms3Messaging.getSignalMessage().getMessageInfo().getMessageId(), ebms3Messaging.getSignalMessage().getMessageInfo().getTimestamp());
                 throw new MessageAcknowledgeException(DomibusCoreErrorCode.DOM_001, "Message log for message with ID [" + messageId + "] does not exist");
             }
             exchangeConfig = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, userMessageLog.getProcessingType());

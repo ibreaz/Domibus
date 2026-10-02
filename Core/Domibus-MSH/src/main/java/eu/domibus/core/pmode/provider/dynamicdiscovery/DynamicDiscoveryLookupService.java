@@ -252,20 +252,24 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
                 continue;
             }
 
-            // Preserve legacy aliases as well as aliases for the domain's configured profiles.
-            aliases.add(securityProfileService.getCertificateAliasForPurpose(party.getName(), null, CertificatePurpose.SIGN));
-            // The effective profile can come from the leg, not only from Party.securityProfile.
-            for (SecurityProfileConfiguration configuration : configurations) {
-                if (configuration.isSignatureEnabled()) {
-                    aliases.add(securityProfileService.getCertificateAliasForPurpose(party.getName(), configuration, CertificatePurpose.SIGN));
-                }
-                if (configuration.isEncryptionEnabled()) {
-                    aliases.add(securityProfileService.getCertificateAliasForPurpose(party.getName(), configuration, CertificatePurpose.ENCRYPT));
-                }
-            }
+            addPartyCertificateAliases(party, configurations, aliases);
         }
         LOG.debug("Certificate aliases reserved for static parties: [{}]", aliases);
         return aliases;
+    }
+
+    protected void addPartyCertificateAliases(Party party, List<SecurityProfileConfiguration> configurations, Set<String> aliases) {
+        // Preserve legacy aliases as well as aliases for the domain's configured profiles.
+        aliases.add(securityProfileService.getCertificateAliasForPurpose(party.getName(), null, CertificatePurpose.SIGN));
+        // The effective profile can come from the leg, not only from Party.securityProfile.
+        for (SecurityProfileConfiguration configuration : configurations) {
+            if (configuration.isSignatureEnabled()) {
+                aliases.add(securityProfileService.getCertificateAliasForPurpose(party.getName(), configuration, CertificatePurpose.SIGN));
+            }
+            if (configuration.isEncryptionEnabled()) {
+                aliases.add(securityProfileService.getCertificateAliasForPurpose(party.getName(), configuration, CertificatePurpose.ENCRYPT));
+            }
+        }
     }
 
     public void deleteExpiredDdcFinalRecipients(Date dateLimit) {

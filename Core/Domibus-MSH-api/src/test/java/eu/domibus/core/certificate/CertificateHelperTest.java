@@ -1,20 +1,34 @@
 package eu.domibus.core.certificate;
 
+import eu.domibus.api.crypto.CryptoException;
 import eu.domibus.api.pki.DomibusCertificateException;
-
+import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mockito;
+import org.mockito.Spy;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.io.IOException;
 
 import static eu.domibus.core.certificate.CertificateHelper.StoreType.JKS;
+import static eu.domibus.core.certificate.CertificateHelper.StoreType.PKCS12;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+
 
 /**
  * @author Ion Perpegel
  * @since 5.0
  */
+@ExtendWith(MockitoExtension.class)
 public class CertificateHelperTest {
 
-    CertificateHelper certificateHelper = new CertificateHelper();
+    @Spy
+    private CertificateHelper certificateHelper = new CertificateHelper();
 
     @Test
     public void checkTruststoreTypeValidationHappy1() {
@@ -85,5 +99,15 @@ public class CertificateHelperTest {
         } catch (DomibusCertificateException e) {
             Assertions.fail("Unexpected exception was raised!");
         }
+    }
+
+    @Test
+    public void loadTrustStoreFromContent() throws Exception {
+        Mockito.doThrow(new IOException()).when(certificateHelper).getNewKeystoreInternally(any(), eq(null), any(), any());
+        Mockito.doThrow(new IOException()).when(certificateHelper).getNewKeystoreInternally(any(), eq(BouncyCastleProvider.PROVIDER_NAME), any(), any());
+
+        // When
+        CryptoException cryptoException = assertThrows(CryptoException.class, () -> certificateHelper.getNewKeystore(PKCS12.name(), new byte[0], ""));
+        assertTrue(cryptoException.getMessage().contains("[DOM_001]:Could not load store having type PKCS12"));
     }
 }

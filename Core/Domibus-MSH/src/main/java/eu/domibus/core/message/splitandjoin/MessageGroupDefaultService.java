@@ -67,4 +67,12 @@ public class MessageGroupDefaultService implements MessageGroupService {
             userMessageService.scheduleSourceMessageRejoinFile(groupEntity.getGroupId(), backendName);
         }
     }
+
+    @Override
+    public String findGroupIdByFragmentUserMessage(UserMessage fragmentUserMessage) {
+        if (fragmentUserMessage == null) {
+            return null;
+        }
+        return messageGroupDao.findGroupIdByUserMessageEntityId(fragmentUserMessage.getEntityId());
+    }
 }

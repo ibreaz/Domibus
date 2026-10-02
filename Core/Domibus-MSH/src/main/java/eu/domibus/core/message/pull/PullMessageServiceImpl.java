@@ -27,7 +27,6 @@ import eu.domibus.core.message.UserMessageLogDefaultService;
 import eu.domibus.core.message.nonrepudiation.UserMessageRawEnvelopeDao;
 import eu.domibus.core.message.reliability.ReliabilityChecker;
 import eu.domibus.core.message.retention.MessageRetentionDefaultService;
-import eu.domibus.core.message.splitandjoin.MessageGroupDao;
 import eu.domibus.core.message.splitandjoin.MessageGroupService;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.core.pulling.PullRequest;
@@ -111,9 +110,6 @@ public class PullMessageServiceImpl implements PullMessageService {
     private MessageRetentionDefaultService messageRetentionService;
 
     @Autowired
-    private MessageGroupDao messageGroupDao;
-
-    @Autowired
     private MessageGroupService messageGroupService;
 
     @Autowired
@@ -186,7 +182,7 @@ public class PullMessageServiceImpl implements PullMessageService {
         pullMessageStateService.sendFailed(userMessageLog, userMessage);
 
         if (userMessage.isMessageFragment()) {
-            String groupId = messageGroupDao.findGroupIdByUserMessageEntityId(userMessage.getEntityId());
+            String groupId = messageGroupService.findGroupIdByFragmentUserMessage(userMessage);
             userMessageService.scheduleSplitAndJoinSendFailed(groupId, String.format("Message fragment [%s] has failed to be sent", userMessage.getMessageId()));
         }
     }
@@ -219,7 +215,7 @@ public class PullMessageServiceImpl implements PullMessageService {
                     case OK:
                         userMessageLogService.setMessageAsAcknowledged(userMessage, userMessageLog);
                         if (userMessage.isMessageFragment()) {
-                            String groupId = messageGroupDao.findGroupIdByUserMessageEntityId(userMessage.getEntityId());
+                            String groupId = messageGroupService.findGroupIdByFragmentUserMessage(userMessage);
                             messageGroupService.incrementSentFragments(groupId);
                             LOG.debug("[PULL_RECEIPT]:Message fragment:[{}] of group [{}] acknowledged.", messageId, groupId);
                         } else {
@@ -276,7 +272,7 @@ public class PullMessageServiceImpl implements PullMessageService {
                 pullMessageStateService.expirePullMessage(messageId);
                 LOG.debug("[PULL_REQUEST]:Message:[{}] is staled for reason:[{}].", pullMessageId.getMessageId(), pullMessageId.getStaledReason());
                 if (userMessageStaled.isMessageFragment()) {
-                    String groupId = messageGroupDao.findGroupIdByUserMessageEntityId(userMessageStaled.getEntityId());
+                    String groupId = messageGroupService.findGroupIdByFragmentUserMessage(userMessageStaled);
                     userMessageService.scheduleSplitAndJoinSendFailed(groupId, String.format("Message fragment [%s] has expired on pull request for initiator [%s] and mpc [%s]. Reason: [%s]", messageId, initiator, mpc, pullMessageId.getStaledReason()));
                 }
                 return null;

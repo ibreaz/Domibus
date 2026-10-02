@@ -18,7 +18,6 @@ import eu.domibus.common.model.parties.DynamicIdentifier;
 import eu.domibus.common.model.parties.DynamicParty;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
-import eu.domibus.core.ebms3.ws.policy.PolicyService;
 import eu.domibus.core.exception.ConfigurationException;
 import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.message.UserMessageServiceHelper;
@@ -34,7 +33,6 @@ import jakarta.persistence.PersistenceException;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.collections4.MapUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.lang3.Validate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -42,7 +40,6 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.naming.InvalidNameException;
-import java.security.KeyStoreException;
 import java.security.cert.X509Certificate;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -103,7 +100,10 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     protected UserMessageServiceHelper userMessageServiceHelper;
 
     @Autowired
-    protected PolicyService policyService;
+    private DynamicDiscoveryEndpointValidator endpointValidator;
+
+    @Autowired
+    private DynamicDiscoveryCertificateResolver certificateResolver;
 
     @Autowired
     protected DynamicPartyDao dynamicPartyDao;
@@ -314,37 +314,13 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         // we verify if the receiver's certificate is still in the truststore(someone could have overridden the truststore)
         LOG.info("Checking public certificate for dynamic receiver party [{}]", receiverParty.getName());
 
-        //get the party name eg red_gw
-        final String partyToNameValue = exchangeConfig.getReceiverParty();
-        LegConfiguration legConfiguration = getLegConfigurationByName(exchangeConfig.getLeg());
-
-        SecurityProfileConfiguration securityProfileConfiguration;
-        try {
-            securityProfileConfiguration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(legConfiguration.getSecurity().getSecurityProfile());
-            Validate.notNull(securityProfileConfiguration, "Security configuration was not found");
-        } catch (final SecurityProfileException | NullPointerException e) {
-            throw EbMS3ExceptionBuilder.getInstance()
-                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0010)
-                    .message("No security configuration found")
-                    .mshRole(MSHRole.SENDING)
-                    .cause(e)
-                    .build();
-        }
-
-        //if no encryption is used, we don't need to check the receiver certificate in the truststore
-        if (policyService.isNoSecurityPolicy(securityProfileConfiguration) || policyService.isNoEncryptionPolicy(securityProfileConfiguration)) {
-            LOG.debug("Validation if public certificate of the receiver [{}] is present in the truststore: sign only/no security policy is used", partyToNameValue);
-            return;
-        }
-
-        LOG.debug("Checking if public certificate for receiver party [{}] in the truststore", partyToNameValue);
-
-        final X509Certificate receiverCertificateFromTruststore = getCertificateFromTruststore(partyToNameValue, userMessage.getMessageId());
-        if (receiverCertificateFromTruststore == null) {
-            LOG.info("Could not find public certificate for receiver party [{}] in the truststore. Triggering dynamic discovery", partyToNameValue);
+        final SecurityProfileConfiguration securityProfileConfiguration = resolveSendingSecurityProfile(exchangeConfig);
+        final String missingAlias = endpointValidator.findMissingReceiverCertificateAlias(receiverParty, securityProfileConfiguration, userMessage.getMessageId());
+        if (missingAlias != null) {
+            LOG.info("Could not find required certificate alias [{}] for receiver party [{}]. Triggering dynamic discovery", missingAlias, receiverParty.getName());
             throw EbMS3ExceptionBuilder.getInstance()
                     .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0003)
-                    .message("Could not find public certificate for receiver party [" + partyToNameValue + "] in the truststore. Triggering dynamic discovery")
+                    .message("Could not find public certificate for receiver party [" + receiverParty.getName() + "] in the truststore. Triggering dynamic discovery")
                     .refToMessageId(userMessage.getMessageId())
                     .build();
         }
@@ -379,16 +355,7 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
                 // do the lookup
                 lookupAndUpdateConfigurationForToPartyId(dynamicDiscoveryLookupCacheKey, userMessage, dynamicDiscoveryValueSource);
             } else {
-                if (DynamicDiscoveryValueSource.FINAL_RECIPIENT == dynamicDiscoveryValueSource) {
-                    LOG.debug("Skip DDC lookup and add 'To Party' to UserMessage retrieved from the cache using key [{}]", dynamicDiscoveryLookupCacheKey);
-
-                    final PartyId receiverPartyTo = getPartyToIdForDynamicDiscovery(dynamicDiscoveryValueSource,
-                            dynamicDiscoveryCheckResult.getPartyEndpointInfo().getCertificateCn(), userMessage);
-
-                    addPartyToInUserMessage(userMessage, receiverPartyTo);
-                } else {
-                    LOG.debug("Skip DDC lookup. No need to add the 'To Party' in the UserMessage, as it was already provided by the user at message submission");
-                }
+                LOG.debug("Skip DDC restoration: receiver identity and required certificates are available for lookup key [{}]", dynamicDiscoveryLookupCacheKey);
             }
         }
     }
@@ -535,14 +502,18 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
             return result;
         }
 
-        // Keep the existing DDC certificate alias convention; internal party names are not wire identities.
-        final String certificateAlias = discoveredIdentity.getValue();
-        X509Certificate receiverCertificateFromTruststore = getCertificateFromTruststore(certificateAlias, userMessage.getMessageId());
-        result.setReceiverCertificate(receiverCertificateFromTruststore);
-
-        //the public certificate of the receiver was not found in the truststore; it could be that the truststore was overridden after the final recipient was discovered
-        if (receiverCertificateFromTruststore == null) {
-            LOG.debug("Dynamic discovery will be performed: could not find public certificate with alias [{}] in the truststore", certificateAlias);
+        // Resolve the actual leg with the discovered wire identity, not the internal party name.
+        if (DynamicDiscoveryValueSource.FINAL_RECIPIENT == dynamicDiscoveryValueSource) {
+            addPartyToInUserMessage(userMessage, discoveredIdentity);
+        }
+        final MessageExchangeConfiguration exchangeConfig = resolveSendingPushExchangeConfiguration(userMessage);
+        final SecurityProfileConfiguration securityProfileConfiguration = resolveSendingSecurityProfile(exchangeConfig);
+        if (DynamicDiscoveryValueSource.FINAL_RECIPIENT == dynamicDiscoveryValueSource && !pmodeReceiverParty.isDynamic()) {
+            endpointValidator.validateStaticReceiver(pmodeReceiverParty, endpointInfo, partyEndpointInfo, securityProfileConfiguration, userMessage.getMessageId());
+        }
+        final String missingAlias = endpointValidator.findMissingReceiverCertificateAlias(pmodeReceiverParty, securityProfileConfiguration, userMessage.getMessageId());
+        if (missingAlias != null) {
+            LOG.debug("Dynamic discovery restoration is required: certificate alias [{}] is missing for receiver party [{}]", missingAlias, pmodeReceiverParty.getName());
             result.setPerformDynamicDiscovery(true);
             return result;
         }
@@ -551,16 +522,22 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         return result;
     }
 
-    protected X509Certificate getCertificateFromTruststore(String alias, String messageId) throws EbMS3Exception {
-        Domain currentDomain = domainProvider.getCurrentDomain();
+    private MessageExchangeConfiguration resolveSendingPushExchangeConfiguration(UserMessage userMessage) throws EbMS3Exception {
+        // SMP receiver lookup is a sending PUSH path. Avoid re-entering dynamic discovery.
+        return super.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH,
+                null /* securityProfile */, false /* beforeDynamicDiscovery */);
+    }
+
+    private SecurityProfileConfiguration resolveSendingSecurityProfile(MessageExchangeConfiguration exchangeConfig) throws EbMS3Exception {
         try {
-            return multiDomainCertificateProvider.getCertificateFromTruststore(currentDomain, alias);
-        } catch (final KeyStoreException e) {
-            LOG.error("Error while checking if public certificate for party [" + alias + "] is in the truststore", e);
+            final Party receiverParty = getPartyByName(exchangeConfig.getReceiverParty());
+            final LegConfiguration legConfiguration = getLegConfigurationByName(exchangeConfig.getLeg());
+            return securityProfileProvider.getSecurityProfileConfigurationForSending(legConfiguration, receiverParty);
+        } catch (final SecurityProfileException | NullPointerException e) {
             throw EbMS3ExceptionBuilder.getInstance()
-                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0003)
-                    .message("Error while checking if public certificate for party [" + alias + "] is in the truststore")
-                    .refToMessageId(messageId)
+                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0010)
+                    .message("No security configuration found")
+                    .mshRole(MSHRole.SENDING)
                     .cause(e)
                     .build();
         }
@@ -595,10 +572,24 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
             addPartyToInUserMessage(userMessage, receiverParty);
         }
 
+        final Party existingReceiver = findPartyByIdentifierAndType(receiverParty.getValue(), receiverParty.getType());
+        final boolean reuseStaticReceiver = DynamicDiscoveryValueSource.FINAL_RECIPIENT == dynamicDiscoveryValueSource
+                && existingReceiver != null && !existingReceiver.isDynamic();
+        if (reuseStaticReceiver) {
+            // A dynamic responder process can resolve an existing static receiver before adding associations.
+            final MessageExchangeConfiguration staticExchange = resolveSendingPushExchangeConfiguration(userMessage);
+            endpointValidator.validateStaticReceiver(existingReceiver, endpointInfo, partyEndpointInfo,
+                    resolveSendingSecurityProfile(staticExchange), userMessage.getMessageId());
+        }
+
         //update party in the Pmode with the latest discovered values; synchronized
-        final String partyIdentifier = receiverParty.getValue();
         final String partyType = receiverParty.getType();
         synchronizedCall(() -> addReceiverPartyInPush(userMessage, partyEndpointInfo, receiverParty));
+
+        final MessageExchangeConfiguration exchangeConfig = resolveSendingPushExchangeConfiguration(userMessage);
+        final String receiverPartyName = exchangeConfig.getReceiverParty();
+        LOG.debug("Using resolved PMode receiver name [{}] for discovered PartyId [{}] and type [{}]",
+                receiverPartyName, receiverParty.getValue(), partyType);
 
         //save the final recipient value and URL in the database
         final String finalRecipientValue = userMessageServiceHelper.getFinalRecipientValue(userMessage);
@@ -608,14 +599,18 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
 
         //we add the certificate in the Domibus truststore, domain specific
         //save certificate in the truststore using synchronization
-        addInTruststoreCertificatesReceivedFromSmp(userMessage, signatureX509Certificate, partyIdentifier, endpointInfo.getCertificates());
+        if (reuseStaticReceiver) {
+            LOG.debug("Skipping SMP certificate writes for reused static receiver [{}]", receiverPartyName);
+        } else {
+            addInTruststoreCertificatesReceivedFromSmp(exchangeConfig, signatureX509Certificate, receiverPartyName, endpointInfo.getCertificates());
+        }
 
         if (CollectionUtils.isNotEmpty(pModeEventListeners)) {
             //we call the PMode event listeners
             pModeEventListeners.stream().forEach(pModeEventListener -> {
                 try {
                     LOG.debug("Notifying listener [{}] for event afterDynamicDiscoveryLookup", pModeEventListener.getName());
-                    pModeEventListener.afterDynamicDiscoveryLookup(finalRecipientValue, receiverURL, partyIdentifier, partyType, partyProcessNames, certificateCn, signatureX509Certificate, dynamicDiscoveryValueSource);
+                    pModeEventListener.afterDynamicDiscoveryLookup(finalRecipientValue, receiverURL, receiverPartyName, partyType, partyProcessNames, certificateCn, signatureX509Certificate, dynamicDiscoveryValueSource);
                 } catch (Exception e) {
                     LOG.error("Error in PMode event listener [{}]: afterDynamicDiscoveryLookup", pModeEventListener.getName(), e);
                 }
@@ -649,38 +644,21 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     }
 
     /**
-     * @param userMessage          User message
+     * @param exchangeConfig       Resolved message exchange configuration
      * @param signatureCertificate Signature certificate
-     * @param certificateAliasBase Base passed to the profile/purpose alias builder; currently the receiver PartyId value
+     * @param certificateAliasBase Resolved receiver PMode name passed to the profile/purpose alias builder
      * @param allCertificates      In case of security profiles, it will contain the signature and encryption certificate
      * @throws EbMS3Exception
      */
-    private void addInTruststoreCertificatesReceivedFromSmp(UserMessage userMessage,
+    private void addInTruststoreCertificatesReceivedFromSmp(MessageExchangeConfiguration exchangeConfig,
                                                             X509Certificate signatureCertificate,
                                                             String certificateAliasBase,
                                                             Map<String, X509Certificate> allCertificates) throws EbMS3Exception {
-        //it is important to call the findUserMessageExchangeContext from the super class so that we avoid recursion(endless loop)
-        final MessageExchangeConfiguration exchangeConfig = super.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH /* TODO: EDELIVERY-14841 */, null /* securityProfile */, false /* beforeDynamicDiscovery */);
-        LegConfiguration legConfiguration = getLegConfigurationByName(exchangeConfig.getLeg());
-        LOG.debug("Found leg [{}] for message exchange configuration [{}]", legConfiguration.getName(), exchangeConfig);
-
-
-        SecurityProfileConfiguration securityProfileConfiguration;
-        try {
-            securityProfileConfiguration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(legConfiguration.getSecurity().getSecurityProfile());
-            Validate.notNull(securityProfileConfiguration, "Security configuration was not found");
-        } catch (final SecurityProfileException | NullPointerException e) {
-            throw EbMS3ExceptionBuilder.getInstance()
-                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0010)
-                    .message("No security configuration found")
-                    .mshRole(MSHRole.SENDING)
-                    .cause(e)
-                    .build();
-        }
+        final SecurityProfileConfiguration securityProfileConfiguration = resolveSendingSecurityProfile(exchangeConfig);
 
         X509Certificate encryptionCertificate = null;
         if (!securityProfileConfiguration.isLegacyConfiguration() && securityProfileConfiguration.isEncryptionEnabled()) {
-            encryptionCertificate = getEncryptionCertificate(allCertificates);
+            encryptionCertificate = certificateResolver.getEncryptionCertificate(allCertificates);
             if (encryptionCertificate == null) {
                 LOG.error("Rejecting SMP certificates for alias base [{}]: required encryption certificate is missing; truststore has not been modified", certificateAliasBase);
                 throw EbMS3ExceptionBuilder.getInstance()
@@ -725,7 +703,7 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     }
 
     protected PartyEndpointInfo getPartyEndpointInfo(EndpointInfo endpointInfo, String messageId) throws EbMS3Exception {
-        final X509Certificate signatureCertificate = getSignatureCertificate(endpointInfo.getCertificates());
+        final X509Certificate signatureCertificate = certificateResolver.getSignatureCertificate(endpointInfo.getCertificates());
         if (signatureCertificate == null) {
             throw EbMS3ExceptionBuilder.getInstance()
                     .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0010)
@@ -747,55 +725,6 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         }
 
         return new PartyEndpointInfo(certificateCn, signatureCertificate, endpointInfo.getAddress(), securityProfileBasedOnTransportProfile.getCode());
-    }
-
-    protected X509Certificate getSignatureCertificate(Map<String, X509Certificate> certificates) {
-        if (MapUtils.isEmpty(certificates)) {
-            LOG.debug("No certificates found in the list of SMP certificates");
-            return null;
-        }
-        if (certificates.size() == 1) {
-            LOG.debug("Found only one certificate in the list of SMP certificates. Getting the certificate for signature");
-            return certificates.values().iterator().next();
-        }
-
-        final String certificateTypeSignature = domibusPropertyProvider.getProperty(DOMIBUS_DYNAMICDISCOVERY_SMP_CERTIFICATE_TYPE_SIGNATURE);
-        final X509Certificate signatureX509Certificate = certificates.get(certificateTypeSignature);
-        if (signatureX509Certificate == null) {
-            LOG.error("No certificate found in the list of SMP certificates for type [{}]", certificateTypeSignature);
-        }
-        return signatureX509Certificate;
-    }
-
-    protected X509Certificate getEncryptionCertificate(Map<String, X509Certificate> certificates) {
-        if (MapUtils.isEmpty(certificates)) {
-            LOG.debug("No certificates found in the list of SMP certificates");
-            return null;
-        }
-        if (certificates.size() == 1) {
-            LOG.debug("Found only one certificate in the list of SMP certificates. Getting the certificate for encryption");
-            return certificates.values().iterator().next();
-        }
-
-        final String certificateTypeEncryption = domibusPropertyProvider.getProperty(DOMIBUS_DYNAMICDISCOVERY_SMP_CERTIFICATE_TYPE_ENCRYPTION);
-        final X509Certificate encryptionX509Certificate = certificates.get(certificateTypeEncryption);
-        if (encryptionX509Certificate != null) {
-            LOG.debug("Found encryption certificate [{}] for type [{}]", encryptionX509Certificate, certificateTypeEncryption);
-            return encryptionX509Certificate;
-        } else {
-            LOG.debug("No certificate found in the list of SMP certificates for type [{}]", certificateTypeEncryption);
-        }
-
-        final String certificateTypeExchange = domibusPropertyProvider.getProperty(DOMIBUS_DYNAMICDISCOVERY_SMP_CERTIFICATE_TYPE_EXCHANGE);
-        final X509Certificate exchangeX509Certificate = certificates.get(certificateTypeExchange);
-        if (exchangeX509Certificate != null) {
-            LOG.debug("Found exchange certificate [{}] for type [{}]", exchangeX509Certificate, certificateTypeExchange);
-            return exchangeX509Certificate;
-        } else {
-            LOG.debug("No certificate found in the list of SMP certificates for type [{}]", certificateTypeExchange);
-        }
-
-        return null;
     }
 
     protected PartyId getFromPartyId(UserMessage userMessage) throws EbMS3Exception {

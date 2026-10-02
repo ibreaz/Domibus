@@ -8,10 +8,13 @@ import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.api.security.SecurityProfileConfiguration;
 import eu.domibus.api.security.SecurityProfileMetadata;
 import eu.domibus.api.security.SecurityTokenReferenceEnum;
+import eu.domibus.common.model.configuration.LegConfiguration;
+import eu.domibus.common.model.configuration.Party;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Validate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -125,6 +128,34 @@ public class SecurityProfileProviderImpl implements SecurityProfileProvider {
         }
 
         return result;
+    }
+
+    /**
+     * Resolves the sending configuration for discovery and dispatch, using the receiver
+     * party profile before the leg profile and retaining the existing domain/default resolution.
+     */
+    public SecurityProfileConfiguration getSecurityProfileConfigurationForSending(LegConfiguration legConfiguration, Party receiverParty) {
+        final String configuredSecurityProfile = getSecurityProfileForSending(legConfiguration, receiverParty);
+        final SecurityProfileConfiguration securityProfileConfiguration = getSecurityProfileConfigurationWithRSAAsDefault(configuredSecurityProfile);
+        Validate.notNull(securityProfileConfiguration, "Security Profile configuration was not found for security profile: %s", configuredSecurityProfile);
+        return securityProfileConfiguration;
+    }
+
+    private String getSecurityProfileForSending(LegConfiguration legConfiguration, Party receiverParty) {
+        final String receiverPartySecurityProfile = receiverParty.getSecurityProfile();
+        if (StringUtils.isNotBlank(receiverPartySecurityProfile)) {
+            LOG.info("Using security profile [{}] configured in the receiver party [{}]", receiverPartySecurityProfile, receiverParty.getName());
+            return receiverPartySecurityProfile;
+        }
+
+        final String legSecurityProfile = legConfiguration.getSecurity().getSecurityProfile();
+        if (StringUtils.isNotBlank(legSecurityProfile)) {
+            LOG.info("Using security profile [{}] configured in the PMode leg [{}]", legSecurityProfile, legConfiguration.getName());
+            return legSecurityProfile;
+        }
+
+        LOG.debug("No security profile configured in the PMode leg [{}] or receiver party [{}]; using the domain/default profile", legConfiguration.getName(), receiverParty.getName());
+        return null;
     }
 
     @Override

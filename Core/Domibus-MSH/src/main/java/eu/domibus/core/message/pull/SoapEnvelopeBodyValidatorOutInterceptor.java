@@ -5,7 +5,6 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.sender.client.DispatchClientDefaultProvider;
 import eu.domibus.core.message.SoapEnvelopeValidator;
-import eu.domibus.core.message.nonrepudiation.SaveRawEnvelopeInterceptor;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import jakarta.xml.soap.SOAPEnvelope;
@@ -16,7 +15,6 @@ import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.cxf.binding.soap.SoapMessage;
 import org.apache.cxf.binding.soap.interceptor.AbstractSoapInterceptor;
-import org.apache.cxf.binding.soap.interceptor.SoapOutInterceptor;
 import org.apache.cxf.interceptor.Fault;
 import org.apache.cxf.phase.Phase;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,7 +24,7 @@ import org.springframework.stereotype.Service;
  * @author Cosmin Baciu
  * @since 5.2
  * <p>
- * Interceptor to validate the env:Body for outgoing UserMessages in case of a pull request.
+ * Validates the plaintext env:Body of outgoing messages before WS-Security encryption.
  */
 @Service("soapEnvelopeBodyValidatorOutInterceptor")
 public class SoapEnvelopeBodyValidatorOutInterceptor extends AbstractSoapInterceptor {
@@ -40,9 +38,9 @@ public class SoapEnvelopeBodyValidatorOutInterceptor extends AbstractSoapInterce
     protected DomibusPropertyProvider domibusPropertyProvider;
 
     public SoapEnvelopeBodyValidatorOutInterceptor() {
-        super(Phase.WRITE_ENDING);
-        addBefore(SaveRawEnvelopeInterceptor.class.getName());
-        addAfter(SoapOutInterceptor.SoapOutEndingInterceptor.class.getName());
+        // The SOAP body is populated by marshalling; WSS4J secures it in POST_PROTOCOL.
+        // Checking after encryption would reject the generated EncryptedData element.
+        super(Phase.POST_MARSHAL);
     }
 
     @Override

@@ -15,7 +15,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigInteger;
 import java.security.cert.X509Certificate;
@@ -57,7 +56,6 @@ public class DynamicDiscoveryLookupServiceTestIT extends AbstractTomcatTestIT {
         dynamicDiscoveryLookupDao.deleteAll(dynamicDiscoveryLookupDao.findAll());
     }
 
-    @Transactional
     @Test
     public void saveFinalRecipientEndpoint() {
         final String finalRecipient = "0208:111";
@@ -136,7 +134,6 @@ public class DynamicDiscoveryLookupServiceTestIT extends AbstractTomcatTestIT {
         return result;
     }
 
-    @Transactional
     @Test
     public void deleteFinalRecipients() {
         final String finalRecipient = "0208:111";

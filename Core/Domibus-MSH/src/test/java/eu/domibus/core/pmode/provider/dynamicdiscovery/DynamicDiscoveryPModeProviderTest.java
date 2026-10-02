@@ -437,13 +437,50 @@ public class DynamicDiscoveryPModeProviderTest {
     public void testUpdateConfigurationParty_exists() throws Exception {
         Configuration testData = initializeConfiguration(DYNAMIC_DISCOVERY_ENABLED);
         doReturn(testData).when(configurationDAO).readEager();
-        lenient().doNothing().when(dynamicPartyDao).persistDynamicPartyIdType(any(), any());
         dynamicDiscoveryPModeProvider.init();
 
-        Party party = dynamicDiscoveryPModeProvider.createOrUpdateParty("self", null, null, "rsa");
+        final Party staticParty = dynamicDiscoveryPModeProvider.getPartyByName("self");
+        final String securityProfile = staticParty.getSecurityProfile();
+        final List<Identifier> identifiers = new ArrayList<>(staticParty.getIdentifiers());
+        final int partyCount = dynamicDiscoveryPModeProvider.findAllParties().size();
+
+        Party party = dynamicDiscoveryPModeProvider.createOrUpdateParty("TEST_10000", null, "http://discovered.example.test/msh", "rsa");
+        assertSame(staticParty, party);
         assertEquals("self", party.getName());
         assertEquals("http://test.domibus.eu/domibus-msh", party.getEndpoint());
+        assertFalse(party.isDynamic());
+        assertEquals(securityProfile, party.getSecurityProfile());
+        assertEquals(identifiers, party.getIdentifiers());
+        assertEquals("TEST_10000", party.getIdentifiers().getFirst().getPartyId());
+        assertEquals("", party.getIdentifiers().getFirst().getPartyIdType().getValue());
+        assertEquals(partyCount, dynamicDiscoveryPModeProvider.findAllParties().size());
         assertTrue(dynamicDiscoveryPModeProvider.getConfiguration().getBusinessProcesses().getParties().contains(party));
+    }
+
+    @Test
+    public void testUpdateConfigurationParty_nameCollisionPreservesStaticParty() throws Exception {
+        Configuration testData = initializeConfiguration(DYNAMIC_DISCOVERY_ENABLED);
+        doReturn(testData).when(configurationDAO).readEager();
+        dynamicDiscoveryPModeProvider.init();
+
+        final Party staticParty = dynamicDiscoveryPModeProvider.getPartyByName("self");
+        final String securityProfile = staticParty.getSecurityProfile();
+        final List<Identifier> identifiers = new ArrayList<>(staticParty.getIdentifiers());
+        final int partyCount = dynamicDiscoveryPModeProvider.findAllParties().size();
+
+        final EbMS3Exception error = assertThrows(EbMS3Exception.class,
+                () -> dynamicDiscoveryPModeProvider.createOrUpdateParty("self", null, "http://discovered.example.test/msh", "rsa"));
+        LOG.info("Name-only collision correctly rejected; checking that the static identity is unchanged", error);
+        assertEquals(ErrorCode.EBMS_0003, error.getErrorCodeObject());
+        assertTrue(error.getMessage().contains("Party name [self] is already used by a different identity"));
+        assertSame(staticParty, dynamicDiscoveryPModeProvider.getPartyByName("self"));
+        assertFalse(staticParty.isDynamic());
+        assertEquals("http://test.domibus.eu/domibus-msh", staticParty.getEndpoint());
+        assertEquals(securityProfile, staticParty.getSecurityProfile());
+        assertEquals(identifiers, staticParty.getIdentifiers());
+        assertEquals("TEST_10000", staticParty.getIdentifiers().getFirst().getPartyId());
+        assertEquals("", staticParty.getIdentifiers().getFirst().getPartyIdType().getValue());
+        assertEquals(partyCount, dynamicDiscoveryPModeProvider.findAllParties().size());
     }
 
     /**

@@ -146,7 +146,9 @@ Rate limiting is applied at system boundaries to ensure early enforcement. Reque
 
                 - Domibus should not update Hazelcast for every request. Each cluster node obtains a short-lived token lease for a rate-limiter key and consumes those leased tokens locally until the lease is exhausted or expires.
 
-                - Lease acquisition must be atomic in Hazelcast, for example by using IMap.executeOnKey with an EntryProcessor on the limiter key. The EntryProcessor checks the current window, reserves up to the requested number of tokens, and returns the granted lease and retry-after value.
+                - Lease acquisition must be atomic in Hazelcast and submitted asynchronously using IMap.submitToKey with an EntryProcessor on the limiter key. The EntryProcessor checks the current window, reserves up to the requested number of tokens, and returns the granted lease and retry-after value. RateLimiterService remains synchronous for Domibus callers, with a configurable acquisition-wait budget independent of shared Hazelcast timeout settings.
+
+                - On acquisition-wait timeout, domibus.rateLimiter.storage.failure.action=REJECT prevents admission by default; ALLOW bypasses only the affected rule and continues evaluating the remaining rules. Keep one pending acquisition per node and key even after a caller times out. A valid late grant may serve subsequent requests, but must not change or retrospectively charge a completed request. Expired or uncertain grants are not refunded. Detailed waiting and completion requirements are defined in section 4.4.13 of the technical design.
 
                 - The Hazelcast value should store compact window state rather than individual request timestamps: window start, bucket counters or reserved token count, limit, lease expiry, and optional payload-size cost. This keeps serialization and network traffic bounded.
 

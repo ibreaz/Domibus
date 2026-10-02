@@ -64,7 +64,7 @@ public class MessageGroupDao extends BasicDao<MessageGroupEntity> {
         try {
             return DataAccessUtils.singleResult(namedQuery.getResultList());
         } catch (IncorrectResultSizeDataAccessException e) {
-            LOG.warn("Error while finding MessageGroupEntity by groupId [{}]: {}", groupId, e.getMessage(), e);
+            LOG.error("Error while finding MessageGroupEntity by groupId [{}]: {}", groupId, e.getMessage(), e);
             throw e;
         }
     }
@@ -104,7 +104,13 @@ public class MessageGroupDao extends BasicDao<MessageGroupEntity> {
         super.create(messageGroupEntity);
     }
 
-    @Transactional
+    /*
+     * While current callers have no active transaction, REQUIRES_NEW makes the transaction boundary explicit.
+     *
+     * The commit needs to happen here so that any optimistic locking exception is thrown within the caller's @Retryable scope,
+     * even if an outer transaction is introduced in the future.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public MessageGroupEntity incrementReceivedFragments(String groupId) {
         final MessageGroupEntity groupEntity = findByGroupId(groupId);
         groupEntity.incrementReceivedFragments();

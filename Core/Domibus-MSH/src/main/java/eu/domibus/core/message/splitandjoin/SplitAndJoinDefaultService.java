@@ -595,7 +595,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
     @Transactional
     @Override
     public void splitAndJoinSendFailed(final String groupId, final String errorDetail) {
-        LOG.info("SplitAndJoin send failed for group [{}]. Reason: {}", groupId, errorDetail);
+        LOG.debug("SplitAndJoin send failed for group [{}]. Reason: {}", groupId, errorDetail);
 
         sendSplitAndJoinFailed(groupId);
 

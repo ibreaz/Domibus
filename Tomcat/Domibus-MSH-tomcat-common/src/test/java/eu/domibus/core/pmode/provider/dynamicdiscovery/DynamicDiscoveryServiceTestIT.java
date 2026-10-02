@@ -16,11 +16,15 @@ import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.party.PartyService;
 import eu.domibus.api.pki.MultiDomainCryptoService;
 import eu.domibus.api.pki.KeyStoreContentInfo;
+import eu.domibus.api.pki.SecurityProfileProvider;
+import eu.domibus.api.pki.SecurityProfileService;
 import eu.domibus.api.pmode.PModeArchiveInfo;
 import eu.domibus.api.pmode.PModeService;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.AuthenticationException;
+import eu.domibus.api.security.CertificatePurpose;
+import eu.domibus.api.security.SecurityProfileConfiguration;
 import eu.domibus.api.security.StoreEntry;
 import eu.domibus.common.model.configuration.Configuration;
 import eu.domibus.common.model.configuration.Identifier;
@@ -142,6 +146,12 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 
     @Autowired
     DynamicDiscoveryLookupService dynamicDiscoveryLookupService;
+
+    @Autowired
+    SecurityProfileProvider securityProfileProvider;
+
+    @Autowired
+    SecurityProfileService securityProfileService;
 
     @Autowired
     DynamicDiscoveryDeleteFinalRecipientsFromCacheCommandTask dynamicDiscoveryDeleteFinalRecipientsFromCacheCommandTask;
@@ -577,6 +587,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     /**
      * EDELIVERY-17392: a renamed static party must remain the sole owner of its PartyId/type
      * when dynamic discovery derives a different party name from the certificate CN.
+     * Its identifier alone must not prevent cleanup of an expired DDC certificate alias.
      */
     @Test
     public void lookupFinalRecipientWithRenamedStaticPartyDoesNotDuplicateItsIdentifier() throws Exception {
@@ -658,8 +669,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             assertStaticParty(staticPartyId, staticPartyName, staticEndpoint,
                     List.of(certificateCn, senderIdentifier));
             assertEquals(staticPartyRows, readPartyRows("test_domain1", staticPartyName));
-            assertEquals(sharedCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, certificateCn),
-                    "Cleanup must preserve a certificate alias owned by a renamed static party identifier");
+            assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, certificateCn),
+                    "A static PartyId match alone must not prevent cleanup of an expired DDC certificate alias");
 
             refreshPmode();
             assertStaticParty(staticPartyId, staticPartyName, staticEndpoint,
@@ -667,7 +678,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             assertOnlyStaticPartyHasIdentifier("test_domain1", certificateCn, staticPartyName);
 
             // Retry discovery after cleanup and reload. The SMP endpoint cache is still valid, so the remote lookup
-            // is not repeated; the cached endpoint must recreate the DDC row without duplicating the static identity.
+            // is not repeated; the cached endpoint must recreate the DDC row and certificate alias
+            // without duplicating the static identity.
             doLookupForFinalRecipient(finalRecipient);
             assertEquals(1, getLookupCounter(finalRecipient));
             assertNotNull(dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient));
@@ -681,6 +693,77 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             lookupCounter.remove(finalRecipient);
             domainContextProvider.setCurrentDomain(DOMAIN);
             deleteAllFinalRecipients();
+        }
+    }
+
+    /**
+     * A discovered CN can equal another party's profile/purpose alias. Exercise the real
+     * lookup listener, database and truststore cleanup without an AS4 exchange.
+     */
+    @ParameterizedTest
+    @CsvSource({"rsa,SIGN", "rsa,ENCRYPT", "rsa_bst,SIGN", "rsa_bst,ENCRYPT"})
+    public void cleanupPreservesStaticSecurityProfileAliases(String profileCode, String purposeName) throws Exception {
+        final Domain red = new Domain("red", "red");
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN, red));
+        originalRedPrivateKeyAlias = domibusPropertyProvider.getProperty(red, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS);
+        originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
+        originalDefaultTruststore.setFileName("gateway_truststore.p12");
+        final String originalProfilesActive = domibusPropertyProvider.getProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        final String rsaBstEnabledProperty = "domibus.security.profile.rsa_bst.enabled";
+        final String originalRsaBstEnabled = domibusPropertyProvider.getProperty(DOMAIN, rsaBstEnabledProperty);
+        final String protectedRecipient = "cleanup-static-" + UUID.randomUUID();
+        final String unrelatedRecipient = "cleanup-unrelated-" + UUID.randomUUID();
+
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            // Follow the security-profile IT setup: enable profiles before activating them.
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, rsaBstEnabledProperty, true);
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
+            final SecurityProfileConfiguration configuration = securityProfileProvider.getSecurityProfileConfiguration(profileCode);
+            assertNotNull(configuration);
+            assertFalse(configuration.isLegacyConfiguration());
+            final Party staticParty = multiDomainPModeProvider.getGatewayParty();
+            assertFalse(staticParty.isDynamic());
+            final CertificatePurpose purpose = CertificatePurpose.valueOf(purposeName);
+            final String protectedAlias = securityProfileService.getCertificateAliasForPurpose(staticParty.getName(), configuration, purpose);
+            final String unrelatedAlias = securityProfileService.getCertificateAliasForPurpose("cleanup_unrelated", configuration, purpose);
+            assertEquals(staticParty.getName() + "_" + profileCode + "_" + purposeName.toLowerCase(Locale.ROOT), protectedAlias);
+
+            final X509Certificate protectedCertificate = pkiUtil.createCertificateWithSubject(
+                    BigInteger.valueOf(1739201), "CN=" + protectedAlias + ",OU=Domibus,O=eDelivery,C=EU");
+            final X509Certificate unrelatedCertificate = pkiUtil.createCertificateWithSubject(
+                    BigInteger.valueOf(1739202), "CN=" + unrelatedAlias + ",OU=Domibus,O=eDelivery,C=EU");
+            multiDomainCertificateProvider.addCertificateToTrustStore(DOMAIN, protectedCertificate, protectedAlias, true);
+            multiDomainCertificateProvider.addCertificateToTrustStore(DOMAIN, unrelatedCertificate, unrelatedAlias, true);
+            dynamicDiscoveryLookupService.afterDynamicDiscoveryLookup(protectedRecipient, staticParty.getEndpoint(),
+                    protectedAlias, AP_PARTY_ID_TYPE, List.of(), protectedAlias, protectedCertificate,
+                    DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+            dynamicDiscoveryLookupService.afterDynamicDiscoveryLookup(unrelatedRecipient, staticParty.getEndpoint(),
+                    unrelatedAlias, AP_PARTY_ID_TYPE, List.of(), unrelatedAlias, unrelatedCertificate,
+                    DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+            assertNotNull(dynamicDiscoveryLookupDao.findByFinalRecipient(protectedRecipient));
+            assertNotNull(dynamicDiscoveryLookupDao.findByFinalRecipient(unrelatedRecipient));
+
+            dynamicDiscoveryLookupService.deleteFromTruststoreExpiredDdcCertificates(DateUtils.addHours(new Date(), 1));
+
+            assertEquals(protectedCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, protectedAlias),
+                    "Cleanup must preserve a static party's profile/purpose alias");
+            assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, unrelatedAlias),
+                    "A profile/purpose suffix alone must not protect an unrelated alias");
+        } finally {
+            try {
+                for (String finalRecipient : List.of(protectedRecipient, unrelatedRecipient)) {
+                    final DynamicDiscoveryLookupEntity lookup = dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient);
+                    if (lookup != null) {
+                        dynamicDiscoveryLookupDao.deleteAll(List.of(lookup));
+                    }
+                }
+                dynamicDiscoveryLookupService.deleteFinalRecipientsFromCache(List.of(protectedRecipient, unrelatedRecipient));
+            } finally {
+                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, false);
+                domibusPropertyProvider.setProperty(DOMAIN, rsaBstEnabledProperty, originalRsaBstEnabled);
+                domibusPropertyProvider.setProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+            }
         }
     }
 

@@ -95,6 +95,7 @@ public class MSHWebservice implements Provider<SOAPMessage> {
 
         Tracer tracer = openTelemetry.getTracer(scopeName);
 
+        Span httpServerSpan = Span.current();
         Span exampleSpan = tracer.spanBuilder(SpanNames.INVOKE_INCOMING_USER_MESSAGE)
                 .setSpanKind(SpanKind.SERVER)
                 .startSpan();
@@ -144,6 +145,7 @@ public class MSHWebservice implements Provider<SOAPMessage> {
             Spans.stampContext(exampleSpan);
             Spans.stampCorrelationId(exampleSpan, MDC.get(DomibusLogger.MDC_PROPERTY_PREFIX + MDC_MESSAGE_ID));
             exampleSpan.end();
+            Spans.stampContext(httpServerSpan);
         }
     }
 

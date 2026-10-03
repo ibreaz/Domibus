@@ -798,11 +798,7 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
             identifier.setPartyId(partyIdentifier);
             identifier.setPartyIdType(partyIdType);
 
-            party.setIdentifiers(Arrays.asList(identifier));
-            party.setEndpoint(newEndpoint);
-            party.setSecurityProfile(securityProfile);
-            party.setDynamic(true);
-            party.setModificationTime(new Date());
+            applyDynamicPartyConfiguration(party, Collections.singletonList(identifier), newEndpoint, securityProfile);
 
             LOG.debug("Updated existing configuration party in the in-memory Pmode [{}]", party);
 
@@ -904,19 +900,7 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
      */
     private Party addDynamicParty(DynamicParty dynamicParty) {
         Configuration configuration = doGetConfiguration(); // existing in-memory configuration
-
-        final List<DynamicIdentifier> identifiers = dynamicParty.getIdentifiers();
-        final DynamicIdentifier firstIdentifier = identifiers.get(0);
-        if (CollectionUtils.size(identifiers) > 1) {
-            LOG.warn("Multiple identifiers found for dynamic party [{}]. Only the first one will be used: [{}]", dynamicParty.getName(), firstIdentifier);
-        }
-
-        final Party configurationParty;
-        try {
-            configurationParty = createOrUpdateParty(dynamicParty.getName(), firstIdentifier.getPartyIdTypeValue(), dynamicParty.getEndpoint(), dynamicParty.getSecurityProfile());
-        } catch (EbMS3Exception e) {
-            throw new ConfigurationException("Cannot restore dynamic party [" + dynamicParty.getName() + "]", e);
-        }
+        final Party configurationParty = restoreDynamicParty(dynamicParty);
 
         // update the initiator and responder parties in the in-memory processes
         dynamicParty.getProcessNamesWherePartyIsInitiator().forEach(processName -> {
@@ -941,6 +925,94 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         });
 
         return configurationParty;
+    }
+
+    private Party restoreDynamicParty(DynamicParty persistedParty) {
+        validatePersistedPartyIdentifiers(persistedParty);
+
+        final Party existingParty = findPartyByPersistedIdentifiers(persistedParty);
+        if (existingParty != null && !existingParty.isDynamic()) {
+            LOG.info("Dynamic party [{}] matches static party [{}] by identifier and type; keeping the static configuration",
+                    persistedParty.getName(), existingParty.getName());
+            return existingParty;
+        }
+
+        if (existingParty != null) {
+            if (!StringUtils.equalsIgnoreCase(existingParty.getName(), persistedParty.getName())) {
+                throw new ConfigurationException("Cannot restore dynamic party [" + persistedParty.getName()
+                        + "]: its identifier and type are already used by dynamic party [" + existingParty.getName() + "]");
+            }
+            applyPersistedDynamicParty(persistedParty, existingParty);
+            LOG.debug("Updated dynamic party [{}] from its persisted configuration", persistedParty.getName());
+            return existingParty;
+        }
+
+        final Party nameOwner = getPartyByName(persistedParty.getName());
+        if (nameOwner != null) {
+            throw new ConfigurationException("Cannot restore dynamic party [" + persistedParty.getName()
+                    + "]: its internal PMode name is already used by another party");
+        }
+
+        final Party restoredParty = new Party();
+        applyPersistedDynamicParty(persistedParty, restoredParty);
+        doGetConfiguration().getBusinessProcesses().addParty(restoredParty);
+        LOG.debug("Restored dynamic party [{}] with identifiers [{}]", restoredParty.getName(), restoredParty.getIdentifiers());
+        return restoredParty;
+    }
+
+    private void validatePersistedPartyIdentifiers(DynamicParty persistedParty) {
+        if (CollectionUtils.isEmpty(persistedParty.getIdentifiers())) {
+            throw new ConfigurationException("Cannot restore dynamic party [" + persistedParty.getName() + "]: no identifier is persisted");
+        }
+    }
+
+    private Party findPartyByPersistedIdentifiers(DynamicParty persistedParty) {
+        Party matchingParty = null;
+        for (DynamicIdentifier persistedIdentifier : persistedParty.getIdentifiers()) {
+            final Party currentMatch = findPartyByIdentifierAndType(
+                    persistedIdentifier.getPartyId(), persistedIdentifier.getPartyIdTypeValue());
+            if (currentMatch == null) {
+                continue;
+            }
+            if (matchingParty != null && matchingParty != currentMatch) {
+                throw new ConfigurationException("Cannot restore dynamic party [" + persistedParty.getName()
+                        + "]: its persisted identifiers resolve to different parties");
+            }
+            matchingParty = currentMatch;
+        }
+        return matchingParty;
+    }
+
+    private void applyPersistedDynamicParty(DynamicParty persistedParty, Party configurationParty) {
+        configurationParty.setName(persistedParty.getName());
+        applyDynamicPartyConfiguration(configurationParty, createConfigurationIdentifiers(persistedParty),
+                persistedParty.getEndpoint(), persistedParty.getSecurityProfile());
+        configurationParty.setUserName(persistedParty.getUserName());
+        configurationParty.setPassword(persistedParty.getPassword());
+
+        if (configurationParty.getCreationTime() == null) {
+            configurationParty.setCreationTime(configurationParty.getModificationTime());
+        }
+    }
+
+    private void applyDynamicPartyConfiguration(Party configurationParty, List<Identifier> identifiers,
+                                                String endpoint, String securityProfile) {
+        configurationParty.setIdentifiers(new ArrayList<>(identifiers));
+        configurationParty.setEndpoint(endpoint);
+        configurationParty.setSecurityProfile(securityProfile);
+        configurationParty.setDynamic(true);
+        configurationParty.setModificationTime(new Date());
+    }
+
+    private List<Identifier> createConfigurationIdentifiers(DynamicParty persistedParty) {
+        final List<Identifier> identifiers = new ArrayList<>();
+        for (DynamicIdentifier persistedIdentifier : persistedParty.getIdentifiers()) {
+            final Identifier identifier = new Identifier();
+            identifier.setPartyId(persistedIdentifier.getPartyId());
+            identifier.setPartyIdType(getOrAddPartyIdTypeInPmode(persistedIdentifier.getPartyIdTypeValue()));
+            identifiers.add(identifier);
+        }
+        return identifiers;
     }
 
     private void enrichDynamicParty(DynamicParty dynamicParty, Configuration configuration) {
@@ -981,14 +1053,8 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         identifier.setPartyIdType(configurationType);
 
         newConfigurationParty.setName(partyIdentifier);
-        newConfigurationParty.getIdentifiers().add(identifier);
-        newConfigurationParty.setEndpoint(endpoint);
-        newConfigurationParty.setSecurityProfile(securityProfile);
-
-        newConfigurationParty.setDynamic(true);
-        Date creationTime = new Date();
-        newConfigurationParty.setCreationTime(creationTime);
-        newConfigurationParty.setModificationTime(creationTime);
+        applyDynamicPartyConfiguration(newConfigurationParty, Collections.singletonList(identifier), endpoint, securityProfile);
+        newConfigurationParty.setCreationTime(newConfigurationParty.getModificationTime());
 
         return newConfigurationParty;
     }

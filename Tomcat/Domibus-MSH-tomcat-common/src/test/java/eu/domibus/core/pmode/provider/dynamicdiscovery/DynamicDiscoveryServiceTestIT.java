@@ -32,6 +32,7 @@ import eu.domibus.common.model.configuration.Configuration;
 import eu.domibus.common.model.configuration.Identifier;
 import eu.domibus.common.model.configuration.Party;
 import eu.domibus.common.model.configuration.Process;
+import eu.domibus.common.model.parties.DynamicIdentifier;
 import eu.domibus.common.model.parties.DynamicParty;
 import eu.domibus.core.certificate.CertificateTestUtils;
 import eu.domibus.core.crypto.spi.CryptoSpiException;
@@ -1412,6 +1413,184 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                 domibusPropertyProvider.setProperty(DOMAIN, rsaBstEnabledProperty, originalRsaBstEnabled);
                 domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
             }
+        }
+    }
+
+    @Test
+    public void dynamicPartySecurityProfileIsPersistedBeforePmodeReload() throws Exception {
+        final String finalRecipient = "0208:2005";
+        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
+        originalDefaultTruststore.setFileName("gateway_truststore.p12");
+
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            cleanBeforeLookup();
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
+            final Map<String, X509Certificate> certificates = participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint().getCertificates();
+            addParticipantConfiguration(finalRecipient, PARTY_NAME_20, "bdxr-transport-ebms3-as4-v1p0", PROCESS_IDENTIFIER, certificates);
+
+            doLookupForFinalRecipient(finalRecipient);
+
+            final Party configuredParty = multiDomainPModeProvider.getPartyByName(PARTY_NAME_20);
+            assertNotNull(configuredParty);
+            assertEquals("rsa", configuredParty.getSecurityProfile(),
+                    "The discovery result must select the RSA security profile before persistence");
+
+            final DynamicParty persistedParty = dynamicPartyDao.findDynamicParty(PARTY_NAME_20);
+            assertNotNull(persistedParty);
+            assertEquals("rsa", persistedParty.getSecurityProfile(),
+                    "The selected security profile must be persisted for PMode reload and cluster propagation");
+
+            refreshPmode();
+
+            final Party reloadedParty = multiDomainPModeProvider.getPartyByName(PARTY_NAME_20);
+            assertNotNull(reloadedParty);
+            assertEquals("rsa", reloadedParty.getSecurityProfile(),
+                    "The persisted security profile must be restored into the in-memory PMode");
+        } finally {
+            participantConfigurations.remove(finalRecipient);
+            lookupCounter.remove(finalRecipient);
+            domainContextProvider.setCurrentDomain(DOMAIN);
+            domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT,
+                    getFinalRecipientCacheKey(finalRecipient));
+            try {
+                deleteAllFinalRecipients();
+            } finally {
+                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+            }
+        }
+    }
+
+    @Test
+    public void dynamicPartyInitiatorAndResponderAssociationsSurvivePmodeReload() throws Exception {
+        final String finalRecipient = "0208:2006";
+        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
+        originalDefaultTruststore.setFileName("gateway_truststore.p12");
+
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
+                    Map.of("</businessProcesses>", """
+                            <process name="incomingDynamicReloadProcess" mep="oneway" binding="push"
+                                     initiatorRole="defaultSenderRole" responderRole="defaultReceiverRole">
+                                <responderParties><responderParty name="blue_gw"/></responderParties>
+                                <legs><leg name="pushTestcase1tc1Action"/></legs>
+                            </process></businessProcesses>
+                            """));
+            cleanBeforeLookup();
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
+
+            final UserMessage incomingMessage = buildStaticUserMessage(null, PARTY_NAME_20, "blue_gw");
+            final MessageExchangeConfiguration incomingExchange = multiDomainPModeProvider.findUserMessageExchangeContext(
+                    incomingMessage, MSHRole.RECEIVING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO);
+            assertEquals(PARTY_NAME_20, incomingExchange.getSenderParty());
+
+            final Map<String, X509Certificate> certificates = participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint().getCertificates();
+            addParticipantConfiguration(finalRecipient, PARTY_NAME_20, "bdxr-transport-ebms3-as4-v1p0", PROCESS_IDENTIFIER, certificates);
+            doLookupForFinalRecipient(finalRecipient);
+
+            final Party configuredParty = multiDomainPModeProvider.getPartyByName(PARTY_NAME_20);
+            assertNotNull(configuredParty);
+            assertTrue(configuredParty.isDynamic());
+            assertEquals(PARTY_NAME_20, configuredParty.getIdentifiers().getFirst().getPartyId());
+            assertEquals(AP_PARTY_ID_TYPE, configuredParty.getIdentifiers().getFirst().getPartyIdType().getValue());
+            final Process outgoingProcess = multiDomainPModeProvider.findAllProcesses().stream()
+                    .filter(process -> "tc1Process".equals(process.getName()))
+                    .findFirst().orElseThrow();
+            final Process incomingProcess = multiDomainPModeProvider.findAllProcesses().stream()
+                    .filter(process -> "incomingDynamicReloadProcess".equals(process.getName()))
+                    .findFirst().orElseThrow();
+            assertTrue(outgoingProcess.getResponderParties().contains(configuredParty),
+                    "The sending flow must associate the dynamic party as responder before reload");
+            assertTrue(incomingProcess.getInitiatorParties().contains(configuredParty),
+                    "The receiving flow must associate the dynamic party as initiator before reload");
+
+            refreshPmode();
+
+            final Party reloadedParty = multiDomainPModeProvider.getPartyByName(PARTY_NAME_20);
+            assertNotNull(reloadedParty);
+            assertEquals(PARTY_NAME_20, reloadedParty.getIdentifiers().getFirst().getPartyId());
+            assertEquals(AP_PARTY_ID_TYPE, reloadedParty.getIdentifiers().getFirst().getPartyIdType().getValue());
+            final Process reloadedOutgoingProcess = multiDomainPModeProvider.findAllProcesses().stream()
+                    .filter(process -> "tc1Process".equals(process.getName()))
+                    .findFirst().orElseThrow();
+            final Process reloadedIncomingProcess = multiDomainPModeProvider.findAllProcesses().stream()
+                    .filter(process -> "incomingDynamicReloadProcess".equals(process.getName()))
+                    .findFirst().orElseThrow();
+            assertTrue(reloadedOutgoingProcess.getResponderParties().contains(reloadedParty),
+                    "PMode reload must restore the dynamic responder association");
+            assertTrue(reloadedIncomingProcess.getInitiatorParties().contains(reloadedParty),
+                    "PMode reload must restore the dynamic initiator association");
+        } finally {
+            participantConfigurations.remove(finalRecipient);
+            lookupCounter.remove(finalRecipient);
+            domainContextProvider.setCurrentDomain(DOMAIN);
+            domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT,
+                    getFinalRecipientCacheKey(finalRecipient));
+            try {
+                deleteAllFinalRecipients();
+            } finally {
+                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+            }
+        }
+    }
+
+    @Test
+    public void dynamicPartyInternalNameAndIdentifierRemainDistinctAfterPmodeReload() throws Exception {
+        final String partyIdentifier = "reload-party-id";
+        final String secondaryPartyIdentifier = "reload-party-secondary-id";
+        final String internalPartyName = "dyn_disc_reload_party_0123456789abcdef";
+        final String endpoint = "https://reload.example.test/domibus/services/msh";
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+
+        initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+        cleanBeforeLookup();
+        domainContextProvider.setCurrentDomain(DOMAIN);
+        final DynamicDiscoveryPModeProvider provider =
+                (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
+
+        try {
+            final Party dynamicParty = provider.createOrUpdateParty(
+                    partyIdentifier, AP_PARTY_ID_TYPE, endpoint, "rsa");
+            dynamicParty.setName(internalPartyName);
+            final Identifier secondaryIdentifier = new Identifier();
+            secondaryIdentifier.setPartyId(secondaryPartyIdentifier);
+            secondaryIdentifier.setPartyIdType(dynamicParty.getIdentifiers().getFirst().getPartyIdType());
+            dynamicParty.getIdentifiers().add(secondaryIdentifier);
+            provider.persistAndSignal(dynamicParty);
+
+            final DynamicParty persistedParty = dynamicPartyDao.findDynamicParty(internalPartyName);
+            assertNotNull(persistedParty);
+            assertEquals(internalPartyName, persistedParty.getName());
+            assertEquals(partyIdentifier, persistedParty.getIdentifiers().getFirst().getPartyId());
+            assertEquals(AP_PARTY_ID_TYPE, persistedParty.getIdentifiers().getFirst().getPartyIdTypeValue());
+            assertTrue(persistedParty.getIdentifiers().stream()
+                    .anyMatch(identifier -> secondaryPartyIdentifier.equals(identifier.getPartyId())
+                            && AP_PARTY_ID_TYPE.equals(identifier.getPartyIdTypeValue())));
+            assertEquals("rsa", persistedParty.getSecurityProfile());
+
+            try (InputStream pMode = new ClassPathResource(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION).getInputStream()) {
+                pModeService.updatePModeFile(IOUtils.toByteArray(pMode), "Reload dynamic party with distinct internal name");
+            }
+
+            final Party reloadedParty = multiDomainPModeProvider.getPartyByName(internalPartyName);
+            assertNotNull(reloadedParty);
+            assertEquals(internalPartyName, reloadedParty.getName());
+            assertEquals(partyIdentifier, reloadedParty.getIdentifiers().getFirst().getPartyId(),
+                    "Reload must not replace the wire PartyId with the internal PMode party name");
+            assertEquals(AP_PARTY_ID_TYPE, reloadedParty.getIdentifiers().getFirst().getPartyIdType().getValue());
+            assertTrue(reloadedParty.getIdentifiers().stream()
+                    .anyMatch(identifier -> secondaryPartyIdentifier.equals(identifier.getPartyId())
+                            && AP_PARTY_ID_TYPE.equals(identifier.getPartyIdType().getValue())),
+                    "Reload must preserve every persisted PartyId and type");
+            assertEquals(endpoint, reloadedParty.getEndpoint());
+            assertEquals("rsa", reloadedParty.getSecurityProfile());
+        } finally {
+            provider.removePartiesAndPersist(List.of(internalPartyName, partyIdentifier));
         }
     }
 
@@ -3132,7 +3311,12 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         dynamicParty.setDynamic(true);
         dynamicParty.setBusinessProcess(configuration.getBusinessProcesses().getEntityId());
 
-        dynamicPartyDao.addIdentifiers(party, dynamicParty);
+        final Identifier referenceIdentifier = party.getIdentifiers().getFirst();
+        final DynamicIdentifier dynamicIdentifier = new DynamicIdentifier();
+        dynamicIdentifier.setPartyId(partyName);
+        dynamicIdentifier.setPartyIdType(referenceIdentifier.getPartyIdType().getEntityId());
+        dynamicIdentifier.setPartyIdTypeValue(referenceIdentifier.getPartyIdType().getValue());
+        dynamicParty.getIdentifiers().add(dynamicIdentifier);
 
         for (Process process : configuration.getBusinessProcesses().getProcesses()) {
             dynamicPartyDao.addInitiatorParties(party, dynamicParty, process);

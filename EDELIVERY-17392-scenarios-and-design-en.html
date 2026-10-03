@@ -474,14 +474,14 @@ static AP-New:    no SMP; dispatch to its own configured endpoint</code></pre>
   </ol>
   <p>Committed fix preserves static parties per existing conventions. Introducing new aliases requires adapting cleanup to actual aliases and their purposes; reconstruction solely from CN is no longer sufficient.</p>
   <h3>LC-02 · PMode reload and LC-03 · restart / another node</h3>
-  <p><strong>Current:</strong> <code>DynamicPartyDao.persistDynamicParty</code> saves name, endpoint and identifiers but does not copy the security profile. <code>DynamicDiscoveryPModeProvider.addDynamicParty</code> reloads through this call:</p>
-  <pre><code>// Current code: name is passed in the identifier position.
+  <p><strong>Defect demonstrated before Step 7:</strong> <code>DynamicPartyDao.persistDynamicParty</code> did not copy the security profile. <code>DynamicDiscoveryPModeProvider.addDynamicParty</code> reloaded through this call:</p>
+  <pre><code>// Previous code: name was passed in the identifier position.
 Party configurationParty = createOrUpdateParty(
     dynamicParty.getName(),
     firstIdentifier.getPartyIdTypeValue(),
     dynamicParty.getEndpoint(),
     dynamicParty.getSecurityProfile());</code></pre>
-  <p><strong>Required change:</strong> restore <code>firstIdentifier.getPartyId()</code> as PartyId and retain <code>dynamicParty.getName()</code> independently; save/restore the profile and retain process associations. This is a required adaptation, not an implemented replacement signature.</p>
+  <p><strong>Implemented in Step 7:</strong> profile persistence now copies <code>Party.securityProfile</code>. Reload uses a dedicated restoration path that retains the internal PMode name separately from every persisted PartyId/type, while restoring endpoint, credentials, profile and process associations. Normal discovery registration remains separate and still creates legacy name-equals-PartyId entries until Step 12 introduces deterministic names.</p>
   <pre><code>// Proposed result after reload:
 name     = dyn_disc_red_gw_&lt;identity-hash&gt;
 PartyId  = red_gw
@@ -499,7 +499,7 @@ PartyId  = dyn_disc_red_gw_&lt;identity-hash&gt;</code></pre>
     <li>Verify aliases and identical resolution from another node / corresponding domain.</li>
     <li>Execute real exchange after reload, not merely a getter invocation.</li>
   </ol>
-  <p>The audit confirms SECURITY_PROFILE in the model but no profile copying in <code>DynamicPartyDao.persistDynamicParty</code>. Reload reads that field. Address this gap and verify persistence/reload; source inspection does not replace database evidence.</p>
+  <p><strong>Evidence and remaining limit:</strong> Spring/persistence ITs demonstrate profile persistence, a real PMode replacement with a distinct internal name and two PartyId/type entries, and initiator/responder association retention. A real AS4 exchange after process restart or on another node remains required before lifecycle acceptance is complete.</p>
   <h3>LC-04 · Send, retry, and rotation</h3>
   <p><strong>Current call path:</strong> <code>AbstractUserMessageSender</code> reads <code>UserMessageLog.getDynamicDiscoveryValueSource()</code>, calls <code>getDynamicDiscoveryValueSource</code>, then passes the result to <code>pModeProvider.findUserMessageExchangeContext</code>. This runs when processing each sending attempt.</p>
   <pre><code>// Current method, simplified; DDC enabled:
@@ -594,7 +594,7 @@ return DynamicDiscoveryValueSource.valueOf(
       <tr><td>Technical name</td><td>Deterministic generator; verify occupancy; keep distinct identifier.</td><td>No random allocation and no ambiguous first-match.</td><td><span class="tag">To add</span></td></tr>
       <tr><td>Truststore</td><td>Aliases from actual internal name; ownership guard before overwrite.</td><td><code>SecurityProfileService</code> for profile/purpose; existing store services.</td><td><span class="tag">To fix</span></td></tr>
       <tr><td>Cache hit / To</td><td>Reconstruct To from identifier, not name.</td><td>Current FINAL_RECIPIENT branch uses PMode name.</td><td><span class="tag">To fix</span></td></tr>
-      <tr><td>Persist / reload</td><td>Preserve name, identifiers, profile, associations separately; check DynamicParty model.</td><td>Current reload recouples name and identifier.</td><td><span class="tag">To fix</span></td></tr>
+      <tr><td>Persist / reload</td><td>Preserve name, all identifiers, profile and associations separately.</td><td>Implemented and covered by Spring/persistence ITs; real AS4 delivery after restart/another node remains open.</td><td><span class="tag done">Implemented</span><span class="tag open">E2E open</span></td></tr>
       <tr><td>Incoming</td><td>Reuse without rewrite; new identities receive deterministic names, including initial name-only collisions.</td><td>Do not call outgoing update with null endpoint/profile.</td><td><span class="tag">To fix</span></td></tr>
       <tr><td>Cleanup</td><td>Preserve static fix and adapt to newly used actual aliases.</td><td>CN-based cleanup is insufficient for new schema.</td><td><span class="tag done">Committed base</span><span class="tag">Extension</span></td></tr>
       <tr><td>Startup / upgrade</td><td>Safe and idempotent reconciliation of legacy dynamic aliases.</td><td>Not global deduplication by fingerprint; per tenant.</td><td><span class="tag open">Rule agreed; implementation pending</span></td></tr>
@@ -693,7 +693,7 @@ return DynamicDiscoveryValueSource.valueOf(
           </ul>
         </td>
       </tr>
-      <tr><td>7 · Preserve identity and profile through reload</td><td>Separate party name from identifier in creation/restoration; repair <code>DynamicPartyDao.persistDynamicParty</code> profile copying and <code>addDynamicParty</code> identifier restoration. Preserve process references.</td><td>PR 5.</td><td>Persist/reload a dynamic party whose name differs from PartyId. Assert PartyId/type and profile, then prove an exchange after reload/restart. Retain legacy names and existing static cleanup protections.</td></tr>
+      <tr><td>7 · Preserve identity and profile through reload</td><td>Separate party name from identifier in restoration; repair <code>DynamicPartyDao.persistDynamicParty</code> profile copying and <code>addDynamicParty</code> identifier restoration. Preserve process references.</td><td>PR 5.</td><td><strong>Implemented IT:</strong> persist/reload a dynamic party whose name differs from two PartyId/type entries; preserve profile and initiator/responder associations. <strong>Remaining:</strong> prove a real exchange after restart/another node and retain existing static cleanup protections.</td></tr>
       <tr><td>8 · Preserve existing parties on receiving</td><td>Make <code>addSenderParty</code> reuse an existing static/dynamic identity without rewriting its outbound identifiers, endpoint or security profile. Keep authorization and process restrictions.</td><td>PRs 5 and 7.</td><td>Receive from known static and dynamic senders; verify unchanged outbound configuration and subsequent send. Reject unauthorized senders; assert no SMP lookup and isolated cleanup.</td></tr>
       <tr><td>9 · Persist PARTY_TO URLs in DDC lookup</td><td>Save the discovered URL in <code>TB_DDC_LOOKUP</code> even without finalRecipient and add a source-aware, unambiguous PARTY_TO read path. Audit the persisted key, unique constraint, SMP cache key and cluster behaviour against PartyId/type, internal name and lookup context. Keep the real PMode URL during this preparatory PR.</td><td>PRs 5 and 7; current lookup-helper/DAO precedent.</td><td>IT: no-finalRecipient PARTY_TO row; a PARTY_TO message that also has finalRecipient; no cross-source overwrite, ambiguity, wrong type or wrong domain. Reload and cache invalidation preserve the correct URL. Existing sends still use the real PMode URL at this stage.</td></tr>
       <tr><td>10 · Prepare cleanup for new aliases and lookups</td><td>Resolve actual dynamic party/profile/purpose aliases and prove ownership before deletion. Support legacy/future generated names and PARTY_TO lookup rows while preserving static parties, local keys and required certificates or URLs.</td><td>PRs 5, 7 and 9; agreed naming/alias contract.</td><td>Cleanup with shared certificates and expired/active FINAL_RECIPIENT and PARTY_TO lookups; preserve required rows/aliases. Reload and deliver after cleanup. This protection precedes placeholder routing and generated names.</td></tr>

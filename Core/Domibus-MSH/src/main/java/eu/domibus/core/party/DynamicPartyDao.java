@@ -150,6 +150,7 @@ public class DynamicPartyDao extends BasicDao<DynamicParty> {
         dynamicParty.setUserName(party.getUserName());
         dynamicParty.setPassword(party.getPassword());
         dynamicParty.setDynamic(party.isDynamic());
+        dynamicParty.setSecurityProfile(party.getSecurityProfile());
         dynamicParty.setBusinessProcess(configuration.getBusinessProcesses().getEntityId());
 
         addIdentifiers(party, dynamicParty);

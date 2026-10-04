@@ -1540,6 +1540,120 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     }
 
     @Test
+    public void incomingRejectedKnownDynamicSenderPreservesConfiguration() throws Exception {
+        final String finalRecipient = "0208:2008";
+        final String secondaryPartyIdentifier = "incoming-existing-sender-secondary";
+        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        final boolean originalRolesValidation = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_PARTYINFO_ROLES_VALIDATION_ENABLED);
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
+        originalDefaultTruststore.setFileName("gateway_truststore.p12");
+
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
+                    Map.of("</businessProcesses>", """
+                            <process name="incomingDynamicPreservationProcess" mep="oneway" binding="push"
+                                     initiatorRole="defaultSenderRole" responderRole="defaultReceiverRole">
+                                <responderParties><responderParty name="blue_gw"/></responderParties>
+                                <legs><leg name="pushTestcase1tc1Action"/></legs>
+                            </process></businessProcesses>
+                            """));
+            cleanBeforeLookup();
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_PARTYINFO_ROLES_VALIDATION_ENABLED, true);
+
+            // Use real discovery registration and persistence; only the external SMP result is simulated.
+            final Map<String, X509Certificate> certificates = participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint().getCertificates();
+            addParticipantConfiguration(finalRecipient, PARTY_NAME_20, "bdxr-transport-ebms3-as4-v1p0", PROCESS_IDENTIFIER, certificates);
+            doLookupForFinalRecipient(finalRecipient);
+            final DynamicDiscoveryPModeProvider provider =
+                    (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
+            final Party sender = provider.getPartyByName(PARTY_NAME_20);
+            assertTrue(sender.isDynamic());
+            assertEquals("rsa", sender.getSecurityProfile());
+            final Identifier secondaryIdentifier = new Identifier();
+            secondaryIdentifier.setPartyId(secondaryPartyIdentifier);
+            secondaryIdentifier.setPartyIdType(sender.getIdentifiers().getFirst().getPartyIdType());
+            sender.getIdentifiers().add(secondaryIdentifier);
+            provider.persistAndSignal(sender);
+
+            final List<Identifier> identifiersBefore = new ArrayList<>(sender.getIdentifiers());
+            final String endpointBefore = sender.getEndpoint();
+            final DynamicParty persistedBefore = dynamicPartyDao.findDynamicParty(PARTY_NAME_20);
+            assertEquals("rsa", persistedBefore.getSecurityProfile());
+            assertEquals(2, persistedBefore.getIdentifiers().size());
+            final List<DynamicIdentifier> persistedIdentifiersBefore = new ArrayList<>(persistedBefore.getIdentifiers());
+            final Process incomingProcess = provider.findAllProcesses().stream()
+                    .filter(process -> "incomingDynamicPreservationProcess".equals(process.getName()))
+                    .findFirst().orElseThrow();
+            assertFalse(incomingProcess.getInitiatorParties().contains(sender));
+            assertFalse(persistedBefore.isInitiatorForProcess(incomingProcess));
+
+            final SecurityProfileConfiguration configuration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault("rsa");
+            final String signAlias = securityProfileService.getCertificateAliasForPurpose(sender.getName(), configuration, CertificatePurpose.SIGN);
+            final String encryptAlias = securityProfileService.getCertificateAliasForPurpose(sender.getName(), configuration, CertificatePurpose.ENCRYPT);
+            final X509Certificate signingCertificate = multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, signAlias);
+            final X509Certificate encryptionCertificate = multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, encryptAlias);
+            assertNotNull(signingCertificate);
+            assertNotNull(encryptionCertificate);
+            assertNotEquals(signingCertificate, encryptionCertificate);
+            final Map<String, Integer> countersBefore = new HashMap<>(lookupCounter);
+
+            // A known sender already matches a dynamic-initiator process without adding explicit membership.
+            final UserMessage incomingMessage = buildStaticUserMessage(null, PARTY_NAME_20, "blue_gw");
+            assertEquals(PARTY_NAME_20, multiDomainPModeProvider.findUserMessageExchangeContext(
+                    incomingMessage, MSHRole.RECEIVING, ProcessingType.PUSH, null,
+                    DynamicDiscoveryValueSource.PARTY_TO).getSenderParty());
+            assertEquals(identifiersBefore, sender.getIdentifiers());
+            assertEquals("rsa", sender.getSecurityProfile());
+
+            // Change only the From role to a known but incompatible role: fallback must not damage the sender.
+            final PartyRole incompatibleRole = new PartyRole();
+            incompatibleRole.setValue(incomingMessage.getPartyInfo().getTo().getRoleValue());
+            incomingMessage.getPartyInfo().getFrom().setFromRole(incompatibleRole);
+            final EbMS3Exception error = assertThrows(EbMS3Exception.class,
+                    () -> multiDomainPModeProvider.findUserMessageExchangeContext(incomingMessage, MSHRole.RECEIVING,
+                            ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO));
+            LOG.info("Incoming message [{}] rejected for an incompatible initiator role; checking existing sender preservation",
+                    incomingMessage.getMessageId(), error);
+            assertEquals(ErrorCode.EBMS_0001, error.getErrorCodeObject());
+            assertEquals(incomingMessage.getMessageId(), error.getRefToMessageId());
+            assertTrue(error.getMessage().contains("Process initiator role:[defaultSenderRole] does not match [defaultReceiverRole]"));
+
+            final Party preservedSender = provider.getPartyByName(PARTY_NAME_20);
+            final DynamicParty persistedAfter = dynamicPartyDao.findDynamicParty(PARTY_NAME_20);
+            assertNotNull(persistedAfter);
+            assertAll("Rejected incoming message must preserve the existing dynamic sender",
+                    () -> assertEquals("rsa", preservedSender.getSecurityProfile(), "Incoming must preserve the outbound security profile"),
+                    () -> assertEquals(identifiersBefore, preservedSender.getIdentifiers(), "Incoming must preserve all PartyId/type pairs"),
+                    () -> assertEquals(endpointBefore, preservedSender.getEndpoint()),
+                    () -> assertTrue(preservedSender.isDynamic()),
+                    () -> assertEquals("rsa", persistedAfter.getSecurityProfile(), "Persisted security profile must remain unchanged"),
+                    () -> assertEquals(persistedIdentifiersBefore, persistedAfter.getIdentifiers(), "Persisted identities must remain unchanged"),
+                    () -> assertEquals(endpointBefore, persistedAfter.getEndpoint()),
+                    () -> assertFalse(incomingProcess.getInitiatorParties().contains(preservedSender), "Rejected message must not add an ineligible process association"),
+                    () -> assertFalse(persistedAfter.isInitiatorForProcess(incomingProcess), "Rejected association must not be persisted"),
+                    () -> assertEquals(signingCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, signAlias)),
+                    () -> assertEquals(encryptionCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, encryptAlias)),
+                    () -> assertEquals(countersBefore, lookupCounter, "Receiving must not perform an SMP lookup"));
+        } finally {
+            participantConfigurations.remove(finalRecipient);
+            lookupCounter.remove(finalRecipient);
+            domainContextProvider.setCurrentDomain(DOMAIN);
+            try {
+                domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT,
+                        getFinalRecipientCacheKey(finalRecipient));
+                deleteAllFinalRecipients();
+                multiDomainPModeProvider.removePartiesAndPersist(List.of(PARTY_NAME_20));
+            } finally {
+                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_PARTYINFO_ROLES_VALIDATION_ENABLED, originalRolesValidation);
+            }
+        }
+    }
+
+    @Test
     public void dynamicPartyInternalNameAndIdentifierRemainDistinctAfterPmodeReload() throws Exception {
         final String partyIdentifier = "reload-party-id";
         final String secondaryPartyIdentifier = "reload-party-secondary-id";

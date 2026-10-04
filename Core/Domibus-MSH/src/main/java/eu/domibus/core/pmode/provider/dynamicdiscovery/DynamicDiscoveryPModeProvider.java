@@ -459,6 +459,15 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         Collection<Process> candidates = getCandidateProcesses(userMessage, ProcessingType.PUSH, MSHRole.RECEIVING);
 
         PartyId fromPartyId = getFromPartyId(userMessage);
+        final Party existingSender = findPartyByIdentifierAndType(fromPartyId.getValue(), fromPartyId.getType());
+        if (existingSender != null) {
+            // Known senders already match eligible dynamic-initiator processes without explicit membership.
+            // Receiving supplies no discovered configuration; full process validation still runs afterwards.
+            LOG.debug("Reusing existing sender [{}] with identifier [{}] and type [{}] for incoming message [{}]; preserving configuration and process associations",
+                    existingSender.getName(), fromPartyId.getValue(), fromPartyId.getType(), userMessage.getMessageId());
+            return;
+        }
+
         Party party = createOrUpdatePartyForMessage(userMessage, fromPartyId.getValue(), fromPartyId.getType(), null, null);
         updateInitiatorPartiesInPmode(candidates, party);
 

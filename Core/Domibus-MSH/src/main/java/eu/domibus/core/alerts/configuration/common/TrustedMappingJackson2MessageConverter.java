@@ -59,10 +59,11 @@ public class TrustedMappingJackson2MessageConverter extends MappingJackson2Messa
         }
         for (String trustedPackage : trustedPackages) {
             if (typeId.equals(trustedPackage) || typeId.startsWith(trustedPackage + ".")) {
+                LOG.trace("Type id [{}] is in the trusted package [{}]", typeId, trustedPackage);
                 return;
             }
         }
-        LOG.warn("Refusing to deserialize JMS message: type id [{}] is not in the trusted packages {}", typeId, trustedPackages);
+        LOG.error("Refusing to deserialize JMS message: type id [{}] is not in the trusted packages {}", typeId, trustedPackages);
         throw new MessageConversionException("Cannot deserialize message: the type id [" + typeId + "] is not in the trusted packages " + trustedPackages);
     }
 }

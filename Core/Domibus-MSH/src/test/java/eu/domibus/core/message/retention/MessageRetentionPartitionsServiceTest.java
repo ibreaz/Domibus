@@ -27,17 +27,14 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_EARCHIVE_ACTIVE;
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PARTITIONS_DROP_CHECK_MESSAGES_EARCHIVED;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static eu.domibus.core.message.retention.PartitionService.PARTITION_NAME_REGEXP;
 import static eu.domibus.core.message.retention.PartitionServiceTest.*;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.empty;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.anyString;
-import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 
 /**
  * @author idragusa
@@ -115,12 +112,136 @@ public class MessageRetentionPartitionsServiceTest {
         when(userMessageDao.findAllPartitions()).thenReturn(Arrays.asList(
                 DB_PARTITION_DEFAULT,
                 DB_PARTITION_MESSAGES_BEFORE_PARTIONING,
-                DB_PARTITION_UNTIL_NOW_MINUS_1H
+                DB_PARTITION_UNTIL_NOW_MINUS_1H,
+                DB_PARTITION_UNTIL_NOW_PLUS_1H
         ));
+        when(partitionService.getNewestNonDefaultPartition(any())).thenReturn(DB_PARTITION_UNTIL_NOW_PLUS_1H);
         when(partitionService.getPartitionHighValueFromDate(any())).thenReturn(NOW_AS_NUMBER);
+        when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_MAX_PARTITIONS)).thenReturn(10);
+        when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_BATCH_SIZE)).thenReturn(10);
+        when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_BATCH_RETRIES)).thenReturn(3);
+        when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_SLEEP_DELAY_SECONDS)).thenReturn(0);
+        // New batch drop signature: null = success
+        when(userMessageDao.dropPartitions(anyString(), anyInt(), anyInt())).thenReturn(null);
 
         messageRetentionPartitionsService.deleteExpiredMessages();
 
+        // Verify the new signature is called (not the old void one)
+        verify(userMessageDao, atLeastOnce()).dropPartitions(anyString(), anyInt(), anyInt());
+    }
+
+    @Test
+    public void deleteExpiredMessages_dropsInBatches() {
+        // Given: 3 expired partitions to drop, batch size = 2 => 2 batch calls expected
+        List<DatabasePartition> partitions = Arrays.asList(
+                DB_PARTITION_DEFAULT,
+                new DatabasePartition("P122", 230701080000000000L),
+                DB_PARTITION_MESSAGES_BEFORE_PARTIONING,
+                DB_PARTITION_UNTIL_NOW_MINUS_1H,
+                DB_PARTITION_UNTIL_NOW,
+                DB_PARTITION_UNTIL_NOW_PLUS_1H
+        );
+        when(domibusPropertyProvider.isMultiTenantAware()).thenReturn(false);
+        when(userMessageDao.findAllPartitions()).thenReturn(partitions);
+        when(partitionService.getNewestNonDefaultPartition(partitions)).thenReturn(DB_PARTITION_UNTIL_NOW_PLUS_1H);
+        when(partitionService.getPartitionHighValueFromDate(any())).thenReturn(NOW_AS_NUMBER);
+        when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_MAX_PARTITIONS)).thenReturn(10);
+        when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_BATCH_SIZE)).thenReturn(2);
+        when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_BATCH_RETRIES)).thenReturn(3);
+        when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_SLEEP_DELAY_SECONDS)).thenReturn(0);
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_EARCHIVE_ACTIVE)).thenReturn(false);
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_PARTITIONS_DROP_CHECK_MESSAGES_EARCHIVED)).thenReturn(false);
+        when(userMessageLogDao.existsMessageOnPartitionWithStatusInList(any(), anyString())).thenReturn(false);
+        when(retentionPModeHelper.getMpcURIList()).thenReturn(Collections.emptyList());
+        when(userMessageDao.dropPartitions(anyString(), anyInt(), anyInt())).thenReturn(null);
+
+        messageRetentionPartitionsService.deleteExpiredMessages();
+
+        // 3 expired partitions (P122, BEFORE_PARTIONING, UNTIL_NOW_MINUS_1H) → batches of 2 → 2 calls
+        verify(userMessageDao, times(2)).dropPartitions(anyString(), eq(3), eq(0));
+    }
+
+    @Test
+    public void deleteExpiredMessages_retriesIndividuallyOnBatchFailure() {
+        // Given: batch call fails, individual calls succeed
+        List<DatabasePartition> partitions = Arrays.asList(
+                DB_PARTITION_DEFAULT,
+                DB_PARTITION_MESSAGES_BEFORE_PARTIONING,
+                DB_PARTITION_UNTIL_NOW_MINUS_1H,
+                DB_PARTITION_UNTIL_NOW_PLUS_1H
+        );
+        when(domibusPropertyProvider.isMultiTenantAware()).thenReturn(false);
+        when(userMessageDao.findAllPartitions()).thenReturn(partitions);
+        when(partitionService.getNewestNonDefaultPartition(partitions)).thenReturn(DB_PARTITION_UNTIL_NOW_PLUS_1H);
+        when(partitionService.getPartitionHighValueFromDate(any())).thenReturn(NOW_AS_NUMBER);
+        when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_MAX_PARTITIONS)).thenReturn(10);
+        when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_BATCH_SIZE)).thenReturn(10);
+        when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_BATCH_RETRIES)).thenReturn(1);
+        when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_SLEEP_DELAY_SECONDS)).thenReturn(0);
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_EARCHIVE_ACTIVE)).thenReturn(false);
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_PARTITIONS_DROP_CHECK_MESSAGES_EARCHIVED)).thenReturn(false);
+        when(userMessageLogDao.existsMessageOnPartitionWithStatusInList(any(), anyString())).thenReturn(false);
+        when(retentionPModeHelper.getMpcURIList()).thenReturn(Collections.emptyList());
+        // First call (batch) fails; subsequent individual calls succeed
+        when(userMessageDao.dropPartitions(contains(","), anyInt(), anyInt())).thenReturn("batch error");
+        when(userMessageDao.dropPartitions(argThat(s -> !s.contains(",")), anyInt(), anyInt())).thenReturn(null);
+
+        messageRetentionPartitionsService.deleteExpiredMessages();
+
+        // 1 batch call + 2 individual fallback calls
+        verify(userMessageDao, times(1)).dropPartitions(contains(","), anyInt(), anyInt());
+        verify(userMessageDao, times(2)).dropPartitions(argThat(s -> !s.contains(",")), anyInt(), anyInt());
+    }
+
+    @Test
+    public void deleteExpiredMessages_logsFailedPartitions_continuesProcessing() {
+        // Given: all individual drops also fail — should not throw, should log
+        List<DatabasePartition> partitions = Arrays.asList(
+                DB_PARTITION_DEFAULT,
+                DB_PARTITION_MESSAGES_BEFORE_PARTIONING,
+                DB_PARTITION_UNTIL_NOW_PLUS_1H
+        );
+        when(domibusPropertyProvider.isMultiTenantAware()).thenReturn(false);
+        when(userMessageDao.findAllPartitions()).thenReturn(partitions);
+        when(partitionService.getNewestNonDefaultPartition(partitions)).thenReturn(DB_PARTITION_UNTIL_NOW_PLUS_1H);
+        when(partitionService.getPartitionHighValueFromDate(any())).thenReturn(NOW_AS_NUMBER);
+        when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_MAX_PARTITIONS)).thenReturn(10);
+        when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_BATCH_SIZE)).thenReturn(10);
+        when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_BATCH_RETRIES)).thenReturn(0);
+        when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_SLEEP_DELAY_SECONDS)).thenReturn(0);
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_EARCHIVE_ACTIVE)).thenReturn(false);
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_PARTITIONS_DROP_CHECK_MESSAGES_EARCHIVED)).thenReturn(false);
+        when(userMessageLogDao.existsMessageOnPartitionWithStatusInList(any(), anyString())).thenReturn(false);
+        when(retentionPModeHelper.getMpcURIList()).thenReturn(Collections.emptyList());
+        when(userMessageDao.dropPartitions(anyString(), anyInt(), anyInt())).thenReturn("persistent error");
+
+        // Should not throw
+        assertDoesNotThrow(() -> messageRetentionPartitionsService.deleteExpiredMessages());
+
+        // Payload cleanup should NOT be called for failed partitions
+        verify(partInfoService).deleteAllPayloadFromFileSystem(Collections.emptyList());
+    }
+
+    @Test
+    public void splitIntoChunks_splitsCorrectly() {
+        List<Integer> items = Arrays.asList(1, 2, 3, 4, 5);
+
+        List<List<Integer>> chunks = messageRetentionPartitionsService.splitIntoChunks(items, 2);
+
+        assertEquals(3, chunks.size());
+        assertEquals(Arrays.asList(1, 2), chunks.get(0));
+        assertEquals(Arrays.asList(3, 4), chunks.get(1));
+        assertEquals(Collections.singletonList(5), chunks.get(2));
+    }
+
+    @Test
+    public void splitIntoChunks_singleChunk_whenSizeCoversAll() {
+        List<Integer> items = Arrays.asList(1, 2, 3);
+
+        List<List<Integer>> chunks = messageRetentionPartitionsService.splitIntoChunks(items, 10);
+
+        assertEquals(1, chunks.size());
+        assertEquals(items, chunks.get(0));
     }
 
     @Test

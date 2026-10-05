@@ -268,6 +268,9 @@ public interface DomibusPropertyMetadataManagerSPI {
     String DOMIBUS_RETENTION_CREATED_MAX_DELETE = "domibus.retention.created.max.delete";
     String DOMIBUS_PARTITIONS_DROP_CHECK_MESSAGES_EARCHIVED = "domibus.partitions.drop.check.messages.earchived";
     String DOMIBUS_PARTITIONS_DROP_MAX_PARTITIONS = "domibus.partitions.drop.max_partitions";
+    String DOMIBUS_PARTITIONS_DROP_BATCH_SIZE = "domibus.partitions.drop.batch_size";
+    String DOMIBUS_PARTITIONS_DROP_BATCH_RETRIES = "domibus.partitions.drop.batch_retries";
+    String DOMIBUS_PARTITIONS_DROP_SLEEP_DELAY_SECONDS = "domibus.partitions.drop.sleep_delay_seconds";
     String DOMIBUS_DISPATCH_EBMS_ERROR_UNRECOVERABLE_RETRY = "domibus.dispatch.ebms.error.unrecoverable.retry";
     String DOMIBUS_PROXY_ENABLED = DOMIBUS_PROXY_PREFIX + "enabled";
     String DOMIBUS_PROXY_HTTP_HOST = DOMIBUS_PROXY_PREFIX + "http.host";

@@ -21,6 +21,7 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_LEASE_TTL_MILLIS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_MAX_LEASE_PERCENTAGE;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_MAX_LEASE_UNITS;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_PRIORITY;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_WINDOW_MILLIS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_ENABLED;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_MAX_BUCKETS;
@@ -47,6 +48,7 @@ class DomainRateLimiterConfigurationProviderTest {
         properties.put(DOMIBUS_RATE_LIMITER_STORAGE, "local");
         properties.put(DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION, "REJECT");
         properties.put(DOMIBUS_RATE_LIMITER_MAX_BUCKETS, "10000");
+        properties.put(DOMIBUS_RATE_LIMITER_DEFAULT_PRIORITY, "100");
         properties.put(DOMIBUS_RATE_LIMITER_DEFAULT_COST_TYPE, "REQUEST_COUNT");
         properties.put(DOMIBUS_RATE_LIMITER_DEFAULT_WINDOW_MILLIS, "300000");
         properties.put(DOMIBUS_RATE_LIMITER_DEFAULT_BUCKET_MILLIS, "5000");

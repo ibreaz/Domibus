@@ -228,11 +228,11 @@ class ConfiguredRateLimiterServiceTest {
     }
 
     protected RateLimiterRule globalRule() {
-        return new RateLimiterRule("receivingGlobal", "Global", true, RateLimitDirection.RECEIVING, Map.of(), configuration("receivingGlobal", 1_000L));
+        return new RateLimiterRule("receivingGlobal", "Global", true, 100, RateLimitDirection.RECEIVING, Map.of(), configuration("receivingGlobal", 1_000L));
     }
 
     protected RateLimiterRule specificRule() {
-        return new RateLimiterRule("specific", "Specific", true, RateLimitDirection.RECEIVING, Map.of("partyFrom", "domibus-blue"), configuration("specific", 25L));
+        return new RateLimiterRule("specific", "Specific", true, 100, RateLimitDirection.RECEIVING, Map.of("partyFrom", "domibus-blue"), configuration("specific", 25L));
     }
 
     protected RateLimitConfiguration configuration(String ruleId, long limit) {

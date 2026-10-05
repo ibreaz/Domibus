@@ -45,20 +45,20 @@ public class DomainRateLimiterConfiguration {
     /**
      * Returns the configured rules in a deterministic evaluation order.
      * <p>
-     * Non-global rules are evaluated before global rules because they are more specific and
-     * usually produce the most useful rejection reason. Rules with a lower configured limit are
-     * evaluated first within the same specificity level to prefer earlier rejection by stricter
-     * quotas. The rule name is used only as a stable tie-breaker.
+     * Lower priority values are evaluated first. At equal priority, non-global rules precede
+     * global rules, then rule name provides a stable alphabetical tie-breaker. Numeric quota
+     * limits do not affect ordering because different windows or cost types are not comparable.
      * <p>
-     * The ordering does not change the acceptance result: a request must satisfy every matching
-     * rule. It only controls which matching rule is checked first and which rejection is reported
-     * first when more than one rule would reject the request.
+     * Evaluation stops at the first rejection without refunding earlier consumption. Ordering
+     * therefore affects which quotas are charged and the capacity available to later requests,
+     * not just which rejection is reported. A global rule with a lower priority value can run
+     * before a specific rule and remain charged even if that specific rule subsequently rejects.
      */
     protected List<RateLimiterRule> getRulesInEvaluationOrder() {
         return rules.stream()
                 .sorted(Comparator
-                        .comparing(RateLimiterRule::isGlobal)
-                        .thenComparing(rule -> rule.getConfiguration().getLimit())
+                        .comparingInt(RateLimiterRule::getPriority)
+                        .thenComparing(RateLimiterRule::isGlobal)
                         .thenComparing(RateLimiterRule::getRuleName))
                 .toList();
     }

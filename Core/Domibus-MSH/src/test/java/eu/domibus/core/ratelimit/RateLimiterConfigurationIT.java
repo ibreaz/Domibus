@@ -5,8 +5,11 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.ratelimit.DomibusRateLimitException;
 import eu.domibus.api.ratelimit.RateLimitConfiguration;
 import eu.domibus.api.ratelimit.RateLimitCostType;
+import eu.domibus.api.ratelimit.RateLimitDecision;
 import eu.domibus.api.ratelimit.RateLimitDirection;
 import eu.domibus.api.ratelimit.RateLimitKey;
+import eu.domibus.api.ratelimit.RateLimitOutcome;
+import eu.domibus.core.multitenancy.DomainContextProviderImpl;
 import eu.domibus.core.property.CorePropertyMetadataManagerImpl;
 import eu.domibus.core.property.DomibusPropertyMetadataMapper;
 import eu.domibus.core.property.DomibusPropertyProviderImpl;
@@ -29,10 +32,15 @@ import org.springframework.core.env.StandardEnvironment;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DATABASE_GENERAL_SCHEMA;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_PRIORITY;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_ENABLED;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_BACKUP_COUNT;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_MAX_IDLE_SECONDS;
@@ -56,6 +64,7 @@ class RateLimiterConfigurationIT {
     private Properties defaults;
     private Properties overrides;
     private DomibusPropertyProvider propertyProvider;
+    private GlobalPropertyMetadataManagerImpl metadata;
 
     @BeforeEach
     void setUp() throws IOException {
@@ -76,7 +85,7 @@ class RateLimiterConfigurationIT {
 
         PropertyProviderHelper helper = new PropertyProviderHelper(environment);
         NestedPropertiesManager nestedProperties = new NestedPropertiesManager(environment, helper);
-        GlobalPropertyMetadataManagerImpl metadata = new GlobalPropertyMetadataManagerImpl(
+        metadata = new GlobalPropertyMetadataManagerImpl(
                 List.of(new CorePropertyMetadataManagerImpl()), List.of(), nestedProperties,
                 Mappers.getMapper(DomibusPropertyMetadataMapper.class));
         PropertyRetrieveManager retrieval = new PropertyRetrieveManager(environment, metadata, helper, null, null);
@@ -98,6 +107,175 @@ class RateLimiterConfigurationIT {
             assertEquals(305_000L, configuration.getAccountingHorizonMillis());
             assertEquals(62, configuration.getBucketCount());
         }
+    }
+
+    @Test
+    void explicitPriorityCanEvaluateGlobalBeforeSpecificRule() {
+        String specific = defineSpecificRule("specific", 25);
+        overrides.setProperty(specific + ".priority", "100");
+        overrides.setProperty(RECEIVING_RULE + ".priority", "10");
+
+        assertEquals(List.of("receivingGlobal", "specific"), resolvedRuleNames(BLUE));
+    }
+
+    @Test
+    void inheritsPriorityFromRealDefaultsForGlobalAndSpecificRules() {
+        defineSpecificRule("specific", 25);
+
+        assertTrue(configuration(BLUE).getRules().stream().allMatch(rule -> rule.getPriority() == 100));
+        assertEquals(List.of("specific", "receivingGlobal"), resolvedRuleNames(BLUE));
+    }
+
+    @Test
+    void domainDefaultAndRulePrioritiesOverrideDeploymentValuesWithoutAffectingOtherDomain() {
+        String specific = defineSpecificRule("specific", 25);
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_DEFAULT_PRIORITY, "200");
+        overrides.setProperty("blue." + DOMIBUS_RATE_LIMITER_DEFAULT_PRIORITY, "20");
+        overrides.setProperty(specific + ".priority", "50");
+        overrides.setProperty("blue." + specific + ".priority", "30");
+
+        assertEquals(20, rule(BLUE, "receivingGlobal").getPriority());
+        assertEquals(30, rule(BLUE, "specific").getPriority());
+        assertEquals(200, rule(RED, "receivingGlobal").getPriority());
+        assertEquals(50, rule(RED, "specific").getPriority());
+        assertEquals(List.of("receivingGlobal", "specific"), resolvedRuleNames(BLUE));
+        assertEquals(List.of("specific", "receivingGlobal"), resolvedRuleNames(RED));
+    }
+
+    @Test
+    void equalPrioritiesUseSpecificityThenNameWithoutComparingLimits() {
+        String zulu = defineSpecificRule("zulu", 1);
+        defineSpecificRule("alpha", 1000);
+        overrides.setProperty(RECEIVING_RULE + ".limit", "1");
+
+        assertEquals(List.of("alpha", "zulu", "receivingGlobal"), resolvedRuleNames(BLUE));
+
+        overrides.setProperty(zulu + ".limit", "2000");
+        assertEquals(List.of("alpha", "zulu", "receivingGlobal"), resolvedRuleNames(BLUE));
+    }
+
+    @Test
+    void priorityComparisonSupportsFullSignedIntegerRangeWithoutOverflow() {
+        String early = defineSpecificRule("early", 1000);
+        String middle = defineSpecificRule("middle", 1);
+        overrides.setProperty(early + ".priority", "  -2147483648  ");
+        overrides.setProperty(middle + ".priority", "0");
+        overrides.setProperty(RECEIVING_RULE + ".priority", "2147483647");
+
+        assertEquals(List.of("early", "middle", "receivingGlobal"), resolvedRuleNames(BLUE));
+    }
+
+    @Test
+    void requiresPriorityFromPropertiesInsteadOfUsingJavaDefault() {
+        defaults.remove(DOMIBUS_RATE_LIMITER_DEFAULT_PRIORITY);
+
+        DomibusRateLimitException exception = assertThrows(DomibusRateLimitException.class,
+                () -> configuration(BLUE));
+
+        assertTrue(exception.getMessage().contains(DOMIBUS_RATE_LIMITER_DEFAULT_PRIORITY));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", " ", "abc", "1.5", "2147483648", "-2147483649"})
+    void rejectsMalformedDefaultPriorityInsteadOfFallingBack(String value) {
+        overrides.setProperty("blue." + DOMIBUS_RATE_LIMITER_DEFAULT_PRIORITY, value);
+
+        DomibusRateLimitException exception = assertThrows(DomibusRateLimitException.class,
+                () -> configuration(BLUE));
+
+        assertTrue(exception.getMessage().contains(DOMIBUS_RATE_LIMITER_DEFAULT_PRIORITY));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", " ", "abc", "1.5", "2147483648", "-2147483649"})
+    void rejectsMalformedRulePriorityInsteadOfInheritingDefault(String value) {
+        overrides.setProperty(RECEIVING_RULE + ".priority", value);
+
+        DomibusRateLimitException exception = assertThrows(DomibusRateLimitException.class,
+                () -> configuration(BLUE));
+
+        assertTrue(exception.getMessage().contains(RECEIVING_RULE + ".priority"));
+    }
+
+    @Test
+    void disabledRuleDoesNotRequireValidPriority() {
+        overrides.setProperty(RECEIVING_RULE + ".enabled", "false");
+        overrides.setProperty(RECEIVING_RULE + ".priority", "invalid");
+
+        assertTrue(resolvedRuleNames(BLUE).isEmpty());
+    }
+
+    @Test
+    void priorityPropertiesParticipateInClusterNotifications() {
+        assertTrue(metadata.getPropertyMetadata(DOMIBUS_RATE_LIMITER_DEFAULT_PRIORITY).isClusterAware());
+        assertTrue(metadata.getPropertyMetadata(RECEIVING_RULE + ".priority").isClusterAware());
+        assertTrue(metadata.getPropertyMetadata(DOMIBUS_RATE_LIMITER_RULE + ".specific.priority").isClusterAware());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"domibus.rateLimiter.default.priority", "domibus.rateLimiter.rule.receivingGlobal.priority"})
+    void priorityOnlyReloadPreservesLocalLeaseAndStoredReservations(String propertyName) {
+        overrides.setProperty(RECEIVING_RULE + ".limit", "2");
+        overrides.setProperty(RECEIVING_RULE + ".max.lease.units", "2");
+        overrides.setProperty(RECEIVING_RULE + ".max.lease.percentage", "100");
+        DomainContextProviderImpl context = new DomainContextProviderImpl();
+        RateLimiterConfigurationProviderImpl provider = new RateLimiterConfigurationProviderImpl(
+                new DomainRateLimiterConfigurationProviderFactory(propertyProvider), context);
+        InMemoryRateLimiterStorage storage = new InMemoryRateLimiterStorage();
+        Clock clock = Clock.fixed(Instant.parse("2026-01-01T12:00:00Z"), ZoneOffset.UTC);
+        ConfiguredRateLimiterService service = new ConfiguredRateLimiterService(provider,
+                new RateLimiterServiceProvider(Map.of(RateLimiterStorageType.LOCAL,
+                        new DefaultRateLimiterService(storage, clock))), context);
+
+        RateLimitDecision first = service.tryConsume(BLUE, RateLimitDirection.RECEIVING, Map.of(), 1)
+                .getDecisions().get(0);
+        assertEquals(2L, first.getGrantedUnits());
+        assertEquals(1L, first.getRemainingLocalUnits());
+
+        overrides.setProperty("blue." + propertyName, "10");
+        provider.reset(BLUE);
+        assertEquals(10, provider.getConfiguration(BLUE).getRules().stream()
+                .filter(rule -> "receivingGlobal".equals(rule.getRuleName())).findFirst().orElseThrow().getPriority());
+
+        RateLimitDecision second = service.tryConsume(BLUE, RateLimitDirection.RECEIVING, Map.of(), 1)
+                .getDecisions().get(0);
+        assertTrue(second.isAccepted());
+        assertEquals(first.getStorageKey(), second.getStorageKey());
+        assertEquals(0L, second.getGrantedUnits(), "The remaining local token must survive configuration reload");
+        assertEquals(0L, second.getRemainingLocalUnits());
+
+        // A separate consumer has no local lease, so its denial proves stored quota was retained too.
+        ConfiguredRateLimiterService otherConsumer = new ConfiguredRateLimiterService(provider,
+                new RateLimiterServiceProvider(Map.of(RateLimiterStorageType.LOCAL,
+                        new DefaultRateLimiterService(storage, clock))), context);
+        RateLimiterEvaluationResult denied = otherConsumer.tryConsume(BLUE, RateLimitDirection.RECEIVING, Map.of(), 1);
+        assertFalse(denied.isAccepted());
+        assertEquals(RateLimitOutcome.QUOTA_EXHAUSTED, denied.getRejectedDecision().getOutcome());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"10, false", "200, true"})
+    void priorityDeterminesWhetherRejectedSpecificTrafficConsumesGlobalQuota(int globalPriority,
+                                                                            boolean unrelatedMessageAccepted) {
+        defineSpecificRule("specific", 1);
+        overrides.setProperty(RECEIVING_RULE + ".limit", "2");
+        overrides.setProperty(RECEIVING_RULE + ".priority", Integer.toString(globalPriority));
+        DomainContextProviderImpl context = new DomainContextProviderImpl();
+        RateLimiterConfigurationProviderImpl provider = new RateLimiterConfigurationProviderImpl(
+                new DomainRateLimiterConfigurationProviderFactory(propertyProvider), context);
+        ConfiguredRateLimiterService service = new ConfiguredRateLimiterService(provider,
+                new RateLimiterServiceProvider(Map.of(RateLimiterStorageType.LOCAL,
+                        new DefaultRateLimiterService(new InMemoryRateLimiterStorage(),
+                                Clock.fixed(Instant.parse("2026-01-01T12:00:00Z"), ZoneOffset.UTC)))), context);
+        Map<String, String> matching = Map.of("partyFrom", "domibus-blue");
+
+        assertTrue(service.tryConsume(BLUE, RateLimitDirection.RECEIVING, matching, 1).isAccepted());
+        RateLimiterEvaluationResult denied = service.tryConsume(BLUE, RateLimitDirection.RECEIVING, matching, 1);
+
+        assertFalse(denied.isAccepted());
+        assertEquals("specific", denied.getRejectedDecision().getRuleId());
+        assertEquals(unrelatedMessageAccepted,
+                service.tryConsume(BLUE, RateLimitDirection.RECEIVING, Map.of("partyFrom", "another-party"), 1).isAccepted());
     }
 
     @Test
@@ -409,6 +587,26 @@ class RateLimiterConfigurationIT {
         return configuration(domain).getRules().stream()
                 .filter(rule -> "receivingGlobal".equals(rule.getRuleName()))
                 .findFirst().orElseThrow().getConfiguration();
+    }
+
+    private String defineSpecificRule(String name, long limit) {
+        String prefix = DOMIBUS_RATE_LIMITER_RULE + "." + name;
+        overrides.setProperty(prefix, "Specific receiving quota");
+        overrides.setProperty(prefix + ".enabled", "true");
+        overrides.setProperty(prefix + ".direction", "receiving");
+        overrides.setProperty(prefix + ".match", "[partyFrom=domibus-blue]");
+        overrides.setProperty(prefix + ".limit", Long.toString(limit));
+        return prefix;
+    }
+
+    private RateLimiterRule rule(Domain domain, String name) {
+        return configuration(domain).getRules().stream()
+                .filter(rule -> name.equals(rule.getRuleName())).findFirst().orElseThrow();
+    }
+
+    private List<String> resolvedRuleNames(Domain domain) {
+        return configuration(domain).resolve(domain, RateLimitDirection.RECEIVING, Map.of("partyFrom", "domibus-blue"))
+                .stream().map(rule -> rule.getConfiguration().getRuleId()).toList();
     }
 
     private DomainRateLimiterConfiguration configuration(Domain domain) {

@@ -28,7 +28,7 @@ Outside the core scope:
 
 - Domibus supplies the domain and submission, sending, or receiving context. Outgoing dispatcher attempts belong to SENDING, not a separate direction; transport integration is outside the core scope.
 
-- Domibus resolves all matching RateLimiterRule objects from the domain's effective properties, including global rules. Each ResolvedRateLimitRule pairs a RateLimitKey with its RateLimitConfiguration.
+- Domibus resolves all matching RateLimiterRule objects from the domain's effective properties, including global rules, in ascending priority order, then specific before global for equal priorities, then alphabetically by ruleName. Each ResolvedRateLimitRule pairs a RateLimitKey with its RateLimitConfiguration.
 
 - For each rule, the node consumes the full cost from valid local units when possible: one unit for REQUEST_COUNT or the measured byte count for PAYLOAD_SIZE. Known zero-byte payload evaluations consume nothing. No shared call is needed on this path.
 
@@ -45,7 +45,7 @@ Outside the core scope:
 | Object | Where It Lives | Purpose |
 | --- | --- | --- |
 | RateLimitKey | Domibus node | Contains the tenant/domain, direction, and normalized dimensions. `toStorageKey(configuration)` adds readable rule and accounting fields; it does not hash the key. |
-| RateLimiterRule | Domain configuration | Describes whether, where, and under which match conditions a rule applies. |
+| RateLimiterRule | Domain configuration | Describes whether, where, and under which match conditions a rule applies, and its evaluation priority. |
 | ResolvedRateLimitRule | Rule-evaluation boundary | Pairs a matched RateLimitKey with its RateLimitConfiguration. |
 | RateLimitConfiguration | Domibus node and EntryProcessor payload | Defines the rule ID, numeric limit, cost type, window, buckets, bucket ceiling, and lease controls. It has no configHash. |
 | RateLimiterClusterState | Hazelcast IMap value, or an entry in local storage | Stores aggregate reservations per time bucket for one complete storage key. Despite its name, both storage strategies use it. |
@@ -88,11 +88,11 @@ Domibus should keep both RateLimiterRule and RateLimitConfiguration. They descri
 
 | **Object** | **Responsibility** | **Used By** |
 | --- | --- | --- |
-| RateLimiterRule | Property-level, domain-scoped rule. It contains the rule name, description, enabled flag, direction, match expression, and the limiter configuration. It answers whether a configured rule applies to the current request. | Configuration provider and rule resolution before rate limiting is executed. |
+| RateLimiterRule | Property-level, domain-scoped rule. It contains the rule name, description, enabled flag, direction, match expression, priority, and the limiter configuration. It answers whether a configured rule applies to the current request and controls evaluation order. | Configuration provider and rule resolution before rate limiting is executed. |
 | RateLimitConfiguration | Algorithm-level configuration. It contains ruleId, limit, windowMillis, bucketMillis, maxBuckets, maxLeaseUnits, maxLeasePercentage, leaseTtlMillis, and costType, plus the derived accounting horizon and bucket count. It answers how token-leasing accounting behaves once a rule applies. | DefaultRateLimiterService, Hazelcast EntryProcessor, and storage implementations. |
 | ResolvedRateLimitRule | Runtime boundary object created only after matching. It pairs the generated RateLimitKey with the RateLimitConfiguration that must be enforced. | ConfiguredRateLimiterService when evaluating all matching rules for a request. |
 
-This split keeps the core limiter generic. The token-leasing service and Hazelcast storage do not need to know about Domibus property syntax, enabled flags, descriptions, directions, or match expressions. They receive only RateLimitKey, RateLimitConfiguration, and the request cost.
+This split keeps the core limiter generic. The token-leasing service and Hazelcast storage do not need to know about Domibus property syntax, enabled flags, descriptions, directions, match expressions, or priority. They receive only RateLimitKey, RateLimitConfiguration, and the request cost. Priority belongs only to RateLimiterRule: do not add it to RateLimitConfiguration, storage keys, or reservation state.
 
 Using only RateLimiterRule would work technically, but it would couple rule selection to limiter execution and force the EntryProcessor and storage code to carry fields that are irrelevant once matching has already happened.
 
@@ -100,30 +100,45 @@ Decision: keep RateLimitConfiguration separate. Use RateLimiterRule for configur
 
 #### 4.1.2 Deterministic Rule Evaluation Order
 
-When several configured rules can apply to the same Domibus request, Domibus should evaluate them in a stable order. The order should make the most specific and usually most useful rule visible first. Every matching rule must either pass its normal check or qualify individually for the storage-failure ALLOW policy in section 4.1.4.
+When several configured rules can apply to the same Domibus request, Domibus must evaluate them in a stable, configurable order. Every matching rule must either pass its normal check or qualify individually for the storage-failure ALLOW policy in section 4.1.4.
 
-The implementation orders rules as follows:
+The required order is:
 
-- Specific non-global rules before global rules. In Java, Comparator.comparing(RateLimiterRule::isGlobal) sorts false before true, so rules with a match expression are evaluated before broad global rules.
+- Lower effective priority first. Priority is a Java signed int, from -2147483648 through 2147483647; negative values and zero are valid.
 
-- Lower configured limit before higher configured limit within the same specificity level. This normally checks the stricter quota first and can reject earlier.
+- For equal priorities, specific (non-global) rules before global rules. Comparing RateLimiterRule::isGlobal sorts false before true; the number of match conditions does not add another specificity level.
 
-- Rule name as the final tie-breaker. This makes the order deterministic when two rules have the same specificity and limit.
+- For equal priority and specificity, alphabetical ruleName order using Java String natural ordering.
+
+The optional property `domibus.rateLimiter.rule.<name>.priority` overrides `domibus.rateLimiter.default.priority`. An omitted rule priority inherits the effective domain default, shipped as an active `domibus.rateLimiter.default.priority=100` assignment in domibus-default.properties. Resolve this through DomibusPropertyProvider, with no Java fallback. A missing effective default, malformed integer, or value outside the signed-int range is a configuration error, not permission to substitute 100. Invalid live replacements retain the last valid configuration under section 4.3.6.
+
+```properties
+#Default evaluation priority inherited by rules without an override; lower values run first.
+domibus.rateLimiter.default.priority=100
+#Optional specific-rule override: uncomment to evaluate at priority 10 instead of the shared default.
+#domibus.rateLimiter.rule.receivingPartyServiceAction.priority=10
+#Optional global-rule override: leave commented to inherit the shared default of 100.
+#domibus.rateLimiter.rule.receivingGlobal.priority=100
+```
+
+With the specific override enabled and the global override omitted, these rules run at priorities 10 and 100 respectively. Giving the global rule a lower priority, for example 0, explicitly permits global-first evaluation. With both overrides omitted, both inherit 100 and the specific rule wins the tie. Equal priorities retain specific-before-global ordering, but within each group the order changes from numeric limit to rule name. Numeric limits, windows, and cost types are not sorting criteria.
 
 Normally, an accepted request must satisfy the quota of every matching rule. The explicit exception is an eligible storage failure under ALLOW: only that rule is bypassed, and evaluation continues under section 4.1.4. Evaluation stops at the first rejection. Tokens already consumed from earlier rules are not restored. Consequently, ordering affects not only which rejection is reported but also which quotas are consumed and the capacity available to subsequent requests. Rules after the rejecting rule are not evaluated. See section 4.1.3.
 
-One nuance is that sorting by the numeric limit is only a deterministic heuristic. A lower numeric limit is not always semantically stricter when windows or cost types differ, for example 25 requests per minute versus 100 requests per hour. The ordering is therefore used for predictability and useful early rejection, not as the definition of rule correctness.
+Priority expresses the desired evaluation order, not which quota is semantically stricter. For example, numeric limits alone cannot meaningfully compare 25 requests per minute with 100 requests per hour.
 
 Pseudo-code:
 
 ```java
 rules.stream()
     .sorted(Comparator
-        .comparing(RateLimiterRule::isGlobal)
-        .thenComparing(rule -> rule.getConfiguration().getLimit())
+        .comparingInt(RateLimiterRule::getPriority)
+        .thenComparing(RateLimiterRule::isGlobal)
         .thenComparing(RateLimiterRule::getRuleName))
     .toList();
 ```
+
+Use comparingInt rather than subtracting priorities, which can overflow. Verification criteria: cover inherited and overridden priorities, changes to the shared default, negative/zero/extreme int values, invalid values, global-first evaluation, specific-first ties, alphabetical ordering independent of limits, and priority-only reloads preserving reservations and valid leases.
 
 #### 4.1.3 Keep Earlier Consumption When a Later Rule Rejects
 
@@ -142,6 +157,8 @@ For example, assume four matching rules evaluated in order A, B, C, D, a cost of
 
 The message is not admitted, but A and B remain charged. Six such rejected attempts can exhaust A while no message passes all checks. This is an accepted consequence of this policy: earlier rule consumption accounts for attempts reaching those rules, not exclusively for messages admitted by every rule. Changing the rule order can change which quotas are consumed.
 
+In particular, if a global rule has priority 0 and a matching specific rule has priority 10, the global check runs first. If it consumes one token but the specific rule then rejects, the global token remains consumed. Repeated rejected attempts can therefore exhaust global capacity used by unrelated traffic. Explicit global-first ordering accepts this no-rollback consequence; it does not introduce a refund or bypass the specific check.
+
 Domibus keeps quota consumption separate from attempt and rejection metrics: earlier successful rules remain charged, while the rejecting rule consumes no tokens. Separate attempt and rejection metrics can describe rejected traffic without consuming unavailable quota. Rate limiter state remains aggregate counters and reservations, not a record or timestamp for every request.
 
 This policy does not require a Hazelcast update per request. Requests consume valid local lease tokens as before; shared state is updated only when acquiring a lease. Existing reservations, including unused units in a newly acquired batch, remain for the lease-aware retention period in section 4.6.1. The same no-rollback behavior applies with local storage.
@@ -152,7 +169,7 @@ When a matching rule encounters an eligible storage-availability failure or acqu
 
 A request is accepted only after every matching rule has either passed normally or qualified individually for ALLOW. A confirmed quota rejection still rejects the request and stops evaluation, whether it came from storage, a valid local rejection cache, or a full-allowance check. With action REJECT, an eligible storage failure also stops admission. Configuration, input, and programming errors must not be converted into ALLOW outcomes.
 
-Example: the domain uses the following action, and one incoming message matches specific rule A before global rule B:
+Example: the domain uses the following action, and one incoming message matches specific rule A and global rule B, both at priority 100, so A is evaluated before B:
 
 ```properties
 domibus.rateLimiter.storage.failure.action=ALLOW
@@ -350,15 +367,17 @@ A change to a rule's window duration, bucket duration, cost type, or matching co
 
 For example, changing a rule from 100 requests per five minutes to 100 requests per minute gives the new configuration a fresh 100-request allowance. Usage under the previous window does not reduce that new allowance. Additional admissions across a structural change are an accepted consequence; administrators should not interpret the new setting as preserving the previous window's usage history.
 
-Apply this reset only to the affected rule, domain, and accounting keys. A change from REQUEST_COUNT to PAYLOAD_SIZE must not reinterpret request tokens as bytes. A semantic change to the match conditions defines a different set of traffic. Cosmetic property formatting, description changes, or reordering equivalent match conditions do not by themselves constitute a structural change.
+Apply this reset only to the affected rule, domain, and accounting keys. A change from REQUEST_COUNT to PAYLOAD_SIZE must not reinterpret request tokens as bytes. A semantic change to the match conditions defines a different set of traffic. Cosmetic property formatting, description changes, priority-only edits, or reordering equivalent match conditions do not by themselves constitute a structural change.
 
-Keep old and new accounting configurations logically separate so an in-flight operation from the old configuration cannot update the new reservation state or republish an old lease or cached rejection. Invalidating old local units is not a refund to Hazelcast. Old reservation entries can remain until their safe cleanup time; they are not carried into the new quota. Returning later to previously used settings is another structural change, not permission to revive stale local state.
+Changing only a rule's priority, or the shared default priority inherited by that rule, changes evaluation order only. Preserve its RateLimitConfiguration, complete storage key, reservation history, and still-valid local leases and holds. Do not reset quota, discard compatible in-flight grants, or clear accounting state merely because the rules have been reordered. For example, a rule with a 100-unit allowance, 80 reserved units, and five unused local tokens changes from priority 100 to 10. If no units expire or are consumed during reload, it still has 80 reserved units, at most 20 available for new grants, and the same five local tokens until their original expiry. Both local and Hazelcast storage follow this policy.
+
+For structural changes, keep old and new accounting configurations logically separate so an in-flight operation from the old configuration cannot update the new reservation state or republish an old lease or cached rejection. Invalidating old local units is not a refund to Hazelcast. Old reservation entries can remain until their safe cleanup time; they are not carried into the new quota. Returning later to previously used settings is another structural change, not permission to revive stale local state.
 
 This decision defines behavior once the new configuration is active on a node. Section 4.3.4 accepts mixed configurations during propagation without a shared revision check. The same fresh-quota and local-invalidation policy applies with local storage.
 
-RateLimiterConfigurationChangeListener must apply domain-scoped configuration refresh through the existing property-change lifecycle. Broadcast coverage must include both composite domibus.rateLimiter.rule properties and shared defaults, as required in section 4.3.5. Local listener execution and cluster notification do not establish a shared activation revision or an all-node application barrier; section 4.3.4 retains the accepted mixed-configuration limitation.
+RateLimiterConfigurationChangeListener uses the existing property-prefix listener and domain-scoped provider reset for configuration refresh. Cluster-aware metadata covers both composite domibus.rateLimiter.rule properties and shared defaults, as described in section 4.3.5. Local listener execution and cluster notification do not establish a shared activation revision or an all-node application barrier; section 4.3.4 retains the accepted mixed-configuration limitation.
 
-Configuration activation must distinguish structural changes from numeric-limit-only changes, identify the active accounting configuration, and invalidate old per-rule local state without resetting unrelated rules. Verification criteria: cover each structural field, numeric-only changes retaining history, equivalent match formatting not causing resets, late results from an older configuration, and switching back to previously used settings.
+Configuration activation must distinguish structural changes from numeric-limit-only and priority-only changes, identify the active accounting configuration, and invalidate incompatible per-rule local state without resetting unrelated rules. Verification criteria: cover each structural field, numeric-only changes retaining history, priority-only changes retaining history and valid leases, equivalent match formatting not causing resets, late results from an older configuration, and switching back to previously used settings.
 
 #### 4.3.4 No Shared Configuration-Revision Check for Lease Acquisition
 
@@ -368,7 +387,7 @@ Each node acquires leases using the effective configuration it currently knows. 
 
 This is distinct from honoring already granted leases in section 4.3.2. Configuration propagation delay can allow new grants under the old limit, and that transition is not bounded by the lifetime of one existing lease. If a configuration notification is missed or never broadcast, divergence can last until the node is refreshed or reconfigured. During a structural change, nodes may temporarily use separate old and new accounting configurations; the design does not promise simultaneous activation or one common quota across that transition.
 
-Normal configuration reloads must still invalidate incompatible local leases, holds, and cached rejections, and stale callbacks must not reinstall state that their own node has already invalidated. These local checks and the separation of structural accounting state remain required; rejecting a shared revision guard does not remove them. Numeric-only changes continue to preserve history and honor valid existing grants.
+Normal configuration reloads must still invalidate incompatible local leases, holds, and cached rejections, and stale callbacks must not reinstall state that their own node has already invalidated. These local checks and the separation of structural accounting state remain required; rejecting a shared revision guard does not remove them. Numeric-only changes continue to preserve history and honor valid existing grants. Priority-only changes preserve accounting and valid leases too; nodes may temporarily evaluate rules in different orders while sharing the same reservation entries.
 
 Use Domibus's existing property-change broadcast mechanism with the rule-property coverage specified in section 4.3.5. No new shared revision authority, all-node activation barrier, or revision-check Hazelcast call is required by this decision. Apply normal per-node refresh behavior with local storage too, where quotas are already independent per node.
 
@@ -376,15 +395,17 @@ Local configuration handling must retain invalidation and late-result compatibil
 
 #### 4.3.5 Broadcast Rule Changes Through the Existing Domibus Mechanism
 
-Rate limiter rule properties must be cluster-aware and use the existing Domibus property-change broadcast mechanism to notify other nodes when their effective domain configuration changes. Include the named composite rule properties and their supported child properties, not only the shared defaults; their metadata must enable this broadcast coverage.
+Rate limiter properties use the existing Domibus property-change broadcast mechanism to notify other nodes when their effective domain configuration changes. In CorePropertyMetadataManagerImpl, the composite DOMIBUS_RATE_LIMITER_RULE metadata is clusterAware=true, covering named rule properties and supported children such as domibus.rateLimiter.rule.<name>.priority. DOMIBUS_RATE_LIMITER_DEFAULT_PRIORITY uses the normal cluster-aware domain metadata for domibus.rateLimiter.default.priority. Both shared and per-rule priority notifications therefore have metadata coverage.
 
-On a receiving node, use the normal property-change handling and domain-scoped configuration refresh. Apply the numeric-only and structural-change policies in sections 4.3.1 through 4.3.3, including local lease, hold, and rejection-cache handling. Do not reset quota history merely because a notification is received, and do not invalidate unrelated domains.
+RateLimiterConfigurationChangeListener already handles the domibus.rateLimiter property prefix and calls the domain-scoped provider reset. Priority updates use that existing path; they do not require a separate listener, broadcast mechanism, activation framework, or last-valid-configuration framework. The general validation requirements in section 4.3.6 remain distinct from this priority wiring.
+
+On a receiving node, use the normal property-change handling and domain-scoped configuration refresh. Apply the numeric-only, priority-only, and structural-change policies in sections 4.3.1 through 4.3.3, including local lease, hold, and rejection-cache handling. Do not reset quota history merely because a notification is received, and do not invalidate unrelated domains.
 
 For example, reducing a receiving rule from 100 to 50 on node A should notify node B through the established cluster mechanism. Once B refreshes, its new lease acquisitions use 50 against the preserved history. B may continue using 100 before that refresh, as accepted in section 4.3.4. Broadcasting does not introduce simultaneous activation, acknowledgements from every node, or a shared revision check on lease acquisition.
 
 Use the same configuration propagation with the local storage strategy in a cluster; refreshing the rules does not turn independent per-node quotas into a shared quota. This decision concerns supported Domibus property updates. It does not imply that editing a node's properties file directly automatically distributes that file to other nodes.
 
-Cluster-aware metadata must ensure that supported composite child updates trigger the existing broadcast path. Verification criteria: cover domain scoping, numeric and structural changes, and delayed delivery. Preserve the no-shared-revision decision.
+Verification criteria for the existing broadcast path: cover domain scoping, numeric, priority and structural changes, shared-priority changes affecting only inheriting rules, and delayed delivery. Preserve the no-shared-revision decision.
 
 #### 4.3.6 Validate Replacements Before Activating Them and Keep the Last Valid Configuration
 
@@ -480,7 +501,7 @@ DefaultRateLimiterService must coordinate acquisition and publication of local l
 
 When storage confirms that a lease cannot be granted for a one-token request because the quota is exhausted, remember the rejection locally until its original retry deadline. Subsequent one-token requests for the same limiter key may reuse that rejection without making another storage call. This section covers request-count rules with a cost of one token; the cost-aware policy for variable-cost payload requests is defined in section 4.4.3.
 
-Store one temporary retry-not-before deadline per complete limiter key on each Domibus node, not an individual request history. Check for usable local lease tokens before consulting this deadline. If no token can be consumed and the deadline is still in the future, reject locally and report the remaining delay. Do not extend the deadline when a request uses the cached rejection. Remove expired rejection entries, and invalidate a rule's cached rejections when its configuration changes or a refill succeeds for that key. An in-flight acquisition under an older configuration must not republish a stale rejection after that invalidation.
+Store one temporary retry-not-before deadline per complete limiter key on each Domibus node, not an individual request history. Check for usable local lease tokens before consulting this deadline. If no token can be consumed and the deadline is still in the future, reject locally and report the remaining delay. Do not extend the deadline when a request uses the cached rejection. Remove expired rejection entries, and invalidate a rule's cached rejections when its accounting configuration changes or a refill succeeds for that key. A priority-only edit does not change that accounting configuration. An in-flight acquisition under an older accounting configuration must not republish a stale rejection after that invalidation.
 
 For example, at 10:04:57 a node with no usable local tokens receives a quota denial with an earliest retry time of 10:05:00. Requests at 10:04:58 and 10:04:59 are rejected locally with approximately two seconds and one second remaining, respectively. At 10:05:00, the next request may attempt a new lease acquisition. The deadline is permission to check again, not a guarantee that capacity will be available: other nodes may have reserved it in the meantime.
 
@@ -931,7 +952,7 @@ The parts have distinct responsibilities:
 | rule | Separates named rules, even when their dimensions are identical. |
 | windowMillis, bucketMillis, costType | Separate incompatible time layouts and accounting units. |
 
-The numeric limit is deliberately absent. Changing only the limit must continue using the same reservation history. Lease sizing, lease TTL, description, and enabled state are also excluded; changing these settings must not create fresh shared quota.
+The numeric limit and priority are deliberately absent. Changing only the limit or priority must continue using the same reservation history; priority-only changes must also preserve valid leases. Lease sizing, lease TTL, description, and enabled state are also excluded; changing these settings must not create fresh shared quota.
 
 The no-argument `toStorageKey()` produces only the base key. Storage must use the overload with the configuration so the rule and accounting fields are present. No `configHash` is needed in the key or state.
 
@@ -963,7 +984,7 @@ class RateLimiterClusterState implements Serializable {
 
 For five-minute windows and five-second buckets, each array contains 62 slots, calculated in chapter 7. There is one such state per complete storage key. With Hazelcast storage it lives in the distributed map, with configured backup replication. Nodes separately hold their remaining lease balances; they do not maintain an authoritative private copy of the shared ring. With local storage, the same state class lives in the node's in-memory storage map.
 
-The numeric limit is supplied by the acquisition configuration, not persisted as a state field. `matches(configuration)` validates the window, bucket duration, and array layout. It does not compare a configuration hash or reset history for a numeric-limit change. The complete storage key separates rule identities and cost types.
+The numeric limit is supplied by the acquisition configuration, not persisted as a state field. Priority is neither an acquisition-configuration field nor a state field; it belongs only to RateLimiterRule and changes evaluation order without resetting this history. `matches(configuration)` validates the window, bucket duration, and array layout. It does not compare a configuration hash or reset history for a numeric-limit change. The complete storage key separates rule identities and cost types.
 
 ## 7. Buckets, Epochs, and Ring Buffer
 
@@ -1200,7 +1221,7 @@ If a node leases five units and uses only two before expiry, the remaining three
 
 Configuration is per Domibus domain and is read through DomibusPropertyProvider. Defaults come from `domibus-default.properties`; administrators override them through the normal Domibus property mechanism, including `domibus.properties`. Do not invent separate Java fallback values.
 
-### Implemented Configuration Properties
+### Shipped Configuration Properties
 
 | Property | Default | Purpose |
 | --- | --- | --- |
@@ -1208,6 +1229,7 @@ Configuration is per Domibus domain and is read through DomibusPropertyProvider.
 | domibus.rateLimiter.storage | local | `local` gives independent quotas per node, including in a cluster; `hazelcast` shares quota across nodes. |
 | domibus.rateLimiter.storage.failure.action | REJECT | `REJECT` or `ALLOW` for eligible storage failures. The required per-rule semantics are in section 4.1.4; completing those semantics is separate from parsing the property. |
 | domibus.rateLimiter.max.buckets | 10000 | Maximum slots per accounting state, with no per-rule override. Not an aggregate memory limit. |
+| domibus.rateLimiter.default.priority | 100 | Java signed-int evaluation priority inherited by rules without an override; lower first, including negative values and zero. Equal priorities use specific-before-global, then alphabetical ruleName order. |
 | domibus.rateLimiter.default.costType | REQUEST_COUNT | One unit per request. `PAYLOAD_SIZE` uses bytes to limit data volume. |
 | domibus.rateLimiter.default.window.millis | 300000 | Window inherited by a rule without an explicit window. |
 | domibus.rateLimiter.default.bucket.millis | 5000 | Bucket duration inherited by a rule without an explicit duration. |
@@ -1219,13 +1241,13 @@ Configuration is per Domibus domain and is read through DomibusPropertyProvider.
 | domibus.rateLimiter.hazelcast.map.maxIdleSeconds | 3600 | Idle expiration; zero disables it. Must independently satisfy section 14.8. |
 | domibus.rateLimiter.hazelcast.map.backupCount | 1 | Required number of synchronous backups; not an optional durability switch. |
 
-The rule-level overrides for the six `default.*` properties are `domibus.rateLimiter.rule.<name>.costType`, `.window.millis`, `.bucket.millis`, `.max.lease.units`, `.max.lease.percentage`, and `.lease.ttl.millis`. Omitted rule-level values inherit the effective domain defaults. The supplied global rules already contain explicit window, bucket, and lease settings in the defaults file, so changing a shared default alone does not replace those explicit values. Override the corresponding global rule properties when changing them.
+The rule-level overrides for the seven `default.*` properties are `domibus.rateLimiter.rule.<name>.priority`, `.costType`, `.window.millis`, `.bucket.millis`, `.max.lease.units`, `.max.lease.percentage`, and `.lease.ttl.millis`. Omitted rule-level values inherit the effective domain defaults. Priority overrides are optional and commented in shipped files, so the shared property-backed priority of 100 applies unless an administrator overrides it; do not supply a Java fallback. The supplied global rules already contain explicit window, bucket, and lease settings in the defaults file, so changing a shared default alone does not replace those explicit values. Override the corresponding global rule properties when changing them.
 
 Each enabled rule also needs its named base property, `.enabled`, `.direction`, and positive numeric `.limit`. A specific rule requires `.match`; the three built-in global rules must omit it. There is no comma-separated rule registry or separate scope property.
 
 Disabled rules are skipped before requiring algorithm settings; do not fabricate a direction or configuration to represent a disabled rule. This does not relax validation of enabled rules or permit an enabled domain with no enabled rules.
 
-Shipped deployment examples in domibus.properties must remain commented out under the established Rate Limiting section, with a comment for every property and a Hazelcast cluster subsection. The active assignments in this document are illustrative configurations, not a requirement to enable deployment templates by default.
+Shipped deployment examples in domibus.properties must remain commented out under the established Rate Limiting section, with a comment for every property and a Hazelcast cluster subsection. The defaults file must contain an active domibus.rateLimiter.default.priority=100 assignment, but its rule-specific priority examples must remain commented optional overrides. The active assignments in this document are illustrative configurations, not a requirement to enable deployment templates by default. Priority validation and ordering follow section 4.1.2, and priority-only reloads preserve quota and valid leases under section 4.3.3.
 
 ### Required Properties Pending Implementation
 
@@ -1258,7 +1280,7 @@ The serializable command carries only these immutable inputs:
 
 | Field | Type | Purpose |
 | --- | --- | --- |
-| configuration | RateLimitConfiguration | Rule ID, allowance, accounting parameters, and lease controls. No configuration hash. |
+| configuration | RateLimitConfiguration | Rule ID, allowance, accounting parameters, and lease controls. No priority or configuration hash. |
 | requestedUnits | long | Preferred grant size. |
 | minimumUnits | long | Smallest useful grant for this acquisition. |
 | nowMillis | long | Accounting timestamp used by the reservation command and original lease expiry. |
@@ -1272,7 +1294,7 @@ With fully consumed five-unit grants, 100 one-unit requests for the same key nee
 ### 14.1 Configuration Layers
 
 - Domain settings select enablement, storage strategy, failure action, and the bucket ceiling.
-- Named rules select direction, matching conditions, allowance, cost type, window, buckets, and lease controls.
+- Named rules select direction, matching conditions, priority, allowance, cost type, window, buckets, and lease controls.
 - Hazelcast map settings govern shared reservation storage, expiration, and backups. All domains sharing one map must agree on those settings.
 
 Lease sizing and lease TTL belong to rule configuration and work with both storage strategies. A specific rule adds a constraint alongside matching global rules; it does not override or replace them.
@@ -1290,6 +1312,8 @@ domibus.rateLimiter.enabled=true
 domibus.rateLimiter.storage=hazelcast
 #Reject when required quota cannot be verified after an eligible storage failure.
 domibus.rateLimiter.storage.failure.action=REJECT
+#Default evaluation priority inherited by rules without an override; lower values run first.
+domibus.rateLimiter.default.priority=100
 #Count requests unless a rule supplies another cost type.
 domibus.rateLimiter.default.costType=REQUEST_COUNT
 
@@ -1299,6 +1323,8 @@ domibus.rateLimiter.rule.submissionGlobal=Global backend submission rate limit
 domibus.rateLimiter.rule.submissionGlobal.enabled=true
 #Use the submission context.
 domibus.rateLimiter.rule.submissionGlobal.direction=submission
+#Optional priority override; leave commented to inherit domibus.rateLimiter.default.priority.
+#domibus.rateLimiter.rule.submissionGlobal.priority=100
 #Allow at most 200 request units during its window.
 domibus.rateLimiter.rule.submissionGlobal.limit=200
 #Override this global rule's window to one minute.
@@ -1310,6 +1336,8 @@ domibus.rateLimiter.rule.sendingGlobal=Global sending rate limit
 domibus.rateLimiter.rule.sendingGlobal.enabled=true
 #Dispatcher attempts belong to sending, not a separate direction.
 domibus.rateLimiter.rule.sendingGlobal.direction=sending
+#Optional priority override; leave commented to inherit domibus.rateLimiter.default.priority.
+#domibus.rateLimiter.rule.sendingGlobal.priority=100
 #Allow at most 1000 request units during its window.
 domibus.rateLimiter.rule.sendingGlobal.limit=1000
 #Override this global rule's window to one minute.
@@ -1321,6 +1349,8 @@ domibus.rateLimiter.rule.receivingGlobal=Global receiving rate limit
 domibus.rateLimiter.rule.receivingGlobal.enabled=true
 #Use the receiving context.
 domibus.rateLimiter.rule.receivingGlobal.direction=receiving
+#Optional priority override; leave commented to inherit domibus.rateLimiter.default.priority.
+#domibus.rateLimiter.rule.receivingGlobal.priority=100
 #Allow at most 1000 request units during its window.
 domibus.rateLimiter.rule.receivingGlobal.limit=1000
 #Override this global rule's window to one minute.
@@ -1365,7 +1395,7 @@ domibus.rateLimiter.rule.sendingPartyService.costType=REQUEST_COUNT
 domibus.rateLimiter.rule.sendingPartyService.window.millis=300000
 ```
 
-A sending request matching both examples is checked against both and the enabled sendingGlobal rule. A confirmed rejection stops evaluation; earlier completed debits remain. A storage failure bypassed under the required ALLOW policy skips only that rule's quota verification, not the others.
+A sending request matching both examples is checked against both and the enabled sendingGlobal rule. With no priority overrides, all inherit 100: sendingParty precedes sendingPartyService alphabetically despite its higher numeric limit (50 versus 20), and sendingGlobal follows both because it is global. Explicit priority overrides can change that order. A confirmed rejection stops evaluation; earlier completed debits remain. A storage failure bypassed under the required ALLOW policy skips only that rule's quota verification, not the others.
 
 ### 14.4 Payload-Size Limits
 
@@ -1512,6 +1542,8 @@ domibus.rateLimiter.rule.receivingPartyServiceAction=Incoming AS4 quota for a pa
 domibus.rateLimiter.rule.receivingPartyServiceAction.enabled=true
 #Apply only to incoming AS4 receiving requests.
 domibus.rateLimiter.rule.receivingPartyServiceAction.direction=receiving
+#Optional priority override: uncomment to run at 10 before a global rule inheriting 100.
+#domibus.rateLimiter.rule.receivingPartyServiceAction.priority=10
 #Required for a specific rule: bracketed name=value pairs separated by a pipe.
 #All comparisons must match exactly; the pipe means AND. Values cannot contain a pipe.
 #Attribute names refer to values supplied by the enforcement context.
@@ -1532,11 +1564,11 @@ domibus.rateLimiter.rule.receivingPartyServiceAction.max.lease.percentage=10
 domibus.rateLimiter.rule.receivingPartyServiceAction.lease.ttl.millis=5000
 ```
 
-Omitting any optional override uses the corresponding effective domain default. For this 25-unit allowance, the percentage cap makes the normal request-count batch two units, not 20. The rule does not replace the global receiving rule.
+Omitting any optional override uses the corresponding effective domain default. The priority override is commented, so this rule inherits 100 unless explicitly overridden; section 15.6 enables the priority-10 override for its worked example. For this 25-unit allowance, the percentage cap makes the normal request-count batch two units, not 20. The rule does not replace the global receiving rule.
 
 ### 15.2 Parsed Rule and Runtime Key
 
-The provider creates a RateLimiterRule with the description, enabled flag, RECEIVING direction, and three match conditions. Its RateLimitConfiguration contains:
+The provider creates a RateLimiterRule with the description, enabled flag, RECEIVING direction, three match conditions, and effective priority (100 as printed, or 10 with the optional override enabled). Priority stays on RateLimiterRule; its RateLimitConfiguration contains:
 
 | Setting | Effective value |
 | --- | --- |
@@ -1594,7 +1626,7 @@ domibus.rateLimiter.state[
 }
 ```
 
-The value contains neither the limit nor a configHash. The acquisition command supplies the current allowance of 25 and applies it to the retained aggregate reservations. Changing that allowance alone continues using this same entry.
+The value contains no limit, priority, or configHash. The acquisition command supplies the current allowance of 25 and applies it to the retained aggregate reservations; it does not carry priority. Changing only the allowance or priority continues using this same entry.
 
 An acquisition runs the entry processor atomically for this complete key. The target async design uses submitToKey and a local completion owner; current storage still uses executeOnKey. In either case, consuming an already valid local grant does not update this entry.
 
@@ -1602,12 +1634,12 @@ An acquisition runs the entry processor atomically for this complete key. The ta
 
 Multiple rules use the same Hazelcast map, but each rule has its own quota accounting entry. An entry is a complete storage key mapped to one RateLimiterClusterState. The buckets are arrays inside that value; they are not separate map entries.
 
-Consider these two enabled rules in the default domain:
+Consider these two enabled rules in the default domain, with the optional priority-10 override in section 15.1 uncommented and the global rule inheriting the default priority of 100:
 
-| Rule | Applies to | Quota | Buckets inside its state |
-| --- | --- | --- | --- |
-| receivingGlobal, from section 14.2 | All receiving messages | 1,000 requests per minute | 14 slots, each representing 5 seconds |
-| receivingPartyServiceAction, from section 15.1 | Receiving messages with partyFrom=domibus-blue, service=bdx:noprocess, and action=TC1Leg1 | 25 requests per 5 minutes | 62 slots, each representing 5 seconds |
+| Rule | Priority | Applies to | Quota | Buckets inside its state |
+| --- | --- | --- | --- | --- |
+| receivingGlobal, from section 14.2 | 100 (inherited) | All receiving messages | 1,000 requests per minute | 14 slots, each representing 5 seconds |
+| receivingPartyServiceAction, from section 15.1 | 10 (explicit override) | Receiving messages with partyFrom=domibus-blue, service=bdx:noprocess, and action=TC1Leg1 | 25 requests per 5 minutes | 62 slots, each representing 5 seconds |
 
 After both rules have acquired tokens, the map contains two independent states:
 
@@ -1621,7 +1653,7 @@ These labels stand for the full readable keys, not literal map keys. For example
 
 **One Message Can Consume From Both Quotas**
 
-When the core evaluates a receiving message with those three matching attributes, it checks the specific rule first and the global rule second. Acceptance normally consumes one token from each rule. This is still one message: it counts toward two independent limits, which are not added together.
+When the core evaluates a receiving message with those three matching attributes, it checks the specific rule at priority 10 first and the global rule at priority 100 second. If the optional specific override remains commented, both inherit 100 and the specific rule still runs first by the tie-breaker; this is not an unconditional specific-first policy. Acceptance normally consumes one token from each rule. This is still one message: it counts toward two independent limits, which are not added together.
 
 For this example, both rules use max.lease.units=20, max.lease.percentage=10, and lease.ttl.millis=5000. With a request cost of one, their ordinary lease sizes are:
 
@@ -1646,11 +1678,15 @@ Here is what updates the map:
 
 The Hazelcast numbers are reserved tokens, not processed-message counts or remaining quota. Consuming a local token does not subtract it from Hazelcast: the reservation remains until its bucket ages out. In the final row, three messages have consumed from the specific quota and four from the global quota, but Hazelcast has reserved 4 and 20 tokens respectively.
 
+**Priority-Only Reload Preserves Quota**
+
+After request 4, change only receivingGlobal.priority to 0 and reload successfully before any lease or reservation expires, with no concurrent requests. The global rule now runs before the priority-10 specific rule. Both complete storage keys and states remain unchanged: 4 specific and 20 global tokens are reserved, and the node still holds 1 specific and 16 global tokens with their original expiries. New-grant capacity remains 21 and 980 respectively, not fresh allowances of 25 and 1000. The next matching request can consume one token from each existing lease in the new order without a Hazelcast acquisition. Priority-only reloads must not discard those leases or reset either quota.
+
 **Other Nodes Share the Same Entries**
 
 Another node evaluating the same rules in the same domain uses these same two Hazelcast entries, with its own local leases. Its acquisitions add to the shared reservation totals. There is no extra shared entry per node, request, or bucket. A different complete accounting key, such as another domain or another configured specific rule, has separate accounting.
 
-A confirmed quota rejection stops evaluation, and earlier completed debits are retained. For example, if the specific rule accepts but the global rule rejects, the specific token is not refunded. Under the required ALLOW storage-failure policy, an eligible storage failure bypasses only the affected rule; evaluation must still check the other applicable rule.
+A confirmed quota rejection stops evaluation, and earlier completed debits are retained. In the original priority-10/100 order, if the specific rule accepts but the global rule rejects, the specific token is not refunded. With global priority 0 instead, if the global rule accepts and the specific rule then rejects, the global token is not refunded; repeated rejected attempts can consume global capacity needed by other traffic. Under the required ALLOW storage-failure policy, an eligible storage failure bypasses only the affected rule; evaluation must still check the other applicable rule.
 
 ## 16. Future Transport Integrations
 

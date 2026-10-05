@@ -26,6 +26,7 @@ public class RateLimiterRule {
     protected final String ruleName;
     protected final String description;
     protected final boolean enabled;
+    protected final int priority;
     protected final RateLimitDirection direction;
     protected final Map<String, String> matchExpression;
     protected final RateLimitConfiguration configuration;
@@ -33,12 +34,14 @@ public class RateLimiterRule {
     public RateLimiterRule(String ruleName,
                            String description,
                            boolean enabled,
+                           int priority,
                            RateLimitDirection direction,
                            Map<String, String> matchExpression,
                            RateLimitConfiguration configuration) {
         this.ruleName = requireText(ruleName, "ruleName");
         this.description = description;
         this.enabled = enabled;
+        this.priority = priority;
         this.direction = requireNotNull(direction, "direction");
         this.matchExpression = Collections.unmodifiableMap(new LinkedHashMap<>(requireNotNull(matchExpression, "matchExpression")));
         this.configuration = requireNotNull(configuration, "configuration");
@@ -100,6 +103,14 @@ public class RateLimiterRule {
 
     public boolean isEnabled() {
         return enabled;
+    }
+
+    /**
+     * Evaluation priority; lower values are checked first. This does not form part of the
+     * quota identity, so changing priority preserves shared reservations and valid local leases.
+     */
+    public int getPriority() {
+        return priority;
     }
 
     public RateLimitDirection getDirection() {

@@ -27,6 +27,7 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_LEASE_TTL_MILLIS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_MAX_LEASE_PERCENTAGE;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_MAX_LEASE_UNITS;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_PRIORITY;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_WINDOW_MILLIS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_ENABLED;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_MAX_BUCKETS;
@@ -91,6 +92,7 @@ public class DomainRateLimiterConfigurationProvider {
 
     protected RateLimiterDefaults readDefaults() {
         return new RateLimiterDefaults(
+                getRequiredIntegerProperty(DOMIBUS_RATE_LIMITER_DEFAULT_PRIORITY),
                 getRequiredCostTypeProperty(DOMIBUS_RATE_LIMITER_DEFAULT_COST_TYPE),
                 getRequiredLongProperty(DOMIBUS_RATE_LIMITER_DEFAULT_WINDOW_MILLIS),
                 getRequiredLongProperty(DOMIBUS_RATE_LIMITER_DEFAULT_BUCKET_MILLIS),
@@ -136,6 +138,11 @@ public class DomainRateLimiterConfigurationProvider {
         final Map<String, String> matchExpression = parseMatchExpression(getProperty(rulePrefix + ".match"), ruleName);
         validateMatchExpression(ruleName, matchExpression);
 
+        final String priorityProperty = rulePrefix + ".priority";
+        final String priorityValue = getProperty(priorityProperty);
+        // Only an absent override inherits the configured default; an invalid value must fail.
+        final int priority = priorityValue == null ? defaults.priority : parseInteger(priorityProperty, priorityValue);
+
         final RateLimitConfiguration configuration = RateLimitConfiguration.builder()
                 .ruleId(ruleName)
                 .limit(getRequiredLongProperty(rulePrefix + ".limit"))
@@ -148,7 +155,7 @@ public class DomainRateLimiterConfigurationProvider {
                 .costType(getCostTypeProperty(rulePrefix + ".costType", defaults.costType))
                 .build();
 
-        return Optional.of(new RateLimiterRule(ruleName, description, true, direction, matchExpression, configuration));
+        return Optional.of(new RateLimiterRule(ruleName, description, true, priority, direction, matchExpression, configuration));
     }
 
     protected void validateMatchExpression(String ruleName, Map<String, String> matchExpression) {
@@ -248,6 +255,7 @@ public class DomainRateLimiterConfigurationProvider {
     }
 
     protected static class RateLimiterDefaults {
+        protected final int priority;
         protected final RateLimitCostType costType;
         protected final long windowMillis;
         protected final long bucketMillis;
@@ -256,13 +264,15 @@ public class DomainRateLimiterConfigurationProvider {
         protected final int maxLeasePercentage;
         protected final long leaseTtlMillis;
 
-        protected RateLimiterDefaults(RateLimitCostType costType,
+        protected RateLimiterDefaults(int priority,
+                                      RateLimitCostType costType,
                                       long windowMillis,
                                       long bucketMillis,
                                       int maxBuckets,
                                       long maxLeaseUnits,
                                       int maxLeasePercentage,
                                       long leaseTtlMillis) {
+            this.priority = priority;
             this.costType = costType;
             this.windowMillis = windowMillis;
             this.bucketMillis = bucketMillis;

@@ -21,8 +21,11 @@ import java.util.List;
 @NamedQueries({
         @NamedQuery(name = "DynamicDiscoveryLookupEntity.findByPartyToLookupKey", query = "select lookup from DynamicDiscoveryLookupEntity lookup where lookup.lookupKey=:LOOKUP_KEY and lookup.dynamicDiscoveryValueSource=eu.domibus.api.model.DynamicDiscoveryValueSource.PARTY_TO"),
         @NamedQuery(name = "DynamicDiscoveryLookupEntity.findByFinalRecipient", query = "select lookup from DynamicDiscoveryLookupEntity lookup where lookup.finalRecipientValue=:FINAL_RECIPIENT and (lookup.dynamicDiscoveryValueSource is null or lookup.dynamicDiscoveryValueSource=eu.domibus.api.model.DynamicDiscoveryValueSource.FINAL_RECIPIENT)"),
-        @NamedQuery(name = "DynamicDiscoveryLookupEntity.findCertificatesNotDiscoveredInTheLastPeriod", query = "select lookup.cn from DynamicDiscoveryLookupEntity lookup group by lookup.cn having max(lookup.dynamicDiscoveryTime) < :DDC_TIME"),
-        @NamedQuery(name = "DynamicDiscoveryLookupEntity.findPartiesNotDiscoveredInTheLastPeriod", query = "select lookup.partyName from DynamicDiscoveryLookupEntity lookup group by lookup.partyName having max(lookup.dynamicDiscoveryTime) < :DDC_TIME"),
+        // MAX ignores null dates: require every reference to have a date before declaring the party expired.
+        @NamedQuery(name = "DynamicDiscoveryLookupEntity.findPartiesNotDiscoveredInTheLastPeriod", query =
+                "select lookup.partyName from DynamicDiscoveryLookupEntity lookup group by lookup.partyName " +
+                        "having count(lookup.dynamicDiscoveryTime) = count(lookup) and max(lookup.dynamicDiscoveryTime) < :DDC_TIME"),
+        @NamedQuery(name = "DynamicDiscoveryLookupEntity.findPartyNamesWithActiveLookups", query = "select distinct lookup.partyName from DynamicDiscoveryLookupEntity lookup where lookup.dynamicDiscoveryTime >= :DDC_TIME or lookup.dynamicDiscoveryTime is null"),
         @NamedQuery(name = "DynamicDiscoveryLookupEntity.findFinalRecipientsNotDiscoveredInTheLastPeriod", query = "select lookup from DynamicDiscoveryLookupEntity lookup  where lookup.dynamicDiscoveryTime < :DDC_TIME"),
 })
 @Entity

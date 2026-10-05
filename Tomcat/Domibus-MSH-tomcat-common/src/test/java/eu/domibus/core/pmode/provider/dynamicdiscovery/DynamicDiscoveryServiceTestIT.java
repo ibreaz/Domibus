@@ -23,6 +23,7 @@ import eu.domibus.api.pmode.PModeService;
 import eu.domibus.api.pmode.PModeValidationException;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.scheduler.DomibusQuartzStatusService;
 import eu.domibus.api.security.AuthenticationException;
 import eu.domibus.api.security.CertificatePurpose;
 import eu.domibus.api.security.SecurityProfileConfiguration;
@@ -82,8 +83,10 @@ import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.ApplicationContext;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -218,6 +221,9 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 
     @Autowired
     DataSource dataSource;
+
+    @Autowired
+    ApplicationContext applicationContext;
 
     private Map<Domain, byte[]> originalPmodeByDomain;
     private KeyStoreContentInfo originalRedKeystore;
@@ -723,8 +729,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             assertStaticParty(staticPartyId, staticPartyName, staticEndpoint,
                     List.of(certificateCn, senderIdentifier));
             assertEquals(staticPartyRows, readPartyRows("test_domain1", staticPartyName));
-            assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, certificateCn),
-                    "A static PartyId match alone must not prevent cleanup of an expired DDC certificate alias");
+            assertEquals(sharedCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, certificateCn),
+                    "A CN in a static-party lookup does not establish dynamic ownership of a local-key alias");
             assertEquals(sharedCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, staticCertificateAlias),
                     "Cleanup must preserve the certificate required by the resolved static party");
 
@@ -969,6 +975,11 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                     BigInteger.valueOf(1739202), "CN=" + unrelatedAlias + ",OU=Domibus,O=eDelivery,C=EU");
             multiDomainCertificateProvider.addCertificateToTrustStore(DOMAIN, protectedCertificate, protectedAlias, true);
             multiDomainCertificateProvider.addCertificateToTrustStore(DOMAIN, unrelatedCertificate, unrelatedAlias, true);
+            // Legacy dynamic names can coincide with another party's profile/purpose alias.
+            // Register actual owners; orphan lookup rows alone do not authorize certificate deletion.
+            final DynamicDiscoveryPModeProvider provider = (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
+            provider.persistAndSignal(provider.createOrUpdateParty(protectedAlias, AP_PARTY_ID_TYPE, staticParty.getEndpoint(), null));
+            provider.persistAndSignal(provider.createOrUpdateParty(unrelatedAlias, AP_PARTY_ID_TYPE, staticParty.getEndpoint(), null));
             dynamicDiscoveryLookupService.afterDynamicDiscoveryLookup(protectedRecipient, staticParty.getEndpoint(),
                     protectedAlias, AP_PARTY_ID_TYPE, List.of(), protectedAlias, protectedCertificate,
                     DynamicDiscoveryValueSource.FINAL_RECIPIENT, null);
@@ -993,6 +1004,11 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                     }
                 }
                 dynamicDiscoveryLookupService.deleteFinalRecipientsFromCache(List.of(protectedRecipient, unrelatedRecipient));
+                final SecurityProfileConfiguration configuration = securityProfileProvider.getSecurityProfileConfiguration(profileCode);
+                final CertificatePurpose purpose = CertificatePurpose.valueOf(purposeName);
+                multiDomainPModeProvider.removePartiesAndPersist(List.of(
+                        securityProfileService.getCertificateAliasForPurpose(multiDomainPModeProvider.getGatewayParty().getName(), configuration, purpose),
+                        securityProfileService.getCertificateAliasForPurpose("cleanup_unrelated", configuration, purpose)));
             } finally {
                 domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, false);
                 domibusPropertyProvider.setProperty(DOMAIN, rsaBstEnabledProperty, originalRsaBstEnabled);
@@ -1330,6 +1346,432 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                 deleteAllFinalRecipients();
             } finally {
                 domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalSecurityProfilesActive);
+            }
+        }
+    }
+
+    /**
+     * Expiry must remove the aliases written by discovery, not treat the signing CN as an alias.
+     * Uses the existing endpoint fixture with real PMode registration, persistence and truststore.
+     */
+    @ParameterizedTest
+    @CsvSource({"false", "true"})
+    public void expiredDiscoveryRemovesActualSecurityProfileAliases(boolean sharedCertificate) throws Exception {
+        final String finalRecipient = "0208:step10-cleanup";
+        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        capturePartyToLookupTestState();
+
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            cleanBeforeLookup();
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
+            final SecurityProfileConfiguration configuration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault("rsa");
+            assertFalse(configuration.isLegacyConfiguration());
+            assertTrue(configuration.isEncryptionEnabled());
+
+            final Map<String, X509Certificate> existingCertificates = participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint().getCertificates();
+            final X509Certificate signatureCertificate = existingCertificates.get("http://www.w3.org/2002/03/xkms#Signature");
+            final X509Certificate encryptionCertificate = sharedCertificate ? signatureCertificate
+                    : existingCertificates.get("http://www.w3.org/2002/03/xkms#Encryption");
+            assertNotNull(signatureCertificate);
+            assertNotNull(encryptionCertificate);
+            if (!sharedCertificate) {
+                assertNotEquals(signatureCertificate, encryptionCertificate);
+            }
+            addParticipantConfiguration(finalRecipient, PARTY_NAME_20, "bdxr-transport-ebms3-as4-v1p0", PROCESS_IDENTIFIER,
+                    Map.of("http://www.w3.org/2002/03/xkms#Signature", signatureCertificate,
+                            "http://www.w3.org/2002/03/xkms#Encryption", encryptionCertificate));
+
+            doLookupForFinalRecipient(finalRecipient);
+
+            final Party dynamicParty = multiDomainPModeProvider.getPartyByName(PARTY_NAME_20);
+            assertNotNull(dynamicParty);
+            assertTrue(dynamicParty.isDynamic());
+            assertNotNull(dynamicPartyDao.findDynamicParty(dynamicParty.getName()));
+            final String signatureAlias = securityProfileService.getCertificateAliasForPurpose(dynamicParty.getName(), configuration, CertificatePurpose.SIGN);
+            final String encryptionAlias = securityProfileService.getCertificateAliasForPurpose(dynamicParty.getName(), configuration, CertificatePurpose.ENCRYPT);
+            final DynamicDiscoveryLookupEntity lookup = dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient);
+            assertNotNull(lookup);
+            assertNotEquals(lookup.getCn(), signatureAlias);
+            assertNotEquals(lookup.getCn(), encryptionAlias);
+            assertNotEquals(signatureAlias, encryptionAlias);
+            assertEquals(signatureCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, signatureAlias));
+            assertEquals(encryptionCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, encryptionAlias));
+
+            setDynamicDiscoveryTime(finalRecipient, DateUtils.addHours(new Date(), -25));
+            dynamicDiscoveryLookupService.deleteDDCLookupEntriesNotDiscoveredInTheLastPeriod(24, () -> false);
+
+            assertAll("Expired discovery must remove its actual profile/purpose aliases and configuration",
+                    () -> assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, signatureAlias),
+                            "Expired DDC SIGN alias must be removed: " + signatureAlias),
+                    () -> assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, encryptionAlias),
+                            "Expired DDC ENCRYPT alias must be removed: " + encryptionAlias),
+                    () -> assertNull(multiDomainPModeProvider.getPartyByName(PARTY_NAME_20)),
+                    () -> assertNull(dynamicPartyDao.findDynamicParty(PARTY_NAME_20)),
+                    () -> assertNull(dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient)),
+                    () -> assertFalse(dynamicDiscoveryLookupService.getFinalRecipientAccessPointUrls().containsKey(finalRecipient)));
+        } finally {
+            participantConfigurations.remove(finalRecipient);
+            lookupCounter.remove(finalRecipient);
+            domainContextProvider.setCurrentDomain(DOMAIN);
+            domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT,
+                    getFinalRecipientCacheKey(finalRecipient));
+            try {
+                multiDomainPModeProvider.removePartiesAndPersist(List.of(PARTY_NAME_20));
+                deleteAllFinalRecipients();
+            } finally {
+                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+            }
+        }
+    }
+
+    /**
+     * The job's receiving-side sweep must not undo the active-lookup protection of its first phase.
+     * Discovery updates the party before saving the lookup; their timestamps can straddle retention.
+     */
+    @Test
+    public void cleanupJobPreservesDynamicPartyWithActiveLookup() throws Exception {
+        final String finalRecipient = "0208:step10-active-cleanup";
+        final String originalRetention = domibusPropertyProvider.getProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_CLEAN_RETENTION_HOURS);
+        capturePartyToLookupTestState();
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            cleanBeforeLookup();
+            addParticipantConfiguration(finalRecipient, PARTY_NAME1, "peppol-transport-as4-v2_0", PROCESS_IDENTIFIER,
+                    participantConfigurations.get(FINAL_RECIPIENT1).getCertificate());
+            doLookupForFinalRecipient(finalRecipient);
+
+            // Deterministically put the two timestamps on opposite sides of the retention cutoff.
+            final Date retentionBoundary = DateUtils.addHours(new Date(), -24);
+            final Party dynamicParty = multiDomainPModeProvider.getPartyByName(PARTY_NAME1);
+            assertNotNull(dynamicParty);
+            assertTrue(dynamicParty.isDynamic());
+            dynamicParty.setModificationTime(DateUtils.addMinutes(retentionBoundary, -1));
+            setDynamicDiscoveryTime(finalRecipient, DateUtils.addMinutes(retentionBoundary, 1));
+            final DynamicDiscoveryLookupEntity lookup = dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient);
+            assertNotNull(lookup);
+            final String expectedUrl = lookup.getFinalRecipientUrl();
+            final X509Certificate expectedCertificate = multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, PARTY_NAME1);
+            assertNotNull(expectedCertificate);
+
+            domibusPropertyProvider.setProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_CLEAN_RETENTION_HOURS, "24");
+            executeDiscoveryCleanupJob();
+
+            assertAll("Both cleanup phases must preserve a party with an active lookup",
+                    () -> assertNotNull(multiDomainPModeProvider.getPartyByName(PARTY_NAME1), "Active lookup's party must remain in PMode"),
+                    () -> assertNotNull(dynamicPartyDao.findDynamicParty(PARTY_NAME1), "Active lookup's party must remain persisted"),
+                    () -> assertNotNull(dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient)),
+                    () -> assertEquals(expectedUrl, dynamicDiscoveryLookupService.getEndpointURL(finalRecipient)),
+                    () -> assertEquals(expectedCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, PARTY_NAME1)));
+        } finally {
+            participantConfigurations.remove(finalRecipient);
+            lookupCounter.remove(finalRecipient);
+            domainContextProvider.setCurrentDomain(DOMAIN);
+            domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT,
+                    getFinalRecipientCacheKey(finalRecipient));
+            try {
+                multiDomainPModeProvider.removePartiesAndPersist(List.of(PARTY_NAME1));
+                deleteAllFinalRecipients();
+            } finally {
+                domibusPropertyProvider.setProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_CLEAN_RETENTION_HOURS, originalRetention);
+            }
+        }
+    }
+
+    /**
+     * Both sources share one dynamic party and its certificates but retain independent lookup URLs.
+     * Legacy PARTY_TO rows without a key still count for expiry; they are not usable URL-cache hits.
+     */
+    @ParameterizedTest(name = "expired FR={0}, profiles={1}, shared cert={2}, legacy PT row={3}")
+    @CsvSource({
+            "true, false, true, false", "false, false, true, false",
+            "true, true, true, false", "false, true, true, false",
+            "true, true, false, false", "false, true, false, false",
+            "true, false, true, true", "false, false, true, true",
+            "true, true, true, true", "false, true, true, true",
+            "true, true, false, true", "false, true, false, true"
+    })
+    public void cleanupPreservesMixedDiscoverySourcesUntilLastLookupExpires(boolean expireFinalRecipient,
+                                                                           boolean profilesActive,
+                                                                           boolean sharedCertificate,
+                                                                           boolean legacyPartyToRow) throws Exception {
+        try (MixedCleanupFixture fixture = new MixedCleanupFixture(profilesActive)) {
+            fixture.discoverBothSources(sharedCertificate);
+            fixture.ageLookups(expireFinalRecipient, legacyPartyToRow);
+            executeDiscoveryCleanupJob();
+            fixture.assertRetainedLookup(expireFinalRecipient, legacyPartyToRow);
+            refreshPmode();
+            executeDiscoveryCleanupJob();
+            fixture.assertRetainedLookup(expireFinalRecipient, legacyPartyToRow);
+            fixture.expireRemainingLookup();
+            executeDiscoveryCleanupJob();
+            fixture.assertFullyRemoved();
+        }
+    }
+
+    private void executeDiscoveryCleanupJob() throws Exception {
+        final DynamicDiscoveryPartiesCleanupJob job = applicationContext.getAutowireCapableBeanFactory()
+                .createBean(DynamicDiscoveryPartiesCleanupJob.class);
+        final DomibusQuartzStatusService quartzStatus = Mockito.mock(DomibusQuartzStatusService.class);
+        Mockito.when(quartzStatus.isSchedulerRunning(Mockito.any())).thenReturn(true);
+        ReflectionTestUtils.setField(job, "domibusQuartzStatusService", quartzStatus);
+        job.executeJob(null, DOMAIN);
+    }
+
+    @ParameterizedTest(name = "profiles={0}, shared cert={1}")
+    @CsvSource({"false, true", "true, true", "true, false"})
+    public void cleanupPreservesActivePartyToContextWhenOtherLookupsExpire(boolean profilesActive,
+                                                                         boolean sharedCertificate) throws Exception {
+        try (MixedCleanupFixture fixture = new MixedCleanupFixture(profilesActive)) {
+            fixture.discoverBothSources(sharedCertificate);
+            fixture.discoverAnotherPartyToContext();
+            fixture.expireOriginalLookups();
+            executeDiscoveryCleanupJob();
+            fixture.assertSecondPartyToContextRetained();
+            refreshPmode();
+            executeDiscoveryCleanupJob();
+            fixture.assertSecondPartyToContextRetained();
+            fixture.expireRemainingLookup();
+            executeDiscoveryCleanupJob();
+            fixture.assertFullyRemoved();
+        }
+    }
+
+    /**
+     * Defensive persisted-data case: normal discovery always writes a time, but the column is nullable.
+     * An undated reference must not be ignored when another lookup for the same party has expired.
+     */
+    @ParameterizedTest(name = "profiles={0}, shared cert={1}")
+    @CsvSource({"false, true", "true, true", "true, false"})
+    public void cleanupPreservesPartyWithUndatedLookupAndExpiredOtherSource(boolean profilesActive,
+                                                                          boolean sharedCertificate) throws Exception {
+        try (MixedCleanupFixture fixture = new MixedCleanupFixture(profilesActive)) {
+            fixture.discoverBothSources(sharedCertificate);
+            fixture.ageLookups(true, false);
+            fixture.clearPartyToLookupTime();
+            executeDiscoveryCleanupJob();
+            fixture.assertUndatedLookupResourcesRetained();
+        }
+    }
+
+    /** Real discovery registration and persistence; only the SMP endpoint and scheduler state are simulated. */
+    private class MixedCleanupFixture implements AutoCloseable {
+        private final String finalRecipient = "0208:step10-mixed-cleanup";
+        private final String finalRecipientUrl = "http://localhost:9090/step10-final-recipient/msh";
+        private final String partyToUrl = "http://localhost:9090/step10-party-to/msh";
+        private final boolean profilesActive;
+        private final String partyName;
+        private final boolean originalProfilesActive;
+        private final String originalRetention;
+        private final FinalRecipientConfiguration originalPartyFixture;
+        private final Map<String, X509Certificate> expectedCertificates = new HashMap<>();
+        private String partyToLookupKey;
+        private String secondPartyToLookupKey;
+        private final String secondPartyToUrl = "http://localhost:9090/step10-party-to-test-service/msh";
+        private String expectedPartyProfile;
+
+        private MixedCleanupFixture(boolean profilesActive) {
+            this.profilesActive = profilesActive;
+            partyName = profilesActive ? PARTY_NAME_20 : PARTY_NAME1;
+            originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+            originalRetention = domibusPropertyProvider.getProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_CLEAN_RETENTION_HOURS);
+            originalPartyFixture = participantConfigurations.get(partyName);
+            capturePartyToLookupTestState();
+        }
+
+        private void discoverBothSources(boolean sharedCertificate) throws Exception {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            cleanBeforeLookup();
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, profilesActive);
+            domibusPropertyProvider.setProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_CLEAN_RETENTION_HOURS, "24");
+            registerEndpoints(sharedCertificate);
+            final UserMessage partyToMessage = buildPartyToMessage();
+            partyToLookupKey = dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(partyToMessage, DynamicDiscoveryValueSource.PARTY_TO);
+            assertNotNull(multiDomainPModeProvider.findUserMessageExchangeContext(
+                    partyToMessage, MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO));
+            doLookupForFinalRecipient(finalRecipient);
+            assertEquals(2, dynamicDiscoveryLookupDao.findAll().size());
+            expectedPartyProfile = multiDomainPModeProvider.getPartyByName(partyName).getSecurityProfile();
+            assertEquals(partyName, dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient).getPartyName());
+            assertEquals(partyName, dynamicDiscoveryLookupDao.findByPartyToLookupKey(partyToLookupKey).getPartyName());
+            assertEquals(finalRecipientUrl, dynamicDiscoveryLookupService.getEndpointURL(finalRecipient));
+            assertEquals(partyToUrl, dynamicDiscoveryLookupService.getPartyToEndpointURL(partyToLookupKey));
+            assertCertificatesPresent();
+        }
+
+        private void registerEndpoints(boolean sharedCertificate) {
+            final X509Certificate signatureCertificate = participantConfigurations.get(profilesActive ? FINAL_RECIPIENT20 : FINAL_RECIPIENT1).getCertificate();
+            final X509Certificate encryptionCertificate = sharedCertificate ? signatureCertificate
+                    : participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint().getCertificates().get("http://www.w3.org/2002/03/xkms#Encryption");
+            final Map<String, X509Certificate> certificates = Map.of(
+                    "http://www.w3.org/2002/03/xkms#Signature", signatureCertificate,
+                    "http://www.w3.org/2002/03/xkms#Encryption", encryptionCertificate);
+            final String transportProfile = profilesActive ? "bdxr-transport-ebms3-as4-v1p0" : TRANSPORT_PROFILE;
+            participantConfigurations.put(finalRecipient, new FinalRecipientConfiguration(signatureCertificate,
+                    DynamicDiscoveryFactoryTest.buildEndpointWithMultipleCertificates(PROCESS_IDENTIFIER, transportProfile, finalRecipientUrl, certificates), partyName));
+            participantConfigurations.put(partyName, new FinalRecipientConfiguration(signatureCertificate,
+                    DynamicDiscoveryFactoryTest.buildEndpointWithMultipleCertificates(PROCESS_IDENTIFIER, transportProfile, partyToUrl, certificates), partyName));
+            final SecurityProfileConfiguration configuration = profilesActive
+                    ? securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault("rsa") : null;
+            expectedCertificates.put(securityProfileService.getCertificateAliasForPurpose(partyName, configuration, CertificatePurpose.SIGN), signatureCertificate);
+            expectedCertificates.put(securityProfileService.getCertificateAliasForPurpose(partyName, configuration, CertificatePurpose.ENCRYPT), encryptionCertificate);
+            assertEquals(profilesActive ? 2 : 1, expectedCertificates.size());
+        }
+
+        private void ageLookups(boolean expireFinalRecipient, boolean legacyPartyToRow) {
+            final Date expiredTime = DateUtils.addHours(new Date(), -25);
+            final Date activeTime = new Date();
+            setDynamicDiscoveryTime(finalRecipient, expireFinalRecipient ? expiredTime : activeTime);
+            final DynamicDiscoveryLookupEntity partyToLookup = dynamicDiscoveryLookupDao.findByPartyToLookupKey(partyToLookupKey);
+            partyToLookup.setDynamicDiscoveryTime(expireFinalRecipient ? activeTime : expiredTime);
+            if (legacyPartyToRow) {
+                // Model a pre-LOOKUP_KEY row after creating the party and lookup through discovery.
+                partyToLookup.setLookupKey(null);
+            }
+            dynamicDiscoveryLookupDao.createOrUpdate(partyToLookup);
+            multiDomainPModeProvider.getPartyByName(partyName).setModificationTime(expiredTime);
+        }
+
+        private void discoverAnotherPartyToContext() throws Exception {
+            final UserMessage message = buildPartyToMessage();
+            // Use the other leg already present in PModeDynamicDiscovery.xml, not an invented process.
+            message.getService().setValue("http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/service");
+            message.getService().setType(null);
+            message.getAction().setValue("http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/test");
+            secondPartyToLookupKey = dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(message, DynamicDiscoveryValueSource.PARTY_TO);
+            assertNotEquals(partyToLookupKey, secondPartyToLookupKey);
+            final FinalRecipientConfiguration fixture = participantConfigurations.get(partyName);
+            final String transportProfile = profilesActive ? "bdxr-transport-ebms3-as4-v1p0" : TRANSPORT_PROFILE;
+            fixture.setEndpoint(DynamicDiscoveryFactoryTest.buildEndpointWithMultipleCertificates(
+                    new SMPProcessIdentifier(message.getService().getValue(), message.getService().getType()),
+                    transportProfile, secondPartyToUrl, fixture.getEndpoint().getCertificates()));
+            // Exercise discovery registration directly; this is not proof of the send-time cache decision.
+            final DynamicDiscoveryPModeProvider provider = (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
+            provider.lookupAndUpdateConfigurationForToPartyId(secondPartyToLookupKey, message, DynamicDiscoveryValueSource.PARTY_TO);
+            assertEquals(3, dynamicDiscoveryLookupDao.findAll().size());
+            assertEquals(partyToUrl, dynamicDiscoveryLookupService.getPartyToEndpointURL(partyToLookupKey));
+            assertEquals(secondPartyToUrl, dynamicDiscoveryLookupService.getPartyToEndpointURL(secondPartyToLookupKey));
+        }
+
+        private UserMessage buildPartyToMessage() {
+            final UserMessage message = buildUserMessage(null);
+            setToPartyIdentifier(message, partyName, AP_PARTY_ID_TYPE);
+            final PartyRole receiverRole = new PartyRole();
+            receiverRole.setValue("http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/receiver");
+            message.getPartyInfo().getTo().setToRole(receiverRole);
+            return message;
+        }
+
+        private void expireOriginalLookups() {
+            final Date expiredTime = DateUtils.addHours(new Date(), -25);
+            setDynamicDiscoveryTime(finalRecipient, expiredTime);
+            final DynamicDiscoveryLookupEntity firstPartyTo = dynamicDiscoveryLookupDao.findByPartyToLookupKey(partyToLookupKey);
+            firstPartyTo.setDynamicDiscoveryTime(expiredTime);
+            dynamicDiscoveryLookupDao.createOrUpdate(firstPartyTo);
+            multiDomainPModeProvider.getPartyByName(partyName).setModificationTime(expiredTime);
+        }
+
+        private void clearPartyToLookupTime() {
+            final DynamicDiscoveryLookupEntity lookup = dynamicDiscoveryLookupDao.findByPartyToLookupKey(partyToLookupKey);
+            lookup.setDynamicDiscoveryTime(null);
+            dynamicDiscoveryLookupDao.createOrUpdate(lookup);
+            assertNull(dynamicDiscoveryLookupDao.findByPartyToLookupKey(partyToLookupKey).getDynamicDiscoveryTime());
+        }
+
+        private void assertUndatedLookupResourcesRetained() {
+            assertAll("An undated reference must protect its party and required certificate aliases",
+                    () -> assertNotNull(multiDomainPModeProvider.getPartyByName(partyName), "Referenced party must remain in PMode"),
+                    () -> assertNotNull(dynamicPartyDao.findDynamicParty(partyName), "Referenced dynamic party must remain persisted"),
+                    this::assertCertificatesPresent,
+                    () -> assertEquals(1, dynamicDiscoveryLookupDao.findAll().size()),
+                    () -> assertEquals(partyToUrl, dynamicDiscoveryLookupService.getPartyToEndpointURL(partyToLookupKey)),
+                    () -> assertNull(dynamicDiscoveryLookupService.getEndpointURL(finalRecipient)));
+        }
+
+        private void assertSecondPartyToContextRetained() throws Exception {
+            assertPartyAndCertificatesPresent();
+            assertEquals(1, dynamicDiscoveryLookupDao.findAll().size());
+            assertEquals(secondPartyToLookupKey, dynamicDiscoveryLookupDao.findAll().get(0).getLookupKey());
+            assertNull(dynamicDiscoveryLookupService.getEndpointURL(finalRecipient));
+            assertNull(dynamicDiscoveryLookupService.getPartyToEndpointURL(partyToLookupKey));
+            assertEquals(secondPartyToUrl, dynamicDiscoveryLookupService.getPartyToEndpointURL(secondPartyToLookupKey));
+        }
+
+        private void assertRetainedLookup(boolean expiredFinalRecipient, boolean legacyPartyToRow) throws Exception {
+            assertPartyAndCertificatesPresent();
+            assertEquals(1, dynamicDiscoveryLookupDao.findAll().size());
+            final DynamicDiscoveryLookupEntity retained = dynamicDiscoveryLookupDao.findAll().get(0);
+            assertEquals(expiredFinalRecipient ? DynamicDiscoveryValueSource.PARTY_TO : DynamicDiscoveryValueSource.FINAL_RECIPIENT,
+                    retained.getDynamicDiscoveryValueSource());
+            assertEquals(expiredFinalRecipient ? partyToUrl : finalRecipientUrl, retained.getFinalRecipientUrl());
+            assertEquals(expiredFinalRecipient ? null : finalRecipientUrl, dynamicDiscoveryLookupService.getEndpointURL(finalRecipient));
+            assertEquals(expiredFinalRecipient && !legacyPartyToRow ? partyToUrl : null,
+                    dynamicDiscoveryLookupService.getPartyToEndpointURL(partyToLookupKey));
+        }
+
+        private void assertPartyAndCertificatesPresent() throws Exception {
+            final Party party = multiDomainPModeProvider.getPartyByName(partyName);
+            assertNotNull(party, "An active lookup must preserve the party in PMode");
+            assertTrue(party.isDynamic());
+            assertTrue(partyHasIdentifier(party, partyName));
+            assertEquals(expectedPartyProfile, party.getSecurityProfile());
+            assertNotNull(dynamicPartyDao.findDynamicParty(partyName));
+            assertCertificatesPresent();
+        }
+
+        private void assertCertificatesPresent() throws Exception {
+            for (Map.Entry<String, X509Certificate> expected : expectedCertificates.entrySet()) {
+                assertEquals(expected.getValue(), multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, expected.getKey()),
+                        "Required certificate must remain under alias " + expected.getKey());
+            }
+        }
+
+        private void expireRemainingLookup() {
+            final List<DynamicDiscoveryLookupEntity> remainingLookups = dynamicDiscoveryLookupDao.findAll();
+            assertEquals(1, remainingLookups.size());
+            final DynamicDiscoveryLookupEntity remaining = remainingLookups.get(0);
+            remaining.setDynamicDiscoveryTime(DateUtils.addHours(new Date(), -25));
+            dynamicDiscoveryLookupDao.createOrUpdate(remaining);
+        }
+
+        private void assertFullyRemoved() throws Exception {
+            assertNull(multiDomainPModeProvider.getPartyByName(partyName));
+            assertNull(dynamicPartyDao.findDynamicParty(partyName));
+            assertTrue(dynamicDiscoveryLookupDao.findAll().isEmpty());
+            assertNull(dynamicDiscoveryLookupService.getEndpointURL(finalRecipient));
+            assertNull(dynamicDiscoveryLookupService.getPartyToEndpointURL(partyToLookupKey));
+            if (secondPartyToLookupKey != null) {
+                assertNull(dynamicDiscoveryLookupService.getPartyToEndpointURL(secondPartyToLookupKey));
+            }
+            for (String alias : expectedCertificates.keySet()) {
+                assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, alias), "Expired alias must be removed: " + alias);
+            }
+        }
+
+        @Override
+        public void close() {
+            domainContextProvider.setCurrentDomain(DOMAIN);
+            participantConfigurations.remove(finalRecipient);
+            if (originalPartyFixture == null) {
+                participantConfigurations.remove(partyName);
+            } else {
+                participantConfigurations.put(partyName, originalPartyFixture);
+            }
+            lookupCounter.remove(finalRecipient);
+            lookupCounter.remove(partyName);
+            domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, getFinalRecipientCacheKey(finalRecipient));
+            if (partyToLookupKey != null) {
+                domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, partyToLookupKey);
+            }
+            if (secondPartyToLookupKey != null) {
+                domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, secondPartyToLookupKey);
+            }
+            try {
+                multiDomainPModeProvider.removePartiesAndPersist(List.of(partyName));
+                deleteAllFinalRecipients();
+            } finally {
+                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+                domibusPropertyProvider.setProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_CLEAN_RETENTION_HOURS, originalRetention);
             }
         }
     }

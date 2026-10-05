@@ -60,21 +60,18 @@ public class DynamicDiscoveryLookupDao extends BasicDao<DynamicDiscoveryLookupEn
     }
 
     /**
-     * Finds certificates which were not discovered more recent than the specified date
-     * It gets the entity which has the latest discovery time(grouped per certificate)
+     * Finds internal party names for which every lookup has a known time older than the cutoff.
+     * An active or undated reference, from either discovery source, prevents expiry of the party.
      */
-    public List<String> findCertificatesNotDiscoveredInTheLastPeriod(Date dateLimit) {
-        final TypedQuery<String> query = em.createNamedQuery("DynamicDiscoveryLookupEntity.findCertificatesNotDiscoveredInTheLastPeriod", String.class);
+    public List<String> findPartiesNotDiscoveredInTheLastPeriod(Date dateLimit) {
+        final TypedQuery<String> query = em.createNamedQuery("DynamicDiscoveryLookupEntity.findPartiesNotDiscoveredInTheLastPeriod", String.class);
         query.setParameter("DDC_TIME", dateLimit);
         return query.getResultList();
     }
 
-    /**
-     * Finds parties which were not discovered more recent than the specified date
-     * It gets the entity which has the latest discovery time(grouped per party name)
-     */
-    public List<String> findPartiesNotDiscoveredInTheLastPeriod(Date dateLimit) {
-        final TypedQuery<String> query = em.createNamedQuery("DynamicDiscoveryLookupEntity.findPartiesNotDiscoveredInTheLastPeriod", String.class);
+    /** Protects both discovery sources, including legacy rows whose expiry cannot be established. */
+    public List<String> findPartyNamesWithActiveLookups(Date dateLimit) {
+        final TypedQuery<String> query = em.createNamedQuery("DynamicDiscoveryLookupEntity.findPartyNamesWithActiveLookups", String.class);
         query.setParameter("DDC_TIME", dateLimit);
         return query.getResultList();
     }

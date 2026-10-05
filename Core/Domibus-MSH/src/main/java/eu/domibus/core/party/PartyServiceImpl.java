@@ -25,6 +25,7 @@ import eu.domibus.core.converter.PartyCoreMapper;
 import eu.domibus.core.message.dictionary.PartyIdDao;
 import eu.domibus.core.pmode.ConfigurationDAO;
 import eu.domibus.core.pmode.provider.PModeProvider;
+import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryLookupDao;
 import eu.domibus.core.pmode.validation.PModeValidationHelper;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -94,6 +95,9 @@ public class PartyServiceImpl implements PartyService {
 
     @Autowired
     protected DynamicPartyDao dynamicPartyDao;
+
+    @Autowired
+    protected DynamicDiscoveryLookupDao dynamicDiscoveryLookupDao;
 
     @Autowired
     protected SignalService signalService;
@@ -707,24 +711,19 @@ public class PartyServiceImpl implements PartyService {
 
     @Override
     public void removeDynamicPartiesOlderThan(Date dateLimit) {
-        Predicate<eu.domibus.common.model.configuration.Party> partyToRemovePredicate = party -> {
-            if (!party.isDynamic()) {
-                return false;
+        final Set<String> partiesWithActiveLookups = new HashSet<>(dynamicDiscoveryLookupDao.findPartyNamesWithActiveLookups(dateLimit));
+        final List<String> partyNames = new ArrayList<>();
+        for (eu.domibus.common.model.configuration.Party party : pModeProvider.findAllParties()) {
+            if (!isDynamicPartyOlderThan(party, dateLimit)) {
+                LOG.debug("Skipping party [{}] during expiry cleanup: it is static or its last update is not older than [{}]", party.getName(), dateLimit);
+                continue;
             }
-            if (party.getModificationTime() != null) {
-                return party.getModificationTime().before(dateLimit);
+            if (partiesWithActiveLookups.contains(party.getName())) {
+                LOG.debug("Keeping dynamic party [{}]: a discovery lookup is still active despite the older party timestamp", party.getName());
+                continue;
             }
-            if (party.getCreationTime() != null) {
-                return party.getCreationTime().before(dateLimit);
-            }
-            LOG.warn("Invalid dynamic party [{}] will be removed - no creation or modification time", party);
-            return true;
-        };
-
-        final List<String> partyNames = pModeProvider.findAllParties().stream()
-                .filter(partyToRemovePredicate)
-                .map(eu.domibus.common.model.configuration.Party::getName)
-                .collect(Collectors.toList());
+            partyNames.add(party.getName());
+        }
 
         if (CollectionUtils.isEmpty(partyNames)) {
             LOG.debug("No dynamic parties older than [{}] found", dateLimit);
@@ -733,6 +732,23 @@ public class PartyServiceImpl implements PartyService {
 
         LOG.debug("Removing [{}] dynamic parties [{}] that are older than [{}]", partyNames.size(), partyNames, dateLimit);
         pModeProvider.removePartiesAndPersist(partyNames);
+    }
+
+    private boolean isDynamicPartyOlderThan(eu.domibus.common.model.configuration.Party party, Date dateLimit) {
+        if (!party.isDynamic()) {
+            LOG.debug("Keeping static party [{}] during dynamic-party expiry", party.getName());
+            return false;
+        }
+        final Date lastUpdate = party.getModificationTime() != null ? party.getModificationTime() : party.getCreationTime();
+        if (lastUpdate == null) {
+            LOG.warn("Invalid dynamic party [{}] has no creation or modification time; checking discovery references before removal", party.getName());
+            return true;
+        }
+        if (!lastUpdate.before(dateLimit)) {
+            LOG.debug("Keeping dynamic party [{}]: last update [{}] is not older than [{}]", party.getName(), lastUpdate, dateLimit);
+            return false;
+        }
+        return true;
     }
 
     /**

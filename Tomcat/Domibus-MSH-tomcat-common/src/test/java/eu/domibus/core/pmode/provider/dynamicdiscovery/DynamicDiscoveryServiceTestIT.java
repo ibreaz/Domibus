@@ -971,10 +971,10 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             multiDomainCertificateProvider.addCertificateToTrustStore(DOMAIN, unrelatedCertificate, unrelatedAlias, true);
             dynamicDiscoveryLookupService.afterDynamicDiscoveryLookup(protectedRecipient, staticParty.getEndpoint(),
                     protectedAlias, AP_PARTY_ID_TYPE, List.of(), protectedAlias, protectedCertificate,
-                    DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+                    DynamicDiscoveryValueSource.FINAL_RECIPIENT, null);
             dynamicDiscoveryLookupService.afterDynamicDiscoveryLookup(unrelatedRecipient, staticParty.getEndpoint(),
                     unrelatedAlias, AP_PARTY_ID_TYPE, List.of(), unrelatedAlias, unrelatedCertificate,
-                    DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+                    DynamicDiscoveryValueSource.FINAL_RECIPIENT, null);
             assertNotNull(dynamicDiscoveryLookupDao.findByFinalRecipient(protectedRecipient));
             assertNotNull(dynamicDiscoveryLookupDao.findByFinalRecipient(unrelatedRecipient));
 
@@ -2250,6 +2250,149 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     @Test
     public void dynamicDiscoveryBasedOnPartyToInSMPTriggeredOnce_clearPmode_secondTimeDynamicDiscoveryIsTriggeredAgain() throws EbMS3Exception, XmlProcessingException, IOException {
         doDynamicDiscoveryBasedOnPartyToInSMPTriggeredOnce_clearPmode_secondTimeDynamicDiscoveryIsTriggeredAgain("domibus-dyn-disc-party");
+    }
+
+    @Test
+    public void partyToLookupWithoutFinalRecipientPersistsDiscoveredUrl() throws Exception {
+        capturePartyToLookupTestState();
+        final String partyIdentifier = "step9-party-to-persistence";
+        addParticipantConfiguration(partyIdentifier, partyIdentifier, "peppol-transport-as4-v2_0",
+                PROCESS_IDENTIFIER, participantConfigurations.get(PARTY_NAME6).getCertificate());
+        final UserMessage userMessage = buildUserMessage(null);
+        setToPartyIdentifier(userMessage, partyIdentifier, AP_PARTY_ID_TYPE);
+        final PartyRole receiverRole = new PartyRole();
+        receiverRole.setValue("http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/receiver");
+        userMessage.getPartyInfo().getTo().setToRole(receiverRole);
+        final String lookupKey = dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(
+                userMessage, DynamicDiscoveryValueSource.PARTY_TO);
+
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            cleanBeforeLookup();
+            assertNotNull(multiDomainPModeProvider.findUserMessageExchangeContext(
+                    userMessage, MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO));
+
+            final String discoveredUrl = participantConfigurations.get(partyIdentifier).getEndpoint().getAddress();
+            final List<DynamicDiscoveryLookupEntity> lookupEntries = dynamicDiscoveryLookupDao.findAll();
+            assertEquals(1, lookupEntries.size(), "PARTY_TO discovery must persist one destination lookup");
+
+            final DynamicDiscoveryLookupEntity lookupEntry = lookupEntries.get(0);
+            assertNull(lookupEntry.getFinalRecipientValue());
+            assertEquals(DynamicDiscoveryValueSource.PARTY_TO, lookupEntry.getDynamicDiscoveryValueSource());
+            assertEquals(lookupKey, lookupEntry.getLookupKey());
+            assertEquals(partyIdentifier, lookupEntry.getPartyName());
+            assertEquals(AP_PARTY_ID_TYPE, lookupEntry.getPartyType());
+            assertEquals(discoveredUrl, lookupEntry.getFinalRecipientUrl());
+            assertEquals(discoveredUrl, dynamicDiscoveryLookupService.getPartyToEndpointURL(lookupKey));
+            refreshPmode();
+            assertEquals(discoveredUrl, dynamicDiscoveryLookupService.getPartyToEndpointURL(lookupKey),
+                    "PMode reload must preserve the persisted PARTY_TO URL");
+        } finally {
+            multiDomainPModeProvider.removePartiesAndPersist(List.of(partyIdentifier));
+            deleteAllFinalRecipients();
+            domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, lookupKey);
+            participantConfigurations.remove(partyIdentifier);
+            lookupCounter.remove(partyIdentifier);
+        }
+    }
+
+    @Test
+    public void partyToEndpointCacheIsReusedOnlyForTheSameIdentifierAndType() throws Exception {
+        capturePartyToLookupTestState();
+        initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+        cleanBeforeLookup();
+
+        final String partyIdentifier = PARTY_NAME6;
+        final String firstPartyType = AP_PARTY_ID_TYPE;
+        final String secondPartyType = AP_PARTY_ID_TYPE + ":different";
+        final UserMessage firstMessage = buildUserMessage(null);
+        setToPartyIdentifier(firstMessage, partyIdentifier, firstPartyType);
+        final String firstLookupKey = dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(
+                firstMessage, DynamicDiscoveryValueSource.PARTY_TO);
+
+        final UserMessage secondMessage = buildUserMessage(null);
+        setToPartyIdentifier(secondMessage, partyIdentifier, secondPartyType);
+        final String secondLookupKey = dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(
+                secondMessage, DynamicDiscoveryValueSource.PARTY_TO);
+
+        assertEquals(firstLookupKey, dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(
+                firstMessage, DynamicDiscoveryValueSource.PARTY_TO),
+                "The same PARTY_TO request must have a stable cache key");
+        assertNotEquals(firstLookupKey, secondLookupKey,
+                "A PartyId with a different type must not reuse another type's SMP result");
+
+        DynamicDiscoveryServicePEPPOLConfigurationMockup.resetLookupCounter(partyIdentifier);
+        domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, firstLookupKey);
+        domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, secondLookupKey);
+        try {
+            final SMPEndpoint expectedEndpoint = participantConfigurations.get(partyIdentifier).getEndpoint();
+            final String action = firstMessage.getActionValue();
+            final String service = firstMessage.getService().getValue();
+            final String serviceType = firstMessage.getService().getType();
+
+            assertEquals(expectedEndpoint.getAddress(), dynamicDiscoveryService.lookupInformation(
+                    firstLookupKey, partyIdentifier, firstPartyType, action, service, serviceType).getAddress());
+            assertEquals(expectedEndpoint.getAddress(), dynamicDiscoveryService.lookupInformation(
+                    firstLookupKey, partyIdentifier, firstPartyType, action, service, serviceType).getAddress());
+            assertEquals(1, DynamicDiscoveryServicePEPPOLConfigurationMockup.getLookupCounter(partyIdentifier),
+                    "An identical PARTY_TO lookup must reuse its cached SMP endpoint");
+
+            assertEquals(expectedEndpoint.getAddress(), dynamicDiscoveryService.lookupInformation(
+                    secondLookupKey, partyIdentifier, secondPartyType, action, service, serviceType).getAddress());
+            assertEquals(2, DynamicDiscoveryServicePEPPOLConfigurationMockup.getLookupCounter(partyIdentifier),
+                    "A different PartyId type must cause an independent SMP lookup");
+        } finally {
+            domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, firstLookupKey);
+            domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, secondLookupKey);
+            lookupCounter.remove(partyIdentifier);
+        }
+    }
+
+    private void capturePartyToLookupTestState() {
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
+        originalDefaultTruststore.setFileName("gateway_truststore.p12");
+    }
+
+    @Test
+    public void partyToLookupKeySeparatesAllRequestInputsAndDomains() {
+        final UserMessage first = buildUserMessage(null);
+        setToPartyIdentifier(first, PARTY_NAME6, AP_PARTY_ID_TYPE);
+        final String initialKey = dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(first, DynamicDiscoveryValueSource.PARTY_TO);
+        final Set<String> keys = new HashSet<>();
+        keys.add(initialKey);
+
+        final UserMessage otherIdentifier = buildUserMessage(null);
+        setToPartyIdentifier(otherIdentifier, PARTY_NAME6 + "-other", AP_PARTY_ID_TYPE);
+        assertTrue(keys.add(dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(otherIdentifier, DynamicDiscoveryValueSource.PARTY_TO)));
+        final UserMessage otherAction = buildUserMessage(null);
+        setToPartyIdentifier(otherAction, PARTY_NAME6, AP_PARTY_ID_TYPE);
+        otherAction.getAction().setValue("other-action");
+        assertTrue(keys.add(dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(otherAction, DynamicDiscoveryValueSource.PARTY_TO)));
+        final UserMessage otherService = buildUserMessage(null);
+        setToPartyIdentifier(otherService, PARTY_NAME6, AP_PARTY_ID_TYPE);
+        otherService.getService().setValue("other-service");
+        assertTrue(keys.add(dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(otherService, DynamicDiscoveryValueSource.PARTY_TO)));
+        otherService.getService().setType("other-service-type");
+        assertTrue(keys.add(dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(otherService, DynamicDiscoveryValueSource.PARTY_TO)));
+
+        final Domain originalDomain = domainContextProvider.getCurrentDomain();
+        try {
+            domainContextProvider.setCurrentDomain(new Domain("red", "red"));
+            assertTrue(keys.add(dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(first, DynamicDiscoveryValueSource.PARTY_TO)),
+                    "The same lookup in another domain must have its own key");
+        } finally {
+            domainContextProvider.setCurrentDomain(originalDomain);
+        }
+        assertEquals(initialKey, dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(first, DynamicDiscoveryValueSource.PARTY_TO));
+        assertEquals(64, initialKey.length());
+    }
+
+    private void setToPartyIdentifier(UserMessage userMessage, String partyIdentifier, String partyType) {
+        final PartyId toPartyId = new PartyId();
+        toPartyId.setValue(partyIdentifier);
+        toPartyId.setType(partyType);
+        userMessage.getPartyInfo().getTo().setToPartyId(toPartyId);
     }
 
     @Test

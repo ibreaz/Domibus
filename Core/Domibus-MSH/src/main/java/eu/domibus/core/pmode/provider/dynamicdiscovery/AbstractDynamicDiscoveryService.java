@@ -43,6 +43,7 @@ import eu.europa.ec.dynamicdiscovery.model.identifiers.SMPDocumentIdentifier;
 import eu.europa.ec.dynamicdiscovery.model.identifiers.SMPParticipantIdentifier;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.collections4.MapUtils;
+import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.time.DateFormatUtils;
@@ -543,10 +544,10 @@ public abstract class AbstractDynamicDiscoveryService implements DynamicDiscover
      */
     @Override
     public String getLookupKeyCacheKeyForDynamicDiscovery(UserMessage userMessage, DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
-        if (DynamicDiscoveryValueSource.FINAL_RECIPIENT == dynamicDiscoveryValueSource) {
+        if (dynamicDiscoveryValueSource != null && dynamicDiscoveryValueSource.isFinalRecipientLookup()) {
             return getFinalRecipientLookupKeyForDynamicDiscovery(userMessage);
         }
-        if (DynamicDiscoveryValueSource.PARTY_TO == dynamicDiscoveryValueSource) {
+        if (dynamicDiscoveryValueSource != null && dynamicDiscoveryValueSource.isPartyToLookup()) {
             return getPartyToLookupKeyForDynamicDiscovery(userMessage);
         }
         throw new ConfigurationException("Could not get lookup key for dynamic discovery. Unrecognized DynamicDiscoveryValueSource: " + dynamicDiscoveryValueSource);
@@ -557,40 +558,56 @@ public abstract class AbstractDynamicDiscoveryService implements DynamicDiscover
      * Method returns cache key for dynamic discovery lookup when using final recipient.
      *
      * @param userMessage
-     * @return cache key string with format: #domain + #participantId + #participantIdScheme + #documentId + #processId + #processIdScheme";
+     * @return cache key in the legacy FINAL_RECIPIENT format
      */
     protected String getFinalRecipientLookupKeyForDynamicDiscovery(UserMessage userMessage) {
         final String finalRecipientValue = userMessageServiceHelper.getFinalRecipientValue(userMessage);
         final String finalRecipientType = userMessageServiceHelper.getFinalRecipientType(userMessage);
 
-        // create key
-        //"#domain + #participantId + #participantIdScheme + #documentId + #processId + #processIdScheme";
-        String cacheKey = domainProvider.getCurrentDomain().getCode() +
+        return domainProvider.getCurrentDomain().getCode() +
                 finalRecipientValue +
                 finalRecipientType +
                 userMessage.getActionValue() +
                 userMessage.getService().getValue() +
                 userMessage.getService().getType();
-        return cacheKey;
     }
 
     /**
-     * Method returns cache key for dynamic discovery lookup when using final recipient.
+     * Method returns the cache/persistence key for discovery by To PartyId and type.
      *
      * @param userMessage
-     * @return cache key string with format: #domain + #partyTo + #documentId + #processId + #processIdScheme";
+     * @return source- and domain-specific key including the complete SMP lookup inputs
      */
     private String getPartyToLookupKeyForDynamicDiscovery(UserMessage userMessage) {
-        final String toParty = userMessage.getPartyInfo().getToParty();
+        final String partyIdentifier = userMessage.getPartyInfo().getToParty();
+        final String partyType = userMessage.getPartyInfo().getTo().getToPartyId().getType();
+        return createPartyToLookupKey(userMessage, partyIdentifier, partyType);
+    }
 
-        // create key
-        //"#domain + #partyTo + #documentId + #processId + #processIdScheme";
-        String cacheKey = domainProvider.getCurrentDomain().getCode() +
-                toParty +
-                userMessage.getActionValue() +
-                userMessage.getService().getValue() +
-                userMessage.getService().getType();
-        return cacheKey;
+    /**
+     * Length-prefix every input to distinguish component boundaries and null from empty.
+     * SHA-256 keeps the persisted key/index bounded without truncating the lookup inputs.
+     * The selected transport profile is a lookup result, not an input to this key.
+     */
+    protected String createPartyToLookupKey(UserMessage userMessage,
+                                            String partyIdentifier, String partyType) {
+        final StringBuilder context = new StringBuilder();
+        appendLookupKeyPart(context, DynamicDiscoveryValueSource.PARTY_TO.name());
+        appendLookupKeyPart(context, domainProvider.getCurrentDomain().getCode());
+        appendLookupKeyPart(context, partyIdentifier);
+        appendLookupKeyPart(context, partyType);
+        appendLookupKeyPart(context, userMessage.getActionValue());
+        appendLookupKeyPart(context, userMessage.getService().getValue());
+        appendLookupKeyPart(context, userMessage.getService().getType());
+        return DigestUtils.sha256Hex(context.toString());
+    }
+
+    private void appendLookupKeyPart(StringBuilder context, String value) {
+        if (value == null) {
+            context.append("-1:");
+            return;
+        }
+        context.append(value.length()).append(':').append(value);
     }
 
     protected List<DNSLookupType> getDnsLookupTypes() {

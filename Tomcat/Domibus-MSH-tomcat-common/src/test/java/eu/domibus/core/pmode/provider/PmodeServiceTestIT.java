@@ -9,6 +9,7 @@ import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryLookupDao
 import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryLookupHelper;
 import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryLookupService;
 import eu.domibus.test.common.PKIUtil;
+import eu.domibus.test.common.DomibusMTTestDatasourceConfiguration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -48,6 +49,9 @@ public class PmodeServiceTestIT extends AbstractTomcatTestIT {
 
     @BeforeEach
     public void setUp() throws Exception {
+        assertEquals(DomibusMTTestDatasourceConfiguration.SCHEMA_DEFAULT,
+                em.createNativeQuery("SELECT CURRENT_SCHEMA").getSingleResult(),
+                "The test transaction must start in the default tenant schema");
         dynamicDiscoveryLookupDao.deleteAll(dynamicDiscoveryLookupDao.findAll());
         domibusPropertyProvider.setProperty(domainContextProvider.getCurrentDomain(), DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, "true");
     }
@@ -95,7 +99,7 @@ public class PmodeServiceTestIT extends AbstractTomcatTestIT {
         assertEquals(partyEndpoint, receiverPartyEndpoint);
 
         //we save the final recipient URL in the database
-        dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime(finalRecipient, finalRecipientURL, partyName, "myPartyType", Arrays.asList("process1"), partyName, partyCertificate, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+        dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime(finalRecipient, finalRecipientURL, partyName, "myPartyType", Arrays.asList("process1"), partyName, partyCertificate, DynamicDiscoveryValueSource.FINAL_RECIPIENT, null);
 
         //final recipient should be saved in the database after we retrieved the URL
         assertEquals(1, dynamicDiscoveryLookupDao.findAll().size());

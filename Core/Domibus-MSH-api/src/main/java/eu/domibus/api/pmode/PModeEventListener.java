@@ -25,5 +25,6 @@ public interface PModeEventListener {
                                      List<String> partyProcessNames,
                                      String certificateCn,
                                      final X509Certificate certificate,
-                                     DynamicDiscoveryValueSource dynamicDiscoveryValueSource);
+                                     DynamicDiscoveryValueSource dynamicDiscoveryValueSource,
+                                     String lookupKey);
 }

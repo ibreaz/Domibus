@@ -85,7 +85,7 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
     }
 
     /**
-     * Save the final recipient URL in the database and in the memory cache.
+     * Persist the discovered URL for either source. Only FINAL_RECIPIENT populates its URL cache.
      * Save the time when the DDC lookup was performed last time.
      * We use the discovered time as retention parameter to clean up using a job the dynamically discovered certificates and parties.
      */
@@ -97,17 +97,32 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
                                             List<String> partyProcessNames,
                                             String certificateCn,
                                             X509Certificate x509Certificate,
-                                            DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
-        if (finalRecipientValue == null) {
+                                            DynamicDiscoveryValueSource dynamicDiscoveryValueSource,
+                                            String lookupKey) {
+        if (dynamicDiscoveryValueSource != null && dynamicDiscoveryValueSource.isFinalRecipientLookup() && finalRecipientValue == null) {
             LOG.debug("Final recipient value is null for party [{}] when using Dynamic Discovery Value Source [{}]. Skipping final recipient URL [{}] caching in afterDynamicDiscoveryLookup", partyName, dynamicDiscoveryValueSource, finalRecipientUrl);
             return;
         }
 
-        dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime(finalRecipientValue, finalRecipientUrl, partyName, partyType, partyProcessNames, certificateCn, x509Certificate, dynamicDiscoveryValueSource);
+        dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime(finalRecipientValue, finalRecipientUrl, partyName, partyType, partyProcessNames, certificateCn, x509Certificate, dynamicDiscoveryValueSource, lookupKey);
 
-        //update the final recipient URL cache
-        finalRecipientAccessPointUrls.put(finalRecipientValue, finalRecipientUrl);
+        if (dynamicDiscoveryValueSource != null && dynamicDiscoveryValueSource.isFinalRecipientLookup()) {
+            finalRecipientAccessPointUrls.put(finalRecipientValue, finalRecipientUrl);
+        } else {
+            LOG.debug("Persisted PARTY_TO URL for lookup key [{}]; final-recipient URL cache is unchanged", lookupKey);
+        }
 
+    }
+
+    /** Reads only keyed PARTY_TO rows in the current domain, without a party-name fallback. */
+    public String getPartyToEndpointURL(String lookupKey) {
+        final DynamicDiscoveryLookupEntity lookup = dynamicDiscoveryLookupDao.findByPartyToLookupKey(lookupKey);
+        if (lookup == null) {
+            LOG.debug("No PARTY_TO endpoint URL found for lookup key [{}]", lookupKey);
+            return null;
+        }
+        LOG.debug("Read PARTY_TO endpoint URL from database for lookup key [{}]", lookupKey);
+        return lookup.getFinalRecipientUrl();
     }
 
     public String getEndpointURL(String finalRecipient) {

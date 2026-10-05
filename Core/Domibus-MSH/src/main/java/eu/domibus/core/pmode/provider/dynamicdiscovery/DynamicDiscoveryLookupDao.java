@@ -36,13 +36,14 @@ public class DynamicDiscoveryLookupDao extends BasicDao<DynamicDiscoveryLookupEn
         return DataAccessUtils.singleResult(query.getResultList());
     }
 
-    public DynamicDiscoveryLookupEntity findByPartyName(String partyName) {
-        if (StringUtils.isBlank(partyName)) {
+    public DynamicDiscoveryLookupEntity findByPartyToLookupKey(String lookupKey) {
+        if (StringUtils.isBlank(lookupKey)) {
+            LOG.debug("No PARTY_TO lookup key provided; skipping lookup read");
             return null;
         }
 
-        final TypedQuery<DynamicDiscoveryLookupEntity> query = this.em.createNamedQuery("DynamicDiscoveryLookupEntity.findByPartyName", DynamicDiscoveryLookupEntity.class);
-        query.setParameter("PARTY_NAME", partyName);
+        final TypedQuery<DynamicDiscoveryLookupEntity> query = this.em.createNamedQuery("DynamicDiscoveryLookupEntity.findByPartyToLookupKey", DynamicDiscoveryLookupEntity.class);
+        query.setParameter("LOOKUP_KEY", lookupKey);
         return DataAccessUtils.singleResult(query.getResultList());
     }
 

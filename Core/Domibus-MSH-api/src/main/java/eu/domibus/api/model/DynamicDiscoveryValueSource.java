@@ -12,6 +12,22 @@ package eu.domibus.api.model;
  */
 public enum DynamicDiscoveryValueSource {
 
-    FINAL_RECIPIENT,
-    PARTY_TO
+    FINAL_RECIPIENT(true, false),
+    PARTY_TO(false, true);
+
+    private final boolean finalRecipientLookup;
+    private final boolean partyToLookup;
+
+    DynamicDiscoveryValueSource(boolean finalRecipientLookup, boolean partyToLookup) {
+        this.finalRecipientLookup = finalRecipientLookup;
+        this.partyToLookup = partyToLookup;
+    }
+
+    public boolean isFinalRecipientLookup() {
+        return finalRecipientLookup;
+    }
+
+    public boolean isPartyToLookup() {
+        return partyToLookup;
+    }
 }

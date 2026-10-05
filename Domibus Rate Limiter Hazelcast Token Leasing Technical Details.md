@@ -4,15 +4,17 @@ Technical details for clustered storage, bucketed sliding-window accounting, tok
 
 ## 1. Purpose
 
-The goal is to enforce Domibus rate limits consistently across a cluster without writing to Hazelcast on every request. The design uses Hazelcast only when a node needs to reserve a small batch of tokens. The node then consumes those tokens locally.
+The goal is to enforce domain-scoped Domibus rate limits without writing to shared storage on every request. With `hazelcast` storage, nodes reserve small batches of units from shared cluster quota and consume them locally. With `local` storage, each node maintains independent in-memory quota, including when Domibus is deployed in a cluster.
+
+This document describes the required design. The core specification records implementation status; in particular, asynchronous acquisition, per-key coordination, and bounded waiting remain pending. Their examples below describe the target behavior, not the current direct synchronous Hazelcast call.
 
 ## 2. High-Level Flow
 
-- Domibus extracts rate-limiter keys from the submission, dispatcher, or receiving context.
+- Domibus supplies the domain and submission, sending, or receiving context. Outgoing dispatcher attempts belong to SENDING, not a separate direction; transport integration is outside the core scope.
 
-- Domibus resolves the matching RateLimitConfig from domibus.properties.
+- Domibus resolves all matching RateLimiterRule objects from the domain's effective properties, including global rules. Each ResolvedRateLimitRule pairs a RateLimitKey with its RateLimitConfiguration.
 
-- If the node has a valid local lease for the key, it consumes one local token and does not contact Hazelcast.
+- For each rule, the node consumes the full cost from valid local units when possible: one unit for REQUEST_COUNT or the measured byte count for PAYLOAD_SIZE. Known zero-byte payload evaluations consume nothing. No shared call is needed on this path.
 
 - If additional units are needed, the request waits for any acquisition already in progress for this key on the same node. If none exists, the node starts an asynchronous Hazelcast acquisition. Concurrent requests for that key do not each send a separate acquisition. Hazelcast atomically checks and reserves a batch of units.
 
@@ -26,11 +28,13 @@ The goal is to enforce Domibus rate limits consistently across a cluster without
 
 | Object | Where It Lives | Purpose |
 | --- | --- | --- |
-| RateLimitKey | Domibus node | Identifies tenant, direction, rule, and normalized composite key. |
-| RateLimitConfig | Domibus node and EntryProcessor payload | Defines limit, window, bucket size, lease size, and config hash. |
-| RateLimiterClusterState | Hazelcast IMap value | Stores aggregate reservations per time bucket for one limiter key. |
-| LocalLease | Domibus node memory | Stores remaining locally consumable tokens for one limiter key. |
-| LeaseResult | Returned from Hazelcast | Reports granted tokens, retry-after, and lease expiry. |
+| RateLimitKey | Domibus node | Contains the tenant/domain, direction, and normalized dimensions. `toStorageKey(configuration)` adds readable rule and accounting fields; it does not hash the key. |
+| RateLimiterRule | Domain configuration | Describes whether, where, and under which match conditions a rule applies. |
+| ResolvedRateLimitRule | Rule-evaluation boundary | Pairs a matched RateLimitKey with its RateLimitConfiguration. |
+| RateLimitConfiguration | Domibus node and EntryProcessor payload | Defines the rule ID, numeric limit, cost type, window, buckets, bucket ceiling, and lease controls. It has no configHash. |
+| RateLimiterClusterState | Hazelcast IMap value, or an entry in local storage | Stores aggregate reservations per time bucket for one complete storage key. Despite its name, both storage strategies use it. |
+| LocalRateLimitLease | Domibus node memory | Holds granted units and their local expiry. Pooling several grants requires the coordination described in section 4.4. |
+| RateLimitLeaseResult | Storage acquisition result | Reports a confirmed grant with its expiry and remaining unreserved capacity, or a quota rejection with a retry delay. |
 
 ## 4. Design Decisions
 
@@ -45,7 +49,7 @@ Domibus should keep both RateLimiterRule and RateLimitConfiguration. They descri
 | **Object** | **Responsibility** | **Used By** |
 | --- | --- | --- |
 | RateLimiterRule | Property-level, domain-scoped rule. It contains the rule name, description, enabled flag, direction, match expression, and the limiter configuration. It answers whether a configured rule applies to the current request. | Configuration provider and rule resolution before rate limiting is executed. |
-| RateLimitConfiguration | Algorithm-level configuration. It contains ruleId, limit, windowMillis, bucketMillis, maxLeaseUnits, maxLeasePercentage, leaseTtlMillis, and costType. It answers how the token-leasing sliding window behaves once a rule applies. | DefaultRateLimiterService, Hazelcast EntryProcessor, and storage implementations. |
+| RateLimitConfiguration | Algorithm-level configuration. It contains ruleId, limit, windowMillis, bucketMillis, maxBuckets, maxLeaseUnits, maxLeasePercentage, leaseTtlMillis, and costType, plus the derived accounting horizon and bucket count. It answers how token-leasing accounting behaves once a rule applies. | DefaultRateLimiterService, Hazelcast EntryProcessor, and storage implementations. |
 | ResolvedRateLimitRule | Runtime boundary object created only after matching. It pairs the generated RateLimitKey with the RateLimitConfiguration that must be enforced. | ConfiguredRateLimiterService when evaluating all matching rules for a request. |
 
 This split keeps the core limiter generic. The token-leasing service and Hazelcast storage do not need to know about Domibus property syntax, enabled flags, descriptions, directions, or match expressions. They receive only RateLimitKey, RateLimitConfiguration, and the request cost.
@@ -286,7 +290,7 @@ For example, a rule allows 100 requests per five minutes and 80 units are alread
 
 Increasing the limit also preserves history. If the administrator raises the limit from 100 to 150 while 80 units remain reserved, the available capacity becomes 70 units, not 150. The no-return policy continues to apply to unused leased tokens.
 
-RateLimitKey.toStorageKey(RateLimitConfiguration) must exclude the numeric limit from structural accounting identity so a limit-only change continues to use the same reservation entry in both local and Hazelcast storage. Configuration-reset examples elsewhere in this document must not be interpreted as resetting reservations for a limit-only change.
+RateLimitKey.toStorageKey(RateLimitConfiguration) excludes the numeric limit from structural accounting identity so a limit-only change continues to use the same reservation entry in both local and Hazelcast storage. A numeric-limit change must not reset reservations.
 
 Handling already granted local leases is covered in section 4.3.2. The accepted mixed-configuration behavior during propagation is described in section 4.3.4. Changes to window duration, bucket duration, cost type, or rule matching follow section 4.3.3 rather than this limit-only policy.
 
@@ -740,11 +744,11 @@ Count every granted unit as reserved immediately and keep it counted until at le
 
 Reservation-time buckets alone do not provide this protection. For example, take a limit of 100 requests per 60 seconds, five-second buckets, and a five-second lease:
 
-| Time in seconds | Event under the earlier reservation-time accounting |
+| Time in seconds | Counterexample if reservations were retained for the window alone |
 | --- | --- |
 | 4 | A node reserves 20 units in the bucket covering seconds 0 through 5, consumes one, and keeps 19 until the lease expires at second 9. |
 | 8 | The node consumes the remaining 19 units locally. |
-| 65 | The original bucket no longer counts under the earlier algorithm, allowing another 100 units to be reserved and consumed. |
+| 65 | With window-only retention, the original bucket no longer counts, allowing another 100 units to be reserved and consumed. |
 
 The requests at seconds 8 and 65 total 119 within a 60-second interval. The original immediate consumption at second 4 is not needed for that counterexample. The issue is delayed local consumption, not a ring-buffer collision or a Hazelcast write race.
 
@@ -756,7 +760,7 @@ Apply the longer horizon consistently to counting active reservations, ring-buff
 
 The existing policies for complete cluster restarts, structural configuration changes, mixed configurations, numeric limit reductions, and admission under storage.failure.action=ALLOW remain unchanged. Earlier rule consumption retained after a later rejection remains charged as required in section 4.1.3.
 
-Reservation accounting and retry calculations must use the same lease-aware horizon, and storage expiration must be validated against it. Verification criteria: cover late consumption, boundary buckets, ring wraparound, partial leases, unused grants, and TTL reductions. The historical bucket formulas and pseudocode in chapters 7 and 9 are illustrative, not the final algorithm, and must not be used as a complete implementation of this requirement.
+Reservation accounting and retry calculations must use the same lease-aware horizon, and storage expiration must be validated against it. Chapters 7 and 9 describe this accounting model. Verification criteria: cover late consumption, boundary buckets, ring wraparound, partial leases, unused grants, and TTL reductions.
 
 #### 4.6.2 Use a Fixed Extra Bucket for the Accounting Horizon
 
@@ -770,7 +774,7 @@ currentEpoch = floor(nowMillis / bucketMillis)
 oldestAllowedEpoch = floor((nowMillis - accountingHorizonMillis) / bucketMillis)
 ```
 
-Count the reserved units in epochs from oldestAllowedEpoch through currentEpoch, inclusive. The extra slot in bucketCount still protects the boundary bucket from premature ring-buffer reuse. Compared with the earlier ceil(windowMillis / bucketMillis) + 1 formula, this requires one additional array slot. The configured rate-limit window does not change; only the reservation-counting horizon becomes more conservative.
+Count the reserved units in epochs from oldestAllowedEpoch through currentEpoch, inclusive. The extra slot in bucketCount protects the boundary bucket from premature ring-buffer reuse. The configured rate-limit window does not change; the reservation-counting horizon includes a separate allowance for leasing.
 
 A bucket stops contributing when the accounting timestamp reaches its end plus the accounting horizon:
 
@@ -787,11 +791,11 @@ This can keep capacity reserved longer than necessary, particularly for leases s
 
 Use this horizon in reservation sums, slot cleanup, and retry calculations, and make map TTL and max-idle expiration cover the full rounded retention. Releasing a bucket may make some capacity available, not necessarily enough for a particular request or still available after another node acquires it. This decision introduces no per-request shared writes and applies equally to local storage.
 
-RateLimiterClusterState and acquisition/retry logic must apply the horizon consistently, using overflow-safe arithmetic with Domibus-specific validation errors. The historical formulas in chapters 7 and 9 illustrate window-only accounting and do not supersede this horizon. Verification criteria: cover exact and non-divisible windows, the second-4/second-70 example, ring wraparound, early and late consumption, short leases, and TTL reductions.
+RateLimiterClusterState and acquisition/retry logic apply the same horizon, using overflow-safe boundary arithmetic with Domibus-specific validation errors. Chapters 7 and 9 use this horizon for their formulas and command description. Verification criteria: cover exact and non-divisible windows, the second-4/second-70 example, ring wraparound, early and late consumption, short leases, and TTL reductions.
 
 #### 4.6.3 Bound the Number of Buckets per Accounting State
 
-Impose a configurable maximum bucket count with a default of 10,000 buckets per RateLimiterClusterState. Validate the effective count before allocating the epoch and reservation arrays, using the lease-aware formula in section 4.6.2 rather than the earlier window-only formula:
+Impose a configurable maximum bucket count with a default of 10,000 buckets per RateLimiterClusterState. Validate the effective count before allocating the epoch and reservation arrays, using the lease-aware formula in section 4.6.2:
 
 ```text
 accountingHorizonMillis = windowMillis + bucketMillis
@@ -859,20 +863,48 @@ Operational instrumentation must provide outcome counters and logging controls w
 
 ## 5. Hazelcast Storage Key
 
-The Hazelcast map key must isolate tenant, direction, rule, and normalized key value.
+Use a readable string, not a hash. The complete accounting key is produced by `RateLimitKey.toStorageKey(RateLimitConfiguration)` and is used by both Hazelcast and local storage:
 
 ```text
-tenant:<tenant_id>:rateLimiter:<direction>:<rule_id>:<composite_key_hash>
-
-Example:
-tenant:default:rateLimiter:receiving:partyFrom_service_action:a93f02c1
+tenant=<domain>;type=rateLimiter;direction=<direction>;<dimension>=<value>...;rule=<ruleName>;windowMillis=<window>;bucketMillis=<bucket>;costType=<costType>
 ```
+
+For the receiving rule described in chapter 16:
+
+```text
+tenant=default;type=rateLimiter;direction=receiving;partyFrom=domibus-blue;service=bdx:noprocess;action=TC1Leg1;rule=receivingPartyServiceAction;windowMillis=300000;bucketMillis=5000;costType=REQUEST_COUNT
+```
+
+A global rule uses `global=true` instead of matching dimensions:
+
+```text
+tenant=default;type=rateLimiter;direction=receiving;global=true;rule=receivingGlobal;windowMillis=300000;bucketMillis=5000;costType=REQUEST_COUNT
+```
+
+The parts have distinct responsibilities:
+
+| Part | Purpose |
+| --- | --- |
+| tenant | Isolates the Domibus domain. |
+| direction | Separates submission, sending, and receiving accounting. |
+| Dimensions | Identify the traffic combination matched by the specific rule. |
+| rule | Separates named rules, even when their dimensions are identical. |
+| windowMillis, bucketMillis, costType | Separate incompatible time layouts and accounting units. |
+
+The numeric limit is deliberately absent. Changing only the limit must continue using the same reservation history. Lease sizing, lease TTL, description, and enabled state are also excluded; changing these settings must not create fresh shared quota.
+
+The no-argument `toStorageKey()` produces only the base key. Storage must use the overload with the configuration so the rule and accounting fields are present. No `configHash` is needed in the key or state.
+
+Key construction trims values and escapes `%`, `;`, and `=` as `%25`, `%3B`, and `%3D`. Colons remain readable, for example `bdx:noprocess`. This is reversible separator encoding, not hashing.
+
+The current builder preserves dimension insertion order. Canonical ordering of equivalent match expressions remains required so merely reordering attributes cannot change accounting identity. Also, readable structural fields alone do not implement fresh accounting when settings change from A to B and later back to A; the activation lifecycle must handle that requirement from section 4.3.3. These pending behaviors must not be inferred from the key format alone.
 
 ## 6. Cluster State Value
 
+The stored value contains aggregate reservations, not request timestamps or individual lease records. Its fields are:
+
 ```java
 class RateLimiterClusterState implements Serializable {
-    String configHash;
     long windowMillis;
     long bucketMillis;
     long[] bucketEpochs;
@@ -883,97 +915,127 @@ class RateLimiterClusterState implements Serializable {
 
 | Field | Meaning |
 | --- | --- |
-| configHash | Hash of the active limiter configuration. If it changes, reset the state instead of mixing old and new counters. |
-| windowMillis | The configured rate-limit window, for example 300000 for 5 minutes. |
-| bucketMillis | Aggregation granularity. Smaller buckets are more accurate; larger buckets are cheaper. |
-| bucketEpochs | Time labels for reusable ring-buffer slots. |
-| reservedUnits | Parallel array storing reserved request units or payload-size units per bucket. |
-| lastUpdatedMillis | Diagnostics and cleanup metadata. |
+| windowMillis | Configured rate-limit window, for example 300000 for five minutes. |
+| bucketMillis | Aggregation duration, for example 5000. It also bounds the effective local lease lifetime. |
+| bucketEpochs | Time labels for reusable ring-buffer slots. Initially each slot has the unused marker Long.MIN_VALUE. |
+| reservedUnits | Parallel array of reserved request units or bytes. Includes every granted unit, whether consumed locally or left unused. |
+| lastUpdatedMillis | Timestamp updated when a reservation is recorded, useful for diagnostics and cleanup. It is not a per-request activity log. |
+
+For five-minute windows and five-second buckets, each array contains 62 slots, calculated in chapter 7. There is one such state per complete storage key. With Hazelcast storage it lives in the distributed map, with configured backup replication. Nodes separately hold their remaining lease balances; they do not maintain an authoritative private copy of the shared ring. With local storage, the same state class lives in the node's in-memory storage map.
+
+The numeric limit is supplied by the acquisition configuration, not persisted as a state field. `matches(configuration)` validates the window, bucket duration, and array layout. It does not compare a configuration hash or reset history for a numeric-limit change. The complete storage key separates rule identities and cost types.
 
 ## 7. Buckets, Epochs, and Ring Buffer
 
-The examples in this chapter explain the historical reservation-time ring buffer. Section 4.6.1 requires retention through lease expiry plus the window, using the fixed extra-bucket horizon in section 4.6.2. The window-only bucket count and oldestAllowedEpoch formulas below are illustrative, not the final lease-aware algorithm; a conforming implementation must apply the lease-aware horizon to counting, ring capacity, and retry calculations together.
-
-A bucket epoch is computed by dividing the current epoch timestamp by the bucket size. All timestamps inside the same bucket have the same bucket epoch.
+A bucket aggregates reservations made during one time interval. With five-second buckets and times measured from a bucket boundary, seconds 10 through just before 15 share one bucket; second 15 starts the next one.
 
 ```java
-long bucketEpoch = nowMillis / bucketMillis;
-int slot = (int) (bucketEpoch % bucketCount);
+long bucketEpoch = Math.floorDiv(nowMillis, bucketMillis);
+int slot = (int) Math.floorMod(bucketEpoch, (long) bucketCount);
 ```
 
-The modulo operation maps a continuously increasing epoch into a fixed-size array. The bucketEpochs array is required because the same slot is reused over time and may still contain stale data.
+Integer division labels the time interval; modulo maps that label to a fixed array position. With five-second buckets:
+
+| nowMillis | bucketEpoch | Interval represented |
+| --- | --- | --- |
+| 12000 | 2 | [10000, 15000) milliseconds |
+| 14999 | 2 | [10000, 15000) milliseconds |
+| 15000 | 3 | [15000, 20000) milliseconds |
+| 322000 | 64 | [320000, 325000) milliseconds |
+
+Epochs are used at runtime both to select slots and to decide whether their values still count. A ring buffer reuses positions but does not automatically erase them when time passes. Before recording a reservation:
 
 ```java
-if (state.bucketEpochs[slot] != currentEpoch) {
-    state.bucketEpochs[slot] = currentEpoch;
+if (state.bucketEpochs[slot] != bucketEpoch) {
+    state.bucketEpochs[slot] = bucketEpoch;
     state.reservedUnits[slot] = 0;
 }
+state.reservedUnits[slot] += grantedUnits;
 ```
 
-The oldest bucket still included in the sliding window is computed from the start of the current window.
+Until a slot is reused, it may retain an old epoch and amount. Such stale amounts are ignored by the counting bounds; their mere presence in the array does not consume quota.
 
-### 7.1 Why Bucket Count Uses Ceiling Division Plus One Extra Slot
+### 7.1 Lease-Aware Horizon and Ring Capacity
 
-In this historical window-only example, the bucket array must be large enough to represent the full sliding window, even when the configured window is not an exact multiple of the bucket size. For that reason the example uses ceiling division:
+The ring must retain reservations long enough to cover delayed local consumption as well as the configured sliding window. Use the same formula as sections 4.6.1 and 4.6.2:
 
 ```text
-bucketCount = ceil(windowMillis / bucketMillis) + 1
+H = windowMillis + bucketMillis
+bucketCount = ceil(H / bucketMillis) + 1
 ```
 
-In integer arithmetic, the ceiling division is implemented as:
+The extra bucket in `H` covers the permitted lease lifetime. The final `+1` in the count serves a different purpose: it lets the ring hold both the oldest boundary bucket and the current bucket without overwriting a still-counted slot.
 
-```text
-(windowMillis + bucketMillis - 1) / bucketMillis
-```
-
-For example, a 5-minute window with 10-second buckets needs 30 buckets. If the window were 305 seconds and the bucket size were still 10 seconds, normal integer division would return 30, but 30 buckets cover only 300 seconds. Ceiling division correctly returns 31 buckets.
-
-The additional +1 bucket is intentional because the bucket array is used as a ring buffer. Runtime mapping uses:
-
-```text
-slot = bucketEpoch % bucketCount
-```
-
-Without the extra slot, a newly created current bucket could overwrite an old bucket that is still relevant at the edge of the sliding window. With the extra slot, the ring buffer can hold the complete window plus the current boundary bucket without premature collision.
-
-Example with a 60-second window and 10-second buckets:
-
-```text
-ceil(60 / 10) = 6 buckets
-6 + 1 = 7 ring-buffer slots
-With only 6 slots: epoch 0 and epoch 6 both map to slot 0
-With 7 slots: epoch 0 maps to slot 0, epoch 6 maps to slot 6, and epoch 7 maps back to slot 0
-```
-
-The bucketEpochs array is what makes this safe over time. Before a slot is counted or reused, Domibus checks whether bucketEpochs\[slot\] still represents the expected epoch. If the slot contains an older epoch, the reservedUnits value is ignored or reset before writing the new reservation.
+Compute ceiling division using quotient and remainder after validating positive durations and an overflow-safe horizon:
 
 ```java
-long oldestAllowedEpoch = (nowMillis - config.windowMillis) / config.bucketMillis;
-
-for (int i = 0; i < state.bucketEpochs.length; i++) {
-    if (state.bucketEpochs[i] >= oldestAllowedEpoch) {
-        reservedInWindow += state.reservedUnits[i];
-    }
+long horizonBuckets = H / bucketMillis;
+if (H % bucketMillis != 0) {
+    horizonBuckets++;
+}
+// Check before adding the boundary slot, which could otherwise overflow.
+if (horizonBuckets >= Integer.MAX_VALUE) {
+    throw new DomibusRateLimitException("Bucket count exceeds array capacity");
+}
+int count = (int) horizonBuckets + 1;
+if (count > maxBuckets) {
+    throw new DomibusRateLimitException("Bucket count exceeds domain maxBuckets");
 }
 ```
+
+`RateLimitConfiguration` precomputes and validates this count, and `RateLimiterClusterState` uses the validated array size. The configuration must reject invalid or excessive values with a Domibus-specific exception.
+
+| Window | Bucket | Accounting horizon H | Ring slots |
+| --- | --- | --- | --- |
+| 60 seconds | 5 seconds | 65 seconds | 14 |
+| 300 seconds | 5 seconds | 305 seconds | 62 |
+| 300 seconds | 10 seconds | 310 seconds | 32 |
+| 305 seconds | 10 seconds | 315 seconds | 33 |
+
+Ceiling division matters in the last example: 31 whole buckets cover only 310 of the required 315 seconds; ceiling gives 32, then the boundary slot gives 33.
+
+For a 60-second window with five-second buckets, at second 70 the counted epochs are 1 through 14 inclusive. With only 13 slots, epochs 1 and 14 would both map to slot 1, losing still-relevant history. With 14 slots they occupy different positions. At second 75, epoch 1 has expired and its slot can safely be reused by epoch 15.
+
+### 7.2 Which Buckets Count Now?
+
+Compute the oldest allowed epoch from the lease-aware horizon, not from the window alone:
+
+```text
+currentEpoch = floor(nowMillis / bucketMillis)
+oldestAllowedEpoch = floor((nowMillis - H) / bucketMillis)
+reservedInWindow = sum(reservedUnits[i] where
+                       oldestAllowedEpoch <= bucketEpochs[i] <= currentEpoch)
+```
+
+These are mathematical formulas; the state implementation uses overflow-safe boundary arithmetic. Both ends of the epoch interval are inclusive. Individual request times are not available, so the oldest partly overlapping bucket is counted in full. The result is a conservative reservation total, not an exact count of requests actually processed.
+
+For a five-minute window with five-second buckets, at second 322:
+
+```text
+H = 300 + 5 = 305 seconds
+currentEpoch = floor(322 / 5) = 64
+oldestAllowedEpoch = floor((322 - 305) / 5) = 3
+```
+
+Epoch 3 represents reservations made in [15, 20) seconds and still counts. It leaves accounting at second 325, when `oldestAllowedEpoch` becomes 4. In general a bucket stops counting at `bucketEnd + H`. This protects tokens reserved near its end and consumed near their lease expiry without recording those individual consumption times.
+
+The same bounds apply to reservation sums, safe slot reuse, and the cumulative retry-delay calculation in section 4.6.4. Map TTL is separate cleanup and must not remove any still-counted bucket.
 
 ## 8. Token Leasing
 
-A token lease reserves capacity in Hazelcast before requests are processed locally. Hazelcast counts leased tokens as reserved immediately. The node then consumes the local lease without additional Hazelcast writes.
+A lease reserves capacity in storage before requests consume it locally. Hazelcast records the complete grant immediately, so another node cannot acquire those same units.
 
-- Leasing prevents per-request Hazelcast updates.
+- A valid local balance avoids a shared call for that rule.
+- Reservations represent committed capacity, not a count of completed requests.
+- Used and unused units remain reserved until their bucket leaves the lease-aware horizon.
+- Local lease expiry removes permission to consume leftover units; it does not refund them.
+- No lease-return protocol or per-request shared write is needed. Repeated acquisition commands are not made idempotent by this design.
 
-- Leased tokens are treated as already consumed from the cluster quota.
-
-- Unused tokens are not returned.
-
-- Used and unused reservations remain counted for the lease-aware retention period in section 4.6.1.
-
-- This avoids per-request shared writes and a lease-return protocol. It does not by itself make repeated lease-acquisition commands idempotent.
+Local storage uses the same accounting command with independent quota per node.
 
 ## 9. Pseudo-Code
 
-The request flow below illustrates the synchronous interface and asynchronous Hazelcast acquisition selected in section 4.4.13. Coordination operations are conceptual, not additional public RateLimiterService methods; the detailed requirements for pooling, holds, failures, and completion ownership remain in chapter 4. The EntryProcessor illustration still uses reservation-time expiration and is not the final accounting algorithm: use the fixed extra-bucket horizon in section 4.6.2 to satisfy section 4.6.1.
+The request flow describes the target synchronous API with asynchronous Hazelcast acquisition from section 4.4.13. Per-key coordination, pooling, holds, and bounded waiting are pending implementation. The storage command and lease-aware bucket accounting described below already exist and are shared by local and Hazelcast storage.
 
 ### Request Hot Path
 
@@ -1001,9 +1063,11 @@ Synchronous tryConsume for one resolved rule:
         Release only this attempt's still-valid, compatible holds once.
 
 Configured rule evaluation:
+    Evaluate all matching rules in their defined order, stopping at rejection.
     Catch only classified eligible failures and acquisition-wait timeouts.
     Under REJECT, stop admission with the corresponding Domibus error.
     Under ALLOW, record ALLOWED_UNVERIFIED and evaluate the next matching rule.
+    Never refund a completed debit from an earlier rule.
 
 Acquisition completion handler, independent of any one caller:
     Publish a confirmed, usable grant to the local pool at most once.
@@ -1016,10 +1080,13 @@ Acquisition completion handler, independent of any one caller:
 
 ### Submit a Hazelcast Acquisition
 
+Target submission, inside the storage/coordinator implementation:
+
 ```java
 CompletionStage<RateLimitLeaseResult> submitLeaseAcquisition(
         RateLimitKey key, RateLimitConfiguration config,
         long requestedUnits, long minimumUnits, long nowMillis) {
+    mapConfiguration.validateRetention(config);
     return hazelcastMap.submitToKey(
         key.toStorageKey(config),
         new AcquireRateLimitLeaseEntryProcessor(
@@ -1028,258 +1095,341 @@ CompletionStage<RateLimitLeaseResult> submitLeaseAcquisition(
 }
 ```
 
-The coordinator, not each waiting request, observes this stage and publishes its result once. Waiting callers observe coordinated publication with their remaining deadline and then recheck the local pool. A timeout ends only that caller's wait; do not cancel or exceptionally complete the shared acquisition stage to implement it. A confirmed grant's expiry must be checked again at publication and consumption, including after a slow successful response.
+The coordinator observes this stage and publishes its result once. Waiting callers observe that coordinated publication with their remaining deadline, then recheck the local pool. A timeout ends only the caller's wait; it must not cancel or exceptionally complete the shared stage. Recheck a grant's original expiry at publication and consumption.
 
-### EntryProcessor
+The current `HazelcastRateLimiterStorage.acquireLease` still uses direct synchronous `executeOnKey`; this submission example becomes usable with the coordinator and async-storage changes, not by renaming that call alone.
+
+### EntryProcessor and Atomic Reservation
+
+Hazelcast locates the entry using the complete key passed to the map operation and invokes the processor on its owner. The processor delegates to the shared accounting command:
 
 ```java
-LeaseResult process(Map.Entry<String, RateLimiterClusterState> entry) {
-    RateLimiterClusterState state = entry.getValue();
-
-    if (state == null || !state.configHash.equals(config.configHash)) {
-        state = createEmptyState(config);
-    }
-
-    long currentEpoch = nowMillis / config.bucketMillis;
-    long oldestAllowedEpoch = (nowMillis - config.windowMillis) / config.bucketMillis;
-
-    long reservedInWindow = 0;
-    for (int i = 0; i < state.bucketEpochs.length; i++) {
-        if (state.bucketEpochs[i] >= oldestAllowedEpoch) {
-            reservedInWindow += state.reservedUnits[i];
-        }
-    }
-
-    long available = config.limit - reservedInWindow;
-    if (available <= 0) {
-        entry.setValue(state);
-        return rejectedLease(calculateRetryAfterMillis(state, oldestAllowedEpoch, config));
-    }
-
-    long granted = min(requestedTokens, available);
-    int slot = (int) (currentEpoch % state.bucketEpochs.length);
-
-    if (state.bucketEpochs[slot] != currentEpoch) {
-        state.bucketEpochs[slot] = currentEpoch;
-        state.reservedUnits[slot] = 0;
-    }
-
-    state.reservedUnits[slot] += granted;
-    state.lastUpdatedMillis = nowMillis;
-
-    entry.setValue(state);
-    return grantedLease(granted, calculateLeaseExpiry(nowMillis, config));
+public RateLimitLeaseResult process(
+        Map.Entry<String, RateLimiterClusterState> entry) {
+    AcquireRateLimitLeaseCommand.LeaseUpdate update =
+        new AcquireRateLimitLeaseCommand(
+            configuration, requestedUnits, minimumUnits, nowMillis)
+            .execute(entry.getValue());
+    entry.setValue(update.getState());
+    return update.getResult();
 }
 ```
+
+`AcquireRateLimitLeaseCommand.execute` performs these steps atomically under the storage implementation's per-entry operation:
+
+1. Create state if absent or structurally incompatible. A numeric-limit change does not invalidate compatible state.
+2. Sum reservations using the lease-aware horizon.
+3. Calculate `available = configuration.getLimit() - reservedInWindow`. This may be negative after a limit reduction.
+4. If `available < minimumUnits`, return a quota rejection without reserving anything. Calculate the retry delay from enough cumulative bucket releases to cover that minimum.
+5. Otherwise grant `min(requestedUnits, available)`, reserve the entire grant in the current bucket, and record the reservation timestamp.
+6. Return the granted units, remaining unreserved capacity, and `configuration.calculateLeaseExpiryMillis(nowMillis)`.
+
+`requestedUnits` is the preferred batch; `minimumUnits` is the smallest useful grant. With 12 available, a preferred batch of 20, and a minimum of 5, storage grants 12. With only 4 available, it rejects and reserves nothing. Once local pooling is implemented, the minimum is the additional shortfall after protecting usable local units, not necessarily the full request cost.
+
+The command itself does not provide synchronization. Local storage runs it inside `ConcurrentHashMap.compute`; Hazelcast runs it inside the entry processor. No read-then-write pair outside that atomic operation may replace it.
 
 ## 10. Lease Expiry
 
+The configurable expiry calculation is:
+
 ```java
-long calculateLeaseExpiry(long nowMillis, RateLimitConfig config) {
-    return nowMillis + min(config.bucketMillis, 5_000);
-}
+long expiresAtMillis = nowMillis
+        + Math.min(configuration.getBucketMillis(),
+                   configuration.getLeaseTtlMillis());
 ```
 
-This illustrates a short local lease lifetime; the effective configurable lifetime is min(bucketMillis, leaseTtlMillis). If a node leases five tokens and uses only two before expiry, the remaining three cannot be used locally. All five remain counted until at least their original lease expiry plus the window, with conservative bucket rounding permitted, as required by section 4.6.1. This can temporarily under-utilise quota but prevents the delayed-consumption timing overshoot described there.
+`leaseTtlMillis` is the administrator's maximum local lease lifetime. A lease is also capped at one bucket duration so its possible late consumption fits the accounting horizon. The expiry is exclusive: at `nowMillis >= expiresAtMillis`, leftover units cannot be consumed.
+
+| Bucket duration | Configured lease TTL | Effective lifetime |
+| --- | --- | --- |
+| 5 seconds | 5 seconds | 5 seconds |
+| 5 seconds | 1 minute | 5 seconds |
+| 5 seconds | 1 second | 1 second |
+
+The lifetime starts from the acquisition command's timestamp, not from the response's arrival. A delayed result does not receive a renewed lease; discard it if already expired.
+
+If a node leases five units and uses only two before expiry, the remaining three are lost locally. All five remain reserved until their bucket's release boundary, which safely covers original lease expiry plus the window. This can temporarily under-use quota but avoids admitting another request against capacity that could have been consumed late.
 
 ## 11. Configuration Guidance
 
-| Property | Purpose |
-| --- | --- |
-| domibus.rateLimiter.storage.spi=distributedCache | Enables cluster-aware Hazelcast storage. |
-| domibus.rateLimiter.storage.distributed.lease.maxTokens | Caps the number of tokens leased at once. |
-| domibus.rateLimiter.storage.distributed.lease.maxPercent | Caps lease size as a percentage of the configured quota. |
-| domibus.rateLimiter.storage.distributed.lease.ttl | Optional explicit local lease TTL; otherwise use min(bucketMillis, 5s). |
-| domibus.rateLimiter.storage.failure.action | Per-domain storage-failure action. REJECT (default) prevents admission when a needed lease cannot be obtained; ALLOW permits admission without successful quota verification. See section 4.2.4. |
-| domibus.rateLimiter.acquire.timeout.millis | Per-domain total acquisition-wait budget, default 1000 milliseconds. Includes coordination and storage waiting across all matching rules; see section 4.4.7. Implementation pending. |
-| domibus.rateLimiter.storage.failure.cooldown.millis | Per-domain cooldown duration, default 100 milliseconds, maintained locally per node and key after a storage availability failure. Requests do not wait for it; see section 4.4.9. Implementation pending. |
-| domibus.rateLimiter.max.buckets | Per-domain bucket ceiling, default 10000 buckets per accounting state, applying to all rules without per-rule overrides. See section 4.6.3. |
-| domibus.rateLimiter.storage.distributed.backupCount | Controls whether ephemeral limiter state has Hazelcast backup replicas. |
+Configuration is per Domibus domain and is read through DomibusPropertyProvider. Defaults come from `domibus-default.properties`; administrators override them through the normal Domibus property mechanism, including `domibus.properties`. Do not invent separate Java fallback values.
+
+### Implemented Configuration Properties
+
+| Property | Default | Purpose |
+| --- | --- | --- |
+| domibus.rateLimiter.enabled | false | Enables rule evaluation for the domain. Transport hooks still require integration. |
+| domibus.rateLimiter.storage | local | `local` gives independent quotas per node, including in a cluster; `hazelcast` shares quota across nodes. |
+| domibus.rateLimiter.storage.failure.action | REJECT | `REJECT` or `ALLOW` for eligible storage failures. The required per-rule semantics are in section 4.1.4; completing those semantics is separate from parsing the property. |
+| domibus.rateLimiter.max.buckets | 10000 | Maximum slots per accounting state, with no per-rule override. Not an aggregate memory limit. |
+| domibus.rateLimiter.default.costType | REQUEST_COUNT | One unit per request. `PAYLOAD_SIZE` uses bytes to limit data volume. |
+| domibus.rateLimiter.default.window.millis | 300000 | Window inherited by a rule without an explicit window. |
+| domibus.rateLimiter.default.bucket.millis | 5000 | Bucket duration inherited by a rule without an explicit duration. |
+| domibus.rateLimiter.default.max.lease.units | 20 | Normal prefetch batch cap in the rule's units; one request needing more units can require a larger grant. |
+| domibus.rateLimiter.default.max.lease.percentage | 10 | Normal prefetch batch cap as a percentage of the allowance. |
+| domibus.rateLimiter.default.lease.ttl.millis | 5000 | Maximum local lease lifetime, additionally capped at the bucket duration. |
+| domibus.rateLimiter.hazelcast.map.name | domibus.rateLimiter.state | Dedicated shared reservation map. |
+| domibus.rateLimiter.hazelcast.map.ttlSeconds | 3600 | Entry TTL; zero disables it. Must satisfy section 15.8 for every rule sharing the map. |
+| domibus.rateLimiter.hazelcast.map.maxIdleSeconds | 3600 | Idle expiration; zero disables it. Must independently satisfy section 15.8. |
+| domibus.rateLimiter.hazelcast.map.backupCount | 1 | Required number of synchronous backups; not an optional durability switch. |
+
+The rule-level overrides for the six `default.*` properties are `domibus.rateLimiter.rule.<name>.costType`, `.window.millis`, `.bucket.millis`, `.max.lease.units`, `.max.lease.percentage`, and `.lease.ttl.millis`. Omitted rule-level values inherit the effective domain defaults. The supplied global rules already contain explicit window, bucket, and lease settings in the defaults file, so changing a shared default alone does not replace those explicit values. Override the corresponding global rule properties when changing them.
+
+Each enabled rule also needs its named base property, `.enabled`, `.direction`, and positive numeric `.limit`. A specific rule requires `.match`; the three built-in global rules must omit it. There is no comma-separated rule registry or separate scope property.
+
+### Required Properties Pending Implementation
+
+| Property | Required default | Purpose |
+| --- | --- | --- |
+| domibus.rateLimiter.acquire.timeout.millis | 1000 | One total acquisition-wait budget across coordination, storage, and all matching rules; section 4.4.7. |
+| domibus.rateLimiter.storage.failure.cooldown.millis | 100 | Node-local, per-key availability cooldown; callers do not wait for it; section 4.4.9. |
+
+These two properties are part of the required design, not currently available tuning controls. Their property metadata, defaults, and runtime behavior must be added with the coordination work.
 
 ## 12. Design Rationale
 
 | Topic | Explanation |
 | --- | --- |
-| Bucket counters instead of individual timestamps | Individual timestamp histories grow with request volume and cause high serialization/network cost. Bucket counters keep memory bounded. |
-| Multiple buckets | A single counter gives a fixed window. Multiple buckets approximate a sliding window. |
-| bucketEpoch | A numeric label for the time slice: nowMillis / bucketMillis. |
-| Stale bucket data | The array is a ring buffer. Slots are reused lazily, so old values remain until overwritten or ignored. |
-| Stored bucketEpochs | To know which time slice each reusable slot represents and whether it is still inside the window. |
-| EntryProcessor access to entry.getKey() and entry.getValue() | Hazelcast passes the map entry into the EntryProcessor running on the key owner. |
-| No return of unused tokens | Safe returns require lease IDs and idempotency. Small leases and natural expiry avoid that complexity. |
-| Asynchronous Hazelcast acquisition behind synchronous RateLimiterService | Domibus controls its acquisition-wait budget independently of shared Hazelcast invocation settings. One coordinator handles completion and late grants; callers still wait synchronously within their budget. See section 4.4.13. |
+| Bucket counters instead of individual timestamps | Fixed arrays bound memory per key independently of request volume. Total memory still depends on key count, replication, and local coordination state. |
+| Multiple buckets | Old reservations can age out progressively instead of resetting one fixed-window counter all at once. Counting the oldest partial bucket is conservative. |
+| bucketEpoch | Labels a time slice using floor division; it is used both for slot selection and for deciding whether that slot still counts. |
+| Stale bucket data | Slots are reused lazily. An expired label causes its amount to be ignored, then reset when that slot is reused. |
+| Lease-aware horizon | Covers the latest permitted local consumption without reporting each consumption to Hazelcast. |
+| Readable complete keys | Identify domain, direction, matched values, named rule, and accounting layout directly without a separate hash lookup. |
+| EntryProcessor entry access | Hazelcast supplies the entry for the submitted key. The processor receives its command fields through serialization. |
+| No return of unused units | Avoids tracking and deduplicating shared returns or reconciling uncertain operations. Reservations expire naturally. |
+| Async acquisition behind synchronous RateLimiterService | Enables bounded caller waiting and one owner for completion and late grants, without changing shared Hazelcast invocation settings. Callers still wait synchronously within their budget. |
 
 ## 13. Implementation Requirements
 
-Chapter 4 defines the core policies, component requirements, and verification criteria. These requirements do not imply that all capabilities have been implemented or verified in the running system.
+Chapter 4 defines the required policies and verification criteria. See the Core Specification's **Existing Code and Gaps** section for implementation status; requirements and examples are not a claim that all capabilities are available.
 
 Section 4.4.13 selects asynchronous Hazelcast acquisition behind the existing synchronous RateLimiterService interface. Implement native submission, per-key completion ownership, bounded caller waiting, and late-grant handling together. Per-rule ALLOW must continue rule evaluation rather than immediately accepting the whole request; the timeout property remains pending until the waiting mechanism is implemented.
 
 Operational integration requires bucket and lease sizing guidance for different traffic volumes, monitoring integration, and cleanup scheduling. Result contracts must preserve the outcomes and retry semantics in section 4.1.5, including the pending ALLOWED_UNVERIFIED outcome. Structural reactivation must satisfy the fresh-accounting and no-shared-revision-check policies; the identity mechanism is an implementation detail constrained by those requirements. Submission, sending, and receiving transport integrations remain outside the core scope.
 
-Payload-size units are defined in section 4.5.1. Metric label policy is defined in section 4.7.1: do not use full readable keys or request-specific values as metric labels. The per-state bucket ceiling, its property name, and domain scope are defined in section 4.6.3. Explicit result outcomes and retry semantics are defined in sections 4.1.5 and 4.6.4. Section 4.2.7 defines aggregate capacity: impose no total key-count or cache-memory limit. Rolling restarts and restart-only storage switching are defined in sections 4.2.8 and 4.3.9. Monitoring integration details remain implementation work.
+Payload-size units are bytes as defined in section 4.5.1. Do not use full readable keys or request-specific values as metric labels. The per-state bucket ceiling does not impose an aggregate key-count or cache-memory limit. Both storage strategies must preserve the same accounting and configuration policies, while only Hazelcast storage uses shared quotas and map configuration.
 
 ## 14. EntryProcessor Allocation and Serialization
 
-Creating a new AcquireLeaseEntryProcessor object is expected and acceptable because it happens per lease acquisition, not per request. When a local lease still has tokens, Domibus consumes a local token and does not create an EntryProcessor or contact Hazelcast.
+Creating a new `AcquireRateLimitLeaseEntryProcessor` is expected per lease acquisition, not per admitted request. If valid local units cover the full cost, Domibus creates no processor and makes no Hazelcast call.
 
-The processor should be a small serializable command object carrying only the immutable values required by Hazelcast, such as the rate-limit configuration snapshot, requested units, and current time. It must not carry Spring services, DomibusPropertyProvider, Clock beans, or other heavy/non-serializable collaborators.
+The serializable command carries only these immutable inputs:
 
-The main performance gain comes from leasing: for a lease size of 5, 100 matching requests should trigger about 20 Hazelcast executions rather than 100. Object allocation is small compared with remote execution and state serialization.
+| Field | Type | Purpose |
+| --- | --- | --- |
+| configuration | RateLimitConfiguration | Rule ID, allowance, accounting parameters, and lease controls. No configuration hash. |
+| requestedUnits | long | Preferred grant size. |
+| minimumUnits | long | Smallest useful grant for this acquisition. |
+| nowMillis | long | Accounting timestamp used by the reservation command and original lease expiry. |
 
-```java
-class AcquireLeaseEntryProcessor
-        implements EntryProcessor<String, RateLimiterClusterState, LeaseResult>, Serializable {
+It must not carry Spring services, DomibusPropertyProvider, a Clock bean, or other runtime collaborators. RateLimitConfiguration is already serializable; a separate RateLimitConfigSnapshot type is not used.
 
-    private final RateLimitConfigSnapshot config;
-    private final long requestedUnits;
-    private final long nowMillis;
-}
-
-class RateLimitConfigSnapshot implements Serializable {
-    String configHash;
-    long limit;
-    long windowMillis;
-    long bucketMillis;
-    long leaseTtlMillis;
-}
-```
+With fully consumed five-unit grants, 100 one-unit requests for the same key need about 20 acquisitions. That estimate assumes no unused expiry, quota denial, or additional matching keys. Leasing provides the reduction; changing the object-allocation pattern does not remove network calls. Once per-key acquisition coordination is implemented, concurrent waiters share one pending operation and its grant rather than submitting duplicate refills.
 
 ## 15. Configuration Examples and Hazelcast Map Creation
 
 ### 15.1 Configuration Layers
 
-Configuration should be split into rate limiter rules and Hazelcast storage settings. Rate limiter rules define what is limited. Hazelcast storage settings define how cluster-wide token reservations are stored.
+- Domain settings select enablement, storage strategy, failure action, and the bucket ceiling.
+- Named rules select direction, matching conditions, allowance, cost type, window, buckets, and lease controls.
+- Hazelcast map settings govern shared reservation storage, expiration, and backups. All domains sharing one map must agree on those settings.
 
-- Rate limiter rules: direction, global quota, composite overrides, payload-size rules.
+Lease sizing and lease TTL belong to rule configuration and work with both storage strategies. A specific rule adds a constraint alongside matching global rules; it does not override or replace them.
 
-- Hazelcast storage: map name, TTL, eviction, backup count, lease size, lease TTL, and storage-failure action (REJECT or ALLOW).
+The examples use property names understood by the configuration provider. They do not imply that submission, sending, or receiving admission hooks have already been integrated. Choose values for the expected traffic rather than treating the sample allowances as production recommendations.
 
-### 15.2 Simple Global Limits
+### 15.2 Global Limits
 
-```properties
-domibus.rateLimiter.storage.spi=distributedCache
-
-domibus.sending.rateLimiter=100req/1min
-domibus.dispatcher.rateLimiter=20req/1min
-domibus.receiving.rateLimiter=200req/1min
-```
-
-These rules define broad defaults for backend submissions, outgoing dispatcher attempts, and incoming AS4 reception.
-
-### 15.3 Composite Overrides
+These example overrides configure 200 submissions, 1000 sending attempts, and 1000 received requests per minute. The shipped global windows are five minutes; the explicit rule overrides below change them to one minute.
 
 ```properties
-domibus.sending.rateLimiter=100req/1min
-domibus.sending.rateLimiter.composite=[
-  authenticatedUser:sti-user-1=30req/1min;
-  partyTo:EO1|service:SubmitInvoice|action:Create=20req/5min;
-  finalRecipient:urn:eu:taxud:tapas:eo1=10req/1min
-]
+#Enable rate limiter evaluation for this domain.
+domibus.rateLimiter.enabled=true
+#Share reservation quota across Domibus nodes.
+domibus.rateLimiter.storage=hazelcast
+#Reject when required quota cannot be verified after an eligible storage failure.
+domibus.rateLimiter.storage.failure.action=REJECT
+#Count requests unless a rule supplies another cost type.
+domibus.rateLimiter.default.costType=REQUEST_COUNT
 
-domibus.receiving.rateLimiter=200req/1min
-domibus.receiving.rateLimiter.composite=[
-  senderIP:10.10.20.5=50req/1min;
-  partyFrom:EO1|service:SubmitInvoice|action:Create=25req/5min;
-  x509Certificate:thumbprint:ABCD1234=40req/1min
-]
+#Built-in rule for C1-to-C2 backend submissions.
+domibus.rateLimiter.rule.submissionGlobal=Global backend submission rate limit
+#Enable this rule.
+domibus.rateLimiter.rule.submissionGlobal.enabled=true
+#Use the submission context.
+domibus.rateLimiter.rule.submissionGlobal.direction=submission
+#Allow at most 200 request units during its window.
+domibus.rateLimiter.rule.submissionGlobal.limit=200
+#Override this global rule's window to one minute.
+domibus.rateLimiter.rule.submissionGlobal.window.millis=60000
 
-domibus.dispatcher.rateLimiter=20req/1min
-domibus.dispatcher.rateLimiter.composite=[
-  partyTo:EO1=5req/1min;
-  partyTo:EO2|service:SubmitInvoice=10req/1min
-]
+#Built-in rule for C2-to-C3 outgoing sending attempts.
+domibus.rateLimiter.rule.sendingGlobal=Global sending rate limit
+#Enable this rule.
+domibus.rateLimiter.rule.sendingGlobal.enabled=true
+#Dispatcher attempts belong to sending, not a separate direction.
+domibus.rateLimiter.rule.sendingGlobal.direction=sending
+#Allow at most 1000 request units during its window.
+domibus.rateLimiter.rule.sendingGlobal.limit=1000
+#Override this global rule's window to one minute.
+domibus.rateLimiter.rule.sendingGlobal.window.millis=60000
+
+#Built-in rule for incoming AS4 requests.
+domibus.rateLimiter.rule.receivingGlobal=Global receiving rate limit
+#Enable this rule.
+domibus.rateLimiter.rule.receivingGlobal.enabled=true
+#Use the receiving context.
+domibus.rateLimiter.rule.receivingGlobal.direction=receiving
+#Allow at most 1000 request units during its window.
+domibus.rateLimiter.rule.receivingGlobal.limit=1000
+#Override this global rule's window to one minute.
+domibus.rateLimiter.rule.receivingGlobal.window.millis=60000
 ```
 
-For each request, Domibus can evaluate the global rule and all matching composite rules. If any rule rejects, the request should be rejected and the response/log should identify the limiting rule.
+Do not add a match expression to these built-in global rules. Existing explicit bucket and lease settings continue to apply unless overridden.
+
+### 15.3 Additional Specific Rules
+
+Define each rule through its own base property and unique name, not a separate enumeration of rule IDs. For example:
+
+```properties
+#Specific rule for outgoing traffic to a particular party.
+domibus.rateLimiter.rule.sendingParty=Sending rate limit for domibus-green
+#Enable this specific rule.
+domibus.rateLimiter.rule.sendingParty.enabled=true
+#Evaluate only sending requests.
+domibus.rateLimiter.rule.sendingParty.direction=sending
+#Require an exact match on the supplied partyTo attribute.
+domibus.rateLimiter.rule.sendingParty.match=[partyTo=domibus-green]
+#Allow 50 request units per window.
+domibus.rateLimiter.rule.sendingParty.limit=50
+#Use request-count accounting regardless of the shared default.
+domibus.rateLimiter.rule.sendingParty.costType=REQUEST_COUNT
+#Use a five-minute window.
+domibus.rateLimiter.rule.sendingParty.window.millis=300000
+
+#Another unique rule may match a narrower combination.
+domibus.rateLimiter.rule.sendingPartyService=Sending rate limit for one party and service
+#Enable this specific rule too.
+domibus.rateLimiter.rule.sendingPartyService.enabled=true
+#Evaluate only sending requests.
+domibus.rateLimiter.rule.sendingPartyService.direction=sending
+#Both exact comparisons must match; the pipe means AND, not OR.
+domibus.rateLimiter.rule.sendingPartyService.match=[partyTo=domibus-green|service=bdx:noprocess]
+#Allow 20 request units per window.
+domibus.rateLimiter.rule.sendingPartyService.limit=20
+#Use request-count accounting.
+domibus.rateLimiter.rule.sendingPartyService.costType=REQUEST_COUNT
+#Use a five-minute window.
+domibus.rateLimiter.rule.sendingPartyService.window.millis=300000
+```
+
+A sending request matching both examples is checked against both and the enabled sendingGlobal rule. A confirmed rejection stops evaluation; earlier completed debits remain. A storage failure bypassed under the required ALLOW policy skips only that rule's quota verification, not the others.
 
 ### 15.4 Payload-Size Limits
 
 ```properties
-domibus.sending.rateLimiter.payloadSize=500MB/5min
-domibus.receiving.rateLimiter.payloadSize=1GB/10min
-
-domibus.receiving.rateLimiter.composite=[
-  partyFrom:EO1|payloadSize=250MB/5min
-]
+#Specific receiving rule limiting attachment data volume.
+domibus.rateLimiter.rule.receivingPartyPayload=Receiving byte quota for domibus-blue
+#Enable this rule.
+domibus.rateLimiter.rule.receivingPartyPayload.enabled=true
+#Evaluate only receiving requests.
+domibus.rateLimiter.rule.receivingPartyPayload.direction=receiving
+#Require this partyFrom value.
+domibus.rateLimiter.rule.receivingPartyPayload.match=[partyFrom=domibus-blue]
+#Account in bytes, not requests or kilobytes.
+domibus.rateLimiter.rule.receivingPartyPayload.costType=PAYLOAD_SIZE
+#Allow 250000000 bytes, which is 250 decimal MB.
+domibus.rateLimiter.rule.receivingPartyPayload.limit=250000000
+#Apply the byte allowance over five minutes.
+domibus.rateLimiter.rule.receivingPartyPayload.window.millis=300000
+#Prefetch at most 10000000 bytes normally; a larger request can need a larger grant.
+domibus.rateLimiter.rule.receivingPartyPayload.max.lease.units=10000000
 ```
 
-For request-count limits, one request consumes one unit. For payload-size limits, the request cost should be derived from payload size, for example bytes or kilobytes.
+Receiving integration must supply the complete attachment byte count at the point defined in section 4.5.2, before AS4 decompression. Confirmed absence of attachments costs zero; attached payloads with unavailable size cause an input error. These measurement and zero-cost integration behaviors remain pending. A separate REQUEST_COUNT rule still charges one unit for the same message.
 
 ### 15.5 Token Leasing Properties
 
+These shared defaults can be overridden individually on a named rule:
+
 ```properties
-domibus.rateLimiter.storage.distributed.mapName=domibus.rateLimiter.state
-domibus.rateLimiter.storage.distributed.lease.maxTokens=5
-domibus.rateLimiter.storage.distributed.lease.maxPercent=10
-domibus.rateLimiter.storage.distributed.lease.ttl=5s
-domibus.rateLimiter.storage.failure.action=REJECT
+#Normal prefetch cap, expressed in the rule's units.
+domibus.rateLimiter.default.max.lease.units=20
+#Normal prefetch cap as a percentage of the rule's allowance.
+domibus.rateLimiter.default.max.lease.percentage=10
+#Maximum local lease lifetime; also capped by bucket duration.
+domibus.rateLimiter.default.lease.ttl.millis=5000
 ```
 
-| Example Rule | Lease Settings | Computed Lease Size |
-| --- | --- | --- |
-| 50req/5min | maxTokens=5, maxPercent=10 | min(5, 10% of 50) = 5 |
-| 1000req/1min | maxTokens=5, maxPercent=10 | min(5, 10% of 1000) = 5 |
-| 1000req/1min | maxTokens=50, maxPercent=5 | min(50, 5% of 1000) = 50 |
+For a positive additional requirement, the sizing calculation is:
+
+```text
+percentageUnits = max(1, floor(limit * maxLeasePercentage / 100))
+normalBatch = min(maxLeaseUnits, percentageUnits)
+requestedUnits = max(additionalUnitsNeeded, normalBatch)
+```
+
+The implementation uses overflow-safe percentage arithmetic. The normal batch limits are prefetch controls, not a maximum request size: a large single request may require more. Storage must grant at least the minimum useful amount, but may grant less than the preferred batch when available capacity is smaller.
+
+| Allowance | maxLeaseUnits | maxLeasePercentage | Additional units needed | Preferred batch |
+| --- | --- | --- | --- | --- |
+| 50 | 20 | 10 | 1 | 5 |
+| 1000 | 20 | 10 | 1 | 20 |
+| 1000 | 50 | 5 | 1 | 50 |
+| 25 | 20 | 10 | 1 | 2 |
+| 1000 | 20 | 10 | 80 | 80 |
+
+The current service passes the full request cost because it does not yet pool an insufficient local balance with a new grant. The required pooling design instead passes the protected balance's additional shortfall, as defined in section 4.4.
 
 ### 15.6 Hazelcast Map Strategy
 
-Use one dedicated Hazelcast map for all rate limiter state, for example domibus.rateLimiter.state. Do not create one Hazelcast map per rate limiter rule. The rule identity should be part of the map key.
+Use one dedicated map, `domibus.rateLimiter.state` by default, and one entry per complete readable accounting key. Do not create a separate map per rule or composite value. Chapter 5 gives the complete key format.
 
-```text
-tenant:default:rateLimiter:receiving:partyFrom_service_action:a93f02c1
-tenant:default:rateLimiter:sending:authenticatedUser:bb7120a9
-tenant:default:rateLimiter:dispatcher:partyTo:ff9012aa
+- The map key separates domain, direction, rule, matched dimensions, and accounting layout.
+- Configure one synchronous backup and no asynchronous backups.
+- Disable capacity eviction and near cache. Shared decisions must use the owner-side reservation state.
+- TTL and max-idle are cleanup policies, not quota-window definitions. Neither may erase reservations that still count.
+
+One synchronous backup can preserve reservation history after a member departs while a healthy replica survives. It does not persist history across a full cluster loss; the fresh-quota policy in section 4.2.1 still applies.
+
+### 15.7 Hazelcast Map Creation
+
+Resolve these settings through the domain property provider:
+
+```properties
+#Use one dedicated shared map for rate limiter state.
+domibus.rateLimiter.hazelcast.map.name=domibus.rateLimiter.state
+#Retain entries for 3600 seconds after a write; validate against every applicable rule.
+domibus.rateLimiter.hazelcast.map.ttlSeconds=3600
+#Expire idle entries after 3600 seconds; validate this independently of TTL.
+domibus.rateLimiter.hazelcast.map.maxIdleSeconds=3600
+#Keep one synchronous backup; this setting must be 1.
+domibus.rateLimiter.hazelcast.map.backupCount=1
 ```
 
-- One map is easier to configure, monitor, clean up, and secure.
-
-- The map key isolates tenant, direction, rule identity, and normalized composite key.
-
-- Near cache should be disabled because rate limiter state is write-heavy and decisions need authoritative state.
-
-- Hazelcast expiration is cleanup only and must not remove entries whose reservations still count toward a quota. Bucket epochs exclude old reservations from accounting, but cannot recover reservations from an entry that was removed too early.
-
-### 15.7 Example Hazelcast Map Creation
+Use the existing embedded Hazelcast instance and the implemented configuration provider and factory:
 
 ```java
-@Configuration
-@Conditional(ClusterDeploymentCondition.class)
-public class RateLimiterHazelcastConfiguration {
+RateLimiterHazelcastMapConfiguration settings =
+    new RateLimiterHazelcastMapConfigurationProvider(domibusPropertyProvider)
+        .getConfiguration(domain);
 
-    public static final String RATE_LIMITER_MAP = "domibus.rateLimiter.state";
-
-    @Bean
-    public IMap<String, RateLimiterClusterState> rateLimiterStateMap(
-            HazelcastInstance hazelcastInstance) {
-
-        Config config = hazelcastInstance.getConfig();
-
-        if (config.getMapConfigOrNull(RATE_LIMITER_MAP) == null) {
-            MapConfig mapConfig = new MapConfig(RATE_LIMITER_MAP);
-
-            mapConfig.setBackupCount(1);
-            mapConfig.setAsyncBackupCount(0);
-            mapConfig.setTimeToLiveSeconds(3600);
-            mapConfig.setMaxIdleSeconds(3600);
-            mapConfig.setNearCacheConfig(null);
-
-            EvictionConfig evictionConfig = new EvictionConfig()
-                    .setEvictionPolicy(EvictionPolicy.NONE)
-                    .setMaxSizePolicy(MaxSizePolicy.PER_NODE);
-
-            mapConfig.setEvictionConfig(evictionConfig);
-            config.addMapConfig(mapConfig);
-        }
-
-        return hazelcastInstance.getMap(RATE_LIMITER_MAP);
-    }
+for (RateLimiterRule rule : enabledRules) {
+    settings.validateRetention(rule.getConfiguration());
 }
+
+IMap<String, RateLimiterClusterState> stateMap =
+    new RateLimiterHazelcastMapFactory(hazelcastInstance)
+        .createRateLimiterMap(settings);
 ```
 
-Use backupCount=1 so limiter reservations have one synchronous backup on another Hazelcast member. This supports preserving the quota when one Domibus node crashes while the remaining nodes continue running. Replication occurs when shared reservation state is updated during lease acquisition; consuming an existing local lease does not require replication. See section 4.2.2.
+This shows the map-creation building blocks, not completed application lifecycle wiring. `HazelcastRateLimiterStorage` already opens its map through the same factory when constructed with the instance and settings. Do not create another Hazelcast instance for each domain, rule, or acquisition.
 
-The production RateLimiterHazelcastMapFactory also validates any pre-existing map configuration before reuse, including wildcard matches. It rejects incompatible backups, capacity eviction, near caches, or expiration settings rather than changing a live map. HazelcastRateLimiterStorage is constructed with the Hazelcast instance and validated map settings, and opens its map through this factory. All domains sharing a map must agree on its expiration settings.
+The factory configures a new dedicated map before opening it. For an existing map configuration, including a wildcard match, it validates synchronous backups, absence of asynchronous backups, no capacity eviction or custom eviction comparator, no near cache, and the expected expiration settings. It rejects incompatible settings with a Domibus-specific error instead of silently reconfiguring a live map.
+
+All domains sharing the map must agree on its map settings, and retention must cover all their rules. Local storage neither creates this map nor requires Hazelcast settings.
 
 ### 15.8 TTL Guidance
 
@@ -1311,83 +1461,111 @@ Deleting the map entry earlier could erase reservations still counted by the lim
 
 ## 16. Readable Composite Keys in Hazelcast
 
-For configured composite rate-limiter rules, Domibus should use readable Hazelcast keys by default. This improves operational debugging because administrators can inspect Hazelcast entries and immediately identify the matching rule and values. Hashing should be reserved for values that are long, sensitive, unsafe for key syntax, or explicitly configured to be hidden.
+This example follows one specific rule from its domain properties to its shared entry. The key uses readable values with separator escaping, not a composite-value hash or a configuration hash. There is no configurable hashed-key mode.
 
 ### 16.1 Composite Rule in domibus.properties
 
 ```properties
-domibus.receiving.rateLimiter=200req/1min
-domibus.receiving.rateLimiter.composite=[
-  partyFrom:EO1|service:SubmitInvoice|action:Create=25req/5min
-]
+#A specific rule has a unique name; more rules may be defined with other names.
+domibus.rateLimiter.rule.receivingPartyServiceAction=Incoming AS4 quota for a party, service, and action
+#Enable this rule.
+domibus.rateLimiter.rule.receivingPartyServiceAction.enabled=true
+#Apply only to incoming AS4 receiving requests.
+domibus.rateLimiter.rule.receivingPartyServiceAction.direction=receiving
+#Required for a specific rule: bracketed name=value pairs separated by a pipe.
+#All comparisons must match exactly; the pipe means AND. Values cannot contain a pipe.
+#Attribute names refer to values supplied by the enforcement context.
+domibus.rateLimiter.rule.receivingPartyServiceAction.match=[partyFrom=domibus-blue|service=bdx:noprocess|action=TC1Leg1]
+#Allow 25 request units during the configured window.
+domibus.rateLimiter.rule.receivingPartyServiceAction.limit=25
+#Count requests, independently of the shared default cost type.
+domibus.rateLimiter.rule.receivingPartyServiceAction.costType=REQUEST_COUNT
+#Optional rule override: use a five-minute window.
+domibus.rateLimiter.rule.receivingPartyServiceAction.window.millis=300000
+#Optional rule override: aggregate reservations in five-second buckets.
+domibus.rateLimiter.rule.receivingPartyServiceAction.bucket.millis=5000
+#Optional rule override: normal prefetch cap of 20 units.
+domibus.rateLimiter.rule.receivingPartyServiceAction.max.lease.units=20
+#Optional rule override: also cap normal prefetch at 10 percent of the allowance.
+domibus.rateLimiter.rule.receivingPartyServiceAction.max.lease.percentage=10
+#Optional rule override: permit local consumption for at most five seconds.
+domibus.rateLimiter.rule.receivingPartyServiceAction.lease.ttl.millis=5000
 ```
 
-This rule applies to incoming AS4 messages where partyFrom, service, and action match the configured values. It allows 25 matching received messages in a 5-minute sliding window.
+Omitting any optional override uses the corresponding effective domain default. For this 25-unit allowance, the percentage cap makes the normal request-count batch two units, not 20. The rule does not replace the global receiving rule.
 
-### 16.2 Parsed Rule
+### 16.2 Parsed Rule and Runtime Key
 
-```text
-RateLimitRule {
-    direction = "receiving";
-    ruleId = "partyFrom_service_action";
-    matchers = {
-        partyFrom = "EO1";
-        service = "SubmitInvoice";
-        action = "Create";
-    };
-    limit = 25;
-    windowMillis = 300_000;
-}
-```
+The provider creates a RateLimiterRule with the description, enabled flag, RECEIVING direction, and three match conditions. Its RateLimitConfiguration contains:
+
+| Setting | Effective value |
+| --- | --- |
+| ruleId | receivingPartyServiceAction |
+| limit | 25 |
+| windowMillis | 300000 |
+| bucketMillis | 5000 |
+| costType | REQUEST_COUNT |
+| maxLeaseUnits | 20 |
+| maxLeasePercentage | 10 |
+| leaseTtlMillis | 5000 |
+| maxBuckets | Effective domain ceiling, 10000 by default |
+| Derived accounting horizon and slot count | 305000 milliseconds and 62 slots |
+
+On a matching request, ResolvedRateLimitRule pairs that configuration with a RateLimitKey for the domain, receiving direction, and matched dimensions. RateLimitConfiguration itself does not contain the request key.
 
 ### 16.3 Hazelcast Map Configuration
 
-Domibus should use one shared Hazelcast map for all rate limiter state.
+Use the shared map selected by:
 
-```text
-Map name:
-domibus.rateLimiter.state
+```properties
+#Name of the dedicated reservation map shared by the configured rules.
+domibus.rateLimiter.hazelcast.map.name=domibus.rateLimiter.state
 ```
 
-The configured composite rule is represented as an entry inside that map, not as a separate Hazelcast map.
+The specific rule is an entry in this map, not a new map. Factory and retention requirements remain those in sections 15.7 and 15.8.
 
-### 16.4 Readable Hazelcast Key
+### 16.4 Complete Readable Key
 
-For a matching message, Domibus builds a canonical readable key from tenant, rate-limiter namespace, direction, and normalized composite values.
+For domain `default`, the current key builder with the dimensions supplied in the example's order produces:
 
 ```text
-tenant=default;type=rateLimiter;direction=receiving;partyFrom=EO1;service=SubmitInvoice;action=Create
+tenant=default;type=rateLimiter;direction=receiving;partyFrom=domibus-blue;service=bdx:noprocess;action=TC1Leg1;rule=receivingPartyServiceAction;windowMillis=300000;bucketMillis=5000;costType=REQUEST_COUNT
 ```
 
-The semicolon-separated key format is easier to read and avoids ambiguity between the key components. Values should still be normalized, for example by trimming whitespace, using a configured UNKNOWN value for nulls, and escaping or encoding separators if a value can contain semicolon, equals, or pipe characters.
+Always include the configuration-derived suffix by calling `key.toStorageKey(configuration)`. Otherwise two named rules with identical dimensions could address the same base entry.
+
+Separator encoding remains human-readable: a dimension value `a;b=c%done` becomes `a%3Bb%3Dc%25done`. Trimming and the builder's fixed `UNKNOWN` placeholder for missing direct API dimension values do not make missing mandatory match-property values valid. The property provider requires nonblank name/value pairs; there is no administrator-configured UNKNOWN substitution.
+
+Chapter 5 distinguishes the current insertion-order key generation from the required canonical ordering and structural-reactivation lifecycle.
 
 ### 16.5 Hazelcast Entry
 
+Conceptually, the map entry contains:
+
 ```text
 domibus.rateLimiter.state[
-  "tenant=default;type=rateLimiter;direction=receiving;partyFrom=EO1;service=SubmitInvoice;action=Create"
+  "tenant=default;type=rateLimiter;direction=receiving;partyFrom=domibus-blue;service=bdx:noprocess;action=TC1Leg1;rule=receivingPartyServiceAction;windowMillis=300000;bucketMillis=5000;costType=REQUEST_COUNT"
 ] = RateLimiterClusterState {
-    configHash = "receiving|partyFrom_service_action|25|300000|5000|REQUEST_COUNT";
     windowMillis = 300000;
     bucketMillis = 5000;
-    bucketEpochs = [...];
-    reservedUnits = [...];
+    bucketEpochs = [... 62 epoch labels ...];
+    reservedUnits = [... 62 reservation totals ...];
     lastUpdatedMillis = ...;
 }
 ```
 
-When a node needs a new local lease for this rule, it submits the EntryProcessor asynchronously with submitToKey and the readable key above. Hazelcast runs the EntryProcessor atomically on that single map entry and updates the RateLimiterClusterState. The coordinator publishes a usable grant once; the synchronous Domibus caller waits within its remaining budget as defined in section 4.4.13.
+The value contains neither the limit nor a configHash. The acquisition command supplies the current allowance of 25 and applies it to the retained aggregate reservations. Changing that allowance alone continues using this same entry.
+
+An acquisition runs the entry processor atomically for this complete key. The target async design uses submitToKey and a local completion owner; current storage still uses executeOnKey. In either case, consuming an already valid local grant does not update this entry.
 
 ### 16.6 Multiple Runtime Entries
 
-```text
-domibus.rateLimiter.state[
-  "tenant=default;type=rateLimiter;direction=receiving;global=true"
-] = RateLimiterClusterState(... 200req/1min ...)
+With the one-minute receivingGlobal rule from section 15.2 and the five-minute specific rule above, the same map holds separate entries:
 
-domibus.rateLimiter.state[
-  "tenant=default;type=rateLimiter;direction=receiving;partyFrom=EO1;service=SubmitInvoice;action=Create"
-] = RateLimiterClusterState(... 25req/5min ...)
+```text
+tenant=default;type=rateLimiter;direction=receiving;global=true;rule=receivingGlobal;windowMillis=60000;bucketMillis=5000;costType=REQUEST_COUNT
+
+tenant=default;type=rateLimiter;direction=receiving;partyFrom=domibus-blue;service=bdx:noprocess;action=TC1Leg1;rule=receivingPartyServiceAction;windowMillis=300000;bucketMillis=5000;costType=REQUEST_COUNT
 ```
 
-A single incoming request can update both entries if both the global receiving rule and the composite receiving rule apply. If either rule rejects the lease request, the AS4 message should be rejected or handled according to the configured rate-limiter behavior.
+A matching request must satisfy both rules in evaluation order, specific before global. Each rule contacts storage only if additional units are needed. A confirmed quota rejection stops evaluation regardless of the storage-failure action, and earlier completed debits are retained. Under the required ALLOW policy, an eligible storage failure bypasses only the affected rule; it does not bypass the other quota.

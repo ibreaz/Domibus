@@ -1120,24 +1120,30 @@ Acquisition completion handler, independent of any one caller:
 
 ### Submit a Hazelcast Acquisition
 
-Target submission, inside the storage/coordinator implementation:
+**Required asynchronous design, not the current storage implementation.** The example below is an illustrative internal submission helper. It is not an existing method on RateLimiterStorage and does not change the synchronous public RateLimiterService contract.
+
+The caller builds the complete readable `storageKey` using `key.toStorageKey(configuration)`. Storage receives that string, as it does today. The per-key coordinator invokes this helper only when it owns a new acquisition; requests that already have sufficient local units do not invoke it.
 
 ```java
 CompletionStage<RateLimitLeaseResult> submitLeaseAcquisition(
-        RateLimitKey key, RateLimitConfiguration config,
+        String storageKey, RateLimitConfiguration configuration,
         long requestedUnits, long minimumUnits, long nowMillis) {
-    mapConfiguration.validateRetention(config);
-    return hazelcastMap.submitToKey(
-        key.toStorageKey(config),
+    mapConfiguration.validateRetention(configuration);
+    return map.submitToKey(
+        storageKey,
         new AcquireRateLimitLeaseEntryProcessor(
-            config, requestedUnits, minimumUnits, nowMillis)
+            configuration, requestedUnits, minimumUnits, nowMillis)
     );
 }
 ```
 
-The coordinator observes this stage and publishes its result once. Waiting callers observe that coordinated publication with their remaining deadline, then recheck the local pool. A timeout ends only the caller's wait; it must not cancel or exceptionally complete the shared stage. Recheck a grant's original expiry at publication and consumption.
+This helper submits the owner-side reservation command and returns its completion stage; it does not itself coordinate callers, enforce their waiting budget, or install local tokens. The surrounding coordinator must:
 
-The current `HazelcastRateLimiterStorage.acquireLease` still uses direct synchronous `executeOnKey`; this submission example becomes usable with the coordinator and async-storage changes, not by renaming that call alone.
+- Register one pending acquisition per node and complete key before submission, so concurrent requests use that same operation.
+- Observe completion once and publish a still-valid and compatible grant into the node's shared local balance. Clear only that acquisition's pending ownership and notify waiters atomically. Handle submission failures and exceptional completions through the classified error policy; late completion must not resume or charge a completed request.
+- Bound each caller's wait by the remaining evaluation budget. A caller timeout must not cancel or exceptionally complete the shared stage, forget the pending acquisition, or permit an overlapping refill. Recheck the grant's original expiry at publication and consumption.
+
+Today, `RateLimiterStorage.acquireLease` returns RateLimitLeaseResult directly and `HazelcastRateLimiterStorage` calls `map.executeOnKey`. Implementing this example therefore requires an asynchronous internal storage contract and the coordination lifecycle from section 4.4.13 together; replacing the map call alone is insufficient. Domibus callers continue using synchronous `RateLimiterService.tryConsume`.
 
 ### EntryProcessor and Atomic Reservation
 
@@ -1594,15 +1600,57 @@ An acquisition runs the entry processor atomically for this complete key. The ta
 
 ### 15.6 Multiple Runtime Entries
 
-With the one-minute receivingGlobal rule from section 14.2 and the five-minute specific rule above, the same map holds separate entries:
+Multiple rules use the same Hazelcast map, but each rule has its own quota accounting entry. An entry is a complete storage key mapped to one RateLimiterClusterState. The buckets are arrays inside that value; they are not separate map entries.
+
+Consider these two enabled rules in the default domain:
+
+| Rule | Applies to | Quota | Buckets inside its state |
+| --- | --- | --- | --- |
+| receivingGlobal, from section 14.2 | All receiving messages | 1,000 requests per minute | 14 slots, each representing 5 seconds |
+| receivingPartyServiceAction, from section 15.1 | Receiving messages with partyFrom=domibus-blue, service=bdx:noprocess, and action=TC1Leg1 | 25 requests per 5 minutes | 62 slots, each representing 5 seconds |
+
+After both rules have acquired tokens, the map contains two independent states:
 
 ```text
-tenant=default;type=rateLimiter;direction=receiving;global=true;rule=receivingGlobal;windowMillis=60000;bucketMillis=5000;costType=REQUEST_COUNT
-
-tenant=default;type=rateLimiter;direction=receiving;partyFrom=domibus-blue;service=bdx:noprocess;action=TC1Leg1;rule=receivingPartyServiceAction;windowMillis=300000;bucketMillis=5000;costType=REQUEST_COUNT
+domibus.rateLimiter.state
+    global rule's complete key   -> RateLimiterClusterState for the global quota
+    specific rule's complete key -> RateLimiterClusterState for the specific quota
 ```
 
-A matching request must satisfy both rules in evaluation order, specific before global. Each rule contacts storage only if additional units are needed. A confirmed quota rejection stops evaluation regardless of the storage-failure action, and earlier completed debits are retained. Under the required ALLOW policy, an eligible storage failure bypasses only the affected rule; it does not bypass the other quota.
+These labels stand for the full readable keys, not literal map keys. For example, section 15.4 gives the specific rule's complete key, including the domain, direction, matched attributes, rule name, window, bucket size, and cost type.
+
+**One Message Can Consume From Both Quotas**
+
+When the core evaluates a receiving message with those three matching attributes, it checks the specific rule first and the global rule second. Acceptance normally consumes one token from each rule. This is still one message: it counts toward two independent limits, which are not added together.
+
+For this example, both rules use max.lease.units=20, max.lease.percentage=10, and lease.ttl.millis=5000. With a request cost of one, their ordinary lease sizes are:
+
+- Specific rule: min(20, floor(25 * 10 / 100)) = 2 tokens.
+- Global rule: min(20, floor(1000 * 10 / 100)) = 20 tokens.
+
+Assume sequential requests on the same node and service instance, initially empty shared states and local leases, no other traffic, unchanged configuration, and successful acquisitions. All four requests below arrive and consume their tokens before the applicable leases expire.
+
+| After request | Specific tokens reserved in Hazelcast | Global tokens reserved in Hazelcast | Specific tokens left locally | Global tokens left locally |
+| --- | --- | --- | --- | --- |
+| 1: matches both rules | 2 | 20 | 1 | 19 |
+| 2: matches both rules | 2 | 20 | 0 | 18 |
+| 3: matches both rules | 4 | 20 | 1 | 17 |
+| 4: different party; matches only the global rule | 4 | 20 | 1 | 16 |
+
+Here is what updates the map:
+
+1. Request 1 acquires two separate leases: 2 tokens from the specific entry and 20 from the global entry. It consumes one token from each local lease.
+2. Request 2 uses the remaining local tokens. It makes no Hazelcast acquisition and changes neither shared reservation total.
+3. Request 3 finds the specific local lease empty and acquires another 2 tokens, increasing that entry's reservations from 2 to 4. The global lease still has tokens, so its shared total stays at 20 and its expiry is not extended.
+4. Request 4 does not match the specific rule. It consumes only a global local token, without a Hazelcast acquisition. It does not create a new entry for the different party merely because the party value changed.
+
+The Hazelcast numbers are reserved tokens, not processed-message counts or remaining quota. Consuming a local token does not subtract it from Hazelcast: the reservation remains until its bucket ages out. In the final row, three messages have consumed from the specific quota and four from the global quota, but Hazelcast has reserved 4 and 20 tokens respectively.
+
+**Other Nodes Share the Same Entries**
+
+Another node evaluating the same rules in the same domain uses these same two Hazelcast entries, with its own local leases. Its acquisitions add to the shared reservation totals. There is no extra shared entry per node, request, or bucket. A different complete accounting key, such as another domain or another configured specific rule, has separate accounting.
+
+A confirmed quota rejection stops evaluation, and earlier completed debits are retained. For example, if the specific rule accepts but the global rule rejects, the specific token is not refunded. Under the required ALLOW storage-failure policy, an eligible storage failure bypasses only the affected rule; evaluation must still check the other applicable rule.
 
 ## 16. Future Transport Integrations
 

@@ -8,6 +8,9 @@ public enum RateLimitOutcome {
     /** The request was covered by quota. */
     ACCEPTED,
 
+    /** Admission permitted by policy after a classified storage failure; quota was not verified. */
+    ALLOWED_UNVERIFIED,
+
     /** The request fits the allowance, but insufficient quota is currently available. */
     QUOTA_EXHAUSTED,
 

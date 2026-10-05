@@ -6,8 +6,9 @@ import org.apache.commons.lang3.StringUtils;
 import static eu.domibus.api.ratelimit.RateLimitValidation.requireNonBlank;
 
 /**
- * Configured admission action when rate limiter storage fails.
- * A confirmed quota rejection is never overridden by this action.
+ * Configured admission action for classified storage-availability failures.
+ * ALLOW bypasses only the affected rule and continues evaluation. A confirmed quota
+ * rejection, configuration error or unclassified exception is never overridden.
  */
 public enum RateLimiterStorageFailureAction {
     REJECT,

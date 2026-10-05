@@ -2,6 +2,7 @@ package eu.domibus.core.ratelimit;
 
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
+import eu.domibus.api.ratelimit.DomibusRateLimitStorageException;
 import eu.domibus.api.ratelimit.RateLimitDecision;
 import eu.domibus.api.ratelimit.RateLimitDirection;
 import eu.domibus.api.ratelimit.RateLimiterService;
@@ -16,6 +17,8 @@ import static eu.domibus.api.ratelimit.RateLimitValidation.requireNotNull;
 
 /**
  * Applies the rate limiter rules configured for the current Domibus domain.
+ * Under ALLOW, only classified storage failures bypass the affected rule's quota check;
+ * later rules still run, and a confirmed rejection retains earlier consumption.
  */
 public class ConfiguredRateLimiterService {
 
@@ -51,25 +54,19 @@ public class ConfiguredRateLimiterService {
         if (rules.isEmpty()) {
             return RateLimiterEvaluationResult.accepted(decisions);
         }
-        final RateLimiterService rateLimiterService;
-        try {
-            rateLimiterService = rateLimiterServiceProvider.getRateLimiterService(domainConfiguration.getStorageType());
-        } catch (RuntimeException e) {
-            if (domainConfiguration.getStorageFailureAction() == RateLimiterStorageFailureAction.ALLOW) {
-                LOG.warn("Rate limiter allowed request after failure for domain [{}], direction [{}], storage type [{}], storage failure action [ALLOW]", domain, direction, domainConfiguration.getStorageType(), e);
-                return RateLimiterEvaluationResult.accepted(decisions);
-            }
-            throw e;
-        }
+        final RateLimiterService rateLimiterService =
+                rateLimiterServiceProvider.getRateLimiterService(domainConfiguration.getStorageType());
 
         for (ResolvedRateLimitRule rule : rules) {
             final RateLimitDecision decision;
             try {
                 decision = rateLimiterService.tryConsume(rule.getKey(), rule.getConfiguration(), requestCost);
-            } catch (RuntimeException e) {
+            } catch (DomibusRateLimitStorageException e) {
                 if (domainConfiguration.getStorageFailureAction() == RateLimiterStorageFailureAction.ALLOW) {
-                    LOG.warn("Rate limiter allowed request after failure for domain [{}], direction [{}], rule [{}], storage failure action [ALLOW]", domain, direction, rule.getConfiguration().getRuleId(), e);
-                    return RateLimiterEvaluationResult.accepted(decisions);
+                    LOG.warn("Rate limiter bypassed quota verification for domain [{}], direction [{}], rule [{}], storage failure action [ALLOW]", domain, direction, rule.getConfiguration().getRuleId(), e);
+                    decisions.add(RateLimitDecision.allowedUnverified(rule.getKey().toStorageKey(rule.getConfiguration()),
+                            rule.getConfiguration().getRuleId()));
+                    continue;
                 }
                 throw e;
             }

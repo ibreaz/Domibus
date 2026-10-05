@@ -37,9 +37,13 @@ public class AcquireRateLimitLeaseCommand {
      * later. Unused units are not refunded when a lease expires; their reservations age out of the
      * lease-aware accounting horizon. Rejection adds no reservation and estimates a retry delay
      * for the minimum useful grant, not for the preferred batch.
+     * <p>
+     * State accounting never moves behind its latest reservation timestamp, even when callers'
+     * timestamps arrive out of order. Retry delay remains relative to this command's timestamp,
+     * and a granted lease retains its original timestamp-based expiry without extension.
      *
      * @param currentState state for this storage key, or {@code null} when no entry exists
-     * @return the state to persist and the acquisition result, evaluated at this command's timestamp
+     * @return the state to persist and the acquisition result, with the original lease expiry
      */
     public LeaseUpdate execute(RateLimiterClusterState currentState) {
         RateLimiterClusterState state = currentState;

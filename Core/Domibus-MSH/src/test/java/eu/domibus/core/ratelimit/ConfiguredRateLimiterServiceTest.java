@@ -107,28 +107,11 @@ class ConfiguredRateLimiterServiceTest {
         assertEquals("localKey", result.getDecisions().get(0).getStorageKey());
     }
 
-    @Test
-    void acceptsWhenStorageServiceIsMissingAndStorageFailureActionIsAllow() {
+    @ParameterizedTest
+    @EnumSource(RateLimiterStorageFailureAction.class)
+    void propagatesMissingStorageServiceForEitherFailureAction(RateLimiterStorageFailureAction action) {
         DomainRateLimiterConfiguration domainConfiguration = new DomainRateLimiterConfiguration(
-                true,
-                RateLimiterStorageType.LOCAL,
-                RateLimiterStorageFailureAction.ALLOW,
-                List.of(globalRule()));
-        ConfiguredRateLimiterService service = new ConfiguredRateLimiterService(
-                configurationProvider(domainConfiguration),
-                new RateLimiterServiceProvider(Map.of()),
-                domainContextProvider());
-
-        RateLimiterEvaluationResult result = service.tryConsume(RateLimitDirection.RECEIVING, Map.of());
-
-        assertTrue(result.isAccepted());
-        assertTrue(result.getDecisions().isEmpty());
-    }
-
-    @Test
-    void propagatesMissingStorageServiceWhenStorageFailureActionIsReject() {
-        DomainRateLimiterConfiguration domainConfiguration = new DomainRateLimiterConfiguration(
-                true, RateLimiterStorageType.LOCAL, RateLimiterStorageFailureAction.REJECT, List.of(globalRule()));
+                true, RateLimiterStorageType.LOCAL, action, List.of(globalRule()));
         ConfiguredRateLimiterService service = new ConfiguredRateLimiterService(
                 configurationProvider(domainConfiguration), new RateLimiterServiceProvider(Map.of()), domainContextProvider());
 
@@ -138,10 +121,10 @@ class ConfiguredRateLimiterServiceTest {
 
     @ParameterizedTest
     @EnumSource(RateLimiterStorageFailureAction.class)
-    void appliesStorageFailureActionWhenAcquisitionThrows(RateLimiterStorageFailureAction action) {
+    void propagatesUnclassifiedAcquisitionErrorsForEitherFailureAction(RateLimiterStorageFailureAction action) {
         DomainRateLimiterConfiguration domainConfiguration = new DomainRateLimiterConfiguration(
                 true, RateLimiterStorageType.LOCAL, action, List.of(globalRule()));
-        DomibusRateLimitException failure = new DomibusRateLimitException("Storage unavailable");
+        DomibusRateLimitException failure = new DomibusRateLimitException("Invalid storage command");
         RateLimiterService rateLimiterService = new RateLimiterService() {
             @Override
             public RateLimitDecision tryConsume(RateLimitKey key, RateLimitConfiguration configuration) {
@@ -158,14 +141,8 @@ class ConfiguredRateLimiterServiceTest {
                 rateLimiterServiceProvider(RateLimiterStorageType.LOCAL, rateLimiterService),
                 domainContextProvider());
 
-        if (action == RateLimiterStorageFailureAction.ALLOW) {
-            RateLimiterEvaluationResult result = service.tryConsume(RateLimitDirection.RECEIVING, Map.of());
-            assertTrue(result.isAccepted());
-            assertTrue(result.getDecisions().isEmpty());
-        } else {
-            assertSame(failure, assertThrows(DomibusRateLimitException.class,
-                    () -> service.tryConsume(RateLimitDirection.RECEIVING, Map.of())));
-        }
+        assertSame(failure, assertThrows(DomibusRateLimitException.class,
+                () -> service.tryConsume(RateLimitDirection.RECEIVING, Map.of())));
     }
 
     protected RateLimiterConfigurationProviderImpl configurationProvider(DomainRateLimiterConfiguration domainConfiguration) {

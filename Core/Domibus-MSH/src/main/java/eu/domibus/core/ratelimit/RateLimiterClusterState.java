@@ -41,6 +41,7 @@ public class RateLimiterClusterState implements Serializable {
     protected long bucketMillis;
     protected long[] bucketEpochs;
     protected long[] reservedUnits;
+    /** Latest reservation's accounting timestamp; never moves backwards for this state. */
     protected long lastUpdatedMillis;
 
     public RateLimiterClusterState() {
@@ -72,8 +73,9 @@ public class RateLimiterClusterState implements Serializable {
      * Counts reservations protected by the configured window plus the maximum lease delay.
      */
     public long getReservedUnitsInWindow(long nowMillis) {
-        final long currentEpoch = Math.floorDiv(nowMillis, bucketMillis);
-        final long oldestAllowedEpoch = oldestAllowedEpoch(nowMillis);
+        final long accountingMillis = accountingTimestamp(nowMillis);
+        final long currentEpoch = Math.floorDiv(accountingMillis, bucketMillis);
+        final long oldestAllowedEpoch = oldestAllowedEpoch(accountingMillis);
         long result = 0L;
         for (int i = 0; i < bucketEpochs.length; i++) {
             // Count the window plus one bucket, covering consumption near the end of a lease.
@@ -90,7 +92,8 @@ public class RateLimiterClusterState implements Serializable {
 
     public void reserve(long nowMillis, long units) {
         requirePositive(units, "Reserved units");
-        final long currentEpoch = Math.floorDiv(nowMillis, bucketMillis);
+        final long accountingMillis = accountingTimestamp(nowMillis);
+        final long currentEpoch = Math.floorDiv(accountingMillis, bucketMillis);
         final int slot = Math.floorMod(currentEpoch, bucketEpochs.length);
         if (bucketEpochs[slot] != currentEpoch) {
             // The same slot may have been used by an older epoch, so reset it before recording the current bucket.
@@ -102,7 +105,7 @@ public class RateLimiterClusterState implements Serializable {
         } catch (ArithmeticException e) {
             throw new DomibusRateLimitException("Rate limiter bucket reservation overflows units", e);
         }
-        lastUpdatedMillis = nowMillis;
+        lastUpdatedMillis = accountingMillis;
     }
 
     /**
@@ -120,8 +123,9 @@ public class RateLimiterClusterState implements Serializable {
             return 0L;
         }
 
-        final long currentEpoch = Math.floorDiv(nowMillis, bucketMillis);
-        long epoch = oldestAllowedEpoch(nowMillis);
+        final long accountingMillis = accountingTimestamp(nowMillis);
+        final long currentEpoch = Math.floorDiv(accountingMillis, bucketMillis);
+        long epoch = oldestAllowedEpoch(accountingMillis);
         while (true) {
             final int slot = Math.floorMod(epoch, bucketEpochs.length);
             if (bucketEpochs[slot] == epoch) {
@@ -140,18 +144,32 @@ public class RateLimiterClusterState implements Serializable {
 
     protected long bucketReleaseDelay(long epoch, long currentEpoch, long nowMillis) {
         try {
-            final long elapsedInCurrentBucket = Math.floorMod(nowMillis, bucketMillis);
+            final long accountingMillis = accountingTimestamp(nowMillis);
+            final long elapsedInCurrentBucket = Math.floorMod(accountingMillis, bucketMillis);
             final long bucketDistance = currentEpoch - epoch;
+            final long delayFromAccountingTime;
             if (bucketDistance == 0) {
-                return Math.addExact(accountingHorizonMillis(), bucketMillis - elapsedInCurrentBucket);
+                delayFromAccountingTime = Math.addExact(accountingHorizonMillis(), bucketMillis - elapsedInCurrentBucket);
+            } else {
+                // Subtract time since this bucket's end, avoiding an oversized intermediate bucket age
+                // or absolute future timestamp when the final retry delay is still representable.
+                final long fullBucketsSinceEnd = Math.multiplyExact(bucketDistance - 1, bucketMillis);
+                delayFromAccountingTime = Math.subtractExact(accountingHorizonMillis() - fullBucketsSinceEnd, elapsedInCurrentBucket);
             }
-            // Subtract time since this bucket's end, avoiding an oversized intermediate bucket age
-            // or absolute future timestamp when the final retry delay is still representable.
-            final long fullBucketsSinceEnd = Math.multiplyExact(bucketDistance - 1, bucketMillis);
-            return Math.subtractExact(accountingHorizonMillis() - fullBucketsSinceEnd, elapsedInCurrentBucket);
+            // Retry remains relative to this caller's original timestamp, even if it is older.
+            return Math.addExact(delayFromAccountingTime, Math.subtractExact(accountingMillis, nowMillis));
         } catch (ArithmeticException e) {
             throw new DomibusRateLimitException("Rate limiter retry delay overflows milliseconds", e);
         }
+    }
+
+    /**
+     * Caller timestamps can arrive out of order or differ between nodes. Keep existing grants
+     * visible and prevent an older acquisition from overwriting a newer ring slot. A new grant's
+     * lease expiry still uses its original acquisition timestamp, so this cannot extend the lease.
+     */
+    protected long accountingTimestamp(long nowMillis) {
+        return Math.max(nowMillis, lastUpdatedMillis);
     }
 
     protected long accountingHorizonMillis() {

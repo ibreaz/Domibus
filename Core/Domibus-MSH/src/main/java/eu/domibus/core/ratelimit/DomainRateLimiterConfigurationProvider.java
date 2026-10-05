@@ -69,7 +69,7 @@ public class DomainRateLimiterConfigurationProvider {
     }
 
     protected DomainRateLimiterConfiguration createConfiguration() {
-        final boolean enabled = getBooleanProperty(DOMIBUS_RATE_LIMITER_ENABLED);
+        final boolean enabled = getRequiredBooleanProperty(DOMIBUS_RATE_LIMITER_ENABLED);
         final RateLimiterStorageType storageType = RateLimiterStorageType.fromKey(requireProperty(DOMIBUS_RATE_LIMITER_STORAGE));
         final RateLimiterStorageFailureAction storageFailureAction = RateLimiterStorageFailureAction.fromKey(requireProperty(DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION));
         if (!enabled) {

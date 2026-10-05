@@ -68,7 +68,7 @@ The call remains synchronous for Domibus callers, including with the required as
 | Component | Responsibility |
 | --- | --- |
 | RateLimiterService | Public admission contract for one resolved rule; primary interface for core behavior tests. |
-| ConfiguredRateLimiterService | Separate orchestration class that resolves domain rules and delegates to RateLimiterService. The required behavior selects per-rule cost, applies ordering and classified failure policy, and retains ordered outcomes plus the overall decision. It is not currently an implementation of RateLimiterService. |
+| ConfiguredRateLimiterService | Separate orchestration class that resolves domain rules and delegates to RateLimiterService. It applies ordering and classified per-rule failure policy, retaining ordered outcomes plus the overall admission decision. Per-rule cost selection remains pending. It is not an implementation of RateLimiterService. |
 | DefaultRateLimiterService | Implements the core contract, with local lease handling and storage acquisition. Required pooling and acquisition coordination remain pending. |
 | RateLimiterStorage | Atomically acquires a lease for one complete storage key, using local or Hazelcast-backed reservation accounting. It does not interpret property syntax or message metadata. |
 
@@ -200,7 +200,7 @@ For example, storage previously denied B a one-unit grant at 10:04:57 with a ret
 
 Keep consumption from earlier successful rules even if a later rule rejects, as required in section 4.1.3. A bypassed check does not fabricate tokens, establish a successful debit, or refund reservations that an uncertain acquisition may already have made. Any valid late grant remains governed by section 4.4.8 and cannot retrospectively alter the message's completed outcome. Record the difference between normal quota-verified passage and a rule bypassed because of storage failure.
 
-ConfiguredRateLimiterService must handle only classified eligible failures in its per-rule ALLOW path and continue the evaluation loop. It must not return an accepted whole-request result from that path. A missing configured storage service is a configuration error, not permission to bypass all rules.
+ConfiguredRateLimiterService catches only DomibusRateLimitStorageException in its per-rule ALLOW path, records ALLOWED_UNVERIFIED with the complete storage key and rule ID, and continues the evaluation loop. It does not return an accepted whole-request result from that path. Storage-service selection occurs outside this catch; a missing configured service is a configuration error under either action.
 
 The per-rule failure path must preserve rule order and the shared acquisition-wait budget and represent bypassed checks distinctly. Verification criteria: cover the A/B example, later rules consuming normally after an earlier bypass, multiple eligible failures, REJECT stopping evaluation, and earlier consumption remaining after a later rejection.
 
@@ -223,7 +223,7 @@ Retain the per-rule distinction even when a later rule changes the final message
 
 Configuration errors, missing required input, cancellation, and eligible storage failures under REJECT remain distinguishable Domibus-specific errors, not quota-rejection outcomes. Preserve causes and interruption as appropriate. An implementation or serialization error must not be converted into ALLOWED_UNVERIFIED. Transport-specific mapping of outcomes and errors remains part of the later integrations.
 
-RateLimitDecision provides RateLimitOutcome and nullable Long retryAfterMillis for ACCEPTED, QUOTA_EXHAUSTED, and COST_EXCEEDS_LIMIT. ALLOWED_UNVERIFIED remains pending. The per-rule evaluation contract must also identify bypassed checks, preserve useful rule identity and rejection context, and expose consistent semantics to callers and metrics.
+RateLimitDecision provides all four RateLimitOutcome values and nullable Long retryAfterMillis. Its isAccepted() means admission is permitted for that rule and returns true for both ACCEPTED and ALLOWED_UNVERIFIED; getOutcome() distinguishes normal quota verification from policy admission. An ALLOWED_UNVERIFIED decision retains its complete storage key and rule ID, reports zero granted and remaining local units, and has no retry estimate, oversized request cost, or limit. These zero values do not establish a successful debit or a verified local balance. RateLimiterEvaluationResult.isAccepted() describes overall admission, while getDecisions() preserves each evaluated rule's outcome in order, including unverified checks before a later rejection. No matching rules produces an accepted result with an empty decision list.
 
 Verification criteria: cover all four required outcomes, both multi-rule examples, absent retry values, zero-cost checks, the pre-reduction lease exception, and errors remaining distinct.
 
@@ -276,7 +276,7 @@ Requests that can be served from a valid local lease continue consuming already 
 
 The property is declared in domibus-default.properties with value REJECT and is read per domain by DomainRateLimiterConfigurationProvider into RateLimiterStorageFailureAction. Deployments may override it in domibus.properties or the domain configuration. Missing or unsupported action values are configuration errors reported using DomibusRateLimitException, not a reason to assume ALLOW or supply a Java default. Update existing configuration to the new property name and action values; the old boolean property is not retained as an alias.
 
-The property, metadata, typed domain configuration, service checks, deployment examples, logs, and focused tests use REJECT and ALLOW. The action contract requires the classified failure boundary in section 4.2.5; action names alone do not establish that boundary. The explicit acquisition timeout in section 4.4.7 is not yet implemented. Transport-specific error mapping remains to be defined.
+The property, metadata, typed domain configuration, service checks, deployment examples, logs, and focused tests use REJECT and ALLOW. The service applies this policy only through the classified failure boundary in section 4.2.5. The explicit acquisition timeout in section 4.4.7 is not yet implemented. Transport-specific error mapping remains to be defined.
 
 #### 4.2.5 Restrict the Storage-Failure Action to Availability Failures and Timeouts
 
@@ -292,6 +292,8 @@ Apply domibus.rateLimiter.storage.failure.action only to explicitly classified s
 | Unexpected implementation error | Propagate or translate it through the normal error boundary without converting it into admission. |
 
 Represent availability failures and acquisition timeouts with distinguishable Domibus-specific exceptions or outcomes, preserving the original cause where relevant. Translate known backend failure conditions at the storage boundary. A remote execution or serialization wrapper must not cause an underlying configuration or programming error to be mislabeled as an availability failure. The existing generic DomibusRateLimitException also represents validation failures and is not sufficient by itself to identify an eligible storage failure.
+
+The synchronous Hazelcast adapter now translates direct HazelcastInstanceNotActiveException, HazelcastClientNotActiveException, HazelcastClientOfflineException, TargetDisconnectedException, and OperationTimeoutException into DomibusRateLimitStorageException, preserving the backend exception as its cause. Translation requires an uninterrupted caller and a causal chain containing only these recognized availability types or supported transport/timeout causes: SocketException, SocketTimeoutException, EOFException, TimeoutException, or ClosedChannelException excluding ClosedByInterruptException. Unknown or cyclic causes leave the original exception unchanged. Generic Hazelcast, execution, and serialization wrappers are not unwrapped into availability failures. Local retention validation remains outside the translation boundary. Hazelcast's own operation timeout is distinct from the planned per-request acquisition-wait budget; this implementation adds no timer, background worker, retry, or cancellation lifecycle.
 
 Requests that can consume valid local tokens do not need a storage call. Failure handling does not extend leases, refund reservations, or populate the quota-exhaustion cache. Invalid runtime configuration follows the last-valid-configuration policy in section 4.3.6, not the storage-failure action.
 
@@ -416,6 +418,8 @@ For example, a domain currently enforces 100 requests per minute. An administrat
 Publish the complete validated configuration coherently: a request should resolve rules from one active snapshot, not a partially replaced mixture. Keep the old snapshot and its accounting state usable while a candidate is built. Only after successful validation should activation apply the required local lease, hold, and rejection-cache changes. An invalid update must not itself reset shared quota, invalidate working leases, or erase the previous rule set.
 
 Validate the effective values obtained through the normal Domibus property mechanism, including shared defaults and rule overrides. Malformed values must not silently fall back to a different meaning, including top-level enabled and storage-failure settings. A disabled but valid configuration remains an explicit supported choice; an invalid configuration is not equivalent to disabling the limiter.
+
+DomainRateLimiterConfigurationProvider reads the effective domibus.rateLimiter.enabled value through its strict required Boolean parser. Malformed, blank, or missing effective values raise a DomibusRateLimitException even under storage.failure.action=ALLOW; an omitted override still inherits the shipped false default. This validates initial loading and candidate values without implementing the last-valid replacement lifecycle described below.
 
 If no valid configuration exists yet, fail the domain's rate-limiter initialization with a clear Domibus-specific configuration error. There is no last-valid snapshot to reuse. Do not fabricate a disabled configuration or let storage.failure.action=ALLOW bypass the initialization error. Exact integration with application startup and transport-specific error responses remains part of the later integration work.
 
@@ -720,7 +724,7 @@ Assume rule A needs a lease, rule B has valid local units, and a grant for A has
 
 If the result instead arrives at 10:00:02, its still-valid units can serve later requests until 10:00:05, as in section 4.4.8. Even if all original waiters have finished, keep the acquisition tracked until actual completion so subsequent requests cannot start overlapping refills. Hazelcast execution is not cancelled by a caller's waiting timeout; changing the waiting policy does not introduce a rollback guarantee.
 
-Asynchronous acquisition and its waiting budget are implementation requirements, not existing runtime behavior. HazelcastRateLimiterStorage currently uses direct executeOnKey. ConfiguredRateLimiterService must also replace its immediate whole-request acceptance on ALLOW with continued evaluation of the remaining rules. Verification must cover a result delayed beyond the waiting budget, both failure actions, continuation to a later accepting or rejecting rule, once-only publication with multiple waiters, and no new acquisition while the earlier one is pending.
+Asynchronous acquisition and its waiting budget are implementation requirements, not existing runtime behavior. HazelcastRateLimiterStorage currently uses direct executeOnKey. ConfiguredRateLimiterService already continues evaluating remaining rules after a classified failure under ALLOW; the asynchronous implementation must preserve that behavior. Verification must cover a result delayed beyond the waiting budget, both failure actions, continuation to a later accepting or rejecting rule, once-only publication with multiple waiters, and no new acquisition while the earlier one is pending.
 
 ### 4.5 Request Cost and Payload Size
 
@@ -831,11 +835,16 @@ Implement the lease-aware retention in section 4.6.1 by extending the accounting
 effectiveLeaseMillis = min(bucketMillis, leaseTtlMillis)
 accountingHorizonMillis = windowMillis + bucketMillis
 bucketCount = ceil(accountingHorizonMillis / bucketMillis) + 1
-currentEpoch = floor(nowMillis / bucketMillis)
-oldestAllowedEpoch = floor((nowMillis - accountingHorizonMillis) / bucketMillis)
+accountingMillis = max(nowMillis, lastUpdatedMillis)
+currentEpoch = floor(accountingMillis / bucketMillis)
+oldestAllowedEpoch = floor((accountingMillis - accountingHorizonMillis) / bucketMillis)
 ```
 
 Count the reserved units in epochs from oldestAllowedEpoch through currentEpoch, inclusive. The extra slot in bucketCount protects the boundary bucket from premature ring-buffer reuse. The configured rate-limit window does not change; the reservation-counting horizon includes a separate allowance for leasing.
+
+Caller timestamps can arrive out of order when concurrent requests reach storage, or differ between nodes. Use the latest reservation's accounting timestamp as a lower bound for counting, new reservations, and retry scanning. A successful reservation records this nondecreasing accountingMillis in lastUpdatedMillis; a rejection adds no reservation. This keeps already-recorded later buckets visible and prevents an older command from overwriting a newer ring slot. Backdated grants can consequently be retained longer, but their lease expiry still starts at the original command timestamp and is never extended by this adjustment.
+
+For example, a one-unit allowance reserved at timestamp 5000 must reject a subsequent acquisition timestamped 4999, even though it lies in the preceding five-second bucket. With a 60-second window, that reservation releases at 75000, so the older caller receives a retry delay of 70001 milliseconds. Compute retry delay relative to the original caller timestamp by adding accountingMillis - nowMillis to the release delay calculated at accountingMillis, using overflow-safe arithmetic. This ordering guard does not provide a synchronized cluster clock or protection against arbitrary forward clock jumps.
 
 A bucket stops contributing when the accounting timestamp reaches its end plus the accounting horizon:
 
@@ -980,7 +989,7 @@ class RateLimiterClusterState implements Serializable {
 | bucketMillis | Aggregation duration, for example 5000. It also bounds the effective local lease lifetime. |
 | bucketEpochs | Time labels for reusable ring-buffer slots. Initially each slot has the unused marker Long.MIN_VALUE. |
 | reservedUnits | Parallel array of reserved request units or bytes. Includes every granted unit, whether consumed locally or left unused. |
-| lastUpdatedMillis | Timestamp updated when a reservation is recorded, useful for diagnostics and cleanup. It is not a per-request activity log. |
+| lastUpdatedMillis | Nondecreasing accounting timestamp of the latest reservation. Bounds accounting from below when a caller timestamp is older and prevents backwards ring-slot reuse. It is not a per-request activity log. |
 
 For five-minute windows and five-second buckets, each array contains 62 slots, calculated in chapter 7. There is one such state per complete storage key. With Hazelcast storage it lives in the distributed map, with configured backup replication. Nodes separately hold their remaining lease balances; they do not maintain an authoritative private copy of the shared ring. With local storage, the same state class lives in the node's in-memory storage map.
 
@@ -991,7 +1000,8 @@ The numeric limit is supplied by the acquisition configuration, not persisted as
 A bucket aggregates reservations made during one time interval. With five-second buckets and times measured from a bucket boundary, seconds 10 through just before 15 share one bucket; second 15 starts the next one.
 
 ```java
-long bucketEpoch = Math.floorDiv(nowMillis, bucketMillis);
+long accountingMillis = Math.max(nowMillis, lastUpdatedMillis);
+long bucketEpoch = Math.floorDiv(accountingMillis, bucketMillis);
 int slot = (int) Math.floorMod(bucketEpoch, (long) bucketCount);
 ```
 
@@ -1062,8 +1072,9 @@ For a 60-second window with five-second buckets, at second 70 the counted epochs
 Compute the oldest allowed epoch from the lease-aware horizon, not from the window alone:
 
 ```text
-currentEpoch = floor(nowMillis / bucketMillis)
-oldestAllowedEpoch = floor((nowMillis - H) / bucketMillis)
+accountingMillis = max(nowMillis, lastUpdatedMillis)
+currentEpoch = floor(accountingMillis / bucketMillis)
+oldestAllowedEpoch = floor((accountingMillis - H) / bucketMillis)
 reservedInWindow = sum(reservedUnits[i] where
                        oldestAllowedEpoch <= bucketEpochs[i] <= currentEpoch)
 ```
@@ -1185,11 +1196,11 @@ public RateLimitLeaseResult process(
 `AcquireRateLimitLeaseCommand.execute` performs these steps atomically under the storage implementation's per-entry operation:
 
 1. Create state if absent or structurally incompatible. A numeric-limit change does not invalidate compatible state.
-2. Sum reservations using the lease-aware horizon.
+2. Sum reservations using the lease-aware horizon at max(nowMillis, state.lastUpdatedMillis).
 3. Calculate `available = configuration.getLimit() - reservedInWindow`. This may be negative after a limit reduction.
-4. If `available < minimumUnits`, return a quota rejection without reserving anything. Calculate the retry delay from enough cumulative bucket releases to cover that minimum.
-5. Otherwise grant `min(requestedUnits, available)`, reserve the entire grant in the current bucket, and record the reservation timestamp.
-6. Return the granted units, remaining unreserved capacity, and `configuration.calculateLeaseExpiryMillis(nowMillis)`.
+4. If `available < minimumUnits`, return a quota rejection without reserving anything. Calculate the retry delay from enough cumulative bucket releases to cover that minimum, relative to the original nowMillis.
+5. Otherwise grant `min(requestedUnits, available)`, reserve the entire grant in the accounting bucket, and record the nondecreasing accounting timestamp.
+6. Return the granted units, remaining unreserved capacity, and `configuration.calculateLeaseExpiryMillis(nowMillis)`, retaining the original command timestamp for lease expiry.
 
 `requestedUnits` is the preferred batch; `minimumUnits` is the smallest useful grant. With 12 available, a preferred batch of 20, and a minimum of 5, storage grants 12. With only 4 available, it rejects and reserves nothing. Once local pooling is implemented, the minimum is the additional shortfall after protecting usable local units, not necessarily the full request cost.
 
@@ -1227,7 +1238,7 @@ Configuration is per Domibus domain and is read through DomibusPropertyProvider.
 | --- | --- | --- |
 | domibus.rateLimiter.enabled | false | Enables rule evaluation for the domain. Transport hooks still require integration. |
 | domibus.rateLimiter.storage | local | `local` gives independent quotas per node, including in a cluster; `hazelcast` shares quota across nodes. |
-| domibus.rateLimiter.storage.failure.action | REJECT | `REJECT` or `ALLOW` for eligible storage failures. The required per-rule semantics are in section 4.1.4; completing those semantics is separate from parsing the property. |
+| domibus.rateLimiter.storage.failure.action | REJECT | `REJECT` or per-rule `ALLOW` for classified storage failures, as implemented in section 4.1.4. Bounded acquisition waiting remains pending. |
 | domibus.rateLimiter.max.buckets | 10000 | Maximum slots per accounting state, with no per-rule override. Not an aggregate memory limit. |
 | domibus.rateLimiter.default.priority | 100 | Java signed-int evaluation priority inherited by rules without an override; lower first, including negative values and zero. Equal priorities use specific-before-global, then alphabetical ruleName order. |
 | domibus.rateLimiter.default.costType | REQUEST_COUNT | One unit per request. `PAYLOAD_SIZE` uses bytes to limit data volume. |

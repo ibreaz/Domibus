@@ -489,6 +489,96 @@ class RateLimiterServiceIT {
         assertEquals(2, second.storage.acquireCount);
     }
 
+    @ParameterizedTest
+    @EnumSource(RateLimiterStorageType.class)
+    void olderAcquisitionTimestampCannotIgnoreAnAlreadyRecordedReservation(RateLimiterStorageType storageType) {
+        List<TestLimiter> limiters = sharedLimiters(storageType);
+        TestLimiter first = limiters.get(0);
+        TestLimiter second = limiters.get(1);
+        RateLimitConfiguration configuration = configuration(1, 60_000, 5_000, 1, 5_000);
+        RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
+        first.clock.instant = Instant.ofEpochMilli(5_000);
+        second.clock.instant = Instant.ofEpochMilli(4_999);
+
+        assertTrue(first.service.tryConsume(key, configuration).isAccepted());
+        RateLimitDecision denied = second.service.tryConsume(key, configuration);
+
+        assertEquals(RateLimitOutcome.QUOTA_EXHAUSTED, denied.getOutcome());
+        assertEquals(70_001L, denied.getRetryAfterMillis(), "Retry is relative to the older caller timestamp");
+        second.clock.instant = Instant.ofEpochMilli(74_999);
+        assertEquals(1L, second.service.tryConsume(key, configuration).getRetryAfterMillis());
+        second.clock.addMillis(1);
+        assertTrue(second.service.tryConsume(key, configuration).isAccepted());
+    }
+
+    @ParameterizedTest
+    @EnumSource(RateLimiterStorageType.class)
+    void olderPartialGrantCannotOverwriteANewerReservationInTheSameRingSlot(RateLimiterStorageType storageType) {
+        List<TestLimiter> limiters = sharedLimiters(storageType);
+        TestLimiter first = limiters.get(0);
+        TestLimiter second = limiters.get(1);
+        RateLimitConfiguration configuration = configuration(5, 60_000, 5_000, 4, 5_000);
+        RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
+        first.clock.instant = Instant.ofEpochMilli(75_000);
+        second.clock.instant = Instant.ofEpochMilli(5_000); // Epochs 15 and 1 alias in the 14-slot ring.
+
+        assertTrue(first.service.tryConsume(key, configuration, 4).isAccepted());
+        RateLimitDecision partial = second.service.tryConsume(key, configuration);
+        assertEquals(RateLimitOutcome.ACCEPTED, partial.getOutcome());
+        assertEquals(1, partial.getGrantedUnits(), "Only one unit remains despite the older caller timestamp");
+        assertEquals(0, partial.getRemainingLocalUnits());
+
+        RateLimitDecision denied = first.service.tryConsume(key, configuration);
+        assertEquals(RateLimitOutcome.QUOTA_EXHAUSTED, denied.getOutcome());
+        assertEquals(70_000L, denied.getRetryAfterMillis());
+        assertEquals(140_000L, second.service.tryConsume(key, configuration).getRetryAfterMillis());
+        first.clock.instant = Instant.ofEpochMilli(144_999);
+        assertEquals(1L, first.service.tryConsume(key, configuration).getRetryAfterMillis());
+        first.clock.addMillis(1);
+        assertTrue(first.service.tryConsume(key, configuration, 5).isAccepted());
+    }
+
+    @ParameterizedTest
+    @EnumSource(RateLimiterStorageType.class)
+    void accountingTimestampAdjustmentDoesNotExtendTheOriginalLeaseExpiry(RateLimiterStorageType storageType) {
+        List<TestLimiter> limiters = sharedLimiters(storageType);
+        TestLimiter first = limiters.get(0);
+        TestLimiter second = limiters.get(1);
+        RateLimitConfiguration configuration = configuration(6, 60_000, 5_000, 2, 5_000);
+        RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
+        first.clock.instant = Instant.ofEpochMilli(5_000);
+        second.clock.instant = Instant.ofEpochMilli(4_999);
+        assertTrue(first.service.tryConsume(key, configuration).isAccepted());
+        RateLimitDecision olderGrant = second.service.tryConsume(key, configuration);
+        assertEquals(2, olderGrant.getGrantedUnits());
+        assertEquals(1, olderGrant.getRemainingLocalUnits());
+
+        second.clock.instant = Instant.ofEpochMilli(9_999); // Original expiry, exclusive.
+        RateLimitDecision newGrant = second.service.tryConsume(key, configuration);
+        assertEquals(RateLimitOutcome.ACCEPTED, newGrant.getOutcome());
+        assertEquals(2, newGrant.getGrantedUnits(), "The older local lease must expire before accounting time + TTL");
+        assertEquals(1, newGrant.getRemainingLocalUnits());
+    }
+
+    @ParameterizedTest
+    @EnumSource(RateLimiterStorageType.class)
+    void unrepresentableRetryFromAnOlderCallerRaisesADomibusError(RateLimiterStorageType storageType) {
+        List<TestLimiter> limiters = sharedLimiters(storageType);
+        TestLimiter first = limiters.get(0);
+        TestLimiter second = limiters.get(1);
+        RateLimitConfiguration configuration = configuration(1, 1, 1, 1, 1);
+        RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
+        first.clock.instant = Instant.ofEpochMilli(Long.MAX_VALUE - 1);
+        second.clock.instant = Instant.ofEpochMilli(-1);
+        assertTrue(first.service.tryConsume(key, configuration).isAccepted());
+
+        DomibusRateLimitException failure = assertThrows(DomibusRateLimitException.class,
+                () -> second.service.tryConsume(key, configuration));
+
+        assertTrue(failure.getMessage().contains("retry delay overflows"));
+        assertTrue(failure.getCause() instanceof ArithmeticException);
+    }
+
     @Test
     void localStorageInstancesKeepIndependentQuotas() {
         TestLimiter first = newLimiter(RateLimiterStorageType.LOCAL);
@@ -507,6 +597,16 @@ class RateLimiterServiceIT {
                 ? new InMemoryRateLimiterStorage()
                 : hazelcastStorage(firstMember, "rate-limiter-it-" + UUID.randomUUID());
         return new TestLimiter(storage);
+    }
+
+    private List<TestLimiter> sharedLimiters(RateLimiterStorageType storageType) {
+        if (storageType == RateLimiterStorageType.LOCAL) {
+            InMemoryRateLimiterStorage storage = new InMemoryRateLimiterStorage();
+            return List.of(new TestLimiter(storage), new TestLimiter(storage));
+        }
+        String mapName = "rate-limiter-it-" + UUID.randomUUID();
+        return List.of(new TestLimiter(hazelcastStorage(firstMember, mapName)),
+                new TestLimiter(hazelcastStorage(secondMember, mapName)));
     }
 
     private HazelcastRateLimiterStorage hazelcastStorage(HazelcastInstance member, String mapName) {

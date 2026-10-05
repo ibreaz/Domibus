@@ -6,6 +6,8 @@ import java.util.List;
 
 /**
  * Aggregated result after evaluating all matching configured rate limiter rules.
+ * Decisions retain their evaluation order, including any ALLOWED_UNVERIFIED checks before
+ * a later rejection. Rules after the first confirmed rejection are not evaluated.
  */
 public class RateLimiterEvaluationResult {
 
@@ -27,6 +29,11 @@ public class RateLimiterEvaluationResult {
         return new RateLimiterEvaluationResult(false, decisions, rejectedDecision);
     }
 
+    /**
+     * Whether the request may proceed after all matching rules. This may include unverified
+     * admissions under the storage-failure policy; inspect {@link #getDecisions()} for each
+     * rule's outcome. An empty evaluation is accepted without inventing a rule decision.
+     */
     public boolean isAccepted() {
         return accepted;
     }

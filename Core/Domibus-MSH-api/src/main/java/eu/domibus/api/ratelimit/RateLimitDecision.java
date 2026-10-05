@@ -35,6 +35,14 @@ public class RateLimitDecision implements Serializable {
         return new RateLimitDecision(RateLimitOutcome.ACCEPTED, storageKey, ruleId, grantedUnits, remainingLocalUnits, null, null, null);
     }
 
+    /**
+     * Admission for this rule only, permitted by the configured storage-failure action.
+     * No grant, successful consumption, local balance or quota retry estimate is established.
+     */
+    public static RateLimitDecision allowedUnverified(String storageKey, String ruleId) {
+        return new RateLimitDecision(RateLimitOutcome.ALLOWED_UNVERIFIED, storageKey, ruleId, 0L, 0L, null, null, null);
+    }
+
     public static RateLimitDecision quotaExhausted(String storageKey, String ruleId, long retryAfterMillis) {
         return new RateLimitDecision(RateLimitOutcome.QUOTA_EXHAUSTED, storageKey, ruleId, 0L, 0L, retryAfterMillis, null, null);
     }
@@ -47,8 +55,12 @@ public class RateLimitDecision implements Serializable {
         return new RateLimitDecision(RateLimitOutcome.COST_EXCEEDS_LIMIT, storageKey, ruleId, 0L, 0L, null, requestCost, limit);
     }
 
+    /**
+     * Whether this rule permits admission, including a policy bypass without verified quota.
+     * Use {@link #getOutcome()} to distinguish a normal quota check from unverified admission.
+     */
     public boolean isAccepted() {
-        return outcome == RateLimitOutcome.ACCEPTED;
+        return outcome == RateLimitOutcome.ACCEPTED || outcome == RateLimitOutcome.ALLOWED_UNVERIFIED;
     }
 
     public RateLimitOutcome getOutcome() {

@@ -23,6 +23,8 @@ public interface RateLimiterService {
      * @param requestCost positive cost in the rule's units
      * @return acceptance, temporary quota exhaustion with a retry estimate, or an oversized-cost rejection
      * @throws DomibusRateLimitException if required arguments are missing or the cost is not positive
+     * @throws DomibusRateLimitStorageException if a recognized storage-availability failure prevents acquisition;
+     *         the core does not apply the configured per-rule failure policy
      */
     RateLimitDecision tryConsume(RateLimitKey key, RateLimitConfiguration configuration, long requestCost);
 }

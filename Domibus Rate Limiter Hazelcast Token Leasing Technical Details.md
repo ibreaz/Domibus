@@ -1,12 +1,28 @@
 # Domibus Rate Limiter: Hazelcast Token Leasing Technical Design
 
-Technical details for clustered storage, bucketed sliding-window accounting, token leasing, and implementation decisions.
+The authoritative design and specification for the Domibus rate limiter: public API, domain configuration, local and Hazelcast storage, token leasing, accounting, and verification.
 
 ## 1. Purpose
 
-The goal is to enforce domain-scoped Domibus rate limits without writing to shared storage on every request. With `hazelcast` storage, nodes reserve small batches of units from shared cluster quota and consume them locally. With `local` storage, each node maintains independent in-memory quota, including when Domibus is deployed in a cluster.
+High-volume traffic can consume a disproportionate share of Domibus CPU, memory, network bandwidth, and processing capacity. Domain-scoped request-count and payload-byte limits provide controls based on message metadata that coarse infrastructure limits cannot always express.
 
-This document describes the required design. The core specification records implementation status; in particular, asynchronous acquisition, per-key coordination, and bounded waiting remain pending. Their examples below describe the target behavior, not the current direct synchronous Hazelcast call.
+The goal is to enforce those limits without writing to shared storage on every request. With `hazelcast` storage, nodes reserve small batches of units from shared cluster quota and consume them locally. With `local` storage, each node maintains independent in-memory quota, including when Domibus is deployed in a cluster. Rate limiting complements reverse-proxy/WAF protection; it does not directly bound concurrent connections, worker threads, total memory, or decompressed payload expansion.
+
+This document specifies required behavior, not a claim of complete implementation. Asynchronous acquisition, per-key coordination, and bounded waiting remain pending. Their examples describe target behavior, not the current direct synchronous Hazelcast call.
+
+Reading guide: [public API](#31-public-api-and-responsibilities), [design decisions](#4-design-decisions), [configuration](#11-configuration-guidance), and [future integrations](#16-future-transport-integrations).
+
+### 1.1 Scope
+
+The core covers reusable admission logic, domain property resolution, both storage strategies, local lease coordination, result/error contracts, aggregate operational visibility, and verification through the public service. These are delivery requirements, not a claim of complete implementation.
+
+Outside the core scope:
+
+- Inserting checks into submission, sending, or receiving pipelines; extracting transport metadata; measuring payload streams; choosing plugin/HTTP/AS4 responses; and scheduling retries. Chapter 16 retains the essential integration considerations, while section 4.5 defines the future receiving-byte input contract.
+- Inline SOAP payload measurement, split-and-join accounting, and submission/sending payload-size measurement contracts.
+- Configuring proxies/WAFs, concurrency limits, or payload-expansion safeguards; new dashboards, monitoring endpoints, threshold alerts, email workflows, or durable metrics history.
+- Shared unused-token returns, cross-rule rollback, individual request timestamp histories, durable reservation recovery, shared lease IDs or an acquisition deduplication ledger, guaranteed node shares, and a shared active-configuration revision authority.
+- Live quota-history migration between storage strategies, an aggregate cache-capacity coordinator, and unrelated refactoring.
 
 ## 2. High-Level Flow
 
@@ -36,9 +52,33 @@ This document describes the required design. The core specification records impl
 | LocalRateLimitLease | Domibus node memory | Holds granted units and their local expiry. Pooling several grants requires the coordination described in section 4.4. |
 | RateLimitLeaseResult | Storage acquisition result | Reports a confirmed grant with its expiry and remaining unreserved capacity, or a quota rejection with a retry delay. |
 
+### 3.1 Public API and Responsibilities
+
+`RateLimiterService` is the primary public core contract. It evaluates one resolved key and configuration, with either a one-unit cost or an explicit positive cost:
+
+```java
+RateLimitDecision tryConsume(RateLimitKey key, RateLimitConfiguration configuration);
+
+RateLimitDecision tryConsume(RateLimitKey key, RateLimitConfiguration configuration,
+                             long requestCost);
+```
+
+The call remains synchronous for Domibus callers, including with the required asynchronous Hazelcast acquisition behind it. The core accepts units; it does not parse AS4 messages, read streams, resolve properties inside storage, or choose transport responses. The tenant component of a key identifies the Domibus domain, not a separate tenancy model.
+
+| Component | Responsibility |
+| --- | --- |
+| RateLimiterService | Public admission contract for one resolved rule; primary interface for core behavior tests. |
+| ConfiguredRateLimiterService | Separate orchestration class that resolves domain rules and delegates to RateLimiterService. The required behavior selects per-rule cost, applies ordering and classified failure policy, and retains ordered outcomes plus the overall decision. It is not currently an implementation of RateLimiterService. |
+| DefaultRateLimiterService | Implements the core contract, with local lease handling and storage acquisition. Required pooling and acquisition coordination remain pending. |
+| RateLimiterStorage | Atomically acquires a lease for one complete storage key, using local or Hazelcast-backed reservation accounting. It does not interpret property syntax or message metadata. |
+
+Selecting RateLimiterService as the main interface does not add message-context matching or multi-rule aggregation to its existing methods. Configuration orchestration has its own supporting tests. Known zero-byte checks must be handled before the positive-cost leasing path; do not pass zero to that path or substitute one unit. Section 4.1.5 defines required outcomes and retry semantics, and section 4.5 defines cost selection.
+
+Use Domibus-specific validation and operational errors, preserve their underlying causes, and reuse common validation helpers. Do not turn arbitrary runtime errors into storage-availability failures. Callers and core contract tests should depend on the interface rather than implementation internals.
+
 ## 4. Design Decisions
 
-Design requirements are grouped here by topic, with component responsibilities and verification criteria. Chapter 13 summarizes cross-cutting implementation requirements. Requirements do not imply that every capability is implemented; pending capabilities are identified in the relevant sections. This chapter takes precedence over illustrative examples elsewhere in the document; those examples are not a complete implementation of these requirements.
+Design requirements are grouped here by topic, with component responsibilities and verification criteria. Requirements do not imply that every capability is implemented. This chapter takes precedence over illustrative examples elsewhere in the document; those examples are not a complete implementation of these requirements.
 
 ### 4.1 Rule Model and Evaluation
 
@@ -198,7 +238,7 @@ Hazelcast must not delete reservations that still count toward a quota in order 
 
 For example, a rule has exhausted its 100-request allowance for a five-minute window. Removing its map entry to make room for another entry must not allow a second batch of 100 requests before the existing reservations have left the window. A backup does not prevent a deliberate eviction of the entry.
 
-Cleanup may remove an entry only after its reservations no longer count toward the limit, including the lease-aware retention in section 4.6.1. TTL and idle expiration must follow the retention requirements in section 15.8; they must not provide another way to discard active reservations prematurely.
+Cleanup may remove an entry only after its reservations no longer count toward the limit, including the lease-aware retention in section 4.6.1. TTL and idle expiration must follow the retention requirements in section 14.8; they must not provide another way to discard active reservations prematurely.
 
 The maxEntries setting has been removed from rate limiter configuration, metadata, and deployment examples. Section 4.2.7 specifies that no total key-count or cache-capacity limit is imposed. Deployment sizing and monitoring must account for retained state without evicting active reservations.
 
@@ -440,7 +480,7 @@ DefaultRateLimiterService must coordinate acquisition and publication of local l
 
 When storage confirms that a lease cannot be granted for a one-token request because the quota is exhausted, remember the rejection locally until its original retry deadline. Subsequent one-token requests for the same limiter key may reuse that rejection without making another storage call. This section covers request-count rules with a cost of one token; the cost-aware policy for variable-cost payload requests is defined in section 4.4.3.
 
-Store one temporary retry-not-before deadline per complete limiter key on each Domibus node, not an individual request history. Check for usable local lease tokens before consulting this deadline. If no token can be consumed and the deadline is still in the future, reject locally and report the remaining delay. Do not extend the deadline when a request uses the cached rejection. Remove expired rejection entries, and invalidate a rule's cached rejections when its configuration changes. An in-flight acquisition under an older configuration must not republish a stale rejection after that invalidation.
+Store one temporary retry-not-before deadline per complete limiter key on each Domibus node, not an individual request history. Check for usable local lease tokens before consulting this deadline. If no token can be consumed and the deadline is still in the future, reject locally and report the remaining delay. Do not extend the deadline when a request uses the cached rejection. Remove expired rejection entries, and invalidate a rule's cached rejections when its configuration changes or a refill succeeds for that key. An in-flight acquisition under an older configuration must not republish a stale rejection after that invalidation.
 
 For example, at 10:04:57 a node with no usable local tokens receives a quota denial with an earliest retry time of 10:05:00. Requests at 10:04:58 and 10:04:59 are rejected locally with approximately two seconds and one second remaining, respectively. At 10:05:00, the next request may attempt a new lease acquisition. The deadline is permission to check again, not a guarantee that capacity will be available: other nodes may have reserved it in the meantime.
 
@@ -450,7 +490,7 @@ Consult each cached rejection only when its rule is reached in the normal evalua
 
 Cache only confirmed quota exhaustion, not storage exceptions, connection failures, or timeouts. Those failures continue to follow the domain's storage.failure.action policy; the separate availability-failure cooldown is described in section 4.4.9. Do not reuse a denial for a larger request cost to reject a smaller request: insufficient capacity for ten units does not establish insufficient capacity for one unit.
 
-The local rejection cache is not yet implemented. Its deadline state must be coordinated with per-key lease acquisition in DefaultRateLimiterService. Verification criteria: cover reuse before the deadline, a new acquisition after the deadline, no deadline extension on repeated hits, decreasing retry-after values, local-token precedence, configuration invalidation including in-flight results, key isolation, normal multi-rule ordering, and storage failures not being cached as quota exhaustion.
+The local rejection cache is not yet implemented. Its deadline state must be coordinated with per-key lease acquisition in DefaultRateLimiterService. Verification criteria: cover reuse before the deadline, a new acquisition after the deadline, no deadline extension on repeated hits, decreasing retry-after values, local-token precedence, configuration and successful-refill invalidation including in-flight results, key isolation, normal multi-rule ordering, and storage failures not being cached as quota exhaustion.
 
 #### 4.4.3 Cache Payload Quota Rejections by Cost and Retry Deadline
 
@@ -869,7 +909,7 @@ Use a readable string, not a hash. The complete accounting key is produced by `R
 tenant=<domain>;type=rateLimiter;direction=<direction>;<dimension>=<value>...;rule=<ruleName>;windowMillis=<window>;bucketMillis=<bucket>;costType=<costType>
 ```
 
-For the receiving rule described in chapter 16:
+For the receiving rule described in chapter 15:
 
 ```text
 tenant=default;type=rateLimiter;direction=receiving;partyFrom=domibus-blue;service=bdx:noprocess;action=TC1Leg1;rule=receivingPartyServiceAction;windowMillis=300000;bucketMillis=5000;costType=REQUEST_COUNT
@@ -1169,13 +1209,17 @@ Configuration is per Domibus domain and is read through DomibusPropertyProvider.
 | domibus.rateLimiter.default.max.lease.percentage | 10 | Normal prefetch batch cap as a percentage of the allowance. |
 | domibus.rateLimiter.default.lease.ttl.millis | 5000 | Maximum local lease lifetime, additionally capped at the bucket duration. |
 | domibus.rateLimiter.hazelcast.map.name | domibus.rateLimiter.state | Dedicated shared reservation map. |
-| domibus.rateLimiter.hazelcast.map.ttlSeconds | 3600 | Entry TTL; zero disables it. Must satisfy section 15.8 for every rule sharing the map. |
-| domibus.rateLimiter.hazelcast.map.maxIdleSeconds | 3600 | Idle expiration; zero disables it. Must independently satisfy section 15.8. |
+| domibus.rateLimiter.hazelcast.map.ttlSeconds | 3600 | Entry TTL; zero disables it. Must satisfy section 14.8 for every rule sharing the map. |
+| domibus.rateLimiter.hazelcast.map.maxIdleSeconds | 3600 | Idle expiration; zero disables it. Must independently satisfy section 14.8. |
 | domibus.rateLimiter.hazelcast.map.backupCount | 1 | Required number of synchronous backups; not an optional durability switch. |
 
 The rule-level overrides for the six `default.*` properties are `domibus.rateLimiter.rule.<name>.costType`, `.window.millis`, `.bucket.millis`, `.max.lease.units`, `.max.lease.percentage`, and `.lease.ttl.millis`. Omitted rule-level values inherit the effective domain defaults. The supplied global rules already contain explicit window, bucket, and lease settings in the defaults file, so changing a shared default alone does not replace those explicit values. Override the corresponding global rule properties when changing them.
 
 Each enabled rule also needs its named base property, `.enabled`, `.direction`, and positive numeric `.limit`. A specific rule requires `.match`; the three built-in global rules must omit it. There is no comma-separated rule registry or separate scope property.
+
+Disabled rules are skipped before requiring algorithm settings; do not fabricate a direction or configuration to represent a disabled rule. This does not relax validation of enabled rules or permit an enabled domain with no enabled rules.
+
+Shipped deployment examples in domibus.properties must remain commented out under the established Rate Limiting section, with a comment for every property and a Hazelcast cluster subsection. The active assignments in this document are illustrative configurations, not a requirement to enable deployment templates by default.
 
 ### Required Properties Pending Implementation
 
@@ -1200,17 +1244,7 @@ These two properties are part of the required design, not currently available tu
 | No return of unused units | Avoids tracking and deduplicating shared returns or reconciling uncertain operations. Reservations expire naturally. |
 | Async acquisition behind synchronous RateLimiterService | Enables bounded caller waiting and one owner for completion and late grants, without changing shared Hazelcast invocation settings. Callers still wait synchronously within their budget. |
 
-## 13. Implementation Requirements
-
-Chapter 4 defines the required policies and verification criteria. See the Core Specification's **Existing Code and Gaps** section for implementation status; requirements and examples are not a claim that all capabilities are available.
-
-Section 4.4.13 selects asynchronous Hazelcast acquisition behind the existing synchronous RateLimiterService interface. Implement native submission, per-key completion ownership, bounded caller waiting, and late-grant handling together. Per-rule ALLOW must continue rule evaluation rather than immediately accepting the whole request; the timeout property remains pending until the waiting mechanism is implemented.
-
-Operational integration requires bucket and lease sizing guidance for different traffic volumes, monitoring integration, and cleanup scheduling. Result contracts must preserve the outcomes and retry semantics in section 4.1.5, including the pending ALLOWED_UNVERIFIED outcome. Structural reactivation must satisfy the fresh-accounting and no-shared-revision-check policies; the identity mechanism is an implementation detail constrained by those requirements. Submission, sending, and receiving transport integrations remain outside the core scope.
-
-Payload-size units are bytes as defined in section 4.5.1. Do not use full readable keys or request-specific values as metric labels. The per-state bucket ceiling does not impose an aggregate key-count or cache-memory limit. Both storage strategies must preserve the same accounting and configuration policies, while only Hazelcast storage uses shared quotas and map configuration.
-
-## 14. EntryProcessor Allocation and Serialization
+## 13. EntryProcessor Allocation and Serialization
 
 Creating a new `AcquireRateLimitLeaseEntryProcessor` is expected per lease acquisition, not per admitted request. If valid local units cover the full cost, Domibus creates no processor and makes no Hazelcast call.
 
@@ -1227,9 +1261,9 @@ It must not carry Spring services, DomibusPropertyProvider, a Clock bean, or oth
 
 With fully consumed five-unit grants, 100 one-unit requests for the same key need about 20 acquisitions. That estimate assumes no unused expiry, quota denial, or additional matching keys. Leasing provides the reduction; changing the object-allocation pattern does not remove network calls. Once per-key acquisition coordination is implemented, concurrent waiters share one pending operation and its grant rather than submitting duplicate refills.
 
-## 15. Configuration Examples and Hazelcast Map Creation
+## 14. Configuration Examples and Hazelcast Map Creation
 
-### 15.1 Configuration Layers
+### 14.1 Configuration Layers
 
 - Domain settings select enablement, storage strategy, failure action, and the bucket ceiling.
 - Named rules select direction, matching conditions, allowance, cost type, window, buckets, and lease controls.
@@ -1239,7 +1273,7 @@ Lease sizing and lease TTL belong to rule configuration and work with both stora
 
 The examples use property names understood by the configuration provider. They do not imply that submission, sending, or receiving admission hooks have already been integrated. Choose values for the expected traffic rather than treating the sample allowances as production recommendations.
 
-### 15.2 Global Limits
+### 14.2 Global Limits
 
 These example overrides configure 200 submissions, 1000 sending attempts, and 1000 received requests per minute. The shipped global windows are five minutes; the explicit rule overrides below change them to one minute.
 
@@ -1289,7 +1323,7 @@ domibus.rateLimiter.rule.receivingGlobal.window.millis=60000
 
 Do not add a match expression to these built-in global rules. Existing explicit bucket and lease settings continue to apply unless overridden.
 
-### 15.3 Additional Specific Rules
+### 14.3 Additional Specific Rules
 
 Define each rule through its own base property and unique name, not a separate enumeration of rule IDs. For example:
 
@@ -1327,7 +1361,7 @@ domibus.rateLimiter.rule.sendingPartyService.window.millis=300000
 
 A sending request matching both examples is checked against both and the enabled sendingGlobal rule. A confirmed rejection stops evaluation; earlier completed debits remain. A storage failure bypassed under the required ALLOW policy skips only that rule's quota verification, not the others.
 
-### 15.4 Payload-Size Limits
+### 14.4 Payload-Size Limits
 
 ```properties
 #Specific receiving rule limiting attachment data volume.
@@ -1350,7 +1384,7 @@ domibus.rateLimiter.rule.receivingPartyPayload.max.lease.units=10000000
 
 Receiving integration must supply the complete attachment byte count at the point defined in section 4.5.2, before AS4 decompression. Confirmed absence of attachments costs zero; attached payloads with unavailable size cause an input error. These measurement and zero-cost integration behaviors remain pending. A separate REQUEST_COUNT rule still charges one unit for the same message.
 
-### 15.5 Token Leasing Properties
+### 14.5 Token Leasing Properties
 
 These shared defaults can be overridden individually on a named rule:
 
@@ -1383,7 +1417,7 @@ The implementation uses overflow-safe percentage arithmetic. The normal batch li
 
 The current service passes the full request cost because it does not yet pool an insufficient local balance with a new grant. The required pooling design instead passes the protected balance's additional shortfall, as defined in section 4.4.
 
-### 15.6 Hazelcast Map Strategy
+### 14.6 Hazelcast Map Strategy
 
 Use one dedicated map, `domibus.rateLimiter.state` by default, and one entry per complete readable accounting key. Do not create a separate map per rule or composite value. Chapter 5 gives the complete key format.
 
@@ -1394,7 +1428,7 @@ Use one dedicated map, `domibus.rateLimiter.state` by default, and one entry per
 
 One synchronous backup can preserve reservation history after a member departs while a healthy replica survives. It does not persist history across a full cluster loss; the fresh-quota policy in section 4.2.1 still applies.
 
-### 15.7 Hazelcast Map Creation
+### 14.7 Hazelcast Map Creation
 
 Resolve these settings through the domain property provider:
 
@@ -1431,7 +1465,7 @@ The factory configures a new dedicated map before opening it. For an existing ma
 
 All domains sharing the map must agree on its map settings, and retention must cover all their rules. Local storage neither creates this map nor requires Hazelcast settings.
 
-### 15.8 TTL Guidance
+### 14.8 TTL Guidance
 
 Set the Hazelcast map TTL to cover the longest lease-aware reservation retention among all rules using the map. Under section 4.6.2, this includes the accounting horizon of windowMillis + bucketMillis and the conservative rounding to the reservation bucket's end. Do not size expiration using only the window or a currently shortened lease TTL. For example, with a 10-minute window and five-second buckets, retention can extend to 10 minutes and 10 seconds from the start of a reservation bucket. A 15-minute map TTL provides sufficient retention for those settings; it is not a universal default for every rule.
 
@@ -1459,11 +1493,11 @@ The longest retention from a reservation timestamp is consequently `5 + 5 + 300 
 
 Deleting the map entry earlier could erase reservations still counted by the limiter and give a fresh quota prematurely. Conversely, a longer map TTL does not make expired buckets count longer: quota accounting and map-entry cleanup are separate. Both TTL and max-idle must independently satisfy the minimum or be disabled, because either policy can expire the entry.
 
-## 16. Readable Composite Keys in Hazelcast
+## 15. Readable Composite Keys in Hazelcast
 
 This example follows one specific rule from its domain properties to its shared entry. The key uses readable values with separator escaping, not a composite-value hash or a configuration hash. There is no configurable hashed-key mode.
 
-### 16.1 Composite Rule in domibus.properties
+### 15.1 Composite Rule in domibus.properties
 
 ```properties
 #A specific rule has a unique name; more rules may be defined with other names.
@@ -1494,7 +1528,7 @@ domibus.rateLimiter.rule.receivingPartyServiceAction.lease.ttl.millis=5000
 
 Omitting any optional override uses the corresponding effective domain default. For this 25-unit allowance, the percentage cap makes the normal request-count batch two units, not 20. The rule does not replace the global receiving rule.
 
-### 16.2 Parsed Rule and Runtime Key
+### 15.2 Parsed Rule and Runtime Key
 
 The provider creates a RateLimiterRule with the description, enabled flag, RECEIVING direction, and three match conditions. Its RateLimitConfiguration contains:
 
@@ -1513,7 +1547,7 @@ The provider creates a RateLimiterRule with the description, enabled flag, RECEI
 
 On a matching request, ResolvedRateLimitRule pairs that configuration with a RateLimitKey for the domain, receiving direction, and matched dimensions. RateLimitConfiguration itself does not contain the request key.
 
-### 16.3 Hazelcast Map Configuration
+### 15.3 Hazelcast Map Configuration
 
 Use the shared map selected by:
 
@@ -1522,9 +1556,9 @@ Use the shared map selected by:
 domibus.rateLimiter.hazelcast.map.name=domibus.rateLimiter.state
 ```
 
-The specific rule is an entry in this map, not a new map. Factory and retention requirements remain those in sections 15.7 and 15.8.
+The specific rule is an entry in this map, not a new map. Factory and retention requirements remain those in sections 14.7 and 14.8.
 
-### 16.4 Complete Readable Key
+### 15.4 Complete Readable Key
 
 For domain `default`, the current key builder with the dimensions supplied in the example's order produces:
 
@@ -1538,7 +1572,7 @@ Separator encoding remains human-readable: a dimension value `a;b=c%done` become
 
 Chapter 5 distinguishes the current insertion-order key generation from the required canonical ordering and structural-reactivation lifecycle.
 
-### 16.5 Hazelcast Entry
+### 15.5 Hazelcast Entry
 
 Conceptually, the map entry contains:
 
@@ -1558,9 +1592,9 @@ The value contains neither the limit nor a configHash. The acquisition command s
 
 An acquisition runs the entry processor atomically for this complete key. The target async design uses submitToKey and a local completion owner; current storage still uses executeOnKey. In either case, consuming an already valid local grant does not update this entry.
 
-### 16.6 Multiple Runtime Entries
+### 15.6 Multiple Runtime Entries
 
-With the one-minute receivingGlobal rule from section 15.2 and the five-minute specific rule above, the same map holds separate entries:
+With the one-minute receivingGlobal rule from section 14.2 and the five-minute specific rule above, the same map holds separate entries:
 
 ```text
 tenant=default;type=rateLimiter;direction=receiving;global=true;rule=receivingGlobal;windowMillis=60000;bucketMillis=5000;costType=REQUEST_COUNT
@@ -1569,3 +1603,38 @@ tenant=default;type=rateLimiter;direction=receiving;partyFrom=domibus-blue;servi
 ```
 
 A matching request must satisfy both rules in evaluation order, specific before global. Each rule contacts storage only if additional units are needed. A confirmed quota rejection stops evaluation regardless of the storage-failure action, and earlier completed debits are retained. Under the required ALLOW policy, an eligible storage failure bypasses only the affected rule; it does not bypass the other quota.
+
+## 16. Future Transport Integrations
+
+These proposals remain outside the core implementation. Enabling limiter configuration does not install transport admission checks. Each adapter needs separately designed and tested metadata extraction, trust boundaries, outcome mapping, and retry behavior; no transport or alert properties are introduced here.
+
+### 16.1 Admission Boundaries
+
+| Direction | Proposed boundary and integration responsibility |
+| --- | --- |
+| SUBMISSION | Common C1-to-C2 backend submission boundary, shared by default and custom plugins. Supply authenticated backend identity and destination/collaboration context. Define plugin-specific rejection handling, including JMS reply/error and redelivery behavior. Submission is distinct from outgoing AS4 sending. |
+| SENDING | Before each C2-to-C3 outgoing AS4 attempt, including retries. Supply destination/collaboration context and avoid the network attempt when admission is rejected. Define whether rejection transitions to WAITING_FOR_RETRY, how it affects transport retry counts, and when dispatch resumes. Core retry estimates are advisory, not a scheduling policy. Later transport failure does not refund completed quota debits. |
+| RECEIVING | At C3 once metadata needed by applicable rules is available and trusted, potentially through a CXF interceptor. Select and test the exact phase and response mapping. Earlier rejection can avoid subsequent processing, but verified security identity and complete payload measurements require prior work; not every check can precede significant resource consumption. |
+
+### 16.2 Attribute Sources and Trust
+
+The core accepts caller-supplied attributes; it does not extract AS4 fields or enforce direction-specific attribute whitelists. Adapters must validate and normalize inputs consistently before exact matching.
+
+| Candidate attribute | Source or trust requirement |
+| --- | --- |
+| authenticatedUser | Authenticated backend identity, not raw credentials. |
+| finalRecipient, originalSender | AS4 message properties. |
+| partyTo, partyFrom | AS4 PartyInfo. |
+| service, action | AS4 CollaborationInfo. |
+| mpc | The AS4 UserMessage attribute. |
+| processingType | Domibus processing context, not an AS4 XML field. |
+| senderIP | Transport peer or validated trusted-proxy information. |
+| x509Certificate | An agreed identifier from the verified signing certificate, not an unverified header claim. |
+
+Neither partyTo nor finalRecipient inherently identifies a physical access point; AP-specific policies require an explicit adapter identity decision. Missing attributes must not be fabricated to satisfy matching. Payload size remains a separate cost: receiving follows section 4.5; submission and sending measurement require separate decisions.
+
+### 16.3 Responses and Operational Extensions
+
+Adapters must translate the outcomes and errors in section 4.1.5 without silently dropping messages or implying a predefined HTTP, JMS, or AS4 response. Where disclosure is appropriate, explain the limiting rule, units, and window while preserving the distinction between temporary exhaustion, oversized cost, and unverified admission.
+
+Richer dashboards, authenticated monitoring endpoints, processing-time views, durable history, threshold alerts, and email delivery are separate extensions to the existing Dropwizard monitoring integration, not substitutes for section 4.7. Usage views and alerts must distinguish reservations, consumption, and final admissions; define node-local versus cluster-wide scope and repeated-alert suppression.

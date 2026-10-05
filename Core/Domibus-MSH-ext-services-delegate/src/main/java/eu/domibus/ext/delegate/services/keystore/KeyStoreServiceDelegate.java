@@ -98,8 +98,8 @@ public class KeyStoreServiceDelegate implements KeyStoreExtService {
 
     private KeyStore loadSourceKeyStore(byte[] certificateFile, String storeType, String password, String alias) {
         KeyStore source;
-        try (InputStream storeContent = new ByteArrayInputStream(certificateFile)) {
-            source = certificateHelper.getNewKeystore(storeType, storeContent, password);
+        try{
+            source = certificateHelper.getNewKeystore(storeType, certificateFile, password);
         } catch (Exception e) {
             throw new CryptoException("Entry [" + alias + "] was not loaded because of an issue with the keystore or the entry itself.", e);
         }

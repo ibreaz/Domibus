@@ -103,6 +103,9 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     private DynamicDiscoveryEndpointValidator endpointValidator;
 
     @Autowired
+    private DynamicDiscoveryLookupService dynamicDiscoveryLookupService;
+
+    @Autowired
     private DynamicDiscoveryCertificateResolver certificateResolver;
 
     @Autowired
@@ -261,6 +264,10 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
             final MessageExchangeConfiguration exchangeConfig = super.findUserMessageExchangeContext(userMessage, mshRole, processingType, securityProfile, true);
 
             if (useDynamicDiscovery() && mshRole == MSHRole.SENDING) { // on the sending side only
+                if (processingType == ProcessingType.PUSH) {
+                    dynamicDiscoveryValueSource = resolveDynamicDiscoveryValueSource(dynamicDiscoveryValueSource);
+                    verifyDynamicReceiverLookup(userMessage, exchangeConfig, dynamicDiscoveryValueSource);
+                }
                 try {
                     verifyIfReceiverPublicCertificateIsInTheTruststore(userMessage, exchangeConfig);
                 } catch (final EbMS3Exception e) {
@@ -294,6 +301,36 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         }
         LOG.debug("Recalling findUserMessageExchangeContext after the dynamic discovery");
         return super.findUserMessageExchangeContext(userMessage, mshRole, processingType, securityProfile, false);
+    }
+
+    private DynamicDiscoveryValueSource resolveDynamicDiscoveryValueSource(DynamicDiscoveryValueSource source) {
+        if (source != null) {
+            LOG.debug("Using supplied discovery source [{}]", source);
+            return source;
+        }
+        final DynamicDiscoveryValueSource configuredSource = DynamicDiscoveryValueSource.valueOf(
+                domibusPropertyProvider.getProperty(DOMIBUS_DYNAMICDISCOVERY_LOOKUP_SOURCE));
+        LOG.debug("Using configured discovery source [{}]", configuredSource);
+        return configuredSource;
+    }
+
+    private void verifyDynamicReceiverLookup(UserMessage userMessage, MessageExchangeConfiguration exchangeConfig,
+                                             DynamicDiscoveryValueSource source) throws EbMS3Exception {
+        final Party receiverParty = getPartyByName(exchangeConfig.getReceiverParty());
+        if (receiverParty == null || !receiverParty.isDynamic()) {
+            LOG.debug("Skipping dynamic lookup verification for receiver [{}]", exchangeConfig.getReceiverParty());
+            return;
+        }
+        if (StringUtils.isNotBlank(dynamicDiscoveryLookupService.getEndpointURL(userMessage, receiverParty.getName(), source))) {
+            LOG.debug("Discovery lookup URL is available for receiver [{}] and source [{}]", receiverParty.getName(), source);
+            return;
+        }
+        LOG.debug("Restoring missing discovery lookup URL for receiver [{}] and source [{}]", receiverParty.getName(), source);
+        throw EbMS3ExceptionBuilder.getInstance()
+                .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0010)
+                .message("Discovery lookup URL missing for receiver [" + receiverParty.getName() + "]; restoring discovery configuration")
+                .refToMessageId(userMessage.getMessageId())
+                .build();
     }
 
     protected void verifyIfReceiverPublicCertificateIsInTheTruststore(final UserMessage userMessage, final MessageExchangeConfiguration exchangeConfig) throws EbMS3Exception {
@@ -341,12 +378,7 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
             //MSHRole.SENDING
             Collection<Process> candidates = getCandidateProcesses(userMessage, ProcessingType.PUSH, mshRole);
 
-            //if the user didn't provide a dynamicDiscoveryValueSource, we use the default configured one
-            if (dynamicDiscoveryValueSource == null) {
-                final String dynamicDiscoveryLookupSourceConfigurationValue = domibusPropertyProvider.getProperty(DOMIBUS_DYNAMICDISCOVERY_LOOKUP_SOURCE);
-                dynamicDiscoveryValueSource = DynamicDiscoveryValueSource.valueOf(dynamicDiscoveryLookupSourceConfigurationValue);
-                LOG.debug("Retrieved the configured dynamic discovery lookup source [{}]", dynamicDiscoveryValueSource);
-            }
+            dynamicDiscoveryValueSource = resolveDynamicDiscoveryValueSource(dynamicDiscoveryValueSource);
 
             final DynamicDiscoveryCheckResult dynamicDiscoveryCheckResult = checkIfDynamicDiscoveryShouldBePerformed(userMessage, candidates, dynamicDiscoveryValueSource);
 
@@ -526,7 +558,12 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
             result.setPerformDynamicDiscovery(true);
             return result;
         }
-        LOG.debug("Dynamic discovery will be skipped: found all details in cache/pmode/truststore");
+        if (StringUtils.isBlank(dynamicDiscoveryLookupService.getEndpointURL(userMessage, pmodeReceiverParty.getName(), dynamicDiscoveryValueSource))) {
+            LOG.debug("Dynamic discovery restoration is required: lookup URL missing for receiver [{}] and source [{}]", pmodeReceiverParty.getName(), dynamicDiscoveryValueSource);
+            result.setPerformDynamicDiscovery(true);
+            return result;
+        }
+        LOG.debug("Dynamic discovery will be skipped: found all details in cache/pmode/truststore/lookup");
         result.setPerformDynamicDiscovery(false);
         return result;
     }

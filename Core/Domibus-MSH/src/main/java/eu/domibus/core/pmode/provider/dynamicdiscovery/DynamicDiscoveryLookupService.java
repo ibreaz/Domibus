@@ -3,6 +3,7 @@ package eu.domibus.core.pmode.provider.dynamicdiscovery;
 import eu.domibus.api.cluster.SignalService;
 import eu.domibus.api.dynamicdyscovery.DynamicDiscoveryLookupEntity;
 import eu.domibus.api.model.DynamicDiscoveryValueSource;
+import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pki.CertificateService;
@@ -16,6 +17,7 @@ import eu.domibus.api.security.StoreEntry;
 import eu.domibus.common.model.configuration.Party;
 import eu.domibus.common.model.parties.DynamicParty;
 import eu.domibus.core.party.DynamicPartyDao;
+import eu.domibus.core.message.UserMessageServiceHelper;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -59,12 +61,16 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
     protected SecurityProfileProvider securityProfileProvider;
     protected SecurityProfileService securityProfileService;
     protected DynamicPartyDao dynamicPartyDao;
+    private final PartyToLookupKeyProvider partyToLookupKeyProvider;
+    private final UserMessageServiceHelper userMessageServiceHelper;
 
     public DynamicDiscoveryLookupService(DynamicDiscoveryLookupDao dynamicDiscoveryLookupDao, CertificateService certificateService,
                                          MultiDomainCryptoService multiDomainCryptoService, DomainContextProvider domainProvider,
                                          DynamicDiscoveryLookupHelper dynamicDiscoveryLookupHelper, PModeProvider pModeProvider,
                                          SignalService signalService, SecurityProfileProvider securityProfileProvider,
-                                         SecurityProfileService securityProfileService, DynamicPartyDao dynamicPartyDao) {
+                                         SecurityProfileService securityProfileService, DynamicPartyDao dynamicPartyDao,
+                                         PartyToLookupKeyProvider partyToLookupKeyProvider,
+                                         UserMessageServiceHelper userMessageServiceHelper) {
         this.dynamicDiscoveryLookupDao = dynamicDiscoveryLookupDao;
         this.certificateService = certificateService;
         this.multiDomainCryptoService = multiDomainCryptoService;
@@ -75,6 +81,8 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
         this.securityProfileProvider = securityProfileProvider;
         this.securityProfileService = securityProfileService;
         this.dynamicPartyDao = dynamicPartyDao;
+        this.partyToLookupKeyProvider = partyToLookupKeyProvider;
+        this.userMessageServiceHelper = userMessageServiceHelper;
     }
 
     @Override
@@ -128,6 +136,28 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
             return null;
         }
         LOG.debug("Read PARTY_TO endpoint URL from database for lookup key [{}]", lookupKey);
+        return lookup.getFinalRecipientUrl();
+    }
+
+    /** Shared source-aware URL read for discovery restoration and PUSH send/retry. */
+    public String getEndpointURL(UserMessage userMessage, String receiverPartyName, DynamicDiscoveryValueSource source) {
+        if (source != null && source.isPartyToLookup()) {
+            LOG.debug("Resolving PARTY_TO endpoint for message [{}]", userMessage.getMessageId());
+            return getPartyToEndpointURL(userMessage, receiverPartyName);
+        }
+        LOG.debug("Resolving FINAL_RECIPIENT endpoint for message [{}]", userMessage.getMessageId());
+        return getEndpointURL(userMessageServiceHelper.getFinalRecipientValue(userMessage));
+    }
+
+    /** Resolve the complete request key and verify that its lookup still belongs to the selected party. */
+    private String getPartyToEndpointURL(UserMessage userMessage, String receiverPartyName) {
+        final String lookupKey = partyToLookupKeyProvider.getLookupKey(userMessage);
+        final DynamicDiscoveryLookupEntity lookup = dynamicDiscoveryLookupDao.findByPartyToLookupKey(lookupKey);
+        if (lookup == null || !StringUtils.equals(receiverPartyName, lookup.getPartyName())) {
+            LOG.debug("No PARTY_TO lookup for key [{}] bound to receiver [{}]", lookupKey, receiverPartyName);
+            return null;
+        }
+        LOG.debug("Using PARTY_TO lookup [{}] for receiver [{}] and message [{}]", lookupKey, receiverPartyName, userMessage.getMessageId());
         return lookup.getFinalRecipientUrl();
     }
 

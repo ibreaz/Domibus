@@ -2,6 +2,8 @@ package eu.domibus.core.pmode.provider;
 
 import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.model.DynamicDiscoveryValueSource;
+import eu.domibus.api.model.MessageProperty;
+import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.pmode.PModeService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.common.model.configuration.Party;
@@ -19,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigInteger;
 import java.security.cert.X509Certificate;
 import java.util.Arrays;
+import java.util.Set;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -72,7 +75,7 @@ public class PmodeServiceTestIT extends AbstractTomcatTestIT {
         final String partyEndpoint = "http://localhost:8080/domibus/services/msh?domain=default";
         party.setEndpoint(partyEndpoint);
 
-        final String receiverPartyEndpoint = pModeService.getReceiverPartyEndpoint(party.getName(), party.getEndpoint(), finalRecipient, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+        final String receiverPartyEndpoint = pModeService.getReceiverPartyEndpoint(party.getName(), party.getEndpoint(), party.isDynamic(), messageForFinalRecipient(finalRecipient), DynamicDiscoveryValueSource.FINAL_RECIPIENT);
         //no final recipients saved in the database after we retrieved the URL
         assertTrue(dynamicDiscoveryLookupDao.findAll().isEmpty());
         assertEquals(partyEndpoint, receiverPartyEndpoint);
@@ -95,7 +98,7 @@ public class PmodeServiceTestIT extends AbstractTomcatTestIT {
         final X509Certificate partyCertificate = pkiUtil.createCertificateWithSubject(BigInteger.valueOf(111), "CN=" + partyName + ",OU=Domibus,O=eDelivery,C=EU");
 
         //the final recipient URL is not saved in DB; the endpoint URL is retrieved from the Pmode Party
-        String receiverPartyEndpoint = pModeService.getReceiverPartyEndpoint(party.getName(), party.getEndpoint(), finalRecipient, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+        String receiverPartyEndpoint = pModeService.getReceiverPartyEndpoint(party.getName(), party.getEndpoint(), party.isDynamic(), messageForFinalRecipient(finalRecipient), DynamicDiscoveryValueSource.FINAL_RECIPIENT);
         assertEquals(partyEndpoint, receiverPartyEndpoint);
 
         //we save the final recipient URL in the database
@@ -105,14 +108,22 @@ public class PmodeServiceTestIT extends AbstractTomcatTestIT {
         assertEquals(1, dynamicDiscoveryLookupDao.findAll().size());
 
         //the retrieved URL should be taken from the final recipient database
-        receiverPartyEndpoint = pModeService.getReceiverPartyEndpoint(party.getName(), party.getEndpoint(), finalRecipient, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+        receiverPartyEndpoint = pModeService.getReceiverPartyEndpoint(party.getName(), party.getEndpoint(), party.isDynamic(), messageForFinalRecipient(finalRecipient), DynamicDiscoveryValueSource.FINAL_RECIPIENT);
         assertEquals(finalRecipientURL, receiverPartyEndpoint);
 
         //clear the cache to simulate a second server which doesn't have the endpoint URL in the cache
         dynamicDiscoveryLookupService.clearFinalRecipientAccessPointUrlsCache();
 
         //the retrieved URL should be taken from the final recipient database
-        receiverPartyEndpoint = pModeService.getReceiverPartyEndpoint(party.getName(), party.getEndpoint(), finalRecipient, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+        receiverPartyEndpoint = pModeService.getReceiverPartyEndpoint(party.getName(), party.getEndpoint(), party.isDynamic(), messageForFinalRecipient(finalRecipient), DynamicDiscoveryValueSource.FINAL_RECIPIENT);
         assertEquals(finalRecipientURL, receiverPartyEndpoint);
+    }
+    private UserMessage messageForFinalRecipient(String finalRecipient) {
+        final MessageProperty property = new MessageProperty();
+        property.setName("finalRecipient");
+        property.setValue(finalRecipient);
+        final UserMessage userMessage = new UserMessage();
+        userMessage.setMessageProperties(Set.of(property));
+        return userMessage;
     }
 }

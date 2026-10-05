@@ -43,7 +43,6 @@ import eu.europa.ec.dynamicdiscovery.model.identifiers.SMPDocumentIdentifier;
 import eu.europa.ec.dynamicdiscovery.model.identifiers.SMPParticipantIdentifier;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.collections4.MapUtils;
-import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.time.DateFormatUtils;
@@ -80,6 +79,9 @@ public abstract class AbstractDynamicDiscoveryService implements DynamicDiscover
 
     @Autowired
     protected DomainContextProvider domainProvider;
+
+    @Autowired
+    private PartyToLookupKeyProvider partyToLookupKeyProvider;
 
     @Autowired
     DateUtil dateUtil;
@@ -548,7 +550,7 @@ public abstract class AbstractDynamicDiscoveryService implements DynamicDiscover
             return getFinalRecipientLookupKeyForDynamicDiscovery(userMessage);
         }
         if (dynamicDiscoveryValueSource != null && dynamicDiscoveryValueSource.isPartyToLookup()) {
-            return getPartyToLookupKeyForDynamicDiscovery(userMessage);
+            return partyToLookupKeyProvider.getLookupKey(userMessage);
         }
         throw new ConfigurationException("Could not get lookup key for dynamic discovery. Unrecognized DynamicDiscoveryValueSource: " + dynamicDiscoveryValueSource);
     }
@@ -570,44 +572,6 @@ public abstract class AbstractDynamicDiscoveryService implements DynamicDiscover
                 userMessage.getActionValue() +
                 userMessage.getService().getValue() +
                 userMessage.getService().getType();
-    }
-
-    /**
-     * Method returns the cache/persistence key for discovery by To PartyId and type.
-     *
-     * @param userMessage
-     * @return source- and domain-specific key including the complete SMP lookup inputs
-     */
-    private String getPartyToLookupKeyForDynamicDiscovery(UserMessage userMessage) {
-        final String partyIdentifier = userMessage.getPartyInfo().getToParty();
-        final String partyType = userMessage.getPartyInfo().getTo().getToPartyId().getType();
-        return createPartyToLookupKey(userMessage, partyIdentifier, partyType);
-    }
-
-    /**
-     * Length-prefix every input to distinguish component boundaries and null from empty.
-     * SHA-256 keeps the persisted key/index bounded without truncating the lookup inputs.
-     * The selected transport profile is a lookup result, not an input to this key.
-     */
-    protected String createPartyToLookupKey(UserMessage userMessage,
-                                            String partyIdentifier, String partyType) {
-        final StringBuilder context = new StringBuilder();
-        appendLookupKeyPart(context, DynamicDiscoveryValueSource.PARTY_TO.name());
-        appendLookupKeyPart(context, domainProvider.getCurrentDomain().getCode());
-        appendLookupKeyPart(context, partyIdentifier);
-        appendLookupKeyPart(context, partyType);
-        appendLookupKeyPart(context, userMessage.getActionValue());
-        appendLookupKeyPart(context, userMessage.getService().getValue());
-        appendLookupKeyPart(context, userMessage.getService().getType());
-        return DigestUtils.sha256Hex(context.toString());
-    }
-
-    private void appendLookupKeyPart(StringBuilder context, String value) {
-        if (value == null) {
-            context.append("-1:");
-            return;
-        }
-        context.append(value.length()).append(':').append(value);
     }
 
     protected List<DNSLookupType> getDnsLookupTypes() {

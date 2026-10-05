@@ -393,8 +393,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             assertNotNull(lookup);
             assertEquals(partyName, lookup.getPartyName());
             assertEquals(redEndpoint, lookup.getFinalRecipientUrl());
-            assertEquals(redEndpoint, pModeService.getReceiverPartyEndpoint(partyName, blueEndpoint,
-                    finalRecipient, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
+            assertEquals(redEndpoint, pModeService.getReceiverPartyEndpoint(partyName, blueEndpoint, false,
+                    buildUserMessage(finalRecipient), DynamicDiscoveryValueSource.FINAL_RECIPIENT));
             assertStaticSharedCertificateParty(bluePartyId, blueEndpoint, List.of(partyName, senderIdentifier));
             assertEquals(blueRows, readSharedCertificatePartyRows("test_domain1"));
             assertOnlyStaticPartyHasIdentifier("test_domain1", partyName, partyName);
@@ -421,8 +421,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             assertEquals(secondMessage.getMessageId(), conflict.getRefToMessageId());
             assertTrue(conflict.getMessage().contains("URL"));
             assertEquals(1, getLookupCounter(secondFinalRecipient));
-            assertEquals(redEndpoint, pModeService.getReceiverPartyEndpoint(partyName, blueEndpoint,
-                    finalRecipient, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
+            assertEquals(redEndpoint, pModeService.getReceiverPartyEndpoint(partyName, blueEndpoint, false,
+                    buildUserMessage(finalRecipient), DynamicDiscoveryValueSource.FINAL_RECIPIENT));
             assertNull(dynamicDiscoveryLookupDao.findByFinalRecipient(secondFinalRecipient),
                     "Rejected discovery must not register the conflicting destination URL");
 
@@ -557,7 +557,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             assertEquals(1, getLookupCounter(finalRecipient), "The outgoing flow must execute the SMP lookup");
             assertEquals(receiverPartyName, discoveredMessage.getPartyInfo().getToParty());
             assertEquals(discoveredReceiverEndpoint, pModeService.getReceiverPartyEndpoint(receiverPartyName,
-                    staticReceiverEndpoint, finalRecipient, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
+                    staticReceiverEndpoint, false, buildUserMessage(finalRecipient), DynamicDiscoveryValueSource.FINAL_RECIPIENT));
 
             // This is the user-visible impact check: the receiver's original static alias must still work.
             final UserMessage staticMessage = buildStaticUserMessage(finalRecipient, senderIdentifier, receiverIdentifier);
@@ -694,8 +694,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             assertEquals(certificateCn, lookupMessage.getPartyInfo().getTo().getToPartyId().getValue());
             assertEquals(AP_PARTY_ID_TYPE, lookupMessage.getPartyInfo().getTo().getToPartyId().getType());
             assertEquals(discoveredEndpoint, lookup.getFinalRecipientUrl());
-            assertEquals(discoveredEndpoint, pModeService.getReceiverPartyEndpoint(staticPartyName, staticEndpoint,
-                    finalRecipient, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
+            assertEquals(discoveredEndpoint, pModeService.getReceiverPartyEndpoint(staticPartyName, staticEndpoint, false,
+                    buildUserMessage(finalRecipient), DynamicDiscoveryValueSource.FINAL_RECIPIENT));
             assertStaticParty(staticPartyId, staticPartyName, staticEndpoint,
                     List.of(certificateCn, senderIdentifier));
             assertEquals(staticPartyRows, readPartyRows("test_domain1", staticPartyName));
@@ -826,6 +826,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             final MessageExchangeConfiguration exchange = multiDomainPModeProvider.findUserMessageExchangeContext(
                     message, MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO);
             assertEquals("red_internal", exchange.getReceiverParty());
+            assertEquals(receiver.getEndpoint(), pModeService.getReceiverPartyEndpoint(receiver.getName(),
+                    receiver.getEndpoint(), receiver.isDynamic(), message, DynamicDiscoveryValueSource.PARTY_TO));
         }
         assertEquals(countersBefore, lookupCounter, "Known static PARTY_TO must not trigger any SMP lookup");
         assertStaticParty(receiver.getEntityId(), "red_internal", "http://red.example.test/msh", List.of("domibus-red"));
@@ -1554,6 +1556,93 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         }
     }
 
+    /**
+     * The sending URL must come from the message's discovery source, not the last URL written on its party.
+     * Exercises the real endpoint selector used by the PUSH sender; this is not an AS4 dispatch test.
+     */
+    @ParameterizedTest(name = "profiles={0}, shared cert={1}")
+    @CsvSource({"false, true", "true, true", "true, false"})
+    public void partyToSendingEndpointUsesItsLookupAfterFinalRecipientDiscovery(boolean profilesActive,
+                                                                              boolean sharedCertificate) throws Exception {
+        try (MixedCleanupFixture fixture = new MixedCleanupFixture(profilesActive)) {
+            fixture.discoverBothSources(sharedCertificate);
+            final UserMessage userMessage = fixture.buildPartyToMessage();
+            final MessageExchangeConfiguration exchange = multiDomainPModeProvider.findUserMessageExchangeContext(
+                    userMessage, MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO);
+            final Party receiverParty = multiDomainPModeProvider.getPartyByName(exchange.getReceiverParty());
+            assertTrue(receiverParty.isDynamic());
+            assertEquals(fixture.expectedPartyProfile, receiverParty.getSecurityProfile());
+            fixture.assertCertificatesPresent();
+            assertNotEquals(fixture.partyToUrl, receiverParty.getEndpoint(),
+                    "The fixture must distinguish the PARTY_TO lookup URL from the shared PMode endpoint");
+
+            final String receiverUrl = pModeService.getReceiverPartyEndpoint(receiverParty.getName(),
+                    receiverParty.getEndpoint(), receiverParty.isDynamic(), userMessage, DynamicDiscoveryValueSource.PARTY_TO);
+
+            assertEquals(fixture.partyToUrl, receiverUrl,
+                    "PARTY_TO sending must use its own lookup URL, not the URL last discovered through FINAL_RECIPIENT");
+        }
+    }
+
+    /** Real discovery registration and persistence; only the SMP endpoint and scheduler state are simulated. */
+    @ParameterizedTest(name = "profiles={0}, shared cert={1}, legacy row={2}, cached metadata={3}")
+    @CsvSource({"false, true, false, true", "false, true, true, false",
+            "true, true, false, true", "true, true, true, false",
+            "true, false, false, true", "true, false, true, false"})
+    public void partyToSendingRestoresMissingKeyedLookup(boolean profilesActive, boolean sharedCertificate,
+                                                        boolean legacyRow, boolean cachedMetadata) throws Exception {
+        try (MixedCleanupFixture fixture = new MixedCleanupFixture(profilesActive)) {
+            fixture.discoverBothSources(sharedCertificate);
+            final DynamicDiscoveryLookupEntity lookup = dynamicDiscoveryLookupDao.findByPartyToLookupKey(fixture.partyToLookupKey);
+            if (legacyRow) {
+                lookup.setLookupKey(null);
+                dynamicDiscoveryLookupDao.createOrUpdate(lookup);
+            } else {
+                dynamicDiscoveryLookupDao.deleteAll(List.of(lookup));
+            }
+            assertNull(dynamicDiscoveryLookupService.getPartyToEndpointURL(fixture.partyToLookupKey));
+            if (!cachedMetadata) {
+                domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, fixture.partyToLookupKey);
+            }
+            final int smpCallsBefore = getLookupCounter(fixture.partyName);
+            final UserMessage message = fixture.buildPartyToMessage();
+            final MessageExchangeConfiguration exchange = multiDomainPModeProvider.findUserMessageExchangeContext(
+                    message, MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO);
+            final Party receiver = multiDomainPModeProvider.getPartyByName(exchange.getReceiverParty());
+            assertEquals(fixture.partyToUrl, dynamicDiscoveryLookupService.getPartyToEndpointURL(fixture.partyToLookupKey));
+            assertEquals(fixture.partyToUrl, pModeService.getReceiverPartyEndpoint(receiver.getName(),
+                    receiver.getEndpoint(), receiver.isDynamic(), message, DynamicDiscoveryValueSource.PARTY_TO));
+            assertEquals(smpCallsBefore + (cachedMetadata ? 0 : 1), getLookupCounter(fixture.partyName),
+                    "Restoration must reuse cached metadata, calling SMP only on a metadata cache miss");
+            assertEquals(fixture.finalRecipientUrl, dynamicDiscoveryLookupService.getEndpointURL(fixture.finalRecipient));
+            fixture.assertCertificatesPresent();
+        }
+    }
+
+    @ParameterizedTest(name = "profiles={0}, shared cert={1}")
+    @CsvSource({"false, true", "true, true", "true, false"})
+    public void partyToSendingSelectsItsContextAfterCleanupAndReload(boolean profilesActive,
+                                                                  boolean sharedCertificate) throws Exception {
+        try (MixedCleanupFixture fixture = new MixedCleanupFixture(profilesActive)) {
+            fixture.discoverBothSources(sharedCertificate);
+            fixture.discoverAnotherPartyToContext();
+            final UserMessage firstMessage = fixture.buildPartyToMessage();
+            final UserMessage secondMessage = fixture.buildSecondPartyToMessage();
+            final Party receiver = multiDomainPModeProvider.getPartyByName(fixture.partyName);
+            assertEquals(fixture.partyToUrl, pModeService.getReceiverPartyEndpoint(receiver.getName(),
+                    receiver.getEndpoint(), receiver.isDynamic(), firstMessage, DynamicDiscoveryValueSource.PARTY_TO));
+            assertEquals(fixture.secondPartyToUrl, pModeService.getReceiverPartyEndpoint(receiver.getName(),
+                    receiver.getEndpoint(), receiver.isDynamic(), secondMessage, DynamicDiscoveryValueSource.PARTY_TO));
+            fixture.expireOriginalLookups();
+            executeDiscoveryCleanupJob();
+            refreshPmode();
+            fixture.assertSecondPartyToContextRetained();
+            final Party restoredReceiver = multiDomainPModeProvider.getPartyByName(fixture.partyName);
+            assertEquals(fixture.secondPartyToUrl, pModeService.getReceiverPartyEndpoint(restoredReceiver.getName(),
+                    restoredReceiver.getEndpoint(), restoredReceiver.isDynamic(), secondMessage, DynamicDiscoveryValueSource.PARTY_TO));
+        }
+    }
+
     /** Real discovery registration and persistence; only the SMP endpoint and scheduler state are simulated. */
     private class MixedCleanupFixture implements AutoCloseable {
         private final String finalRecipient = "0208:step10-mixed-cleanup";
@@ -1633,11 +1722,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         }
 
         private void discoverAnotherPartyToContext() throws Exception {
-            final UserMessage message = buildPartyToMessage();
-            // Use the other leg already present in PModeDynamicDiscovery.xml, not an invented process.
-            message.getService().setValue("http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/service");
-            message.getService().setType(null);
-            message.getAction().setValue("http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/test");
+            final UserMessage message = buildSecondPartyToMessage();
             secondPartyToLookupKey = dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(message, DynamicDiscoveryValueSource.PARTY_TO);
             assertNotEquals(partyToLookupKey, secondPartyToLookupKey);
             final FinalRecipientConfiguration fixture = participantConfigurations.get(partyName);
@@ -1651,6 +1736,15 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             assertEquals(3, dynamicDiscoveryLookupDao.findAll().size());
             assertEquals(partyToUrl, dynamicDiscoveryLookupService.getPartyToEndpointURL(partyToLookupKey));
             assertEquals(secondPartyToUrl, dynamicDiscoveryLookupService.getPartyToEndpointURL(secondPartyToLookupKey));
+        }
+
+        private UserMessage buildSecondPartyToMessage() {
+            final UserMessage message = buildPartyToMessage();
+            // Use the other leg already present in PModeDynamicDiscovery.xml, not an invented process.
+            message.getService().setValue("http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/service");
+            message.getService().setType(null);
+            message.getAction().setValue("http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/test");
+            return message;
         }
 
         private UserMessage buildPartyToMessage() {

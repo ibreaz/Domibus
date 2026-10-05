@@ -280,8 +280,7 @@ public class AbstractUserMessageSenderTest {
         when(securityProfileConfiguration.getSecurityProfile()).thenReturn(new SecurityProfile(SecurityProfile.RSA, "RSA", 1));
         doReturn(soapMessage).when(spySender).createSOAPMessage(userMessage, legConfiguration);
         when(userMessageSoapEnvelopeSpiDelegate.beforeSigningAndEncryption(soapMessage)).thenReturn(soapMessage);
-        when(userMessageServiceHelper.getFinalRecipientValue(userMessage)).thenReturn(finalRecipient);
-        when(pModeService.getReceiverPartyEndpoint(receiverParty.getName(), receiverParty.getEndpoint(), finalRecipient, null)).thenReturn(receiverURL);
+        when(pModeService.getReceiverPartyEndpoint(receiverParty.getName(), receiverParty.getEndpoint(), receiverParty.isDynamic(), userMessage, null)).thenReturn(receiverURL);
         when(mshDispatcher.dispatch(soapMessage, receiverURL, false, securityProfileConfiguration, legConfiguration, pModeKey)).thenThrow(new OutOfMemoryError(attemptError));
 
         //tested method

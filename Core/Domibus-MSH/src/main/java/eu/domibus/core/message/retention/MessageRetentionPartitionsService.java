@@ -107,6 +107,7 @@ public class MessageRetentionPartitionsService implements MessageRetentionServic
         LOG.info("Verify if all messages expired for partitions older than [{}] days", maxRetention / 60 / 24);
 
         int maxPartitionsDrop = domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_MAX_PARTITIONS);
+
         if (maxPartitionsDrop <= 0) {
             LOG.warn("Invalid value for [{}] setting limit to 1 partition.", DOMIBUS_PARTITIONS_DROP_MAX_PARTITIONS);
             maxPartitionsDrop = 1;
@@ -126,11 +127,63 @@ public class MessageRetentionPartitionsService implements MessageRetentionServic
             LOG.info("There was no partition to delete.");
             return;
         }
-        String strPartitions = toDeletePartition.stream().map(DatabasePartition::getPartitionName).collect(Collectors.joining(","));
-        LOG.info("Deleting [{}] partitions [{}]", toDeletePartition.size(), strPartitions);
-        userMessageDao.dropPartitions(strPartitions);
 
-        partInfoService.deleteAllPayloadFromFileSystem(toDeletePartition);
+        int batchSize = domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_BATCH_SIZE);
+        int batchRetries = domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_BATCH_RETRIES);
+        int sleepDelay = domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_SLEEP_DELAY_SECONDS);
+
+        LOG.info("Dropping [{}] partitions in batches of [{}] (retries=[{}], sleepDelay=[{}]s)",
+                toDeletePartition.size(), batchSize, batchRetries, sleepDelay);
+
+        List<DatabasePartition> successfullyDropped = new ArrayList<>();
+        List<String> failedPartitions = new ArrayList<>();
+
+        // Split the list into chunks and process each batch
+        List<List<DatabasePartition>> chunks = splitIntoChunks(toDeletePartition, batchSize);
+        for (List<DatabasePartition> chunk : chunks) {
+            String chunkNames = chunk.stream()
+                    .map(DatabasePartition::getPartitionName)
+                    .collect(Collectors.joining(","));
+            LOG.info("Dropping partition batch [{}]", chunkNames);
+
+            String error = userMessageDao.dropPartitions(chunkNames, batchRetries, sleepDelay);
+            if (error == null) {
+                LOG.info("Successfully dropped partition batch [{}]", chunkNames);
+                successfullyDropped.addAll(chunk);
+            } else {
+                // Batch failed after all retries — fall back to individual drops
+                LOG.warn("Batch drop failed for [{}], retrying each partition individually. Batch error: {}", chunkNames, error);
+                for (DatabasePartition partition : chunk) {
+                    String partName = partition.getPartitionName();
+                    String singleError = userMessageDao.dropPartitions(partName, 0, 0);
+                    if (singleError == null) {
+                        LOG.info("Successfully dropped partition [{}] individually", partName);
+                        successfullyDropped.add(partition);
+                    } else {
+                        LOG.error("Failed to drop partition [{}] individually. Error: {}", partName, singleError);
+                        failedPartitions.add(partName);
+                    }
+                }
+            }
+        }
+
+        if (!failedPartitions.isEmpty()) {
+            LOG.error("The following [{}] partition(s) could not be dropped: [{}]",
+                    failedPartitions.size(), String.join(",", failedPartitions));
+        }
+
+        partInfoService.deleteAllPayloadFromFileSystem(successfullyDropped);
+    }
+
+    /**
+     * Splits a list into sublists of at most {@code chunkSize} elements.
+     */
+    protected <T> List<List<T>> splitIntoChunks(List<T> list, int chunkSize) {
+        List<List<T>> chunks = new ArrayList<>();
+        for (int i = 0; i < list.size(); i += chunkSize) {
+            chunks.add(list.subList(i, Math.min(i + chunkSize, list.size())));
+        }
+        return chunks;
     }
 
     private List<DatabasePartition> getPartitionsToDelete(List<DatabasePartition> expiredPartitionNames, int maxPartitionsDrop) {

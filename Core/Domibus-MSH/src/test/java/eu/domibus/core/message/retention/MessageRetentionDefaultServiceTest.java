@@ -97,7 +97,7 @@ public class MessageRetentionDefaultServiceTest {
         when(messageRetentionDefaultService.getEmptyPartitionNames(expiredPartitionNames.stream().map(DatabasePartition::getPartitionName).collect(Collectors.toList()))).thenReturn(emptyPartitions);
 
         messageRetentionDefaultService.deleteExpiredMessages();
-        verify(userMessageDao).dropPartitions("P123");
+        verify(userMessageDao).dropPartitions("P123", 0, 0);
     }
 
     @Test
@@ -119,6 +119,6 @@ public class MessageRetentionDefaultServiceTest {
         when(retentionPartitionsService.getAllPartitionNames()).thenReturn(allPartitionNames);
 
         messageRetentionDefaultService.deleteExpiredMessages();
-        verify(userMessageDao, never()).dropPartitions(anyString());
+        verify(userMessageDao, never()).dropPartitions(anyString(), anyInt(), anyInt());
     }
 }

@@ -591,7 +591,7 @@ public class CertificateServiceImpl implements CertificateService {
                 .peek(alias -> LOG.debug("Alias [{}] is missing in the destination keystore", alias))
                 .collect(Collectors.toUnmodifiableSet());
         aliasesToCopy.forEach(alias -> copyKeyEntry(srcStore, destStore, srcStorePassword, destKeyEntryPassword, alias));
-        LOG.debug("Copied aliases into the destination keystore: [{}]", aliasesToCopy);
+        LOG.info("Copied aliases into the destination keystore: [{}]", aliasesToCopy);
         return !aliasesToCopy.isEmpty();
     }
 
@@ -619,7 +619,7 @@ public class CertificateServiceImpl implements CertificateService {
                 .peek(alias -> LOG.debug("Alias [{}] is missing in the destination keystore", alias))
                 .collect(Collectors.toUnmodifiableSet());
         aliasesToCopy.forEach(alias -> copyCertificateEntry(srcStore, destStore, alias));
-        LOG.debug("Copied aliases into the destination keystore: [{}]", aliasesToCopy);
+        LOG.info("Copied aliases into the destination keystore: [{}]", aliasesToCopy);
         return !aliasesToCopy.isEmpty();
     }
 

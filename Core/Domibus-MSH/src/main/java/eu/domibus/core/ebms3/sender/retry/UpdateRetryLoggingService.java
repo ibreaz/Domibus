@@ -161,7 +161,7 @@ public class UpdateRetryLoggingService {
         // A synchronized JMS commit can fail after the acknowledgement has committed to the database.
         MessageStatus currentStatus = userMessageLog.getMessageStatus();
         if (currentStatus == MessageStatus.ACKNOWLEDGED) {
-            LOG.warn("Skipping retry for already acknowledged message [{}]", userMessage.getMessageId(), throwable);
+            LOG.warn("Skipping retry for already acknowledged message [{}]", userMessage.getMessageId());
             return;
         }
         userMessageLog.setSendAttempts(userMessageLog.getSendAttempts() + 1);

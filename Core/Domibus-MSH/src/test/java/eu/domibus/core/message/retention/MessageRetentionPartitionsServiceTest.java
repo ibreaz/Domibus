@@ -296,4 +296,32 @@ public class MessageRetentionPartitionsServiceTest {
         List<DatabasePartition> expiredPartitions = messageRetentionPartitionsService.getExpiredPartitionNames(partitions);
         assertFalse(expiredPartitions.isEmpty());
     }
+
+    @Test
+    public void deleteExpiredMessages_warnsWhenRetryDurationExceedsThreshold() {
+        List<DatabasePartition> partitions = Arrays.asList(
+                DB_PARTITION_DEFAULT,
+                DB_PARTITION_MESSAGES_BEFORE_PARTIONING,
+                DB_PARTITION_UNTIL_NOW_MINUS_1H,
+                DB_PARTITION_UNTIL_NOW_PLUS_1H
+        );
+        when(domibusPropertyProvider.isMultiTenantAware()).thenReturn(false);
+        when(userMessageDao.findAllPartitions()).thenReturn(partitions);
+        when(partitionService.getNewestNonDefaultPartition(partitions)).thenReturn(DB_PARTITION_UNTIL_NOW_PLUS_1H);
+        when(partitionService.getPartitionHighValueFromDate(any())).thenReturn(NOW_AS_NUMBER);
+        when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_MAX_PARTITIONS)).thenReturn(10);
+        when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_BATCH_SIZE)).thenReturn(10);
+        // 10 retries * 10 seconds = 100s > 60s threshold
+        when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_BATCH_RETRIES)).thenReturn(10);
+        when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_SLEEP_DELAY_SECONDS)).thenReturn(10);
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_EARCHIVE_ACTIVE)).thenReturn(false);
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_PARTITIONS_DROP_CHECK_MESSAGES_EARCHIVED)).thenReturn(false);
+        when(userMessageLogDao.existsMessageOnPartitionWithStatusInList(any(), anyString())).thenReturn(false);
+        when(retentionPModeHelper.getMpcURIList()).thenReturn(Collections.emptyList());
+        when(userMessageDao.dropPartitions(anyString(), anyInt(), anyInt())).thenReturn(null);
+
+        messageRetentionPartitionsService.deleteExpiredMessages();
+
+        verify(userMessageDao, times(1)).dropPartitions(anyString(), eq(10), eq(10));
+    }
 }

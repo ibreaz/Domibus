@@ -1086,6 +1086,9 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
      * Unlike createOrUpdateParty, this method restores database values rather
      * than applying a new discovery result. addDynamicParty restores the
      * process associations afterwards.
+     * For example, a persisted dynamic party named {@code dyn_disc_red_gw_7ae82bf55c923a4c}
+     * with PartyId {@code red_gw} keeps both values after PMode reload; its name is not used
+     * as a replacement PartyId.
      */
     private Party restoreDynamicParty(DynamicParty persistedParty) {
         validatePersistedPartyIdentifiers(persistedParty);

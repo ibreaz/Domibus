@@ -104,8 +104,6 @@ import org.springframework.test.web.servlet.MvcResult;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
 import javax.sql.DataSource;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
@@ -2533,6 +2531,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     public void missingSecurityProfileIsMappedToEbmsErrorBeforeCertificateWrite() throws Exception {
         final String missingProfile = "missing-ddc-test-profile";
         final String finalRecipient = "0208:2004";
+        String lookupCacheKey = null;
         final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
         originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
         originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
@@ -2546,7 +2545,9 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             final UserMessage userMessage = buildUserMessage(finalRecipient);
             final DynamicDiscoveryPModeProvider provider =
                     AopTestUtils.getUltimateTargetObject(multiDomainPModeProvider.getCurrentPModeProvider());
-            provider.lookupAndUpdateConfigurationForToPartyId(getFinalRecipientCacheKey(finalRecipient),
+            lookupCacheKey = dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(userMessage,
+                    DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+            provider.lookupAndUpdateConfigurationForToPartyId(lookupCacheKey,
                     userMessage, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
             final Party receiverParty = provider.getPartyByName(expectedDynamicPartyName(PARTY_NAME_20));
             assertNotNull(receiverParty);
@@ -2556,6 +2557,9 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             final MessageExchangeConfiguration exchange = new MessageExchangeConfiguration("", "blue_gw",
                     receiverParty.getName(), "testService", "tc1Action", "pushTestcase1tc1Action");
             final List<StoreEntry> originalEntries = new ArrayList<>(multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
+            assertNotNull(domibusLocalCacheService.getEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT,
+                    lookupCacheKey), "The first lookup must populate the SMP metadata cache");
+            final int lookupCountBeforeMissingProfile = getLookupCounter(finalRecipient);
             try {
                 // Simulate a profile reference whose configuration is no longer available.
                 receiverParty.setSecurityProfile(missingProfile);
@@ -2563,14 +2567,17 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                         () -> provider.verifyIfReceiverPublicCertificateIsInTheTruststore(userMessage, exchange));
                 assertMissingProfileError(verificationError, missingProfile);
 
-                final Method insertion = DynamicDiscoveryPModeProvider.class.getDeclaredMethod(
-                        "addInTruststoreCertificatesReceivedFromSmp", MessageExchangeConfiguration.class,
-                        X509Certificate.class, String.class, Map.class);
-                insertion.setAccessible(true);
-                final InvocationTargetException invocationError = assertThrows(InvocationTargetException.class,
-                        () -> insertion.invoke(provider, exchange, certificateResolver.getSignatureCertificate(certificates), receiverParty.getName(), certificates));
-                final EbMS3Exception insertionError = assertInstanceOf(EbMS3Exception.class, invocationError.getCause());
-                assertMissingProfileError(insertionError, missingProfile);
+                // A new FINAL_RECIPIENT submission reuses the cached SMP result. Profile resolution
+                // must fail before discovery can restore configuration or write certificates.
+                final UserMessage subsequentMessage = buildUserMessage(finalRecipient);
+                final EbMS3Exception discoveryError = assertThrows(EbMS3Exception.class,
+                        () -> multiDomainPModeProvider.findUserMessageExchangeContext(subsequentMessage,
+                                MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
+                assertMissingProfileError(discoveryError, missingProfile);
+                assertEquals(lookupCountBeforeMissingProfile, getLookupCounter(finalRecipient),
+                        "The missing profile must be detected while checking the cached SMP result");
+                assertEquals(missingProfile, receiverParty.getSecurityProfile(),
+                        "Discovery must reject the missing profile before replacing the party configuration");
                 assertEquals(originalEntries, multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN),
                         "Missing profile must be rejected before any certificate write");
             } finally {
@@ -2580,8 +2587,10 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             participantConfigurations.remove(finalRecipient);
             lookupCounter.remove(finalRecipient);
             domainContextProvider.setCurrentDomain(DOMAIN);
-            domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT,
-                    getFinalRecipientCacheKey(finalRecipient));
+            if (lookupCacheKey != null) {
+                domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT,
+                        lookupCacheKey);
+            }
             try {
                 deleteAllFinalRecipients();
             } finally {

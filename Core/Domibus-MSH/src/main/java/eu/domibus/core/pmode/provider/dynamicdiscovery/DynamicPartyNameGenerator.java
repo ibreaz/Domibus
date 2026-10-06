@@ -26,6 +26,8 @@ public class DynamicPartyNameGenerator {
      * internal names remain separate from wire PartyId/type. The readable part is limited to
      * 24 characters; the hash is the first 16 hexadecimal SHA-256 characters of the canonical,
      * length-prefixed identifier/type pair. Null and empty types are treated alike.
+     * For PartyId {@code red_gw} and type {@code urn:fdc:peppol.eu:2017:identifiers:ap},
+     * the generated party name is {@code dyn_disc_red_gw_7ae82bf55c923a4c}.
      * <p>
      * Sender authorization also regenerates this name to recognize the naming scheme before
      * using the original PartyId in the certificate subject check. The generated name is not

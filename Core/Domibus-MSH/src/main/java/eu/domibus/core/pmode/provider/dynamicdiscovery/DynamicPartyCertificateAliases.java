@@ -23,6 +23,13 @@ import java.util.TreeSet;
 
 /**
  * Collects certificate aliases required by parties and local keys to protect them during discovery writes and cleanup.
+ * For example, a dynamic party with PartyId {@code red_gw}, type
+ * {@code urn:fdc:peppol.eu:2017:identifiers:ap} and internal name
+ * {@code dyn_disc_red_gw_7ae82bf55c923a4c} uses that name as its legacy certificate alias.
+ * With an encryption-enabled RSA security profile, its aliases are
+ * {@code dyn_disc_red_gw_7ae82bf55c923a4c_rsa_sign} and
+ * {@code dyn_disc_red_gw_7ae82bf55c923a4c_rsa_encrypt}. The actual aliases are always
+ * obtained from {@link SecurityProfileService#getCertificateAliasForPurpose}, not from PartyId.
  *
  * @author Ion Perpegel
  * @since 5.2.2

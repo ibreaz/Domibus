@@ -158,8 +158,9 @@ public class PModeDefaultService implements PModeService {
             LOG.debug("Discovery is disabled; using configured endpoint [{}] for receiver [{}]", partyEndpoint, partyName);
             return partyEndpoint;
         }
-        if (dynamicDiscoveryValueSource != null && dynamicDiscoveryValueSource.isPartyToLookup()
-                && !dynamicParty) {
+        final boolean staticPartyTo = !dynamicParty && dynamicDiscoveryValueSource != null
+                && dynamicDiscoveryValueSource.isPartyToLookup();
+        if (staticPartyTo) {
             LOG.debug("Using configured endpoint [{}] for static PARTY_TO receiver [{}]", partyEndpoint, partyName);
             return partyEndpoint;
         }
@@ -168,14 +169,14 @@ public class PModeDefaultService implements PModeService {
             LOG.debug("Using lookup endpoint [{}] for receiver [{}] and source [{}]", discoveredUrl, partyName, dynamicDiscoveryValueSource);
             return discoveredUrl;
         }
-        if (dynamicParty) {
-            LOG.debug("Rejecting missing lookup URL for dynamic receiver [{}], message [{}], source [{}]", partyName, userMessage.getMessageId(), dynamicDiscoveryValueSource);
-            throw new PModeException(DomibusCoreErrorCode.DOM_001,
-                    "No discovery lookup URL for dynamic receiver [" + partyName + "] and message [" + userMessage.getMessageId()
-                            + "] using source [" + dynamicDiscoveryValueSource + "]");
+        if (!dynamicParty) {
+            LOG.debug("No discovery lookup URL; using configured endpoint [{}] for receiver [{}]", partyEndpoint, partyName);
+            return partyEndpoint;
         }
-        LOG.debug("No discovery lookup URL; using configured endpoint [{}] for receiver [{}]", partyEndpoint, partyName);
-        return partyEndpoint;
+        LOG.debug("Rejecting missing lookup URL for dynamic receiver [{}], message [{}], source [{}]", partyName, userMessage.getMessageId(), dynamicDiscoveryValueSource);
+        throw new PModeException(DomibusCoreErrorCode.DOM_001,
+                "No discovery lookup URL for dynamic receiver [" + partyName + "] and message [" + userMessage.getMessageId()
+                        + "] using source [" + dynamicDiscoveryValueSource + "]");
     }
 
     @Override

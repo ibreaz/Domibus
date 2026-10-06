@@ -136,6 +136,9 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
      * Computes the same PARTY_TO key as discovery and verifies the row's internal party name against
      * the resolved receiver. Returns null on absence/mismatch rather than routing through another
      * party's row or the party's most recently discovered endpoint.
+     * For example, a message addressed to PartyId {@code red_gw} can use a lookup whose
+     * PARTY_NAME is {@code dyn_disc_red_gw_7ae82bf55c923a4c}; the URL comes from that lookup,
+     * while the receiver's PartyId remains {@code red_gw}.
      */
     private String getPartyToEndpointURL(UserMessage userMessage, String receiverPartyName) {
         final String lookupKey = partyToLookupKeyProvider.getLookupKey(userMessage);

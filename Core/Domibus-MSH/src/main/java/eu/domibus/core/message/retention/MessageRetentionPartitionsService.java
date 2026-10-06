@@ -132,6 +132,11 @@ public class MessageRetentionPartitionsService implements MessageRetentionServic
         int batchRetries = domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_BATCH_RETRIES);
         int sleepDelay = domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_SLEEP_DELAY_SECONDS);
 
+        if (batchRetries * sleepDelay > 60) {
+            LOG.warn("Partition drop retry configuration (batchRetries=[{}] * sleepDelay=[{}]s = [{}]s) exceeds 60 seconds and may cause transaction timeouts.",
+                    batchRetries, sleepDelay, batchRetries * sleepDelay);
+        }
+
         LOG.info("Dropping [{}] partitions in batches of [{}] (retries=[{}], sleepDelay=[{}]s)",
                 toDeletePartition.size(), batchSize, batchRetries, sleepDelay);
 

@@ -108,6 +108,11 @@ public class MessageRetentionPartitionsService implements MessageRetentionServic
 
         int maxPartitionsDrop = domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_MAX_PARTITIONS);
 
+        if (maxPartitionsDrop <= 0) {
+            LOG.warn("Invalid value for [{}] setting limit to 1 partition.", DOMIBUS_PARTITIONS_DROP_MAX_PARTITIONS);
+            maxPartitionsDrop = 1;
+        }
+
         if (allPartitionNames.isEmpty()) {
             LOG.info("No partition found");
             return;

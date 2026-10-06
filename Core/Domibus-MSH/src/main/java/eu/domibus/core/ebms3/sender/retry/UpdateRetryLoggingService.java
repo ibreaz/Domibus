@@ -157,6 +157,12 @@ public class UpdateRetryLoggingService {
             LOG.error("User message log [{}] not found, could not update retry logging", userMessage.getEntityId());
             return;
         }
+        // A synchronized JMS commit can fail after the acknowledgement has committed to the database.
+        MessageStatus currentStatus = userMessageLog.getMessageStatus();
+        if (currentStatus == MessageStatus.ACKNOWLEDGED) {
+            LOG.warn("Skipping retry for already acknowledged message [{}]", userMessage.getMessageId(), throwable);
+            return;
+        }
         userMessageLog.setSendAttempts(userMessageLog.getSendAttempts() + 1);
 
         LOG.businessError(BUS_MESSAGE_RETRY_MESSAGE_ATTEMPT, throwable,

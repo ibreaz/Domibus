@@ -100,7 +100,8 @@ public abstract class AbstractIncomingMessageHandler implements IncomingMessageH
         try {
             Object fromRequest = request.getProperty(ProcessingType.class.getName());
             if (fromRequest == null) {
-                LOG.warn("ProcessingType property is not set on the request, defaulting to PUSH");
+                // processingType is only set explicitly for split-and-join messages; all other messages incoming on this code path are PUSHed messages
+                LOG.trace("ProcessingType property is not set on the request, defaulting to PUSH");
             }
             processingType = fromRequest == null ? ProcessingType.PUSH : (ProcessingType) fromRequest;
         } catch (Exception e) {

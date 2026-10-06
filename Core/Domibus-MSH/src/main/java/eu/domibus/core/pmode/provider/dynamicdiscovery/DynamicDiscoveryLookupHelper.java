@@ -35,16 +35,11 @@ public class DynamicDiscoveryLookupHelper {
     }
 
     @Transactional
-    public List<DynamicDiscoveryLookupEntity> deleteFromDatabaseExpiredDdcFinalRecipients(Date dateLimit) {
-        LOG.info("Getting the DDC final recipients which were not discovered more recently than [{}]", dateLimit);
-
-        final List<DynamicDiscoveryLookupEntity> finalRecipientsNotDiscoveredInTheLastPeriod = dynamicDiscoveryLookupDao.findFinalRecipientsNotDiscoveredInTheLastPeriod(dateLimit);
-        final List<String> finalRecipients = finalRecipientsNotDiscoveredInTheLastPeriod.stream().map(discoveryLookupEntity -> discoveryLookupEntity.getFinalRecipientValue()).collect(Collectors.toList());
-
-        LOG.info("Deleting [{}] from database the DDC final recipients not discovered more recently than [{}] with the following final recipients: [{}]", finalRecipients.size(), dateLimit, finalRecipients);
-        dynamicDiscoveryLookupDao.deleteAll(finalRecipientsNotDiscoveredInTheLastPeriod);
-
-        return finalRecipientsNotDiscoveredInTheLastPeriod;
+    public List<DynamicDiscoveryLookupEntity> deleteFromDatabaseExpiredDdcLookups(Date dateLimit) {
+        final List<DynamicDiscoveryLookupEntity> expiredLookups = dynamicDiscoveryLookupDao.findLookupsNotDiscoveredInTheLastPeriod(dateLimit);
+        LOG.info("Deleting [{}] DDC lookup rows with discovery time before [{}]", expiredLookups.size(), dateLimit);
+        dynamicDiscoveryLookupDao.deleteAll(expiredLookups);
+        return expiredLookups;
     }
 
     /**

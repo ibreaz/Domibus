@@ -110,7 +110,7 @@ public class DynamicDiscoveryCertificateCleanupService {
         for (StoreEntry entry : multiDomainCryptoService.getTrustStoreEntries(domainProvider.getCurrentDomain())) {
             truststoreEntries.put(entry.getName(), entry);
         }
-        final List<DynamicDiscoveryLookupEntity> expiredLookups = dynamicDiscoveryLookupDao.findFinalRecipientsNotDiscoveredInTheLastPeriod(dateLimit);
+        final List<DynamicDiscoveryLookupEntity> expiredLookups = dynamicDiscoveryLookupDao.findLookupsNotDiscoveredInTheLastPeriod(dateLimit);
         final Set<String> aliasesToDelete = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
         for (String partyName : expiredPartyNames) {
             if (!canRemoveDynamicPartyCertificates(partyName)) {

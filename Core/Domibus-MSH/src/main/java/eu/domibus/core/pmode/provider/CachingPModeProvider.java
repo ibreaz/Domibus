@@ -292,7 +292,11 @@ public abstract class CachingPModeProvider extends PModeProvider {
      * Returns null when absent so callers can decide whether discovery/registration is permitted.
      */
     protected Party findPartyByIdentifierAndType(String partyIdentifier, String partyIdentifierType) {
-        final List<Party> parties = findAllParties();
+        return findPartyByIdentifierAndType(findAllParties(), partyIdentifier, partyIdentifierType);
+    }
+
+    /** Applies the same static-first identity matching to a supplied PMode before it becomes active. */
+    protected Party findPartyByIdentifierAndType(List<Party> parties, String partyIdentifier, String partyIdentifierType) {
         final Party staticParty = findPartyByIdentityAndStatus(parties, partyIdentifier, partyIdentifierType, false);
         if (staticParty != null) {
             LOG.debug("Using static party [{}] for identifier [{}] and type [{}]", staticParty.getName(), partyIdentifier, partyIdentifierType);

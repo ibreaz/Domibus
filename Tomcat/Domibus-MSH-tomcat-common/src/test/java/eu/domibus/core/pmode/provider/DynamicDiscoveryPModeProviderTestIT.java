@@ -332,6 +332,41 @@ public class DynamicDiscoveryPModeProviderTestIT extends AbstractTomcatTestIT {
     }
 
     @Test
+    public void staticPartyDoesNotInheritPersistedDynamicAssociationsOnPmodeReload() throws XmlProcessingException, IOException, EbMS3Exception {
+        final String pmodeXml = setupPmodeWithDynamicInitiatorProcess();
+        final String partyIdentifier = "yellow_gw";
+        final String staticPartyName = "yellow_static_gw";
+        try {
+            simulateReceivingPushMessageFromDynamicParty(partyIdentifier);
+            final var dynamicProcess = pmodeProvider.findAllProcesses().stream()
+                    .filter(process -> "tc1DynamicProcess".equals(process.getName())).findFirst().orElseThrow();
+            assertTrue(dynamicProcess.getInitiatorParties().stream()
+                    .anyMatch(party -> expectedDynamicPartyName(partyIdentifier).equals(party.getName())),
+                    "The incoming flow must associate the dynamic sender before reload");
+
+            // The uploaded PMode declares the same PartyId/type as static under a different name,
+            // but deliberately does not associate that static party with tc1DynamicProcess.
+            final String staticPartyToAdd = """
+                    <party name="yellow_static_gw" endpoint="http://localhost:8989/domibus/services/msh" allowChunking="false">
+                        <identifier partyId="yellow_gw" partyIdType="partyTypeUrn"/>
+                    </party>""";
+            uploadPMode(pmodeXml.replace("</parties>", staticPartyToAdd + "</parties>"));
+
+            final Party staticParty = pmodeProvider.findAllParties().stream()
+                    .filter(party -> staticPartyName.equals(party.getName())).findFirst().orElseThrow();
+            assertFalse(staticParty.isDynamic());
+            assertEquals(partyIdentifier, staticParty.getIdentifiers().get(0).getPartyId());
+            assertEquals("http://localhost:8989/domibus/services/msh", staticParty.getEndpoint());
+            final var reloadedProcess = pmodeProvider.findAllProcesses().stream()
+                    .filter(process -> "tc1DynamicProcess".equals(process.getName())).findFirst().orElseThrow();
+            assertTrue(reloadedProcess.getInitiatorParties().isEmpty(),
+                    "Reload must preserve the uploaded process: the static party must not inherit the dynamic sender's association");
+        } finally {
+            setupPmodeWithDynamicInitiatorProcess();
+        }
+    }
+
+    @Test
     public void testUpdatingPModeWhenDynamicPartyExistsInDatabaseButNotInMemory() throws XmlProcessingException, IOException, EbMS3Exception {
         // arrange - pmode setup - default pmode with an additional process with blue_gw as responder party
         String pmodeXml = setupPmodeWithDynamicInitiatorProcess();

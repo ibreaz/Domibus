@@ -26,7 +26,7 @@ import java.util.List;
                 "select lookup.partyName from DynamicDiscoveryLookupEntity lookup group by lookup.partyName " +
                         "having count(lookup.dynamicDiscoveryTime) = count(lookup) and max(lookup.dynamicDiscoveryTime) < :DDC_TIME"),
         @NamedQuery(name = "DynamicDiscoveryLookupEntity.findPartyNamesWithActiveLookups", query = "select distinct lookup.partyName from DynamicDiscoveryLookupEntity lookup where lookup.dynamicDiscoveryTime >= :DDC_TIME or lookup.dynamicDiscoveryTime is null"),
-        @NamedQuery(name = "DynamicDiscoveryLookupEntity.findFinalRecipientsNotDiscoveredInTheLastPeriod", query = "select lookup from DynamicDiscoveryLookupEntity lookup  where lookup.dynamicDiscoveryTime < :DDC_TIME"),
+        @NamedQuery(name = "DynamicDiscoveryLookupEntity.findLookupsNotDiscoveredInTheLastPeriod", query = "select lookup from DynamicDiscoveryLookupEntity lookup  where lookup.dynamicDiscoveryTime < :DDC_TIME"),
 })
 @Entity
 @Table(name = "TB_DDC_LOOKUP")

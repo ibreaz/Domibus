@@ -46,24 +46,14 @@ import java.util.stream.Collectors;
 import static eu.domibus.api.cache.DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 
-/* This class is used for dynamic discovery of the parties participating in a message exchange.
- *
- * Dynamic discovery is activated when the pMode is configured with a dynamic
- * process (PMode.Initiator is not set and/or PMode.Responder is not set)
- *
- * The receiver of the message must be able to accept messages from previously unknown senders.
- * This requires the receiver to have one or more P-Modes configured for all registrations ii has in the SMP.
- * Therefore for each SMP Endpoint registration of the receiver with the type attribute set to 'bdxr-transport-ebms3-as4-v1p0'
- * there MUST exist a P-Mode that can handle a message with the following attributes:
- *      Service = ancestor::ServiceMetadata/ServiceInformation/Processlist/Process/ProcessIdentifier
- *      Service/@type = ancestor::ServiceMetadata/ServiceInformation/Processlist/Process/ProcessIdentifier/@scheme
- *      Action = ancestor::ServiceMetadata/ServiceInformation/DocumentIdentifier
- *
- * The sender must be able to send messages to unknown receivers. This requires that the sender performs a lookup to find
- * out the receivers details (partyId, type, endpoint address, public certificate - to encrypt the message).
- *
- * The sender may not register, it can send a message to a registered receiver even if he (the sender) is not registered.
- * Therefore, on the receiver there is no lookup for the sender. The message is accepted based on the root CA as long as the process matches.
+/**
+ * Resolves parties for exchanges using dynamic PMode processes when dynamic discovery is enabled.
+ * Sending PUSH can discover endpoint and certificate metadata through FINAL_RECIPIENT or PARTY_TO;
+ * a usable static PARTY_TO is resolved before SMP lookup. Parties are matched by PartyId/type,
+ * separately from their internal PMode names, with static configuration protected from updates.
+ * Receiving and PULL do not perform SMP lookup. Their party registration remains subject to
+ * process matching; message security and sender authorization are checked by their own services.
+ * Persists dynamic party configuration and restores it with process associations after PMode updates.
  */
 
 public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
@@ -551,6 +541,9 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
                                                                                    Collection<eu.domibus.common.model.configuration.Process> foundProcesses,
                                                                                    DynamicDiscoveryValueSource dynamicDiscoveryValueSource) throws EbMS3Exception {
         DynamicDiscoveryCheckResult result = new DynamicDiscoveryCheckResult();
+        if (dynamicDiscoveryValueSource != null && dynamicDiscoveryValueSource.isPartyToLookup()) {
+            getRequiredDynamicDiscoveryIdentifierValue(userMessage, dynamicDiscoveryValueSource);
+        }
         String dynamicDiscoveryLookupCacheKey = dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(userMessage, dynamicDiscoveryValueSource);
         result.setDynamicDiscoveryLookupCacheKey(dynamicDiscoveryLookupCacheKey);
         result.setDynamicDiscoveryValueSource(dynamicDiscoveryValueSource);
@@ -580,12 +573,12 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         }
 
         // Resolve the leg using the discovered To PartyId/type, not the internal party name.
-        if (DynamicDiscoveryValueSource.FINAL_RECIPIENT == dynamicDiscoveryValueSource) {
+        if (dynamicDiscoveryValueSource != null && dynamicDiscoveryValueSource.isFinalRecipientLookup()) {
             addPartyToInUserMessage(userMessage, discoveredIdentity);
         }
         final MessageExchangeConfiguration exchangeConfig = resolveSendingPushExchangeConfiguration(userMessage);
         final SecurityProfileConfiguration securityProfileConfiguration = resolveSendingSecurityProfile(exchangeConfig);
-        if (DynamicDiscoveryValueSource.FINAL_RECIPIENT == dynamicDiscoveryValueSource && !pmodeReceiverParty.isDynamic()) {
+        if (dynamicDiscoveryValueSource != null && dynamicDiscoveryValueSource.isFinalRecipientLookup() && !pmodeReceiverParty.isDynamic()) {
             endpointValidator.validateStaticReceiver(pmodeReceiverParty, endpointInfo, partyEndpointInfo, securityProfileConfiguration, userMessage.getMessageId());
         }
         final String missingAlias = endpointValidator.findMissingReceiverCertificateAlias(pmodeReceiverParty, securityProfileConfiguration, userMessage.getMessageId());
@@ -664,12 +657,12 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
 
         //we add the partyTo in the UserMessage only when using the final recipient
         //when using the partyTo, the user should have already provided it in the UserMessage
-        if (DynamicDiscoveryValueSource.FINAL_RECIPIENT == dynamicDiscoveryValueSource) {
+        if (dynamicDiscoveryValueSource != null && dynamicDiscoveryValueSource.isFinalRecipientLookup()) {
             addPartyToInUserMessage(userMessage, receiverParty);
         }
 
         final Party existingReceiver = findPartyByIdentifierAndType(receiverParty.getValue(), receiverParty.getType());
-        final boolean reuseStaticReceiver = DynamicDiscoveryValueSource.FINAL_RECIPIENT == dynamicDiscoveryValueSource
+        final boolean reuseStaticReceiver = dynamicDiscoveryValueSource != null && dynamicDiscoveryValueSource.isFinalRecipientLookup()
                 && existingReceiver != null && !existingReceiver.isDynamic();
         if (reuseStaticReceiver) {
             // A dynamic responder process can resolve an existing static receiver before adding associations.
@@ -761,13 +754,17 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     /**
      * Registers/reuses the receiver by PartyId/type, adds missing candidate responder associations
      * and invokes dynamic persistence/signaling. Receives PartyId/type separately from the generated
-     * internal name; static field preservation is enforced by createOrUpdateParty.
+     * internal name. A static receiver keeps its configured fields and process associations.
      */
     private void addReceiverParty(ProcessingType processingType, UserMessage userMessage, String partyIdentifier, String partyType,
                                   String partyEndpointUrl, String partySecurityProfile) throws EbMS3Exception {
         Collection<Process> processes = getCandidateProcesses(userMessage, processingType, MSHRole.SENDING);
 
         Party party = createOrUpdatePartyForMessage(userMessage, partyIdentifier, partyType, partyEndpointUrl, partySecurityProfile);
+        if (!party.isDynamic()) {
+            LOG.debug("Keeping configured process associations for static receiver [{}]", party.getName());
+            return;
+        }
 
         //party is added in the responder parties only if it doesn't exist; synchronized
         updateToPartyInPmodeResponderParties(processes, party);
@@ -975,11 +972,17 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     }
 
     @Override
-    protected List<DynamicParty> onBeforePModeUpdate() {
+    protected List<DynamicParty> onBeforePModeUpdate(Configuration uploadedConfiguration) {
         List<DynamicParty> dynamicParties = dynamicPartyDao.findDynamicParties();
         if (CollectionUtils.isEmpty(dynamicParties)) {
             LOG.debug("No dynamic parties found in the database before updating pmode");
             return dynamicParties;
+        }
+
+        // Reject conflicting persisted identifiers before updatePModes writes the DB or refreshes memory.
+        for (DynamicParty dynamicParty : getDynamicPartiesToRestore(uploadedConfiguration, dynamicParties)) {
+            validatePersistedPartyIdentifiers(dynamicParty);
+            findPartyByPersistedIdentifiers(dynamicParty, uploadedConfiguration.getBusinessProcesses().getParties());
         }
 
         Configuration configuration = doGetConfiguration(); // existing in-memory configuration
@@ -999,16 +1002,7 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
 
         final Configuration conf = doGetConfiguration(); // from memory
 
-        // skip dynamic parties that are now present in the static pmode (e.g. because they were added manually in the pmode xml)
-        List<Party> staticParties = conf.getBusinessProcesses().getParties().stream()
-                .filter(party -> !party.isDynamic())
-                .collect(Collectors.toList());
-        LOG.debug("[{}] static parties in the the pmode: [{}]", staticParties.size(), staticParties.stream().map(Party::getName).collect(Collectors.joining(", ")));
-
-        List<DynamicParty> dynamicPartiesToAdd = allDynamicParties.stream()
-                .filter(dynamicParty -> staticParties.stream()
-                        .noneMatch(p -> StringUtils.equalsIgnoreCase(p.getName(), dynamicParty.getName())))
-                .collect(Collectors.toList());
+        List<DynamicParty> dynamicPartiesToAdd = getDynamicPartiesToRestore(conf, allDynamicParties);
 
         if (CollectionUtils.isEmpty(dynamicPartiesToAdd)) {
             LOG.debug("No dynamic parties retrieved from the database need to be added back to the pmode");
@@ -1030,6 +1024,34 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     }
 
 
+    /**
+     * Selects persisted dynamic parties for both pre-upload validation and restoration.
+     * Preserves the existing rule that a static party with the same internal name replaces
+     * the persisted dynamic party when a PMode is uploaded.
+     */
+    private List<DynamicParty> getDynamicPartiesToRestore(Configuration configuration, List<DynamicParty> dynamicParties) {
+        final List<DynamicParty> partiesToRestore = new ArrayList<>();
+        for (DynamicParty dynamicParty : dynamicParties) {
+            if (isReplacedByStaticParty(configuration, dynamicParty)) {
+                LOG.debug("Skipping restoration of dynamic party [{}]: uploaded PMode declares that name as static", dynamicParty.getName());
+                continue;
+            }
+            partiesToRestore.add(dynamicParty);
+        }
+        return partiesToRestore;
+    }
+
+    private boolean isReplacedByStaticParty(Configuration configuration, DynamicParty dynamicParty) {
+        for (Party party : configuration.getBusinessProcesses().getParties()) {
+            if (!party.isDynamic() && StringUtils.equalsIgnoreCase(party.getName(), dynamicParty.getName())) {
+                LOG.debug("Static party [{}] replaces the persisted dynamic party with the same name", party.getName());
+                return true;
+            }
+        }
+        LOG.debug("No static party replaces dynamic party [{}] by name", dynamicParty.getName());
+        return false;
+    }
+
     @Override
     public void addAlreadyPersistedParty(String partyName) {
         DynamicParty dynamicParty = dynamicPartyDao.findDynamicParty(partyName);
@@ -1047,11 +1069,18 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     /**
      * Restores persisted party fields separately from fresh discovery, then reattaches the recorded
      * initiator/responder associations to matching current processes without duplicate membership.
+     * If the persisted PartyId/type resolves to a static party, keeps the process associations from
+     * the loaded PMode instead of adding those recorded for the former dynamic party.
      * Used for reload and persisted-party propagation; no SMP lookup is performed.
      */
     private Party addDynamicParty(DynamicParty dynamicParty) {
         Configuration configuration = doGetConfiguration(); // existing in-memory configuration
         final Party configurationParty = restoreDynamicParty(dynamicParty);
+        if (!configurationParty.isDynamic()) {
+            LOG.debug("Keeping process associations of static party [{}]; skipping persisted associations of dynamic party [{}]",
+                    configurationParty.getName(), dynamicParty.getName());
+            return configurationParty;
+        }
 
         // update the initiator and responder parties in the in-memory processes
         dynamicParty.getProcessNamesWherePartyIsInitiator().forEach(processName -> {
@@ -1093,7 +1122,7 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     private Party restoreDynamicParty(DynamicParty persistedParty) {
         validatePersistedPartyIdentifiers(persistedParty);
 
-        final Party existingParty = findPartyByPersistedIdentifiers(persistedParty);
+        final Party existingParty = findPartyByPersistedIdentifiers(persistedParty, findAllParties());
         if (existingParty != null && !existingParty.isDynamic()) {
             LOG.info("Dynamic party [{}] matches static party [{}] by identifier and type; keeping the static configuration",
                     persistedParty.getName(), existingParty.getName());
@@ -1131,15 +1160,15 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     }
 
     /**
-     * Finds a static or dynamic party in the loaded PMode by the persisted dynamic party's PartyId/type pairs.
+     * Finds a static or dynamic party in the supplied PMode parties by the persisted dynamic party's PartyId/type pairs.
      * Skips pairs with no match and returns null if none match. Rejects restoration if the matching pairs
      * refer to different parties, rather than combining their identifiers into one party.
      */
-    private Party findPartyByPersistedIdentifiers(DynamicParty persistedParty) {
+    private Party findPartyByPersistedIdentifiers(DynamicParty persistedParty, List<Party> parties) {
         Party matchingParty = null;
         for (DynamicIdentifier persistedIdentifier : persistedParty.getIdentifiers()) {
             final Party currentMatch = findPartyByIdentifierAndType(
-                    persistedIdentifier.getPartyId(), persistedIdentifier.getPartyIdTypeValue());
+                    parties, persistedIdentifier.getPartyId(), persistedIdentifier.getPartyIdTypeValue());
             if (currentMatch == null) {
                 continue;
             }
@@ -1356,7 +1385,7 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     private PartyId getPartyToIdForDynamicDiscovery(DynamicDiscoveryValueSource dynamicDiscoveryValueSource, String certificateCn, UserMessage userMessage) throws EbMS3Exception {
         String partyIdentifier = null;
         String partyType = null;
-        if (DynamicDiscoveryValueSource.FINAL_RECIPIENT == dynamicDiscoveryValueSource) {
+        if (dynamicDiscoveryValueSource != null && dynamicDiscoveryValueSource.isFinalRecipientLookup()) {
             partyIdentifier = certificateCn;
             LOG.debug("DDC: using certificate common name [{}] as PartyId value", partyIdentifier);
 
@@ -1370,7 +1399,7 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
                 partyType = configuredPartyType;
             }
         }
-        if (DynamicDiscoveryValueSource.PARTY_TO == dynamicDiscoveryValueSource) {
+        if (dynamicDiscoveryValueSource != null && dynamicDiscoveryValueSource.isPartyToLookup()) {
             final PartyId partyTo = userMessageServiceHelper.getPartyTo(userMessage);
             if (partyTo == null) {
                 throw EbMS3ExceptionBuilder.getInstance()
@@ -1407,21 +1436,8 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     }
 
     protected EndpointInfo performSmpLookup(String lookupCacheKey, UserMessage userMessage, DynamicDiscoveryValueSource dynamicDiscoveryValueSource) throws EbMS3Exception {
-        final String dynamicDiscoveryIdentifierValue = getDynamicDiscoveryIdentifierValue(userMessage, dynamicDiscoveryValueSource);
+        final String dynamicDiscoveryIdentifierValue = getRequiredDynamicDiscoveryIdentifierValue(userMessage, dynamicDiscoveryValueSource);
         final String dynamicDiscoveryIdentifierType = getDynamicDiscoveryIdentifierType(userMessage, dynamicDiscoveryValueSource);
-
-        if (StringUtils.isBlank(dynamicDiscoveryIdentifierValue)) {
-            String errorMessage = "Dynamic discovery processes found for message but finalRecipient information is missing in messageProperties.";
-            if (DynamicDiscoveryValueSource.PARTY_TO == dynamicDiscoveryValueSource) {
-                errorMessage = "Dynamic discovery process found and lookup source is set to [PARTY_TO] but PartyTo is missing.";
-            }
-
-            throw EbMS3ExceptionBuilder.getInstance()
-                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0010)
-                    .message(errorMessage)
-                    .refToMessageId(userMessage.getMessageId())
-                    .build();
-        }
         LOG.info("Perform lookup by identifier type [{}] and value [{}]", dynamicDiscoveryIdentifierType, dynamicDiscoveryIdentifierValue);
 
         //lookup sml/smp - result is cached
@@ -1443,13 +1459,36 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         return endpoint;
     }
 
+    /**
+     * Resolves the required discovery input and preserves the existing correlated EBMS:0010 for
+     * missing input. Shared by SMP lookup and PARTY_TO cache-key preparation, which must reject a
+     * missing To PartyId before dereferencing it to build the key.
+     */
+    private String getRequiredDynamicDiscoveryIdentifierValue(UserMessage userMessage, DynamicDiscoveryValueSource source) throws EbMS3Exception {
+        final String identifier = getDynamicDiscoveryIdentifierValue(userMessage, source);
+        if (StringUtils.isNotBlank(identifier)) {
+            LOG.debug("Required discovery identifier is present for source [{}]", source);
+            return identifier;
+        }
+        String errorMessage = "Dynamic discovery processes found for message but finalRecipient information is missing in messageProperties.";
+        if (source != null && source.isPartyToLookup()) {
+            errorMessage = "Dynamic discovery process found and lookup source is set to [PARTY_TO] but PartyTo is missing.";
+        }
+        LOG.debug("Rejecting discovery for message [{}]: [{}]", userMessage.getMessageId(), errorMessage);
+        throw EbMS3ExceptionBuilder.getInstance()
+                .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0010)
+                .message(errorMessage)
+                .refToMessageId(userMessage.getMessageId())
+                .build();
+    }
+
     protected String getDynamicDiscoveryIdentifierValue(UserMessage userMessage, DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
-        if (DynamicDiscoveryValueSource.FINAL_RECIPIENT == dynamicDiscoveryValueSource) {
+        if (dynamicDiscoveryValueSource != null && dynamicDiscoveryValueSource.isFinalRecipientLookup()) {
             final String finalRecipientValue = userMessageServiceHelper.getFinalRecipientValue(userMessage);
             LOG.debug("Dynamic discovery identifier for FINAL_RECIPIENT: [{}]", finalRecipientValue);
             return finalRecipientValue;
         }
-        if (DynamicDiscoveryValueSource.PARTY_TO == dynamicDiscoveryValueSource) {
+        if (dynamicDiscoveryValueSource != null && dynamicDiscoveryValueSource.isPartyToLookup()) {
             final String toParty = userMessage.getPartyInfo().getToParty();
             LOG.debug("Dynamic discovery identifier for PARTY_TO: [{}]", toParty);
             return toParty;
@@ -1459,12 +1498,12 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     }
 
     protected String getDynamicDiscoveryIdentifierType(UserMessage userMessage, DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
-        if (DynamicDiscoveryValueSource.FINAL_RECIPIENT == dynamicDiscoveryValueSource) {
+        if (dynamicDiscoveryValueSource != null && dynamicDiscoveryValueSource.isFinalRecipientLookup()) {
             final String finalRecipientType = userMessageServiceHelper.getFinalRecipientType(userMessage);
             LOG.debug("Dynamic discovery identifier type for FINAL_RECIPIENT: [{}]", finalRecipientType);
             return finalRecipientType;
         }
-        if (DynamicDiscoveryValueSource.PARTY_TO == dynamicDiscoveryValueSource) {
+        if (dynamicDiscoveryValueSource != null && dynamicDiscoveryValueSource.isPartyToLookup()) {
             PartyId partyTo = userMessageServiceHelper.getPartyTo(userMessage);
             if (partyTo == null) {
                 LOG.warn("Could not find PartyTo in UserMessage");

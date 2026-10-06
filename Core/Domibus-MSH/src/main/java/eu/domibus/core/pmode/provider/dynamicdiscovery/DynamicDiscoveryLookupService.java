@@ -254,7 +254,7 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
     }
 
     public void deleteExpiredDdcFinalRecipients(Date dateLimit) {
-        final List<DynamicDiscoveryLookupEntity> dynamicDiscoveryLookupEntities = dynamicDiscoveryLookupHelper.deleteFromDatabaseExpiredDdcFinalRecipients(dateLimit);
+        final List<DynamicDiscoveryLookupEntity> dynamicDiscoveryLookupEntities = dynamicDiscoveryLookupHelper.deleteFromDatabaseExpiredDdcLookups(dateLimit);
         if (CollectionUtils.isEmpty(dynamicDiscoveryLookupEntities)) {
             LOG.debug("There are no expired DDC final recipients entities to delete");
             return;

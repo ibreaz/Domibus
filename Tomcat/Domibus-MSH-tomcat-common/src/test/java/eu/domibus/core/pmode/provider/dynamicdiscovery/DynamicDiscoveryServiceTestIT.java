@@ -36,6 +36,7 @@ import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.Configuration;
 import eu.domibus.common.model.configuration.Identifier;
 import eu.domibus.common.model.configuration.Party;
+import eu.domibus.core.exception.ConfigurationException;
 import eu.domibus.common.model.configuration.Process;
 import eu.domibus.common.model.parties.DynamicIdentifier;
 import eu.domibus.common.model.parties.DynamicParty;
@@ -424,27 +425,53 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         final String gatewayPartyName = gatewayParty.getName();
         String expectedGatewayParty = "blue_gw";
         assertEquals(expectedGatewayParty, gatewayPartyName);
+        final long gatewayPartyId = gatewayParty.getEntityId();
+        final String gatewayEndpoint = gatewayParty.getEndpoint();
+        final List<String> gatewayIdentifiers = gatewayParty.getIdentifiers().stream()
+                .map(identifier -> identifier.getPartyId()).sorted().toList();
+        final List<Map<String, Object>> gatewayRows = readPartyRows("test_domain1", expectedGatewayParty);
 
         final String finalRecipient1PartyName = DynamicDiscoveryServicePEPPOLConfigurationMockup.participantConfigurations.get(FINAL_RECIPIENT10).getPartyName();
         LOG.info("---first lookup for final recipient [{}] and party [{}]", FINAL_RECIPIENT10, finalRecipient1PartyName);
         //we expect the party blue_gw certificate is not added in the truststore because it already exists
-        //we expect the blue_gw is added in the Pmode responder parties
-        doLookupForFinalRecipient(FINAL_RECIPIENT10, finalRecipient1PartyName, expectedGatewayParty, 2, 1, 1, 1);
+        // The static gateway keeps its associations; the process permits a dynamic responder.
+        final UserMessage discoveredMessage = buildUserMessage(FINAL_RECIPIENT10);
+        final DynamicDiscoveryPModeProvider provider =
+                (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
+        provider.lookupAndUpdateConfigurationForToPartyId(getFinalRecipientCacheKey(FINAL_RECIPIENT10),
+                discoveredMessage, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+        assertEquals(finalRecipient1PartyName, discoveredMessage.getPartyInfo().getToParty());
+        assertEquals(AP_PARTY_ID_TYPE, discoveredMessage.getPartyInfo().getTo().getToPartyId().getType());
+        dynamicDiscoveryAssertionUtil.verifyNumberOfEntriesInTheTruststore(2);
+        dynamicDiscoveryAssertionUtil.verifyIfPartyIsPresentInTheListOfPartiesFromPmode(1, expectedGatewayParty);
+        dynamicDiscoveryAssertionUtil.verifyThatDynamicDiscoveryLookupWasAddedInTheDatabase(1, FINAL_RECIPIENT10, finalRecipient1PartyName);
+        final MessageExchangeConfiguration exchange = multiDomainPModeProvider.findUserMessageExchangeContext(
+                buildUserMessage(FINAL_RECIPIENT10), MSHRole.SENDING, ProcessingType.PUSH, null,
+                DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+        assertEquals(expectedGatewayParty, exchange.getReceiverParty());
+        assertTrue(multiDomainPModeProvider.findAllProcesses().stream()
+                .allMatch(process -> process.getResponderParties().isEmpty()),
+                "Static reuse must resolve the exchange without adding responder associations");
 
         final List<DynamicDiscoveryLookupEntity> dynamicDiscoveryLookupEntries = dynamicDiscoveryLookupDao.findAll();
         assertEquals(1, dynamicDiscoveryLookupEntries.size());
         final DynamicDiscoveryLookupEntity dynamicDiscoveryLookupEntity = dynamicDiscoveryLookupEntries.get(0);
         assertEquals(expectedGatewayParty, dynamicDiscoveryLookupEntity.getPartyName());
 
-        //check that the Access Point party is in the Pmode(was added by dynamic discovery lookup)
-        assertPartyIsConfiguredInPmode(expectedGatewayParty);
+        // Discovery reuses the configured static gateway without changing it.
+        assertStaticParty(gatewayPartyId, expectedGatewayParty, gatewayEndpoint, gatewayIdentifiers);
+        assertEquals(gatewayRows, readPartyRows("test_domain1", expectedGatewayParty));
 
         //we create a date in the future so that the call below deletes all entries
         Date dateLimit = DateUtils.addHours(new Date(), 1);
         dynamicDiscoveryLookupService.deleteDDCLookupEntriesNotDiscoveredInTheLastPeriod(dateLimit, () -> false);
 
-        //we expect that the cleanup did not delete the Access Point party from the Pmode
-        assertPartyIsConfiguredInPmode(expectedGatewayParty);
+        // Cleanup preserves the static gateway without adding responder associations.
+        assertStaticParty(gatewayPartyId, expectedGatewayParty, gatewayEndpoint, gatewayIdentifiers);
+        assertEquals(gatewayRows, readPartyRows("test_domain1", expectedGatewayParty));
+        assertTrue(multiDomainPModeProvider.findAllProcesses().stream()
+                .allMatch(process -> process.getResponderParties().isEmpty()),
+                "Cleanup must preserve the static gateway's configured process associations");
 
     }
 
@@ -1311,46 +1338,60 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         return result;
     }
 
+    @Test
+    public void cleanupRestoresPmodeAfterTruststoreRestorationFails() throws Exception {
+        final Map<Domain, byte[]> initialPmodes = captureCurrentPmodes(List.of(DOMAIN));
+        originalPmodeByDomain = initialPmodes;
+        initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+        final Map<Domain, byte[]> savedPmodes = captureCurrentPmodes(List.of(DOMAIN));
+        final KeyStoreContentInfo savedTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
+        savedTruststore.setFileName("gateway_truststore.p12");
+        final byte[] savedStoreBytes = savedTruststore.getContent();
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            final PModeArchiveInfo changedPmode = pModeService.getCurrentPMode();
+            originalPmodeByDomain = savedPmodes;
+            originalDefaultTruststore = savedTruststore;
+            originalDefaultTruststore.setContent(new byte[]{0});
+
+            final Throwable failure = assertThrows(Throwable.class, this::restoreMultiTenantTestState);
+            LOG.info("Expected invalid truststore failure during cleanup; PMode restoration must still run", failure);
+            assertTrue(failure instanceof eu.domibus.api.crypto.CryptoException
+                    || failure instanceof org.opentest4j.MultipleFailuresError,
+                    "Cleanup must report the invalid store, not an unrelated failure: " + failure);
+            final byte[] expectedPmode = savedPmodes.get(DOMAIN);
+            if (expectedPmode == null) {
+                assertNull(pModeService.getCurrentPMode());
+            } else {
+                assertNotEquals(changedPmode.getId(), pModeService.getCurrentPMode().getId());
+                assertArrayEquals(expectedPmode, pModeService.getPModeFile(pModeService.getCurrentPMode().getId()));
+            }
+        } finally {
+            savedTruststore.setContent(savedStoreBytes);
+            originalDefaultTruststore = savedTruststore;
+            originalPmodeByDomain = savedPmodes;
+            try {
+                restoreMultiTenantTestState();
+            } finally {
+                // Property listeners in @AfterEach need a PMode before the original state is restored.
+                originalPmodeByDomain = initialPmodes;
+            }
+        }
+    }
+
     private void restoreMultiTenantTestState() {
         if (originalPmodeByDomain == null) {
             return;
         }
 
         try {
-            Domain red = new Domain("red", "red");
-            if (originalDefaultTruststore != null) {
-                domainContextProvider.setCurrentDomain(DOMAIN);
-                KeyStoreContentInfo currentTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
-                if (!Arrays.equals(originalDefaultTruststore.getContent(), currentTruststore.getContent())) {
-                    try {
-                        multiDomainCertificateProvider.replaceTrustStore(DOMAIN, originalDefaultTruststore);
-                    } catch (SameResourceCryptoException ignored) {
-                        // The store entries are already identical despite different serialized bytes.
-                    }
-                }
-            }
-            if (originalRedPrivateKeyAlias != null) {
-                domainContextProvider.setCurrentDomain(red);
-                domibusPropertyProvider.setProperty(red, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS, originalRedPrivateKeyAlias);
-            } else {
-                LOG.debug("No red-domain private key alias was captured; skipping its restoration");
-            }
-            if (redKeystoreReplaced) {
-                domainContextProvider.setCurrentDomain(red);
-                multiDomainCertificateProvider.replaceKeyStore(red, originalRedKeystore);
-            }
-
-            for (Map.Entry<Domain, byte[]> entry : originalPmodeByDomain.entrySet()) {
-                Domain domain = entry.getKey();
-                domainContextProvider.setCurrentDomain(domain);
-                byte[] originalPmode = entry.getValue();
-                if (originalPmode == null) {
-                    pModeTestService.deleteCurrentPMode();
-                    removeCachedPModeProvider(domain);
-                } else {
-                    pModeService.updatePModeFile(originalPmode, "Restore PMode after EDELIVERY-17331 MT test");
-                }
-            }
+            assertAll("Restore all resources even if one restoration fails",
+                    this::restoreDefaultTruststore,
+                    this::restoreRedPrivateKeyAlias,
+                    this::restoreRedKeystore,
+                    () -> assertAll("Restore PMode in every captured domain",
+                            originalPmodeByDomain.entrySet().stream()
+                                    .map(entry -> () -> restoreDomainPmode(entry.getKey(), entry.getValue()))));
         } finally {
             originalPmodeByDomain = null;
             originalRedKeystore = null;
@@ -1359,6 +1400,55 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             redKeystoreReplaced = false;
             domainContextProvider.setCurrentDomain(DOMAIN);
         }
+    }
+
+    private void restoreDefaultTruststore() {
+        if (originalDefaultTruststore == null) {
+            LOG.debug("No default-domain truststore was captured; skipping its restoration");
+            return;
+        }
+        domainContextProvider.setCurrentDomain(DOMAIN);
+        final KeyStoreContentInfo currentTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
+        if (Arrays.equals(originalDefaultTruststore.getContent(), currentTruststore.getContent())) {
+            LOG.debug("Default-domain truststore content is unchanged; skipping its restoration");
+            return;
+        }
+        try {
+            multiDomainCertificateProvider.replaceTrustStore(DOMAIN, originalDefaultTruststore);
+        } catch (SameResourceCryptoException exception) {
+            LOG.debug("Default-domain truststore entries are already restored despite different serialized bytes", exception);
+        }
+    }
+
+    private void restoreRedPrivateKeyAlias() {
+        if (originalRedPrivateKeyAlias == null) {
+            LOG.debug("No red-domain private key alias was captured; skipping its restoration");
+            return;
+        }
+        final Domain red = new Domain("red", "red");
+        domainContextProvider.setCurrentDomain(red);
+        domibusPropertyProvider.setProperty(red, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS, originalRedPrivateKeyAlias);
+    }
+
+    private void restoreRedKeystore() {
+        if (!redKeystoreReplaced) {
+            LOG.debug("Red-domain keystore was not replaced; skipping its restoration");
+            return;
+        }
+        final Domain red = new Domain("red", "red");
+        domainContextProvider.setCurrentDomain(red);
+        multiDomainCertificateProvider.replaceKeyStore(red, originalRedKeystore);
+    }
+
+    private void restoreDomainPmode(Domain domain, byte[] originalPmode) {
+        domainContextProvider.setCurrentDomain(domain);
+        if (originalPmode == null) {
+            LOG.debug("Removing test PMode because domain [{}] originally had none", domain);
+            pModeTestService.deleteCurrentPMode();
+            removeCachedPModeProvider(domain);
+            return;
+        }
+        pModeService.updatePModeFile(originalPmode, "Restore PMode after dynamic discovery test");
     }
 
     @SuppressWarnings("unchecked")
@@ -1427,6 +1517,56 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         assertEquals(identifiers, party.getIdentifiers().stream().map(identifier -> identifier.getPartyId()).sorted().toList());
         assertTrue(party.getIdentifiers().stream().allMatch(identifier ->
                 "urn:fdc:peppol.eu:2017:identifiers:ap".equals(identifier.getPartyIdType().getValue())));
+    }
+
+    @Test
+    public void rejectedStaticPullReceiverPreservesProcessAssociations() throws Exception {
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        final boolean originalRolesValidation = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_PARTYINFO_ROLES_VALIDATION_ENABLED);
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION, Map.of(
+                    "binding=\"push\"", "binding=\"pull\"",
+                    "initiatorRole=\"defaultSenderRole\"", "initiatorRole=\"defaultReceiverRole\"",
+                    "responderRole=\"defaultReceiverRole\"", "responderRole=\"defaultSenderRole\"",
+                    "<initiatorParties>", "<responderParties>",
+                    "</initiatorParties>", "</responderParties>",
+                    "<initiatorParty name=\"blue_gw\"/>", "<responderParty name=\"blue_gw\"/>",
+                    "</parties>", """
+                            <party name="red_internal" endpoint="https://red.example.test/msh" allowChunking="false">
+                                <identifier partyId="domibus-red" partyIdType="partyTypeUrn"/>
+                            </party></parties>
+                            """));
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_PARTYINFO_ROLES_VALIDATION_ENABLED, true);
+            final Process process = multiDomainPModeProvider.findAllProcesses().stream()
+                    .filter(candidate -> "tc1Process".equals(candidate.getName())).findFirst().orElseThrow();
+            final Set<Party> initiatorsBefore = new HashSet<>(process.getInitiatorParties());
+            final Set<Party> respondersBefore = new HashSet<>(process.getResponderParties());
+            final List<Map<String, Object>> staticRowsBefore = readPartyRows("test_domain1", "red_internal");
+            final Map<String, Integer> countersBefore = new HashMap<>(lookupCounter);
+            final UserMessage message = buildStaticUserMessage(null, "blue_gw", "domibus-red");
+            assertEquals("red_internal", multiDomainPModeProvider.findUserMessageExchangeContext(
+                    message, MSHRole.SENDING, ProcessingType.PULL, null,
+                    DynamicDiscoveryValueSource.PARTY_TO).getReceiverParty());
+
+            // In PULL the sender is the process responder. Reject a known but incompatible sender role.
+            final PartyRole incompatibleRole = new PartyRole();
+            incompatibleRole.setValue(message.getPartyInfo().getTo().getRoleValue());
+            message.getPartyInfo().getFrom().setFromRole(incompatibleRole);
+            final EbMS3Exception error = assertThrows(EbMS3Exception.class,
+                    () -> multiDomainPModeProvider.findUserMessageExchangeContext(message, MSHRole.SENDING,
+                            ProcessingType.PULL, null, DynamicDiscoveryValueSource.PARTY_TO));
+            LOG.info("PULL message rejected for incompatible responder role; checking static receiver associations", error);
+            assertEquals(ErrorCode.EBMS_0001, error.getErrorCodeObject());
+            assertTrue(error.getMessage().contains("Process responder role"));
+            assertEquals(countersBefore, lookupCounter, "PULL must not perform SMP lookup");
+            assertEquals(staticRowsBefore, readPartyRows("test_domain1", "red_internal"));
+            assertEquals(initiatorsBefore, new HashSet<>(process.getInitiatorParties()));
+            assertEquals(respondersBefore, new HashSet<>(process.getResponderParties()),
+                    "Rejected PULL must not add the static receiver to the process responder parties");
+        } finally {
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_PARTYINFO_ROLES_VALIDATION_ENABLED, originalRolesValidation);
+        }
     }
 
     private UserMessage buildStaticUserMessage(String finalRecipient, String fromIdentifier, String toIdentifier) {
@@ -2528,6 +2668,54 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     }
 
     @Test
+    public void rejectedDynamicPartyReloadPreservesDatabaseAndInMemoryPmode() throws Exception {
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+        final DynamicDiscoveryPModeProvider provider =
+                (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
+        final String partyIdentifier = "reload-conflict-primary";
+        final String secondaryPartyIdentifier = "reload-conflict-secondary";
+        final String dynamicPartyName = expectedDynamicPartyName(partyIdentifier);
+        try {
+            final Party dynamicParty = provider.createOrUpdateParty(
+                    partyIdentifier, AP_PARTY_ID_TYPE, "https://reload.example.test/msh", "rsa");
+            final Identifier secondaryIdentifier = new Identifier();
+            secondaryIdentifier.setPartyId(secondaryPartyIdentifier);
+            secondaryIdentifier.setPartyIdType(dynamicParty.getIdentifiers().getFirst().getPartyIdType());
+            dynamicParty.getIdentifiers().add(secondaryIdentifier);
+            provider.persistAndSignal(dynamicParty);
+
+            final PModeArchiveInfo activePmode = pModeService.getCurrentPMode();
+            final byte[] originalPmode = pModeService.getPModeFile(activePmode.getId());
+            final List<Map<String, Object>> dynamicRowsBefore = readPartyRows("test_domain1", dynamicPartyName);
+            final String conflictingPmode = new String(originalPmode, StandardCharsets.UTF_8)
+                    .replace("</parties>", """
+                            <party name="reload_static_first" endpoint="https://first.example.test/msh" allowChunking="false">
+                                <identifier partyId="reload-conflict-primary" partyIdType="partyTypeUrn"/>
+                            </party>
+                            <party name="reload_static_second" endpoint="https://second.example.test/msh" allowChunking="false">
+                                <identifier partyId="reload-conflict-secondary" partyIdType="partyTypeUrn"/>
+                            </party></parties>
+                            """);
+            final ConfigurationException error = assertThrows(ConfigurationException.class,
+                    () -> pModeService.updatePModeFile(conflictingPmode.getBytes(StandardCharsets.UTF_8),
+                            "Reject persisted identifiers resolving to different static parties"));
+            LOG.info("PMode reload rejected conflicting persisted dynamic identifiers", error);
+            assertTrue(error.getMessage().contains("persisted identifiers resolve to different parties"));
+
+            assertAll("Rejected upload must preserve both persisted and in-memory PMode",
+                    () -> assertEquals(activePmode.getId(), pModeService.getCurrentPMode().getId()),
+                    () -> assertArrayEquals(originalPmode, pModeService.getPModeFile(activePmode.getId())),
+                    () -> assertEquals(dynamicRowsBefore, readPartyRows("test_domain1", dynamicPartyName)),
+                    () -> assertNotNull(provider.getPartyByName(dynamicPartyName), "Original dynamic party must remain in memory"),
+                    () -> assertNull(provider.getPartyByName("reload_static_first"), "Rejected static party must not remain in memory"),
+                    () -> assertNull(provider.getPartyByName("reload_static_second"), "Rejected static party must not remain in memory"));
+        } finally {
+            provider.removePartiesAndPersist(List.of(dynamicPartyName));
+        }
+    }
+
+    @Test
     public void missingSecurityProfileIsMappedToEbmsErrorBeforeCertificateWrite() throws Exception {
         final String missingProfile = "missing-ddc-test-profile";
         final String finalRecipient = "0208:2004";
@@ -3243,6 +3431,25 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 
         assertEquals("Dynamic discovery process found and lookup source is set to [PARTY_TO] but PartyTo is missing.", ebMS3Exception.getMessage());
 
+    }
+
+    @Test
+    void partyToMissingIdentifierIsMappedToEbmsErrorThroughExchangeResolution() throws Exception {
+        capturePartyToLookupTestState();
+        initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+        final UserMessage userMessage = buildUserMessage(null);
+        userMessage.getPartyInfo().getTo().setToPartyId(null);
+        final Map<String, Integer> countersBefore = new HashMap<>(lookupCounter);
+
+        final EbMS3Exception error = assertThrows(EbMS3Exception.class,
+                () -> multiDomainPModeProvider.findUserMessageExchangeContext(userMessage,
+                        MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO));
+        LOG.info("PARTY_TO exchange resolution rejected the missing To PartyId", error);
+        assertEquals(ErrorCode.EBMS_0010, error.getErrorCodeObject());
+        assertEquals("Dynamic discovery process found and lookup source is set to [PARTY_TO] but PartyTo is missing.",
+                error.getMessage());
+        assertEquals(userMessage.getMessageId(), error.getRefToMessageId());
+        assertEquals(countersBefore, lookupCounter, "Missing To PartyId must be rejected before SMP lookup");
     }
 
     private void doDynamicDiscoveryBasedOnPartyToInSMPTriggeredOnce_clearPmode_secondTimeDynamicDiscoveryIsTriggeredAgain(String partyName) throws IOException, EbMS3Exception {

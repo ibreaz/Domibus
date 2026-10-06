@@ -85,10 +85,10 @@ public class DynamicDiscoveryLookupDao extends BasicDao<DynamicDiscoveryLookupEn
     }
 
     /**
-     * Finds final recipients which were not discovered more recent than the specified date
+     * Finds expired lookup rows for all discovery sources using the specified date limit.
      */
-    public List<DynamicDiscoveryLookupEntity> findFinalRecipientsNotDiscoveredInTheLastPeriod(Date dateLimit) {
-        final TypedQuery<DynamicDiscoveryLookupEntity> query = em.createNamedQuery("DynamicDiscoveryLookupEntity.findFinalRecipientsNotDiscoveredInTheLastPeriod", DynamicDiscoveryLookupEntity.class);
+    public List<DynamicDiscoveryLookupEntity> findLookupsNotDiscoveredInTheLastPeriod(Date dateLimit) {
+        final TypedQuery<DynamicDiscoveryLookupEntity> query = em.createNamedQuery("DynamicDiscoveryLookupEntity.findLookupsNotDiscoveredInTheLastPeriod", DynamicDiscoveryLookupEntity.class);
         query.setParameter("DDC_TIME", dateLimit);
         return query.getResultList();
     }

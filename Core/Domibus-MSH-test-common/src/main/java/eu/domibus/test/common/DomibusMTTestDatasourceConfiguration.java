@@ -27,6 +27,8 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.TimeZone;
@@ -72,13 +74,16 @@ public class DomibusMTTestDatasourceConfiguration {
     }
 
     private HikariDataSource createDataSource() {
-        JdbcDataSource h2DataSource = createH2Datasource();
+        String databaseUrl = initializeH2Database();
 
         HikariDataSource dataSource = new HikariDataSource();
         dataSource.setDriverClassName("org.h2.Driver");
-        dataSource.setJdbcUrl(h2DataSource.getUrl());
-        dataSource.setUsername(h2DataSource.getUser());
-        dataSource.setPassword(h2DataSource.getPassword());
+        // no INIT in this URL: pooled connections must not re-run the scripts
+        dataSource.setJdbcUrl(databaseUrl);
+        dataSource.setUsername("sa");
+        dataSource.setPassword("");
+        // the scripts leave the connection on the last schema they create; keep it as the default schema for the pooled connections
+        dataSource.setConnectionInitSql("SET SCHEMA " + SCHEMA_RED);
         dataSource.setAutoCommit(false);
 
         dataSource.setConnectionTestQuery("SELECT 1");
@@ -89,8 +94,7 @@ public class DomibusMTTestDatasourceConfiguration {
         return dataSource;
     }
 
-    private JdbcDataSource createH2Datasource() {
-        JdbcDataSource result = new JdbcDataSource();
+    private String initializeH2Database() {
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
 
         String schemaH2ScriptFullPath = writeScriptFromClasspathToLocalDirectory("schema-h2.sql", "config/database");
@@ -100,9 +104,9 @@ public class DomibusMTTestDatasourceConfiguration {
 
         //Enable logs for H2 with ';TRACE_LEVEL_FILE=4' at the end of databaseUrlTemplate
         final String databaseUrlTemplate = "jdbc:h2:mem:%s;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=false;CASE_INSENSITIVE_IDENTIFIERS=TRUE;" +
-                "NON_KEYWORDS=DAY,VALUE;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DEFAULT_LOCK_TIMEOUT=3000;INIT= "
+                "NON_KEYWORDS=DAY,VALUE;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DEFAULT_LOCK_TIMEOUT=3000";
 
-                + createGeneralSchemaSqlScripts(generalSchemaName)
+        final String initScripts = createGeneralSchemaSqlScripts(generalSchemaName)
                 + createDomainSQLScripts(SCHEMA_DEFAULT)
                 + createDomainSQLScripts(SCHEMA_RED)
 
@@ -113,10 +117,18 @@ public class DomibusMTTestDatasourceConfiguration {
         String databaseUrl = String.format(databaseUrlTemplate, generalSchema);
         LOG.info("Using database URL [{}]", databaseUrl);
 
-        result.setUrl(databaseUrl);
-        result.setUser("sa");
-        result.setPassword("");
-        return result;
+        // H2 runs INIT on every new connection and the scripts start with DROP ALL OBJECTS, so they are executed once,
+        // on a single connection; DB_CLOSE_DELAY=-1 keeps the in-memory database alive after this connection is closed
+        JdbcDataSource initDataSource = new JdbcDataSource();
+        initDataSource.setURL(databaseUrl + ";INIT= " + initScripts);
+        initDataSource.setUser("sa");
+        initDataSource.setPassword("");
+        try (Connection ignored = initDataSource.getConnection()) {
+            LOG.info("H2 database [{}] initialized", generalSchema);
+        } catch (SQLException e) {
+            throw new IllegalStateException("Could not initialize the H2 test database [" + generalSchema + "]", e);
+        }
+        return databaseUrl;
     }
 
     private String createGeneralSchemaSqlScripts(String name) {

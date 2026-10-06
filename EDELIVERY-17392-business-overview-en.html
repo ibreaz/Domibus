@@ -500,7 +500,7 @@
       <li>Remove only explicitly approved entries whose DDC origin and lack of current use are established, in a maintenance window covering affected nodes and pending exchanges. Keep uncertain entries.</li>
       <li>Verify static and dynamic message delivery afterwards, including encrypted responses where applicable.</li>
     </ol>
-    <p><strong>Startup report — implemented, validation pending:</strong> each node logs at INFO level the AS4 truststore aliases without an identified party, security-profile or local-key reference, with the domain and SHA-256 fingerprint. These certificates may still be needed for trust validation or manual configuration. The report does not establish DDC origin or safe deletion and changes nothing. Domains without a PMode are skipped explicitly.</p>
+    <p><strong>Startup report — implemented, targeted tests passed:</strong> each node logs at INFO level the AS4 truststore aliases without an identified party, security-profile or local-key reference, with the domain and SHA-256 fingerprint. These certificates may still be needed for trust validation or manual configuration. The report does not establish DDC origin or safe deletion and changes nothing. Domains without a PMode are skipped explicitly. Cold-start and real-cluster validation remain separate.</p>
     <p>This optional maintenance checklist supplements the release upgrade instructions. No automatic deletion is introduced. The report appears in application logs, not the Admin Console Error Log table. The technical document's LC-05 section contains the detailed checklist and evidence limits.</p>
   </section>
 

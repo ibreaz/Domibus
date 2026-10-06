@@ -1,5 +1,10 @@
 package eu.domibus.core.pmode.provider.dynamicdiscovery;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import org.slf4j.LoggerFactory;
 import com.fasterxml.jackson.core.type.TypeReference;
 import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.cache.DomibusLocalCacheService;
@@ -235,6 +240,9 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     @Autowired
     ApplicationContext applicationContext;
 
+    @Autowired
+    TruststoreReferenceReporter truststoreReferenceReporter;
+
     private Map<Domain, byte[]> originalPmodeByDomain;
     private KeyStoreContentInfo originalRedKeystore;
     private KeyStoreContentInfo originalDefaultTruststore;
@@ -270,6 +278,130 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     }
 
     //start tests
+
+    /** Real domain stores and DDC registration; this tests reporting, not historical orphan provenance. */
+    @ParameterizedTest
+    @CsvSource({"false", "true"})
+    public void startupTruststoreReportPreservesEntriesAndSeparatesDomains(boolean profilesActive) throws Exception {
+        final Domain red = new Domain("red", "red");
+        final String finalRecipient = "0208:step14-reference-report";
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN, red));
+        originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
+        originalDefaultTruststore.setFileName("gateway_truststore.p12");
+        domainContextProvider.setCurrentDomain(red);
+        final KeyStoreContentInfo redTruststore = multiDomainCertificateProvider.getTrustStoreContent(red);
+        redTruststore.setFileName("gateway_truststore.p12");
+        domainContextProvider.setCurrentDomain(DOMAIN);
+        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        final String defaultAlias = "reference_report_default";
+        final String redAlias = "reference_report_red";
+        final Logger logger = (Logger) LoggerFactory.getLogger(TruststoreReferenceReporter.class);
+        final Level originalLevel = logger.getLevel();
+        final ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.setLevel(Level.INFO);
+        logger.addAppender(appender);
+        try {
+            domainContextProvider.setCurrentDomain(red);
+            uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
+                    Map.of("blue_gw", "red_gw"));
+            domainContextProvider.setCurrentDomain(DOMAIN);
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            cleanBeforeLookup();
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, profilesActive);
+            final String transportProfile = profilesActive ? "bdxr-transport-ebms3-as4-v1p0" : TRANSPORT_PROFILE;
+            addParticipantConfiguration(finalRecipient, PARTY_NAME_20, transportProfile, PROCESS_IDENTIFIER,
+                    participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint().getCertificates());
+            doLookupForFinalRecipient(finalRecipient);
+
+            final X509Certificate certificate = pkiUtil.createCertificateWithSubject(
+                    BigInteger.valueOf(1739214), "CN=reference-report,OU=Domibus,O=eDelivery,C=EU");
+            // Equal certificate bytes under separate aliases are not a reason to delete either entry.
+            multiDomainCertificateProvider.addCertificateToTrustStore(DOMAIN, certificate, defaultAlias, true);
+            final List<StoreEntry> defaultEntries = multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN);
+            domainContextProvider.setCurrentDomain(red);
+            multiDomainCertificateProvider.addCertificateToTrustStore(red, certificate, redAlias, true);
+            final List<StoreEntry> redEntries = multiDomainCertificateProvider.getTrustStoreEntries(red);
+            domainContextProvider.setCurrentDomain(DOMAIN);
+            final Map<Domain, byte[]> pmodesBefore = captureCurrentPmodes(List.of(DOMAIN, red));
+            final DynamicDiscoveryLookupEntity lookupBefore = dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient);
+            assertNotNull(lookupBefore);
+            final String partyName = lookupBefore.getPartyName();
+            assertNotNull(dynamicPartyDao.findDynamicParty(partyName));
+            final Set<String> protectedAliases = applicationContext.getBean(DynamicPartyCertificateAliases.class)
+                    .getProtectedAliases(Collections.emptySet());
+            final SecurityProfileConfiguration profile = profilesActive
+                    ? securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault("rsa") : null;
+            for (String alias : applicationContext.getBean(DynamicPartyCertificateAliases.class).getAliasesForProfile(partyName, profile)) {
+                assertTrue(protectedAliases.contains(alias));
+                assertNotNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, alias));
+            }
+
+            truststoreReferenceReporter.reportAtStartup();
+
+            assertEquals(DOMAIN, domainContextProvider.getCurrentDomain(), "Domain fan-out must preserve caller context");
+            assertReferenceReportEntry(appender.list, defaultEntries, defaultAlias, DOMAIN);
+            assertReferenceReportEntry(appender.list, redEntries, redAlias, red);
+            for (ILoggingEvent event : appender.list) {
+                final String message = event.getFormattedMessage();
+                if (message.startsWith("AS4 truststore alias [") && message.contains("domain [" + DOMAIN + "]")) {
+                    for (String protectedAlias : protectedAliases) {
+                        assertFalse(message.startsWith("AS4 truststore alias [" + protectedAlias + "]"), message);
+                    }
+                }
+            }
+            assertEquals(new HashSet<>(defaultEntries), new HashSet<>(multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN)));
+            domainContextProvider.setCurrentDomain(red);
+            assertEquals(new HashSet<>(redEntries), new HashSet<>(multiDomainCertificateProvider.getTrustStoreEntries(red)));
+            final Map<Domain, byte[]> pmodesAfter = captureCurrentPmodes(List.of(DOMAIN, red));
+            for (Domain domain : List.of(DOMAIN, red)) {
+                assertArrayEquals(pmodesBefore.get(domain), pmodesAfter.get(domain));
+            }
+            assertEquals(partyName, dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient).getPartyName());
+            assertNotNull(dynamicPartyDao.findDynamicParty(partyName));
+        } finally {
+            logger.detachAppender(appender);
+            logger.setLevel(originalLevel);
+            appender.stop();
+            domainContextProvider.setCurrentDomain(DOMAIN);
+            try {
+                deleteAllFinalRecipients();
+                multiDomainPModeProvider.removePartiesAndPersist(List.of(expectedDynamicPartyName(PARTY_NAME_20)));
+                domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT,
+                        getFinalRecipientCacheKey(finalRecipient));
+                lookupCounter.remove(finalRecipient);
+                participantConfigurations.remove(finalRecipient);
+            } finally {
+                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+                try {
+                    domainContextProvider.setCurrentDomain(red);
+                    multiDomainCertificateProvider.replaceTrustStore(red, redTruststore);
+                } catch (SameResourceCryptoException ex) {
+                    LOG.info("Red truststore already matches its reference-report test backup", ex);
+                } finally {
+                    domainContextProvider.setCurrentDomain(DOMAIN);
+                }
+            }
+        }
+    }
+
+    private void assertReferenceReportEntry(List<ILoggingEvent> events, List<StoreEntry> entries,
+                                            String alias, Domain domain) {
+        final StoreEntry entry = entries.stream().filter(candidate -> alias.equals(candidate.getName())).findFirst().orElseThrow();
+        int reports = 0;
+        for (ILoggingEvent event : events) {
+            final String message = event.getFormattedMessage();
+            if (!message.startsWith("AS4 truststore alias [" + alias + "]")) {
+                continue;
+            }
+            reports++;
+            assertEquals(Level.INFO, event.getLevel());
+            assertTrue(message.contains("SHA-256 [" + entry.getFingerprints() + "]"), message);
+            assertTrue(message.contains("domain [" + domain + "]"), message);
+            assertTrue(message.contains("DDC origin is not established. No changes made."), message);
+        }
+        assertEquals(1, reports, "Expected one domain-specific report for " + alias);
+    }
 
     @Test
     public void lookupFinalRecipientRegisteredOnTheSameAccessPointAsTheSender() throws EbMS3Exception, XmlProcessingException, IOException {

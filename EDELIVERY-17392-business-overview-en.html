@@ -342,7 +342,7 @@
       <div class="rule-content">
         <strong>Dynamic Parties Update Automatically with Audit Notifications &amp; Multitenant URL Routing</strong>
         <p>If a previously discovered dynamic receiving party changes its endpoint URL or renews its certificate in SMP, the target behaviour is to validate and update its details and log the normal change at INFO level, not as a warning.</p>
-        <p>When multiple final recipients share the <strong>same receiving Access Point (C3) identity</strong> (e.g. C4-A and C4-B), they can use one internal party. Dynamic PUSH sends now use the source-specific URL saved in <code>TB_DDC_LOOKUP</code>, for both <code>FINAL_RECIPIENT</code> and <code>PARTY_TO</code>. The real PMode endpoint is retained for direct consumers such as PULL; no placeholder URL is introduced. Static parties keep their configured URLs. Certificates are held in the truststore under aliases associated with the party, not in the party record. Consistent URL and certificate selection for an active message during concurrent updates still needs implementation and end-to-end verification.</p>
+        <p>When multiple final recipients share the <strong>same receiving Access Point (C3) identity</strong> (e.g. C4-A and C4-B), they can use one internal party. Dynamic PUSH sends now use the source-specific URL saved in <code>TB_DDC_LOOKUP</code>, for both <code>FINAL_RECIPIENT</code> and <code>PARTY_TO</code>. The real PMode endpoint is retained for direct consumers such as PULL; no placeholder URL is introduced. Static parties keep their configured URLs. Certificates are held in the truststore under aliases associated with the party, not in the party record. A certificate change during delivery may cause a temporary failure; automatic retry with the updated certificate is acceptable. The two controlled cases below recovered without production changes.</p>
         <p class="rule-example"><strong>Example:</strong> C4-A and C4-B share C3 and publish the same certificate but different URLs. A message for C4-A uses <code>https://c3.eu/msh?domain=tenantA</code>; a message for C4-B uses <code>https://c3.eu/msh?domain=tenantB</code>. Both may refer to the same internal C3 party and certificate alias while the URL is selected separately for each <code>finalRecipient</code>.</p>
       </div>
     </div>
@@ -359,8 +359,8 @@
     <div class="rule-item">
       <div class="rule-num">5</div>
       <div class="rule-content">
-        <strong>Safe Housekeeping: Zero Impact on Active or Static Exchanges</strong>
-        <p>Expiry cleanup protects static and retained dynamic aliases and local-key references. Startup certificate reconciliation is still planned. Protection during concurrent delivery and cleanup still needs separate end-to-end verification.</p>
+        <strong>Cleanup and Protection of Required Certificates</strong>
+        <p>Expiry cleanup protects static and retained dynamic aliases and local-key references. Historical certificates left by older cleanup code require an upgrade check and administrator review, not automatic deletion at startup. Protection during concurrent delivery and cleanup still needs separate end-to-end verification.</p>
         <p class="rule-example"><strong>Example:</strong> If a temporary dynamic lookup expires after its retention period, cleanup checks the recorded certificate and retained references before deleting the dynamic aliases. An active lookup or a static/local-key reference prevents their removal.</p>
       </div>
     </div>
@@ -458,7 +458,7 @@
           <tr>
             <td>Seamless Dynamic Party Updates</td>
             <td><span class="status-pill pill-amber">Partly verified</span></td>
-            <td>Sequential certificate/URL updates preserve the dynamic identity and static configuration. Coherent selection during concurrent refresh and delivery remains Step 13.</td>
+            <td>Sequential updates and two controlled FINAL_RECIPIENT rotation/retry cases are verified, including encrypted receipts and one REST reception per message. This is not proof for every security profile or cluster scenario.</td>
           </tr>
           <tr>
             <td>Deterministic Conflict Naming</td>
@@ -476,14 +476,32 @@
             <td>An explicit FINAL_RECIPIENT or PARTY_TO value is retained; when absent, the domain default is used. Focused AS4 tests exercise the REST override through Core.</td>
           </tr>
           <tr>
-            <td>Startup Dynamic Certificate Scanning</td>
-            <td><span class="status-pill pill-amber">Planned</span></td>
-            <td>Adding idempotent cleanup at boot time to purge redundant dynamic certificate aliases safely.</td>
+            <td>Historical Certificates After Upgrade</td>
+            <td><span class="status-pill pill-amber">Upgrade verification pending</span></td>
+            <td>Older cleanup code can remove a dynamic party but leave its SIGN/ENCRYPT certificates. Verify the upgrade case and document administrator-reviewed removal. No automatic startup deletion.</td>
           </tr>
         </tbody>
       </table>
     </div>
     <p>The <code>PARTY_TO</code> URL change belongs between identity/persistence preparation and the introduction of new dynamic party names. The lookup is now source-specific and routing uses it. Keep the real PMode endpoint for direct consumers; do not introduce a placeholder. It is neither a prerequisite for the already completed safeguards nor work to leave until after end-to-end delivery testing.</p>
+    <h3>Certificate rotation during delivery: verified recovery</h3>
+    <p><strong>Scope:</strong> sending with <code>FINAL_RECIPIENT</code>, RSA security profile and encrypted receipts. Another message discovers certificate B for the same dynamic receiving party before the original message retries.</p>
+    <ol>
+      <li><strong>Failure before reception:</strong> the first request uses A and receives HTTP 503 from the test proxy. Automatic retry uses B and reaches <code>ACKNOWLEDGED</code>.</li>
+      <li><strong>Response delayed after reception:</strong> C3 accepts the message using A. The test proxy holds its receipt while B is discovered, then releases it unchanged. The original attempt fails; automatic retry uses B and reaches <code>ACKNOWLEDGED</code>. The receiver retains one REST message with the same ID and payload.</li>
+    </ol>
+    <p><strong>Decision:</strong> keep normal validated DDC updates to dynamic URLs and certificates; do not freeze them until active messages finish. No new mechanism is added because existing automatic retry recovered both tested cases. Static configuration remains protected and the destination URL still comes from its own lookup.</p>
+    <p>The probes changed the certificate, not the URL. They do not prove that retry alone fetches a new certificate from SMP, nor cover separate C3 signing/encryption certificates, cluster updates or cleanup during delivery. They verify one stored REST reception, not application-notification counts.</p>
+    <h3>Historical certificates: upgrade check</h3>
+    <p><strong>Conclusion:</strong> the 5.2.1 JEE10 code can delete dynamic party <code>party20</code> and its lookup but leave <code>party20_rsa_sign</code> and <code>party20_rsa_encrypt</code> in the truststore. Keeping that store during upgrade also keeps those entries. This is confirmed in source; the complete upgrade reproduction was not executed and is deferred.</p>
+    <ol>
+      <li>Before upgrade, back up the stores, configuration and database. Record each domain's aliases and certificate fingerprints; compare them after upgrade.</li>
+      <li>Review suspected leftovers against retained history and current uses. Two aliases containing the same certificate may both be required; a certificate without a matching party may still be a trusted CA or a manual configuration.</li>
+      <li>Remove only explicitly approved entries whose DDC origin and lack of current use are established, in a maintenance window covering affected nodes and pending exchanges. Keep uncertain entries.</li>
+      <li>Verify static and dynamic message delivery afterwards, including encrypted responses where applicable.</li>
+    </ol>
+    <p><strong>Startup report — implemented, validation pending:</strong> each node logs at INFO level the AS4 truststore aliases without an identified party, security-profile or local-key reference, with the domain and SHA-256 fingerprint. These certificates may still be needed for trust validation or manual configuration. The report does not establish DDC origin or safe deletion and changes nothing. Domains without a PMode are skipped explicitly.</p>
+    <p>This optional maintenance checklist supplements the release upgrade instructions. No automatic deletion is introduced. The report appears in application logs, not the Admin Console Error Log table. The technical document's LC-05 section contains the detailed checklist and evidence limits.</p>
   </section>
 
   <section>

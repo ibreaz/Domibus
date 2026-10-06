@@ -8,7 +8,12 @@ import org.apache.commons.lang3.Validate;
 import org.springframework.stereotype.Service;
 import java.util.PrimitiveIterator;
 
-/** Generates internal names; the original PartyId/type remain the protocol identity. */
+/**
+ * Generates internal names; the original PartyId/type remain the protocol identity.
+ *
+ * @author Ion Perpegel
+ * @since 5.2.2
+ */
 @Service
 public class DynamicPartyNameGenerator {
 
@@ -24,7 +29,7 @@ public class DynamicPartyNameGenerator {
      * <p>
      * Sender authorization also regenerates this name to recognize the naming scheme before
      * using the original PartyId in the certificate subject check. The generated name is not
-     * expected in the remote certificate. Callers must check name occupancy; this method does
+     * expected in the remote certificate. Callers must check whether a party already uses the name; this method does
      * not reserve a name or prove that it is available.
      */
     public String generatePartyName(String partyIdentifier, String partyType) {

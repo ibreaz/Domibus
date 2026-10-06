@@ -546,12 +546,17 @@ public abstract class AbstractDynamicDiscoveryService implements DynamicDiscover
      */
     @Override
     public String getLookupKeyCacheKeyForDynamicDiscovery(UserMessage userMessage, DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
-        if (dynamicDiscoveryValueSource != null && dynamicDiscoveryValueSource.isFinalRecipientLookup()) {
+        if (dynamicDiscoveryValueSource == null) {
+            throw new ConfigurationException("Could not get lookup key for dynamic discovery. Unrecognized DynamicDiscoveryValueSource: " + dynamicDiscoveryValueSource);
+        }
+        if (dynamicDiscoveryValueSource.isFinalRecipientLookup()) {
             return getFinalRecipientLookupKeyForDynamicDiscovery(userMessage);
         }
-        if (dynamicDiscoveryValueSource != null && dynamicDiscoveryValueSource.isPartyToLookup()) {
+        if (dynamicDiscoveryValueSource.isPartyToLookup()) {
             return partyToLookupKeyProvider.getLookupKey(userMessage);
         }
+        // Both current enum values return above. Reject any future source that matches
+        // neither lookup mode, rather than silently using an unrelated lookup key.
         throw new ConfigurationException("Could not get lookup key for dynamic discovery. Unrecognized DynamicDiscoveryValueSource: " + dynamicDiscoveryValueSource);
     }
 

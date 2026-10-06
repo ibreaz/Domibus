@@ -7,7 +7,6 @@ import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pki.KeystorePersistenceService;
-import eu.domibus.api.pki.MultiDomainCryptoService;
 import eu.domibus.api.property.encryption.PasswordDecryptionService;
 import eu.domibus.api.security.X509CertificateService;
 import eu.domibus.api.util.DomibusStringUtil;
@@ -119,7 +118,8 @@ public class DynamicDiscoveryPModeProviderTest {
     // the instance is supplied so Mockito does field injection: with only a Domain constructor it
     // would otherwise use constructor injection and skip the @Autowired collaborators entirely
     @InjectMocks
-    private DynamicDiscoveryPModeProvider dynamicDiscoveryPModeProvider = new DynamicDiscoveryPModeProvider(DomainService.DEFAULT_DOMAIN, new DynamicPartyNameGenerator());
+    private DynamicDiscoveryPModeProvider dynamicDiscoveryPModeProvider = new DynamicDiscoveryPModeProvider(
+            DomainService.DEFAULT_DOMAIN, new DynamicPartyNameGenerator(), mock(DynamicDiscoveryCertificateStoreService.class));
 
     @Mock
     DynamicDiscoveryService dynamicDiscoveryService;
@@ -132,8 +132,6 @@ public class DynamicDiscoveryPModeProviderTest {
 
     @Spy
     SignalService signalService;
-    @Mock
-    MultiDomainCryptoService multiDomainCertificateProvider;
     @Mock
     DomainContextProvider domainProvider;
 
@@ -256,8 +254,6 @@ public class DynamicDiscoveryPModeProviderTest {
         doReturn(testDataEndpoint).when(domibusLocalCacheService).getEntryFromCache(any(), any());
 
         doReturn(testDataEndpoint).when(dynamicDiscoveryServiceOASIS).lookupInformation(DOMAIN.getCode(), UNKNOWN_DYNAMIC_RESPONDER_PARTYID_VALUE, UNKNOWN_DYNAMIC_RESPONDER_PARTYID_TYPE, TEST_ACTION_VALUE, TEST_SERVICE_VALUE, TEST_SERVICE_TYPE);
-        lenient().doReturn(null).when(multiDomainCertificateProvider).getTrustStore(null);
-        lenient().doReturn(true).when(multiDomainCertificateProvider).addCertificateToTrustStore(null, testDataEndpoint.getCertificates().values().iterator().next(), EXPECTED_COMMON_NAME, true);
         doReturn(DOMAIN).when(domainProvider).getCurrentDomain();
         UserMessage userMessage = buildUserMessageForDoDynamicThingsWithArguments(TEST_ACTION_VALUE, TEST_SERVICE_VALUE, TEST_SERVICE_TYPE, UNKNOWN_DYNAMIC_RESPONDER_PARTYID_VALUE, UNKNOWN_DYNAMIC_RESPONDER_PARTYID_TYPE, UNKNOWN_DYNAMIC_INITIATOR_PARTYID_VALUE, UNKNOWN_DYNAMIC_INITIATOR_PARTYID_TYPE, UUID.randomUUID().toString());
         Assertions.assertThrows(EbMS3Exception.class,

@@ -21,6 +21,9 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 /**
  * Resolves discovery certificates by configured SMP purpose and reads domain truststore aliases.
  * Does not write certificates or retain domain-specific state.
+ *
+ * @author Ion Perpegel
+ * @since 5.2.2
  */
 @Service
 public class DynamicDiscoveryCertificateResolver {

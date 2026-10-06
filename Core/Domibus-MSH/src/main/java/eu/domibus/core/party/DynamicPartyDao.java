@@ -54,9 +54,9 @@ public class DynamicPartyDao extends BasicDao<DynamicParty> {
     }
 
     /**
-     * Exposes the existing unfiltered name lookup for generated-name occupancy checks. Unlike
-     * findDynamicParty, it can return a static owner; registration must see that conflict instead
-     * of assuming the name is free. The DAO does not decide identity compatibility or restore PMode.
+     * Finds a persisted party by name, whether static or dynamic. Unlike findDynamicParty, this
+     * also detects names used by static parties before dynamic registration. The caller checks
+     * PartyId/type and restores the dynamic party into PMode when appropriate.
      */
     @Transactional(readOnly = true)
     public DynamicParty findAnyByName(String partyName) {

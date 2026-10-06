@@ -6,7 +6,12 @@ import eu.domibus.api.multitenancy.DomainContextProvider;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.springframework.stereotype.Service;
 
-/** Shared PARTY_TO key for SMP metadata caching, lookup persistence and PUSH routing. */
+/**
+ * Shared PARTY_TO key for SMP metadata caching, lookup persistence and PUSH routing.
+ *
+ * @author Ion Perpegel
+ * @since 5.2.2
+ */
 @Service
 public class PartyToLookupKeyProvider {
 

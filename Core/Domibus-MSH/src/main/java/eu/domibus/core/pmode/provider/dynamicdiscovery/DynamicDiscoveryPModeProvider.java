@@ -6,8 +6,6 @@ import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.lock.DomibusSynchronizationException;
 import eu.domibus.api.pki.CertificateService;
-import eu.domibus.api.pki.MultiDomainCryptoService;
-import eu.domibus.api.security.CertificatePurpose;
 import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.api.security.SecurityProfileConfiguration;
 import eu.domibus.api.security.SecurityProfileException;
@@ -73,9 +71,6 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DynamicDiscoveryPModeProvider.class);
 
     @Autowired
-    protected MultiDomainCryptoService multiDomainCertificateProvider;
-
-    @Autowired
     protected DomainContextProvider domainProvider;
 
     @Autowired
@@ -127,11 +122,14 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     protected static final String MSH_ENDPOINT = "msh_endpoint";
 
     private final DynamicPartyNameGenerator dynamicPartyNameGenerator;
+    private final DynamicDiscoveryCertificateStoreService certificateStoreService;
 
-    /** Creates the domain-specific provider with the shared name generator also used by sender authorization. */
-    public DynamicDiscoveryPModeProvider(Domain domain, DynamicPartyNameGenerator dynamicPartyNameGenerator) {
+    /** Creates the domain-specific provider with shared naming and certificate-store services. */
+    public DynamicDiscoveryPModeProvider(Domain domain, DynamicPartyNameGenerator dynamicPartyNameGenerator,
+                                         DynamicDiscoveryCertificateStoreService certificateStoreService) {
         super(domain);
         this.dynamicPartyNameGenerator = dynamicPartyNameGenerator;
+        this.certificateStoreService = certificateStoreService;
     }
 
     @Override
@@ -581,7 +579,7 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
             return result;
         }
 
-        // Resolve the actual leg with the discovered wire identity, not the internal party name.
+        // Resolve the leg using the discovered To PartyId/type, not the internal party name.
         if (DynamicDiscoveryValueSource.FINAL_RECIPIENT == dynamicDiscoveryValueSource) {
             addPartyToInUserMessage(userMessage, discoveredIdentity);
         }
@@ -608,7 +606,7 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
 
     /**
      * Resolves the actual PUSH leg and receiver through the superclass without re-entering DDC.
-     * Used after the wire To identity is known so certificate checks use the same exchange as sending.
+     * Used after the To PartyId/type is known so certificate checks use the same exchange as sending.
      */
     private MessageExchangeConfiguration resolveSendingPushExchangeConfiguration(UserMessage userMessage) throws EbMS3Exception {
         // SMP receiver lookup is a sending PUSH path. Avoid re-entering dynamic discovery.
@@ -637,7 +635,7 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     }
 
     /**
-     * Resolves SMP metadata (possibly from cache), keeps wire identity separate from the internal
+     * Resolves SMP metadata (possibly from cache), keeps the To PartyId/type separate from the internal
      * party name, and registers/updates the receiver. A FINAL_RECIPIENT match with a static party is
      * compared before registration and skips certificate writes when equivalent. Dynamic receivers
      * use validated profile/purpose aliases; listeners receive the real URL, internal name and source key.
@@ -700,7 +698,9 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         if (reuseStaticReceiver) {
             LOG.debug("Skipping SMP certificate writes for reused static receiver [{}]", receiverPartyName);
         } else {
-            addInTruststoreCertificatesReceivedFromSmp(exchangeConfig, signatureX509Certificate, receiverPartyName, endpointInfo.getCertificates());
+            final SecurityProfileConfiguration sendingSecurityProfile = resolveSendingSecurityProfile(exchangeConfig);
+            certificateStoreService.addInTruststoreCertificatesReceivedFromSmp(sendingSecurityProfile,
+                    signatureX509Certificate, receiverPartyName, endpointInfo.getCertificates());
         }
 
         if (CollectionUtils.isNotEmpty(pModeEventListeners)) {
@@ -733,10 +733,10 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     }
 
     /**
-     * Resolves or restores the identity and checks prospective dynamic aliases under the discovered
+     * Finds or restores the party by PartyId/type and checks its certificate aliases under the discovered
      * profile before registration writes. Existing static parties skip these alias-write checks
      * because their entries must not be replaced. Resolution may restore a persisted dynamic party;
-     * this helper is therefore not a globally side-effect-free validation operation.
+     * this method can therefore change the loaded PMode even though it performs validation.
      */
     private void validateReceiverRegistration(UserMessage userMessage, PartyEndpointInfo partyEndpointInfo, PartyId receiverPartyId) throws EbMS3Exception {
         final Party existingReceiver = resolveOrRestorePartyForDynamicRegistration(receiverPartyId.getValue(), receiverPartyId.getType());
@@ -760,7 +760,7 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
 
     /**
      * Registers/reuses the receiver by PartyId/type, adds missing candidate responder associations
-     * and invokes dynamic persistence/signaling. Receives identity separately from the generated
+     * and invokes dynamic persistence/signaling. Receives PartyId/type separately from the generated
      * internal name; static field preservation is enforced by createOrUpdateParty.
      */
     private void addReceiverParty(ProcessingType processingType, UserMessage userMessage, String partyIdentifier, String partyType,
@@ -774,69 +774,6 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
 
         //we persist the newly added party so that it can be retrieved on any node
         persistAndSignal(party);
-    }
-
-    /**
-     * @param exchangeConfig       Resolved message exchange configuration
-     * @param signatureCertificate Signature certificate
-     * Resolves required encryption material before the first certificate write to avoid installing
-     * SIGN from an incomplete bundle. Uses the effective sending profile and shared resolver;
-     * legacy keeps its single certificate. This ordering does not make multiple store writes atomic.
-     *
-     * @param certificateAliasBase Resolved receiver PMode name passed to the profile/purpose alias builder
-     * @param allCertificates      In case of security profiles, it will contain the signature and encryption certificate
-     * @throws EbMS3Exception
-     */
-    private void addInTruststoreCertificatesReceivedFromSmp(MessageExchangeConfiguration exchangeConfig,
-                                                            X509Certificate signatureCertificate,
-                                                            String certificateAliasBase,
-                                                            Map<String, X509Certificate> allCertificates) throws EbMS3Exception {
-        final SecurityProfileConfiguration securityProfileConfiguration = resolveSendingSecurityProfile(exchangeConfig);
-
-        X509Certificate encryptionCertificate = null;
-        if (!securityProfileConfiguration.isLegacyConfiguration() && securityProfileConfiguration.isEncryptionEnabled()) {
-            encryptionCertificate = certificateResolver.getEncryptionCertificate(allCertificates);
-            if (encryptionCertificate == null) {
-                LOG.error("Rejecting SMP certificates for alias base [{}]: required encryption certificate is missing; truststore has not been modified", certificateAliasBase);
-                throw EbMS3ExceptionBuilder.getInstance()
-                        .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0010)
-                        .message("Could not find the encryption certificate")
-                        .mshRole(MSHRole.SENDING)
-                        .build();
-            }
-            LOG.debug("Resolved the required encryption certificate for alias base [{}] before writing SMP certificates", certificateAliasBase);
-        }
-
-        if (securityProfileConfiguration.isLegacyConfiguration()) {
-            String alias = securityProfileService.getCertificateAliasForPurpose(certificateAliasBase, securityProfileConfiguration, CertificatePurpose.SIGN);
-            addCertificate(alias, signatureCertificate);
-        } else {
-            String signatureAlias = securityProfileService.getCertificateAliasForPurpose(certificateAliasBase, securityProfileConfiguration, CertificatePurpose.SIGN);
-            addCertificate(signatureAlias, signatureCertificate);
-
-            if (securityProfileConfiguration.isEncryptionEnabled()) {
-                String encryptionAlias = securityProfileService.getCertificateAliasForPurpose(certificateAliasBase, securityProfileConfiguration, CertificatePurpose.ENCRYPT);
-                addCertificate(encryptionAlias, encryptionCertificate);
-            }
-        }
-    }
-
-    /**
-     * Method adds certificate to the store. Currently, it is not possible to move this method to CertificateService since
-     * MultiDomainCryptoService contains a bean of type CertificateService which would cause a circular dependency
-     *
-     * @param certificate - the certificate which is added to the store
-     */
-    private void addCertificate(String alias, final X509Certificate certificate) {
-        //we log with info level since this is a critical operation; we exclude the certificate being logged to avoid log pollution
-        LOG.info("Adding public certificate with alias [{}] to the truststore", alias);
-        LOG.debug("Adding public certificate [{}] with alias [{}] to the truststore", certificate, alias);
-
-        Domain currentDomain = domainProvider.getCurrentDomain();
-        boolean added = multiDomainCertificateProvider.addCertificateToTrustStore(currentDomain, certificate, alias, true);
-        if (added) {
-            LOG.info("Added public certificate [{}] with alias [{}] to the truststore for domain [{}]", certificate, alias, currentDomain);
-        }
     }
 
     protected PartyEndpointInfo getPartyEndpointInfo(EndpointInfo endpointInfo, String messageId) throws EbMS3Exception {
@@ -907,9 +844,9 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     /**
      * Applies a discovery result by PartyId/type, never by treating a party name as its identity.
      * Reuses static configuration unchanged; updates a dynamic party or creates one with a generated
-     * name after occupancy checks. Existing names are retained. A null endpoint preserves the old one
+     * name after checking that no other party uses it. Existing names are retained. A null endpoint preserves the old one
      * or uses the existing placeholder for a new party. This is not the persisted-party restore path:
-     * a fresh result supplies one identity/profile, while restoration must preserve all stored fields.
+     * a fresh result supplies one PartyId/type pair and security profile, while restoration must preserve all stored fields.
      * Synchronization is on this provider instance, not a cross-node registration lock.
      */
     protected synchronized Party createOrUpdateParty(String partyIdentifier, String partyType, String endpoint, String securityProfile) throws EbMS3Exception {
@@ -957,10 +894,12 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     }
 
     /**
-     * Reuses an active identity first; otherwise checks the generated name in PMode and persistence.
-     * Restores a compatible persisted dynamic owner, for example before another node's add signal
-     * arrives, instead of recreating it. Rejects incompatible occupancy and returns null for a free
-     * candidate. Does not reserve the name atomically across nodes or search arbitrary DB names by identity.
+     * Finds a party with the requested PartyId/type in the loaded PMode: static first, then dynamic.
+     * If none is found, checks the generated party name in PMode and the database. A persisted dynamic
+     * party with that name and matching PartyId/type is restored, for example before another node's
+     * add-party signal arrives. Rejects a name used by a static party or a different PartyId/type;
+     * returns null when no party needs to be reused or restored. Does not reserve names atomically
+     * across nodes or search database parties with other names by PartyId/type.
      */
     private Party resolveOrRestorePartyForDynamicRegistration(String partyIdentifier, String partyType) throws EbMS3Exception {
         final Party localParty = findPartyByIdentifierAndType(partyIdentifier, partyType);
@@ -986,14 +925,14 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
                     .build();
         }
 
-        // Another node may have registered this same identity before its cluster signal reaches us.
+        // Another node may have registered this dynamic party with the same PartyId/type before its cluster signal reaches us.
         // Restore its full configuration, including profile and credentials, instead of recreating it.
         enrichDynamicParty(persistedOwner, doGetConfiguration());
         LOG.debug("Restoring persisted dynamic party [{}] before registration", generatedName);
         return addDynamicParty(persistedOwner);
     }
 
-    /** Checks persisted identifiers with existing ID/type comparison semantics before reusing a generated-name owner. */
+    /** Checks the persisted party's identifiers using the existing PartyId/type comparison before reusing that party. */
     private boolean matchesPersistedIdentity(DynamicParty party, String partyIdentifier, String partyType) {
         for (DynamicIdentifier identifier : party.getIdentifiers()) {
             if (StringUtils.equalsIgnoreCase(partyIdentifier, identifier.getPartyId())
@@ -1006,7 +945,7 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         return false;
     }
 
-    /** Retains existing names for compatibility; only new identities receive a generated name checked against active PMode. */
+    /** Retains existing party names; only new dynamic parties receive a generated name, checked against the loaded PMode. */
     private String resolveDynamicPartyName(Party existingParty, String partyIdentifier, String partyType) throws EbMS3Exception {
         if (existingParty != null) {
             LOG.debug("Retaining internal name [{}] for existing PartyId [{}] and type [{}]", existingParty.getName(), partyIdentifier, partyType);
@@ -1018,9 +957,9 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     }
 
     /**
-     * Rejects any active owner of a candidate name after identity reuse has already been attempted.
-     * Name equality cannot authorize overwriting another identity. This check neither searches DB
-     * nor allocates an alternative suffix; the caller handles persisted occupancy separately.
+     * Rejects a name already used by a party in the loaded PMode. The caller first tries to reuse
+     * a party with matching PartyId/type. Matching names alone must not allow another party to be
+     * overwritten. The caller checks database parties separately; this method does not try another suffix.
      */
     protected void validatePartyNameAvailable(String partyName, String partyIdentifier, String partyIdentifierType) throws EbMS3Exception {
         final Party nameOwner = getPartyByName(partyName);
@@ -1140,10 +1079,13 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     }
 
     /**
-     * Restores stored identity and configuration without routing through createOrUpdateParty, which
-     * accepts a new discovery result and only one identifier. Resolves every persisted identifier,
-     * preserves a matching static party, and rejects conflicting dynamic identities/names before
-     * applying stored fields. Process associations are handled by addDynamicParty afterwards.
+     * Restores a persisted dynamic party into the loaded PMode.
+     * Preserves its internal name, all PartyId/type pairs and stored configuration.
+     * Reuses a matching static party without modifying it; rejects conflicting
+     * dynamic parties or party names before applying the stored configuration.
+     * Unlike createOrUpdateParty, this method restores database values rather
+     * than applying a new discovery result. addDynamicParty restores the
+     * process associations afterwards.
      */
     private Party restoreDynamicParty(DynamicParty persistedParty) {
         validatePersistedPartyIdentifiers(persistedParty);
@@ -1178,7 +1120,7 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         return restoredParty;
     }
 
-    /** Rejects an identity-less persisted party instead of fabricating a PartyId from its internal name during reload. */
+    /** Rejects a persisted dynamic party without identifiers instead of deriving a PartyId from its name during reload. */
     private void validatePersistedPartyIdentifiers(DynamicParty persistedParty) {
         if (CollectionUtils.isEmpty(persistedParty.getIdentifiers())) {
             throw new ConfigurationException("Cannot restore dynamic party [" + persistedParty.getName() + "]: no identifier is persisted");
@@ -1186,8 +1128,9 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     }
 
     /**
-     * Finds the active owner of the persisted identities, permitting unmatched identifiers but rejecting
-     * matches to different party objects. Prevents reload from combining identities already owned by separate parties.
+     * Finds a static or dynamic party in the loaded PMode by the persisted dynamic party's PartyId/type pairs.
+     * Skips pairs with no match and returns null if none match. Rejects restoration if the matching pairs
+     * refer to different parties, rather than combining their identifiers into one party.
      */
     private Party findPartyByPersistedIdentifiers(DynamicParty persistedParty) {
         Party matchingParty = null;
@@ -1226,7 +1169,7 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     /**
      * Centralizes field assignment shared by discovery create/update and persisted restoration.
      * Copies the identifier list, sets endpoint/profile/dynamic status and refreshes modification time.
-     * Callers own identity/occupancy decisions, internal names, credentials and persistence.
+     * Callers check PartyId/type and name conflicts, set the party name and credentials, and handle persistence.
      */
     private void applyDynamicPartyConfiguration(Party configurationParty, List<Identifier> identifiers,
                                                 String endpoint, String securityProfile) {
@@ -1237,7 +1180,7 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         configurationParty.setModificationTime(new Date());
     }
 
-    /** Converts every persisted identifier to a PMode reference, registering missing types instead of dropping extra identities. */
+    /** Converts every persisted identifier to a PMode reference, registering missing types instead of dropping additional PartyId/type pairs. */
     private List<Identifier> createConfigurationIdentifiers(DynamicParty persistedParty) {
         final List<Identifier> identifiers = new ArrayList<>();
         for (DynamicIdentifier persistedIdentifier : persistedParty.getIdentifiers()) {
@@ -1342,7 +1285,7 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     /**
      * Replaces name-based discovery reuse: resolves PartyId/type first, then checks responder
      * eligibility through the existing process matcher. Returns null when no candidate permits the
-     * resolved party; knowing an identity alone must not bypass process restrictions.
+     * resolved party; finding a party by PartyId/type must not bypass process restrictions.
      */
     protected Party findEligibleReceiverByIdentity(Collection<Process> candidates, PartyId identity) {
         final Party receiver = findPartyByIdentifierAndType(identity.getValue(), identity.getType());

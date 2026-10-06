@@ -20,7 +20,10 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Read-only startup diagnostic for AS4 truststore aliases without a known party/profile/key reference.
- * Absence from this inventory proves neither DDC provenance nor absence of trust-validation use.
+ * A certificate without such a reference is not necessarily installed by DDC or unused for trust validation.
+ *
+ * @author Ion Perpegel
+ * @since 5.2.2
  */
 @Service
 public class TruststoreReferenceReporter {
@@ -34,7 +37,7 @@ public class TruststoreReferenceReporter {
     private final DomibusTaskExecutor taskExecutor;
     private final DomibusPropertyProvider propertyProvider;
 
-    /** Wires read-only inventory and the existing domain executor; the reporter owns no certificate-deletion policy. */
+    /** Uses the shared certificate-alias service and domain executor; this reporter does not delete certificates. */
     public TruststoreReferenceReporter(DynamicPartyCertificateAliases certificateAliases, PModeProvider pModeProvider,
                                       MultiDomainCryptoService cryptoService, DomainContextProvider domainContextProvider,
                                       DomainService domainService, DomibusTaskExecutor taskExecutor,
@@ -77,9 +80,9 @@ public class TruststoreReferenceReporter {
     }
 
     /**
-     * Logs INFO entries with domain, alias and fingerprint when the shared party/profile/key inventory
-     * identifies no reference. Skips domains without PMode and does not classify entries until the
-     * inventory has been read. Unmatched entries may still support trust validation/manual configuration:
+     * Logs INFO entries with domain, alias and fingerprint for aliases not referenced by the checked
+     * parties, security profiles or local keys. Skips domains without PMode and reports only after
+     * collecting all these references. Unmatched entries may still support trust validation/manual configuration:
      * this neither proves DDC origin nor authorizes deletion. Uses the application log, not Error Log rows.
      */
     public void reportForCurrentDomain() {
@@ -89,7 +92,7 @@ public class TruststoreReferenceReporter {
                 LOG.info("Skipping AS4 truststore reference report for domain [{}]: no PMode available; no entries classified", domain);
                 return;
             }
-            // Complete the reference inventory before classifying any entry. Includes persisted dynamic parties.
+            // Collect all certificate alias references before reporting entries without a reference. Includes persisted dynamic parties.
             final Set<String> protectedAliases = certificateAliases.getProtectedAliases(Collections.emptySet());
             final List<StoreEntry> entries = cryptoService.getTrustStoreEntries(domain);
             int unmatchedCount = 0;
@@ -105,7 +108,7 @@ public class TruststoreReferenceReporter {
             LOG.info("AS4 truststore reference report for domain [{}]: [{}] entries checked, [{}] without an identified reference. Local-node snapshot only; not evidence of safe deletion. No changes made.",
                     domain, entries.size(), unmatchedCount);
         } catch (RuntimeException ex) {
-            // A partial/unavailable inventory must not be interpreted as evidence of unused certificates.
+            // Incomplete or unavailable certificate alias references do not establish that certificates are unused.
             LOG.warn("AS4 truststore reference report unavailable or incomplete for domain [{}]; no changes made", domain, ex);
         }
     }

@@ -3,6 +3,12 @@ package eu.domibus.core.pmode.provider.dynamicdiscovery;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * Verifies deterministic dynamic party names, identity encoding and name length limits.
+ *
+ * @author Ion Perpegel
+ * @since 5.2.2
+ */
 class DynamicPartyNameGeneratorTest {
     private final DynamicPartyNameGenerator generator = new DynamicPartyNameGenerator();
 

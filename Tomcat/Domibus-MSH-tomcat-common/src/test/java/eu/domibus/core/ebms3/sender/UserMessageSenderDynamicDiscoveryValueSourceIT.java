@@ -13,6 +13,12 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+/**
+ * Verifies explicit discovery-source selection, domain defaults and disabled discovery behavior.
+ *
+ * @author Ion Perpegel
+ * @since 5.2.2
+ */
 class UserMessageSenderDynamicDiscoveryValueSourceIT extends AbstractTomcatTestIT {
 
     @Autowired

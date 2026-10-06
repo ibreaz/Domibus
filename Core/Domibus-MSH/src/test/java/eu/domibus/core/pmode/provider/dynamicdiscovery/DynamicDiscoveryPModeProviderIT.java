@@ -32,9 +32,11 @@ public class DynamicDiscoveryPModeProviderIT {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DynamicDiscoveryPModeProviderIT.class);
     public static final String PARTY_IDENTIFIER = "Name";
 
-    private final DynamicDiscoveryPModeProvider dynamicDiscoveryPModeProvider = new DynamicDiscoveryPModeProvider(null, new DynamicPartyNameGenerator());
+    private final DynamicDiscoveryPModeProvider dynamicDiscoveryPModeProvider = new DynamicDiscoveryPModeProvider(
+            null, new DynamicPartyNameGenerator(), Mockito.mock(DynamicDiscoveryCertificateStoreService.class));
 
-    private final CachingPModeProvider cachingPModeProvider = new DynamicDiscoveryPModeProvider(DomainService.DEFAULT_DOMAIN, new DynamicPartyNameGenerator());
+    private final CachingPModeProvider cachingPModeProvider = new DynamicDiscoveryPModeProvider(
+            DomainService.DEFAULT_DOMAIN, new DynamicPartyNameGenerator(), Mockito.mock(DynamicDiscoveryCertificateStoreService.class));
 
     @BeforeEach
     public void setUp() {

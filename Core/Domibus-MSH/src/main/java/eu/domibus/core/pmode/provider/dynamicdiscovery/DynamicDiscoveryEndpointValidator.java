@@ -23,6 +23,9 @@ import java.util.Set;
 /**
  * Validates receiver certificate availability, discovery alias writes and static FINAL_RECIPIENT equivalence.
  * The caller supplies the effective sending profile; validation never changes PMode, stores or lookup data.
+ *
+ * @author Ion Perpegel
+ * @since 5.2.2
  */
 @Service
 public class DynamicDiscoveryEndpointValidator {
@@ -47,8 +50,9 @@ public class DynamicDiscoveryEndpointValidator {
 
     /**
      * Rejects discovery writes to aliases reserved by another party or a local key. For a new dynamic
-     * party, also rejects an already occupied truststore alias without an existing dynamic owner.
-     * The candidate's own dynamic aliases are excluded from the protected inventory to allow updates.
+     * party, also rejects a truststore alias that already exists when no corresponding dynamic party exists.
+     * Excludes aliases of the dynamic party being updated from the protected set, unless another
+     * party or local key also requires them.
      * Checks legacy/profile-purpose aliases without modifying stores; this is not an atomic reservation.
      */
     public void validateDiscoveryWrites(String partyName, SecurityProfileConfiguration configuration,

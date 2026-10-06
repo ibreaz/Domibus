@@ -22,6 +22,12 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * Verifies that opening a physical connection preserves existing general and tenant test schemas.
+ *
+ * @author Ion Perpegel
+ * @since 5.2.2
+ */
 class MultiTenantTestDatasourceIT extends AbstractTomcatTestIT {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(MultiTenantTestDatasourceIT.class);

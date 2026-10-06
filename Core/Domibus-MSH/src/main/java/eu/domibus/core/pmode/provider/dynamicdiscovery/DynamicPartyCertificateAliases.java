@@ -21,7 +21,12 @@ import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 
-/** Shared ownership inventory for discovery writes and expired-discovery cleanup. */
+/**
+ * Collects certificate aliases required by parties and local keys to protect them during discovery writes and cleanup.
+ *
+ * @author Ion Perpegel
+ * @since 5.2.2
+ */
 @Service
 public class DynamicPartyCertificateAliases {
 
@@ -33,7 +38,7 @@ public class DynamicPartyCertificateAliases {
     private final SecurityProfileService securityProfileService;
     private final SecurityProfileProvider securityProfileProvider;
 
-    /** Shares active/persisted party and crypto inventories between discovery writes, cleanup and reporting. */
+    /** Uses PMode, persisted parties and local keys to collect aliases for discovery writes, cleanup and reporting. */
     public DynamicPartyCertificateAliases(PModeProvider pModeProvider, DynamicPartyDao dynamicPartyDao,
                                           MultiDomainCryptoService cryptoService, DomainContextProvider domainProvider,
                                           SecurityProfileService securityProfileService,
@@ -47,7 +52,7 @@ public class DynamicPartyCertificateAliases {
     }
 
     /**
-     * Builds the current domain's protected alias inventory using all configured profiles. Exclusions
+     * Builds the current domain's set of protected certificate aliases using all configured profiles. Exclusions
      * identify dynamic parties being updated or expired, not permission to exclude static parties/local keys.
      */
     public Set<String> getProtectedAliases(Collection<String> excludedDynamicPartyNames) {
@@ -56,9 +61,9 @@ public class DynamicPartyCertificateAliases {
     }
 
     /**
-     * Combines active PMode parties, retained persisted dynamic parties and local keys into a
+     * Combines parties in the loaded PMode, retained persisted dynamic parties and local keys into a
      * case-insensitive alias set, reusing a caller-provided profile list during cleanup. An alias absent
-     * from this inventory is not proven unused: CA trust or manual configuration may still require it.
+     * from this set is not proven unused: CA trust or manual configuration may still require it.
      */
     public Set<String> getProtectedAliases(Collection<String> excludedDynamicPartyNames,
                                            List<SecurityProfileConfiguration> configurations) {
@@ -70,7 +75,7 @@ public class DynamicPartyCertificateAliases {
         return aliases;
     }
 
-    /** Protects active parties under every alias convention; even an excluded dynamic gateway remains protected. */
+    /** Protects parties in the loaded PMode under legacy and configured security-profile alias conventions; even an excluded dynamic gateway remains protected. */
     private void addRetainedPmodePartyAliases(Collection<String> excludedDynamicPartyNames,
                                              List<SecurityProfileConfiguration> configurations, Set<String> aliases) {
         final String gatewayPartyName = pModeProvider.getGatewayParty().getName();
@@ -125,7 +130,8 @@ public class DynamicPartyCertificateAliases {
     /**
      * Derives actual aliases from the internal PMode name through SecurityProfileService, not from
      * PartyId or CN. Includes SIGN and, for non-legacy encryption-enabled profiles, ENCRYPT;
-     * legacy uses one shared alias. Derivation alone proves neither store presence nor DDC ownership.
+     * legacy uses one shared alias. Deriving an alias does not establish whether it exists in the store
+     * or whether its certificate was installed by dynamic discovery.
      */
     public Set<String> getAliasesForProfile(String partyName, SecurityProfileConfiguration configuration) {
         final Set<String> aliases = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);

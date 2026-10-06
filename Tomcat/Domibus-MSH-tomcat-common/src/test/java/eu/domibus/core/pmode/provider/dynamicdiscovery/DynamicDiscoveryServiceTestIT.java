@@ -184,6 +184,9 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     DynamicDiscoveryLookupService dynamicDiscoveryLookupService;
 
     @Autowired
+    DynamicDiscoveryCertificateCleanupService dynamicDiscoveryCertificateCleanupService;
+
+    @Autowired
     DynamicDiscoveryDeleteFinalRecipientsFromCacheCommandTask dynamicDiscoveryDeleteFinalRecipientsFromCacheCommandTask;
 
     @Autowired
@@ -757,7 +760,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     }
 
     /**
-     * EDELIVERY-17392: a renamed static party must remain the sole owner of its PartyId/type
+     * EDELIVERY-17392: a renamed static party must remain the only party with its PartyId/type
      * when dynamic discovery derives its PartyId from the certificate CN.
      * The lookup must reference its internal name, while To retains the discovered identity.
      */
@@ -1073,7 +1076,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             }
             assertEquals(countersBefore, lookupCounter, "Receiving must not perform an SMP lookup");
         } finally {
-            // Discard any incorrectly registered local party without deleting the static DB owner.
+            // Discard any incorrectly registered local party without deleting the persisted static party.
             final Party localOwner = multiDomainPModeProvider.getPartyByName(generatedName);
             if (localOwner != null && localOwner != staticOwner) {
                 configuration.getBusinessProcesses().removeParty(localOwner);
@@ -1254,11 +1257,11 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             multiDomainCertificateProvider.addCertificateToTrustStore(DOMAIN, protectedCertificate, protectedAlias, true);
             multiDomainCertificateProvider.addCertificateToTrustStore(DOMAIN, unrelatedCertificate, unrelatedAlias, true);
             // Legacy dynamic names can coincide with another party's profile/purpose alias.
-            // Register actual owners; orphan lookup rows alone do not authorize certificate deletion.
+            // Register the dynamic parties; lookup rows without corresponding parties do not authorize certificate deletion.
             final DynamicDiscoveryPModeProvider provider = (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
             for (String legacyPartyName : List.of(protectedAlias, unrelatedAlias)) {
                 final Party legacyParty = provider.createOrUpdateParty(legacyPartyName, AP_PARTY_ID_TYPE, staticParty.getEndpoint(), null);
-                // Preserve this historical fixture's name-equals-identifier convention; do not rename legacy owners.
+                // Preserve this historical fixture's name-equals-identifier convention; do not rename existing dynamic parties.
                 legacyParty.setName(legacyPartyName);
                 provider.persistAndSignal(legacyParty);
             }
@@ -1271,7 +1274,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             assertNotNull(dynamicDiscoveryLookupDao.findByFinalRecipient(protectedRecipient));
             assertNotNull(dynamicDiscoveryLookupDao.findByFinalRecipient(unrelatedRecipient));
 
-            dynamicDiscoveryLookupService.deleteFromTruststoreExpiredDdcCertificates(DateUtils.addHours(new Date(), 1));
+            dynamicDiscoveryCertificateCleanupService.deleteFromTruststoreExpiredDdcCertificates(DateUtils.addHours(new Date(), 1));
 
             assertEquals(protectedCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, protectedAlias),
                     "Cleanup must preserve a static party's profile/purpose alias");

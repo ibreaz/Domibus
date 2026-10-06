@@ -430,6 +430,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         final List<String> gatewayIdentifiers = gatewayParty.getIdentifiers().stream()
                 .map(identifier -> identifier.getPartyId()).sorted().toList();
         final List<Map<String, Object>> gatewayRows = readPartyRows("test_domain1", expectedGatewayParty);
+        final Map<String, List<String>> associationsBefore = captureProcessPartyAssociations();
+        final List<StoreEntry> certificatesBefore = new ArrayList<>(multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
 
         final String finalRecipient1PartyName = DynamicDiscoveryServicePEPPOLConfigurationMockup.participantConfigurations.get(FINAL_RECIPIENT10).getPartyName();
         LOG.info("---first lookup for final recipient [{}] and party [{}]", FINAL_RECIPIENT10, finalRecipient1PartyName);
@@ -440,6 +442,9 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                 (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
         provider.lookupAndUpdateConfigurationForToPartyId(getFinalRecipientCacheKey(FINAL_RECIPIENT10),
                 discoveredMessage, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+        assertEquals(associationsBefore, captureProcessPartyAssociations(),
+                "Fresh FINAL_RECIPIENT discovery must not change static receiver associations");
+        assertEquals(certificatesBefore, multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
         assertEquals(finalRecipient1PartyName, discoveredMessage.getPartyInfo().getToParty());
         assertEquals(AP_PARTY_ID_TYPE, discoveredMessage.getPartyInfo().getTo().getToPartyId().getType());
         dynamicDiscoveryAssertionUtil.verifyNumberOfEntriesInTheTruststore(2);
@@ -449,6 +454,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                 buildUserMessage(FINAL_RECIPIENT10), MSHRole.SENDING, ProcessingType.PUSH, null,
                 DynamicDiscoveryValueSource.FINAL_RECIPIENT);
         assertEquals(expectedGatewayParty, exchange.getReceiverParty());
+        assertEquals(associationsBefore, captureProcessPartyAssociations(),
+                "Cached FINAL_RECIPIENT PUSH resolution must not change static receiver associations");
         assertTrue(multiDomainPModeProvider.findAllProcesses().stream()
                 .allMatch(process -> process.getResponderParties().isEmpty()),
                 "Static reuse must resolve the exchange without adding responder associations");
@@ -472,6 +479,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         assertTrue(multiDomainPModeProvider.findAllProcesses().stream()
                 .allMatch(process -> process.getResponderParties().isEmpty()),
                 "Cleanup must preserve the static gateway's configured process associations");
+        assertEquals(associationsBefore, captureProcessPartyAssociations());
+        assertEquals(certificatesBefore, multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
 
     }
 
@@ -983,6 +992,11 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         final Map<String, Integer> countersBefore = new HashMap<>(lookupCounter);
         final Party receiver = multiDomainPModeProvider.getPartyByName("red_internal");
         final List<Map<String, Object>> rowsBefore = readPartyRows("test_domain1", "red_internal");
+        final Map<String, List<String>> associationsBefore = captureProcessPartyAssociations();
+        final List<StoreEntry> certificatesBefore = new ArrayList<>(multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
+        final String profileBefore = receiver.getSecurityProfile();
+        final String userNameBefore = receiver.getUserName();
+        final String passwordBefore = receiver.getPassword();
         assertTrue(multiDomainPModeProvider.findAllProcesses().stream()
                 .flatMap(process -> process.getResponderParties().stream())
                 .noneMatch(party -> party.getName().equals("red_internal")));
@@ -1004,6 +1018,25 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         assertEquals(rowsBefore, readPartyRows("test_domain1", "red_internal"));
         assertEquals("domibus-red", message.getPartyInfo().getTo().getToPartyId().getValue());
         assertEquals(AP_PARTY_ID_TYPE, message.getPartyInfo().getTo().getToPartyId().getType());
+        assertEquals(associationsBefore, captureProcessPartyAssociations(),
+                "Accepted or rejected static PARTY_TO PUSH must retain all initiator/responder associations");
+        assertEquals(certificatesBefore, multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
+        final Party receiverAfter = multiDomainPModeProvider.getPartyByName("red_internal");
+        assertEquals(profileBefore, receiverAfter.getSecurityProfile());
+        assertEquals(userNameBefore, receiverAfter.getUserName());
+        assertEquals(passwordBefore, receiverAfter.getPassword());
+    }
+
+    /** Captures party names, not mutable party lists, to detect association changes after resolution. */
+    private Map<String, List<String>> captureProcessPartyAssociations() {
+        final Map<String, List<String>> associations = new TreeMap<>();
+        for (Process process : multiDomainPModeProvider.findAllProcesses()) {
+            associations.put(process.getName() + "/initiators",
+                    process.getInitiatorParties().stream().map(Party::getName).sorted().toList());
+            associations.put(process.getName() + "/responders",
+                    process.getResponderParties().stream().map(Party::getName).sorted().toList());
+        }
+        return associations;
     }
 
     @Test
@@ -2712,6 +2745,53 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                     () -> assertNull(provider.getPartyByName("reload_static_second"), "Rejected static party must not remain in memory"));
         } finally {
             provider.removePartiesAndPersist(List.of(dynamicPartyName));
+        }
+    }
+
+    @Test
+    public void duplicatePersistedDynamicPartiesAreRejectedBeforePmodeReplacement() throws Exception {
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+        final DynamicDiscoveryPModeProvider provider =
+                (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
+        final String firstIdentifier = "reload-first-dynamic";
+        final String secondIdentifier = "reload-second-dynamic";
+        final String firstName = expectedDynamicPartyName(firstIdentifier);
+        final String secondName = expectedDynamicPartyName(secondIdentifier);
+        try {
+            final Party first = provider.createOrUpdateParty(firstIdentifier, AP_PARTY_ID_TYPE,
+                    "https://first.example.test/msh", "rsa");
+            provider.persistAndSignal(first);
+            final Party second = provider.createOrUpdateParty(secondIdentifier, AP_PARTY_ID_TYPE,
+                    "https://second.example.test/msh", "rsa");
+            // Model historical conflicting data through the existing persistence service,
+            // as in the neighboring persisted-identifiers reload test; do not insert DAO graphs.
+            final Identifier duplicateIdentifier = new Identifier();
+            duplicateIdentifier.setPartyId(firstIdentifier);
+            duplicateIdentifier.setPartyIdType(first.getIdentifiers().getFirst().getPartyIdType());
+            second.getIdentifiers().add(duplicateIdentifier);
+            provider.persistAndSignal(second);
+            final PModeArchiveInfo activePmode = pModeService.getCurrentPMode();
+            final byte[] originalPmode = pModeService.getPModeFile(activePmode.getId());
+            final List<Map<String, Object>> firstRows = readPartyRows("test_domain1", firstName);
+            final List<Map<String, Object>> secondRows = readPartyRows("test_domain1", secondName);
+            final List<StoreEntry> certificates = new ArrayList<>(multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
+
+            final ConfigurationException error = assertThrows(ConfigurationException.class,
+                    () -> pModeService.updatePModeFile(originalPmode, "Reject duplicate persisted dynamic parties"));
+            LOG.info("Reload rejected two persisted dynamic parties sharing PartyId/type; checking database and memory", error);
+            assertTrue(error.getMessage().contains(firstName));
+            assertTrue(error.getMessage().contains(secondName));
+            assertAll("Reject before replacing the active PMode or any persisted dynamic party",
+                    () -> assertEquals(activePmode.getId(), pModeService.getCurrentPMode().getId()),
+                    () -> assertArrayEquals(originalPmode, pModeService.getPModeFile(activePmode.getId())),
+                    () -> assertEquals(firstRows, readPartyRows("test_domain1", firstName)),
+                    () -> assertEquals(secondRows, readPartyRows("test_domain1", secondName)),
+                    () -> assertSame(first, provider.getPartyByName(firstName)),
+                    () -> assertSame(second, provider.getPartyByName(secondName)),
+                    () -> assertEquals(certificates, multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN)));
+        } finally {
+            provider.removePartiesAndPersist(List.of(firstName, secondName));
         }
     }
 

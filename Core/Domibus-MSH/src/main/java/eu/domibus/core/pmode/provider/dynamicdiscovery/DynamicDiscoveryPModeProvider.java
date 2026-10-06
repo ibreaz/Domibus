@@ -980,9 +980,17 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         }
 
         // Reject conflicting persisted identifiers before updatePModes writes the DB or refreshes memory.
+        final List<DynamicParty> validatedDynamicParties = new ArrayList<>();
         for (DynamicParty dynamicParty : getDynamicPartiesToRestore(uploadedConfiguration, dynamicParties)) {
             validatePersistedPartyIdentifiers(dynamicParty);
-            findPartyByPersistedIdentifiers(dynamicParty, uploadedConfiguration.getBusinessProcesses().getParties());
+            final Party matchingParty = findPartyByPersistedIdentifiers(dynamicParty, uploadedConfiguration.getBusinessProcesses().getParties());
+            if (matchingParty != null && !matchingParty.isDynamic()) {
+                LOG.debug("Static party [{}] will be retained instead of restoring dynamic party [{}]",
+                        matchingParty.getName(), dynamicParty.getName());
+                continue;
+            }
+            validateDistinctPersistedDynamicParty(dynamicParty, validatedDynamicParties);
+            validatedDynamicParties.add(dynamicParty);
         }
 
         Configuration configuration = doGetConfiguration(); // existing in-memory configuration
@@ -1157,6 +1165,43 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         if (CollectionUtils.isEmpty(persistedParty.getIdentifiers())) {
             throw new ConfigurationException("Cannot restore dynamic party [" + persistedParty.getName() + "]: no identifier is persisted");
         }
+    }
+
+    /**
+     * Rejects overlapping PartyId/type pairs between persisted dynamic parties before PMode upload
+     * changes the database or active configuration. Checking only uploaded parties misses conflicts
+     * between two dynamic parties that will both be restored afterwards. Parties replaced by a static
+     * party are excluded by the caller, preserving the existing static-party reuse rule.
+     */
+    private void validateDistinctPersistedDynamicParty(DynamicParty persistedParty, List<DynamicParty> validatedParties) {
+        for (DynamicIdentifier identifier : persistedParty.getIdentifiers()) {
+            final DynamicParty matchingParty = findPersistedDynamicPartyByIdentifier(identifier, validatedParties);
+            if (matchingParty == null) {
+                LOG.debug("No other persisted dynamic party uses identifier [{}] and type [{}]",
+                        identifier.getPartyId(), identifier.getPartyIdTypeValue());
+                continue;
+            }
+            throw new ConfigurationException("Cannot restore dynamic party [" + persistedParty.getName()
+                    + "]: identifier [" + identifier.getPartyId() + "] and type [" + identifier.getPartyIdTypeValue()
+                    + "] are already used by persisted dynamic party [" + matchingParty.getName() + "]");
+        }
+    }
+
+    /** Uses the same case-insensitive identifier and null/empty type comparison as PMode resolution. */
+    private DynamicParty findPersistedDynamicPartyByIdentifier(DynamicIdentifier identifier, List<DynamicParty> parties) {
+        for (DynamicParty party : parties) {
+            for (DynamicIdentifier candidate : party.getIdentifiers()) {
+                if (StringUtils.equalsIgnoreCase(identifier.getPartyId(), candidate.getPartyId())
+                        && isPartyIdTypeMatching(identifier.getPartyIdTypeValue(), candidate.getPartyIdTypeValue())) {
+                    LOG.debug("Persisted dynamic party [{}] uses identifier [{}] and type [{}]",
+                            party.getName(), identifier.getPartyId(), identifier.getPartyIdTypeValue());
+                    return party;
+                }
+            }
+        }
+        LOG.debug("No persisted dynamic party matches identifier [{}] and type [{}]",
+                identifier.getPartyId(), identifier.getPartyIdTypeValue());
+        return null;
     }
 
     /**

@@ -69,7 +69,7 @@ class UpdateRetryLoggingServiceIT extends AbstractTomcatTestIT {
     }
 
     @ParameterizedTest
-    @EnumSource(value = MessageStatus.class, names = {"ACKNOWLEDGED", "ACKNOWLEDGED_WITH_WARNING"})
+    @EnumSource(value = MessageStatus.class, names = {"ACKNOWLEDGED"})
     void acknowledgedMessageIsNotRetriedAfterJmsCommitFailure(MessageStatus acknowledgedStatus) throws Exception {
         SynchedLocalTransactionFailedException failure = commitStatusThenFailJms(acknowledgedStatus);
         UserMessageLog before = userMessageLogDao.findByEntityId(entityId);

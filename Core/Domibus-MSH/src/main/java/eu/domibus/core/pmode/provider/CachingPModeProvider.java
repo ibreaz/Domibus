@@ -286,6 +286,11 @@ public abstract class CachingPModeProvider extends PModeProvider {
                 .build();
     }
 
+    /**
+     * Resolves active PMode identity with explicit static-first, then dynamic precedence. Uses the
+     * existing identifier/type matching semantics; an internal-name match is not an identity fallback.
+     * Returns null when absent so callers can decide whether discovery/registration is permitted.
+     */
     protected Party findPartyByIdentifierAndType(String partyIdentifier, String partyIdentifierType) {
         final List<Party> parties = findAllParties();
         final Party staticParty = findPartyByIdentityAndStatus(parties, partyIdentifier, partyIdentifierType, false);
@@ -297,6 +302,7 @@ public abstract class CachingPModeProvider extends PModeProvider {
         return findPartyByIdentityAndStatus(parties, partyIdentifier, partyIdentifierType, true);
     }
 
+    /** Searches one status group with the shared identity matcher, keeping static/dynamic ordering explicit in the caller. */
     private Party findPartyByIdentityAndStatus(List<Party> parties, String partyIdentifier, String partyIdentifierType, boolean dynamic) {
         for (Party party : parties) {
             if (party.isDynamic() != dynamic) {

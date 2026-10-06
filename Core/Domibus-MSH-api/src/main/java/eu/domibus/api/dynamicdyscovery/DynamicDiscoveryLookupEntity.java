@@ -42,10 +42,12 @@ public class DynamicDiscoveryLookupEntity extends AbstractBaseEntity {
     @Column(name = "LOOKUP_KEY", length = 64)
     protected String lookupKey;
 
+    /** Returns the persisted PARTY_TO context hash; null denotes a legacy or FINAL_RECIPIENT row, not a reusable PARTY_TO key. */
     public String getLookupKey() {
         return lookupKey;
     }
 
+    /** Stores the caller-computed PARTY_TO context hash; key construction/validation belongs to discovery services. */
     public void setLookupKey(String lookupKey) {
         this.lookupKey = lookupKey;
     }

@@ -34,6 +34,7 @@ public class TruststoreReferenceReporter {
     private final DomibusTaskExecutor taskExecutor;
     private final DomibusPropertyProvider propertyProvider;
 
+    /** Wires read-only inventory and the existing domain executor; the reporter owns no certificate-deletion policy. */
     public TruststoreReferenceReporter(DynamicPartyCertificateAliases certificateAliases, PModeProvider pModeProvider,
                                       MultiDomainCryptoService cryptoService, DomainContextProvider domainContextProvider,
                                       DomainService domainService, DomibusTaskExecutor taskExecutor,
@@ -47,6 +48,12 @@ public class TruststoreReferenceReporter {
         this.propertyProvider = propertyProvider;
     }
 
+    /**
+     * Reports AS4 truststore references before consumers and Quartz are started by the application
+     * listener. Runs directly in single tenancy or waits for each tenant task through the existing
+     * domain executor. Diagnostic failures are logged without preventing remaining startup work.
+     * Results are local to this node; no cluster-wide snapshot or store modification is performed.
+     */
     public void reportAtStartup() {
         if (propertyProvider.isSingleTenantAware()) {
             reportForCurrentDomain();
@@ -69,6 +76,12 @@ public class TruststoreReferenceReporter {
         }
     }
 
+    /**
+     * Logs INFO entries with domain, alias and fingerprint when the shared party/profile/key inventory
+     * identifies no reference. Skips domains without PMode and does not classify entries until the
+     * inventory has been read. Unmatched entries may still support trust validation/manual configuration:
+     * this neither proves DDC origin nor authorizes deletion. Uses the application log, not Error Log rows.
+     */
     public void reportForCurrentDomain() {
         final Domain domain = domainContextProvider.getCurrentDomain();
         try {

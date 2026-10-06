@@ -12,10 +12,18 @@ public class PartyToLookupKeyProvider {
 
     private final DomainContextProvider domainProvider;
 
+    /** Obtains the active domain at key-generation time rather than retaining a tenant-specific key. */
     public PartyToLookupKeyProvider(DomainContextProvider domainProvider) {
         this.domainProvider = domainProvider;
     }
 
+    /**
+     * Shares one PARTY_TO key calculation between SMP metadata caching, lookup persistence and PUSH
+     * routing so the same party can retain different URLs for different service/action contexts.
+     * Hashes source, domain, To PartyId/type, action and service value/type in that order using
+     * length-prefixed values and SHA-256 (64 lowercase hex characters). Values are not normalized;
+     * transport profile is not included. Requires the PARTY_TO message fields to be populated.
+     */
     public String getLookupKey(UserMessage userMessage) {
         final StringBuilder context = new StringBuilder();
         appendLookupKeyPart(context, DynamicDiscoveryValueSource.PARTY_TO.name());
@@ -28,7 +36,7 @@ public class PartyToLookupKeyProvider {
         return DigestUtils.sha256Hex(context.toString());
     }
 
-    // Preserve the persisted key encoding: distinguish field boundaries and null from empty.
+    /** Encodes Java string length and value, or {@code -1:} for null, preventing ambiguous field concatenation. */
     private void appendLookupKeyPart(StringBuilder context, String value) {
         if (value == null) {
             context.append("-1:");

@@ -34,6 +34,7 @@ public class DynamicDiscoveryEndpointValidator {
     private final DynamicDiscoveryCertificateResolver certificateResolver;
     private final DynamicPartyCertificateAliases dynamicPartyCertificateAliases;
 
+    /** Shares existing policy, alias and certificate services so validation uses the sending conventions. */
     public DynamicDiscoveryEndpointValidator(PolicyService policyService,
                                              SecurityProfileService securityProfileService,
                                              DynamicDiscoveryCertificateResolver certificateResolver,
@@ -44,6 +45,12 @@ public class DynamicDiscoveryEndpointValidator {
         this.dynamicPartyCertificateAliases = dynamicPartyCertificateAliases;
     }
 
+    /**
+     * Rejects discovery writes to aliases reserved by another party or a local key. For a new dynamic
+     * party, also rejects an already occupied truststore alias without an existing dynamic owner.
+     * The candidate's own dynamic aliases are excluded from the protected inventory to allow updates.
+     * Checks legacy/profile-purpose aliases without modifying stores; this is not an atomic reservation.
+     */
     public void validateDiscoveryWrites(String partyName, SecurityProfileConfiguration configuration,
                                          boolean existingDynamicParty, String messageId) throws EbMS3Exception {
         final Set<String> protectedAliases = dynamicPartyCertificateAliases.getProtectedAliases(List.of(partyName));
@@ -58,6 +65,7 @@ public class DynamicDiscoveryEndpointValidator {
         }
     }
 
+    /** Reports an alias conflict as EBMS:0003 with the triggering message ID for AS4 error correlation. */
     private void rejectAlias(String alias, String reason, String messageId) throws EbMS3Exception {
         LOG.error("Rejecting discovery certificate alias [{}]: [{}]", alias, reason);
         throw EbMS3ExceptionBuilder.getInstance().ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0003)
@@ -65,6 +73,12 @@ public class DynamicDiscoveryEndpointValidator {
                 .refToMessageId(messageId).mshRole(MSHRole.SENDING).build();
     }
 
+    /**
+     * Finds the first absent receiver alias required by the effective sending profile, allowing DDC
+     * to restore missing certificates before dispatch. Checks enabled SIGN/ENCRYPT purposes, deduplicates
+     * their shared legacy alias, and returns null for no-security or when all required entries exist.
+     * Presence is checked here, not certificate validity or equality with newly discovered metadata.
+     */
     public String findMissingReceiverCertificateAlias(Party receiverParty, SecurityProfileConfiguration configuration,
                                                        String messageId) throws EbMS3Exception {
         if (policyService.isNoSecurityPolicy(configuration)) {
@@ -98,6 +112,13 @@ public class DynamicDiscoveryEndpointValidator {
         return null;
     }
 
+    /**
+     * Validates a FINAL_RECIPIENT result after its PartyId/type resolves to a static receiver.
+     * Compares the exact URL and certificates required by the effective sending profile; missing or
+     * differing values produce a correlated EBMS:0010 before the caller changes static configuration
+     * or writes certificates. Identical values are logged at INFO for reuse. This is not the normal
+     * static PARTY_TO path, which resolves locally without SMP. The validator itself makes no writes.
+     */
     public void validateStaticReceiver(Party staticReceiver, EndpointInfo endpointInfo, PartyEndpointInfo partyEndpointInfo,
                                         SecurityProfileConfiguration configuration, String messageId) throws EbMS3Exception {
         final List<String> differences = new ArrayList<>();
@@ -128,6 +149,11 @@ public class DynamicDiscoveryEndpointValidator {
         LOG.info("Reusing static receiver [{}]: SMP URL and required certificates are identical; static configuration and certificates are preserved", staticReceiver.getName());
     }
 
+    /**
+     * Collects differences only for enabled certificate purposes. Legacy encryption reuses the
+     * discovered signing certificate; configured profiles use the shared encryption resolver,
+     * matching the selection used when installing discovery certificates.
+     */
     private void compareRequiredStaticCertificates(Party staticReceiver, EndpointInfo endpointInfo, PartyEndpointInfo partyEndpointInfo,
                                                    SecurityProfileConfiguration configuration, String messageId, List<String> differences) throws EbMS3Exception {
         if (configuration.isSignatureEnabled()) {
@@ -147,6 +173,11 @@ public class DynamicDiscoveryEndpointValidator {
         }
     }
 
+    /**
+     * Resolves the static party's actual profile/purpose alias and compares full certificate equality,
+     * not CN or public-key equality alone. Adds a purpose/alias-specific reason for missing or different
+     * certificates so the caller can report all detected differences without overwriting the static entry.
+     */
     private void compareStaticCertificate(Party staticReceiver, SecurityProfileConfiguration configuration, CertificatePurpose purpose,
                                           X509Certificate discoveredCertificate, String messageId, List<String> differences) throws EbMS3Exception {
         final String alias = securityProfileService.getCertificateAliasForPurpose(staticReceiver.getName(), configuration, purpose);

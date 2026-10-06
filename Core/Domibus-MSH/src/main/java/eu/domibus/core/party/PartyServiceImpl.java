@@ -734,6 +734,11 @@ public class PartyServiceImpl implements PartyService {
         pModeProvider.removePartiesAndPersist(partyNames);
     }
 
+    /**
+     * Extracted from the expiry predicate to separate party-age eligibility from lookup protection.
+     * Uses modification time, then creation time; a dynamic party with neither is an expiry candidate.
+     * Static parties never qualify. The caller must still retain candidates with active/undated lookups.
+     */
     private boolean isDynamicPartyOlderThan(eu.domibus.common.model.configuration.Party party, Date dateLimit) {
         if (!party.isDynamic()) {
             LOG.debug("Keeping static party [{}] during dynamic-party expiry", party.getName());

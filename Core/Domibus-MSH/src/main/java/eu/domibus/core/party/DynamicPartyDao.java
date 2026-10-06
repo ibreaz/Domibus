@@ -53,6 +53,11 @@ public class DynamicPartyDao extends BasicDao<DynamicParty> {
         return getResultsOfQuery("DynamicParty.findByName", partyName);
     }
 
+    /**
+     * Exposes the existing unfiltered name lookup for generated-name occupancy checks. Unlike
+     * findDynamicParty, it can return a static owner; registration must see that conflict instead
+     * of assuming the name is free. The DAO does not decide identity compatibility or restore PMode.
+     */
     @Transactional(readOnly = true)
     public DynamicParty findAnyByName(String partyName) {
         return getResultsOfQuery("DynamicParty.findAnyByName", partyName);

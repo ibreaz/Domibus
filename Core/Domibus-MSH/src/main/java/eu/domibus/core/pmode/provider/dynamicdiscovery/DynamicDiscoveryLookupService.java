@@ -130,7 +130,11 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
 
     }
 
-    /** Reads only keyed PARTY_TO rows in the current domain, without a party-name fallback. */
+    /**
+     * Reads a keyed PARTY_TO URL in the current domain, returning null if absent. Replaces ambiguous
+     * party-name lookup; legacy unkeyed rows are not guessed. Callers with a resolved receiver must
+     * use the message-based overload, which additionally verifies the stored party-name binding.
+     */
     public String getPartyToEndpointURL(String lookupKey) {
         final DynamicDiscoveryLookupEntity lookup = dynamicDiscoveryLookupDao.findByPartyToLookupKey(lookupKey);
         if (lookup == null) {
@@ -141,7 +145,12 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
         return lookup.getFinalRecipientUrl();
     }
 
-    /** Shared source-aware URL read for discovery restoration and PUSH send/retry. */
+    /**
+     * Shares source-aware URL selection between discovery restoration and PUSH send/retry.
+     * PARTY_TO uses the full request key and receiver binding; other sources use the existing
+     * final-recipient cache/DB path. A missing result stays null so callers can restore or reject;
+     * this method neither consults SMP nor falls back to the PMode endpoint.
+     */
     public String getEndpointURL(UserMessage userMessage, String receiverPartyName, DynamicDiscoveryValueSource source) {
         if (source != null && source.isPartyToLookup()) {
             LOG.debug("Resolving PARTY_TO endpoint for message [{}]", userMessage.getMessageId());
@@ -151,7 +160,11 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
         return getEndpointURL(userMessageServiceHelper.getFinalRecipientValue(userMessage));
     }
 
-    /** Resolve the complete request key and verify that its lookup still belongs to the selected party. */
+    /**
+     * Computes the same PARTY_TO key as discovery and verifies the row's internal party name against
+     * the resolved receiver. Returns null on absence/mismatch rather than routing through another
+     * party's row or the party's most recently discovered endpoint.
+     */
     private String getPartyToEndpointURL(UserMessage userMessage, String receiverPartyName) {
         final String lookupKey = partyToLookupKeyProvider.getLookupKey(userMessage);
         final DynamicDiscoveryLookupEntity lookup = dynamicDiscoveryLookupDao.findByPartyToLookupKey(lookupKey);
@@ -226,6 +239,12 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
         deleteExpiredDdcFinalRecipients(dateLimit);
     }
 
+    /**
+     * Deletes certificate aliases only for parties whose lookups are all dated and expired, after
+     * checking dynamic ownership, recorded SIGN fingerprints and retained party/local-key aliases.
+     * Resolves profile/purpose aliases rather than treating certificate CNs as truststore keys.
+     * Inventory and deletion are separate operations, not an atomic lock against concurrent discovery.
+     */
     protected void deleteFromTruststoreExpiredDdcCertificates(Date dateLimit) {
         final List<String> expiredPartyNames = dynamicDiscoveryLookupDao.findPartiesNotDiscoveredInTheLastPeriod(dateLimit);
         if (CollectionUtils.isEmpty(expiredPartyNames)) {
@@ -250,6 +269,11 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
         deleteCertificatesFromTruststore(new ArrayList<>(aliasesToDelete));
     }
 
+    /**
+     * Collects existing legacy and configured-profile aliases belonging to eligible expired dynamic
+     * parties. Each profile requires a stored SIGN fingerprint matching an expired discovery record;
+     * the caller must still subtract aliases protected by remaining configuration before deletion.
+     */
     private Set<String> getExpiredDiscoveryCertificateAliases(List<String> expiredPartyNames,
                                                               List<SecurityProfileConfiguration> configurations, Date dateLimit) {
         final Map<String, StoreEntry> truststoreEntries = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
@@ -273,6 +297,10 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
         return aliasesToDelete;
     }
 
+    /**
+     * Requires an active or persisted dynamic owner and excludes static parties and the local gateway.
+     * A leftover lookup alone is insufficient evidence to delete certificates after the party disappears.
+     */
     private boolean canRemoveDynamicPartyCertificates(String partyName) {
         final Party party = pModeProvider.getPartyByName(partyName);
         if (party != null && !party.isDynamic()) {
@@ -290,6 +318,11 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
         return true;
     }
 
+    /**
+     * Uses a matching SIGN discovery fingerprint as the ownership prerequisite for this profile's
+     * existing aliases, including ENCRYPT where enabled. There is no separately persisted ENCRYPT
+     * fingerprint check here; protected aliases are filtered by the caller before deletion.
+     */
     private void addDiscoveredCertificateAliases(String partyName, SecurityProfileConfiguration configuration,
                                                 List<DynamicDiscoveryLookupEntity> expiredLookups,
                                                 Map<String, StoreEntry> truststoreEntries, Set<String> aliases) {
@@ -304,6 +337,7 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
         aliases.addAll(discoveredAliases);
     }
 
+    /** Matches the current SIGN fingerprint to an expired record for the same internal party name, not merely the same CN. */
     private boolean hasDiscoveredSigningCertificate(String partyName, StoreEntry signatureEntry,
                                                     List<DynamicDiscoveryLookupEntity> expiredLookups) {
         for (DynamicDiscoveryLookupEntity lookup : expiredLookups) {
@@ -317,6 +351,11 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
         return false;
     }
 
+    /**
+     * Removes parties selected by all-lookups-expired retention, while retaining active static
+     * parties and the local gateway. Names are internal PMode references from PARTY_NAME, not
+     * PartyId values; missing active parties may still have persisted dynamic rows to remove.
+     */
     protected void deleteFromPmodeExpiredDdcParties(Date dateLimit) {
         LOG.info("Getting the DDC parties which were not discovered more recently than [{}]", dateLimit);
         final List<String> partyNames = dynamicDiscoveryLookupDao.findPartiesNotDiscoveredInTheLastPeriod(dateLimit);
@@ -373,6 +412,10 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
         }
     }
 
+    /**
+     * Removes the caller-validated concrete aliases in the current domain through the shared crypto
+     * service. Does not interpret PartyId/CN or repeat ownership checks; selection is performed upstream.
+     */
     protected void deleteCertificatesFromTruststore(List<String> certificateAliases) {
         final Domain currentDomain = domainProvider.getCurrentDomain();
         multiDomainCryptoService.removeCertificatesFromTrustStore(currentDomain, certificateAliases);

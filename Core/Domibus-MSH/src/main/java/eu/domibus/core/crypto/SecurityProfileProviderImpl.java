@@ -131,8 +131,9 @@ public class SecurityProfileProviderImpl implements SecurityProfileProvider {
     }
 
     /**
-     * Resolves the sending configuration for discovery and dispatch, using the receiver
-     * party profile before the leg profile and retaining the existing domain/default resolution.
+     * Extracted from {@code AbstractUserMessageSender} so dynamic-discovery validation and
+     * message sending use the same security-profile resolution. Preserves the existing
+     * precedence: receiver party, PMode leg, then domain/default configuration.
      */
     public SecurityProfileConfiguration getSecurityProfileConfigurationForSending(LegConfiguration legConfiguration, Party receiverParty) {
         final String configuredSecurityProfile = getSecurityProfileForSending(legConfiguration, receiverParty);
@@ -141,6 +142,11 @@ public class SecurityProfileProviderImpl implements SecurityProfileProvider {
         return securityProfileConfiguration;
     }
 
+    /**
+     * Moved from AbstractUserMessageSender.getSecurityProfile to share its unchanged party-before-leg
+     * precedence with discovery. Returns null when neither is configured, leaving domain/default
+     * resolution to getSecurityProfileConfigurationWithRSAAsDefault rather than selecting a second default here.
+     */
     private String getSecurityProfileForSending(LegConfiguration legConfiguration, Party receiverParty) {
         final String receiverPartySecurityProfile = receiverParty.getSecurityProfile();
         if (StringUtils.isNotBlank(receiverPartySecurityProfile)) {

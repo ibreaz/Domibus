@@ -36,6 +36,10 @@ public class DynamicDiscoveryLookupDao extends BasicDao<DynamicDiscoveryLookupEn
         return DataAccessUtils.singleResult(query.getResultList());
     }
 
+    /**
+     * Replaces party-name lookup with the complete persisted PARTY_TO key, avoiding reuse across
+     * distinct message contexts. Returns null for a blank/missing key; does not reuse legacy unkeyed rows.
+     */
     public DynamicDiscoveryLookupEntity findByPartyToLookupKey(String lookupKey) {
         if (StringUtils.isBlank(lookupKey)) {
             LOG.debug("No PARTY_TO lookup key provided; skipping lookup read");
@@ -69,7 +73,11 @@ public class DynamicDiscoveryLookupDao extends BasicDao<DynamicDiscoveryLookupEn
         return query.getResultList();
     }
 
-    /** Protects both discovery sources, including legacy rows whose expiry cannot be established. */
+    /**
+     * Returns internal party names with a recent or undated lookup from either source. Party-age
+     * cleanup uses this list to retain references even when the party's own timestamp is older;
+     * legacy unkeyed rows also participate in this protection.
+     */
     public List<String> findPartyNamesWithActiveLookups(Date dateLimit) {
         final TypedQuery<String> query = em.createNamedQuery("DynamicDiscoveryLookupEntity.findPartyNamesWithActiveLookups", String.class);
         query.setParameter("DDC_TIME", dateLimit);

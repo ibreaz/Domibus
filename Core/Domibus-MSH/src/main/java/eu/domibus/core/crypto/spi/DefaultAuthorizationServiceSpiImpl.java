@@ -55,6 +55,7 @@ public class DefaultAuthorizationServiceSpiImpl implements AuthorizationServiceS
 
     private final DynamicPartyNameGenerator dynamicPartyNameGenerator;
 
+    /** Shares discovery's name generator to recognize generated names before adapting the certificate subject check. */
     public DefaultAuthorizationServiceSpiImpl(DynamicPartyNameGenerator dynamicPartyNameGenerator) {
         this.dynamicPartyNameGenerator = dynamicPartyNameGenerator;
     }
@@ -145,6 +146,10 @@ public class DefaultAuthorizationServiceSpiImpl implements AuthorizationServiceS
         doAuthorize(signingCertificate, alias, initiatorName);
     }
 
+    /**
+     * Applies the configured sender authorization checks. Truststore lookup keeps the actual
+     * profile/purpose alias; only the subject-match value is adapted for generated dynamic names.
+     */
     protected void doAuthorize(X509Certificate signingCertificate, String alias, String senderPartyName) {
         authorizeAgainstTruststoreAlias(signingCertificate, alias);
         authorizeAgainstCertificateSubjectExpression(signingCertificate);
@@ -152,6 +157,22 @@ public class DefaultAuthorizationServiceSpiImpl implements AuthorizationServiceS
         authorizeAgainstCertificatePolicyMatch(signingCertificate, alias, senderPartyName);
     }
 
+    /**
+     * Selects the value searched for by the existing certificate subject check. Generated dynamic
+     * names are local PMode references, not values expected in the remote certificate: for example,
+     * PartyId {@code domibus-blue} can have subject {@code CN=domibus-blue}, while its internal name
+     * is {@code dyn_disc_domibus-blue_<hash>}. Searching for the generated alias would reject it.
+     * <p>
+     * Uses the original PartyId only for a dynamic party whose stored name exactly matches the
+     * name regenerated from that PartyId/type; a {@code dyn_disc_} prefix alone is insufficient.
+     * Keeps the supplied alias for static/legacy parties, an unresolved party, or a disabled check.
+     * This changes neither the truststore alias nor the existing case-insensitive substring check
+     * against the full subject DN; it does not introduce an exact CN comparison.
+     *
+     * @param senderPartyName resolved internal PMode name of the sender
+     * @param certificateAlias actual alias selected for the sender's security profile and SIGN purpose
+     * @return original PartyId for a verified generated dynamic name, otherwise the supplied alias
+     */
     private String getCertificateSubjectMatchValue(String senderPartyName, String certificateAlias) {
         if (!BooleanUtils.isTrue(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_SUBJECT_CHECK))) {
             LOG.debug("Subject check is disabled; retaining alias [{}]", certificateAlias);
@@ -236,6 +257,12 @@ public class DefaultAuthorizationServiceSpiImpl implements AuthorizationServiceS
         }
     }
 
+    /**
+     * Applies the existing optional, case-insensitive substring check against the full subject DN,
+     * despite the historical method name mentioning CN. The caller supplies the original PartyId
+     * for a verified generated dynamic name, or the certificate alias for static/legacy parties.
+     * The supplied value is only a subject-match value here, not a truststore lookup key.
+     */
     protected void authorizeAgainstCertificateCNMatch(X509Certificate signingCertificate, String alias) {
         if (!domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_SUBJECT_CHECK)) {
             LOG.debug("Sender alias verification is disabled");

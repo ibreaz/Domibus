@@ -31,6 +31,7 @@ public class DynamicDiscoveryCertificateResolver {
     private final MultiDomainCryptoService multiDomainCertificateProvider;
     private final DomibusPropertyProvider domibusPropertyProvider;
 
+    /** Wires shared certificate selection and domain-store access without retaining a tenant's certificates. */
     public DynamicDiscoveryCertificateResolver(DomainContextProvider domainProvider,
                                                MultiDomainCryptoService multiDomainCertificateProvider,
                                                DomibusPropertyProvider domibusPropertyProvider) {
@@ -39,6 +40,11 @@ public class DynamicDiscoveryCertificateResolver {
         this.domibusPropertyProvider = domibusPropertyProvider;
     }
 
+    /**
+     * Extracted from DynamicDiscoveryPModeProvider for reuse by discovery validation. Reads the
+     * exact alias in the current domain; maps store access failures to a message-correlated
+     * EBMS:0003. A missing certificate remains null so the caller can decide whether to restore or reject.
+     */
     public X509Certificate getCertificateFromTruststore(String alias, String messageId) throws EbMS3Exception {
         Domain currentDomain = domainProvider.getCurrentDomain();
         try {
@@ -54,6 +60,11 @@ public class DynamicDiscoveryCertificateResolver {
         }
     }
 
+    /**
+     * Extracted from DynamicDiscoveryPModeProvider to share its existing SMP certificate selection.
+     * Keeps the single-certificate fallback regardless of its map key; with multiple entries, selects
+     * the configured signature type. Returns null if unavailable; does not perform PKI validation.
+     */
     public X509Certificate getSignatureCertificate(Map<String, X509Certificate> certificates) {
         if (MapUtils.isEmpty(certificates)) {
             LOG.debug("No certificates found in the list of SMP certificates");
@@ -72,6 +83,12 @@ public class DynamicDiscoveryCertificateResolver {
         return signatureX509Certificate;
     }
 
+    /**
+     * Extracted from DynamicDiscoveryPModeProvider so static comparison and discovery writes use
+     * the same selection. Keeps the single-certificate fallback; otherwise tries the configured
+     * encryption type, then exchange type. Returns null if neither exists. This selects a certificate;
+     * it does not itself validate KeyUsage, algorithms or the authenticity of the SMP document.
+     */
     public X509Certificate getEncryptionCertificate(Map<String, X509Certificate> certificates) {
         if (MapUtils.isEmpty(certificates)) {
             LOG.debug("No certificates found in the list of SMP certificates");

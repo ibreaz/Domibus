@@ -48,7 +48,11 @@ public class DynamicDiscoveryLookupHelper {
     }
 
     /**
-     * Saves the time when the DDC lookup was performed last time from SMP
+     * Saves discovery metadata for routing and retention, keyed by source: FINAL_RECIPIENT uses
+     * the recipient; PARTY_TO requires its context hash and stores a null finalRecipient even when
+     * the message carries that property. PARTY_NAME is the resolved internal name, separate from CN.
+     * Records the signing certificate fingerprint and current update time; this time can also result
+     * from restoring cached discovery metadata, not necessarily a fresh SMP network request.
      */
     @Transactional
     public void saveDynamicDiscoveryLookupTime(String finalRecipientValue,
@@ -112,6 +116,11 @@ public class DynamicDiscoveryLookupHelper {
         }
     }
 
+    /**
+     * Selects an existing row by the source's own key so PARTY_TO and FINAL_RECIPIENT cannot reuse
+     * each other's rows. Rejects a missing PARTY_TO key or unsupported source rather than falling
+     * back to party-name matching; a valid key without a row returns null for creation.
+     */
     protected DynamicDiscoveryLookupEntity getDynamicDiscoveryLookupEntity(String finalRecipientValue,
                                                                            String lookupKey,
                                                                            DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {

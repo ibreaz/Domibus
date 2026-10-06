@@ -18,15 +18,18 @@ public enum DynamicDiscoveryValueSource {
     private final boolean finalRecipientLookup;
     private final boolean partyToLookup;
 
+    /** Defines source classification once so lookup consumers need not duplicate enum comparisons. */
     DynamicDiscoveryValueSource(boolean finalRecipientLookup, boolean partyToLookup) {
         this.finalRecipientLookup = finalRecipientLookup;
         this.partyToLookup = partyToLookup;
     }
 
+    /** Identifies final-recipient lookup for its recipient-based persistence and URL cache; does not trigger discovery. */
     public boolean isFinalRecipientLookup() {
         return finalRecipientLookup;
     }
 
+    /** Identifies PARTY_TO lookup for context-key persistence/routing, independently of a finalRecipient property. */
     public boolean isPartyToLookup() {
         return partyToLookup;
     }

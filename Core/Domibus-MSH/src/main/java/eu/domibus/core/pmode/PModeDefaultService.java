@@ -142,6 +142,14 @@ public class PModeDefaultService implements PModeService {
         return legConfiguration.getErrorHandling().isBusinessErrorNotifyProducer() ? NotificationStatus.REQUIRED : NotificationStatus.NOT_REQUIRED;
     }
 
+    /**
+     * Implements source-specific PUSH routing without another party lookup. Uses the discovery URL
+     * for dynamic receivers and rejects a missing lookup instead of using an endpoint overwritten
+     * by another discovery context. Static PARTY_TO and DDC-disabled sends keep the configured URL.
+     * The real endpoint remains on the PMode party for direct consumers such as PULL.
+     *
+     * @see PModeService#getReceiverPartyEndpoint(String, String, boolean, UserMessage, DynamicDiscoveryValueSource)
+     */
     @Override
     public String getReceiverPartyEndpoint(String partyName, String partyEndpoint, boolean dynamicParty,
                                           UserMessage userMessage, DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {

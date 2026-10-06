@@ -33,6 +33,7 @@ public class DynamicPartyCertificateAliases {
     private final SecurityProfileService securityProfileService;
     private final SecurityProfileProvider securityProfileProvider;
 
+    /** Shares active/persisted party and crypto inventories between discovery writes, cleanup and reporting. */
     public DynamicPartyCertificateAliases(PModeProvider pModeProvider, DynamicPartyDao dynamicPartyDao,
                                           MultiDomainCryptoService cryptoService, DomainContextProvider domainProvider,
                                           SecurityProfileService securityProfileService,
@@ -45,11 +46,20 @@ public class DynamicPartyCertificateAliases {
         this.securityProfileProvider = securityProfileProvider;
     }
 
+    /**
+     * Builds the current domain's protected alias inventory using all configured profiles. Exclusions
+     * identify dynamic parties being updated or expired, not permission to exclude static parties/local keys.
+     */
     public Set<String> getProtectedAliases(Collection<String> excludedDynamicPartyNames) {
         final List<SecurityProfileConfiguration> configurations = securityProfileProvider.getSecurityProfileConfigurations(domainProvider.getCurrentDomain());
         return getProtectedAliases(excludedDynamicPartyNames, configurations);
     }
 
+    /**
+     * Combines active PMode parties, retained persisted dynamic parties and local keys into a
+     * case-insensitive alias set, reusing a caller-provided profile list during cleanup. An alias absent
+     * from this inventory is not proven unused: CA trust or manual configuration may still require it.
+     */
     public Set<String> getProtectedAliases(Collection<String> excludedDynamicPartyNames,
                                            List<SecurityProfileConfiguration> configurations) {
         final Set<String> aliases = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
@@ -60,6 +70,7 @@ public class DynamicPartyCertificateAliases {
         return aliases;
     }
 
+    /** Protects active parties under every alias convention; even an excluded dynamic gateway remains protected. */
     private void addRetainedPmodePartyAliases(Collection<String> excludedDynamicPartyNames,
                                              List<SecurityProfileConfiguration> configurations, Set<String> aliases) {
         final String gatewayPartyName = pModeProvider.getGatewayParty().getName();
@@ -73,6 +84,7 @@ public class DynamicPartyCertificateAliases {
         }
     }
 
+    /** Includes retained DB parties not yet visible in this node's PMode, so local visibility does not imply free aliases. */
     private void addRetainedPersistedPartyAliases(Collection<String> excludedDynamicPartyNames,
                                                  List<SecurityProfileConfiguration> configurations, Set<String> aliases) {
         // A dynamic party may be persisted but not yet visible in this node's active PMode.
@@ -85,6 +97,7 @@ public class DynamicPartyCertificateAliases {
         }
     }
 
+    /** Protects keystore names, HSM-suffix-normalized names and configured private-key aliases from DDC writes/deletion. */
     private void addLocalKeyAliases(List<SecurityProfileConfiguration> configurations, Set<String> aliases) {
         for (StoreEntry entry : cryptoService.getKeyStoreEntries(domainProvider.getCurrentDomain())) {
             aliases.add(entry.getName());
@@ -100,6 +113,7 @@ public class DynamicPartyCertificateAliases {
         }
     }
 
+    /** Includes legacy and every configured profile because a party's effective profile may come from its PMode leg. */
     private void addAllProfileAliases(String partyName, List<SecurityProfileConfiguration> configurations, Set<String> aliases) {
         aliases.addAll(getAliasesForProfile(partyName, null));
         // Effective profiles can come from legs, not only Party.securityProfile.
@@ -108,6 +122,11 @@ public class DynamicPartyCertificateAliases {
         }
     }
 
+    /**
+     * Derives actual aliases from the internal PMode name through SecurityProfileService, not from
+     * PartyId or CN. Includes SIGN and, for non-legacy encryption-enabled profiles, ENCRYPT;
+     * legacy uses one shared alias. Derivation alone proves neither store presence nor DDC ownership.
+     */
     public Set<String> getAliasesForProfile(String partyName, SecurityProfileConfiguration configuration) {
         final Set<String> aliases = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
         aliases.add(securityProfileService.getCertificateAliasForPurpose(partyName, configuration, CertificatePurpose.SIGN));

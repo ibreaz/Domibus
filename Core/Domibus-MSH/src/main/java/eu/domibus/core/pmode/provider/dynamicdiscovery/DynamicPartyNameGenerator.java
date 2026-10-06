@@ -16,6 +16,17 @@ public class DynamicPartyNameGenerator {
     private static final int READABLE_PART_LENGTH = 24;
     private static final int HASH_LENGTH = 16;
 
+    /**
+     * Generates {@code dyn_disc_<readable-PartyId>_<identity-hash>} for new dynamic parties so
+     * internal names remain separate from wire PartyId/type. The readable part is limited to
+     * 24 characters; the hash is the first 16 hexadecimal SHA-256 characters of the canonical,
+     * length-prefixed identifier/type pair. Null and empty types are treated alike.
+     * <p>
+     * Sender authorization also regenerates this name to recognize the naming scheme before
+     * using the original PartyId in the certificate subject check. The generated name is not
+     * expected in the remote certificate. Callers must check name occupancy; this method does
+     * not reserve a name or prove that it is available.
+     */
     public String generatePartyName(String partyIdentifier, String partyType) {
         Validate.notEmpty(partyIdentifier, "A dynamic party identifier is required");
         final String canonicalIdentifier = canonicalizeIdentityPart(partyIdentifier);
@@ -29,6 +40,11 @@ public class DynamicPartyNameGenerator {
         return partyName;
     }
 
+    /**
+     * Canonicalizes Unicode case variants with lower(upper(code point)) to follow the existing
+     * case-insensitive identity comparison. Does not trim: whitespace remains part of the identity
+     * and must not silently map distinct configured values to the same generated name.
+     */
     private String canonicalizeIdentityPart(String value) {
         // Match Java's equalsIgnoreCase semantics, including Unicode case variants; do not trim.
         final StringBuilder canonical = new StringBuilder();

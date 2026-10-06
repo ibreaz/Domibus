@@ -21,6 +21,7 @@ public class DomainPModeProviderConfiguration {
 
     private final DynamicPartyNameGenerator dynamicPartyNameGenerator;
 
+    /** Supplies the same stateless naming component to each domain-specific PMode provider. */
     public DomainPModeProviderConfiguration(DynamicPartyNameGenerator dynamicPartyNameGenerator) {
         this.dynamicPartyNameGenerator = dynamicPartyNameGenerator;
     }

@@ -27,4 +27,11 @@ public interface RateLimiterService {
      *         the core does not apply the configured per-rule failure policy
      */
     RateLimitDecision tryConsume(RateLimitKey key, RateLimitConfiguration configuration, long requestCost);
+
+    /**
+     * Evaluates a rule using the deadline shared by its enclosing evaluation.
+     * Timeout or cancellation ends this caller's wait without cancelling the pending refill.
+     */
+    RateLimitDecision tryConsume(RateLimitKey key, RateLimitConfiguration configuration, long requestCost,
+                                 RateLimitAcquisitionBudget budget);
 }

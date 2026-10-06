@@ -27,9 +27,13 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -130,6 +134,54 @@ class RateLimiterServiceIT {
 
     @ParameterizedTest
     @EnumSource(RateLimiterStorageType.class)
+    void concurrentCallersUseTheFullAllowanceWithoutOverAdmission(RateLimiterStorageType storageType) throws Exception {
+        RateLimitConfiguration configuration = configuration(24, 60_000, 5_000, 6, 5_000);
+        RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
+        List<List<TestLimiter>> scenarios = List.of(List.of(newLimiter(storageType)), sharedLimiters(storageType));
+        for (List<TestLimiter> limiters : scenarios) {
+            // Each node has enough callers to consume the whole allowance, regardless of which
+            // node wins a batch. Both local contention and shared-store contention are exercised.
+            int callerCount = 32 * limiters.size();
+            CountDownLatch ready = new CountDownLatch(callerCount);
+            CountDownLatch start = new CountDownLatch(1);
+            ExecutorService executor = Executors.newFixedThreadPool(callerCount);
+            List<Future<RateLimitDecision>> decisions = new ArrayList<>();
+            try {
+                for (int caller = 0; caller < callerCount; caller++) {
+                    RateLimiterService service = limiters.get(caller % limiters.size()).service;
+                    decisions.add(executor.submit(() -> {
+                        ready.countDown();
+                        assertTrue(start.await(10, TimeUnit.SECONDS), "Concurrent callers must be released");
+                        return service.tryConsume(key, configuration);
+                    }));
+                }
+                assertTrue(ready.await(10, TimeUnit.SECONDS), "Every caller must reach the start barrier");
+                start.countDown();
+
+                int accepted = 0;
+                for (Future<RateLimitDecision> decision : decisions) {
+                    RateLimitOutcome outcome = decision.get(10, TimeUnit.SECONDS).getOutcome();
+                    if (outcome == RateLimitOutcome.ACCEPTED) {
+                        accepted++;
+                    } else {
+                        assertEquals(RateLimitOutcome.QUOTA_EXHAUSTED, outcome);
+                    }
+                }
+                assertEquals(24, accepted, "Every reserved unit must remain usable without exceeding the shared allowance");
+                for (TestLimiter limiter : limiters) {
+                    assertEquals(RateLimitOutcome.QUOTA_EXHAUSTED,
+                            limiter.service.tryConsume(key, configuration).getOutcome());
+                }
+            } finally {
+                start.countDown();
+                executor.shutdownNow();
+                assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS), "Concurrent callers must finish");
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(RateLimiterStorageType.class)
     void oversizedRequestDoesNotAcquireOrPreventASmallerRequest(RateLimiterStorageType storageType) {
         TestLimiter limiter = newLimiter(storageType);
         RateLimitConfiguration configuration = configuration(5, 60_000, 10_000, 1, 5_000);
@@ -222,13 +274,22 @@ class RateLimiterServiceIT {
         RateLimitConfiguration configuration = configuration(5, 60_000, 10_000, 2, 5_000);
         RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
 
-        assertTrue(limiter.service.tryConsume(key, configuration).isAccepted());
-        assertTrue(limiter.service.tryConsume(key, configuration).isAccepted());
-        assertTrue(limiter.service.tryConsume(key, configuration).isAccepted());
-        assertTrue(limiter.service.tryConsume(key, configuration).isAccepted());
-        assertTrue(limiter.service.tryConsume(key, configuration).isAccepted());
+        RateLimitDecision firstBatch = limiter.service.tryConsume(key, configuration);
+        RateLimitDecision firstLocal = limiter.service.tryConsume(key, configuration);
+        RateLimitDecision secondBatch = limiter.service.tryConsume(key, configuration);
+        RateLimitDecision secondLocal = limiter.service.tryConsume(key, configuration);
+        RateLimitDecision finalPartialBatch = limiter.service.tryConsume(key, configuration);
         RateLimitDecision rejected = limiter.service.tryConsume(key, configuration);
 
+        for (RateLimitDecision accepted : List.of(firstBatch, firstLocal, secondBatch, secondLocal, finalPartialBatch)) {
+            assertEquals(RateLimitOutcome.ACCEPTED, accepted.getOutcome());
+        }
+        assertEquals(2L, firstBatch.getGrantedUnits());
+        assertEquals(0L, firstLocal.getGrantedUnits());
+        assertEquals(2L, secondBatch.getGrantedUnits());
+        assertEquals(0L, secondLocal.getGrantedUnits());
+        assertEquals(1L, finalPartialBatch.getGrantedUnits(), "The last grant is limited to the remaining shared allowance");
+        assertEquals(0L, finalPartialBatch.getRemainingLocalUnits());
         assertEquals(RateLimitOutcome.QUOTA_EXHAUSTED, rejected.getOutcome());
         assertEquals(4, limiter.storage.acquireCount);
     }
@@ -655,7 +716,7 @@ class RateLimiterServiceIT {
 
         private TestLimiter(RateLimiterStorage storage) {
             this.storage = new CountingStorage(storage);
-            this.service = new DefaultRateLimiterService(this.storage, clock);
+            this.service = new DefaultRateLimiterService(this.storage, clock, 5_000L);
         }
     }
 
@@ -668,10 +729,10 @@ class RateLimiterServiceIT {
         }
 
         @Override
-        public RateLimitLeaseResult acquireLease(String storageKey, RateLimitConfiguration configuration,
+        public java.util.concurrent.CompletionStage<RateLimitLeaseResult> acquireLeaseAsync(String storageKey, RateLimitConfiguration configuration,
                                                 long requestedUnits, long minimumUnits, long nowMillis) {
             acquireCount++;
-            return delegate.acquireLease(storageKey, configuration, requestedUnits, minimumUnits, nowMillis);
+            return delegate.acquireLeaseAsync(storageKey, configuration, requestedUnits, minimumUnits, nowMillis);
         }
     }
 

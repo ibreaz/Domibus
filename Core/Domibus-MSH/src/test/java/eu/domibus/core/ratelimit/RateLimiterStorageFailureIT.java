@@ -12,6 +12,7 @@ import com.hazelcast.core.RuntimeInterruptedException;
 import com.hazelcast.map.IMap;
 import com.hazelcast.nio.serialization.HazelcastSerializationException;
 import com.hazelcast.spi.exception.TargetDisconnectedException;
+import eu.domibus.api.ratelimit.DomibusRateLimitCancellationException;
 import eu.domibus.api.ratelimit.DomibusRateLimitException;
 import eu.domibus.api.ratelimit.DomibusRateLimitStorageException;
 import eu.domibus.api.ratelimit.RateLimitConfiguration;
@@ -37,8 +38,14 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.stream.Stream;
 
@@ -93,6 +100,17 @@ class RateLimiterStorageFailureIT {
         assertSame(backendFailure, failure.getCause());
     }
 
+    @ParameterizedTest
+    @MethodSource("knownStorageFailures")
+    void asynchronouslyCompletedStorageFailuresRetainTheirOriginalBackendCause(RuntimeException backendFailure) {
+        RateLimiterService service = asynchronouslyFailingService(backendFailure);
+
+        DomibusRateLimitStorageException failure = assertThrows(DomibusRateLimitStorageException.class,
+                () -> service.tryConsume(key, configuration));
+
+        assertSame(backendFailure, failure.getCause());
+    }
+
     private static Stream<RuntimeException> knownStorageFailures() {
         return Stream.of(
                 new HazelcastInstanceNotActiveException(),
@@ -108,6 +126,32 @@ class RateLimiterStorageFailureIT {
                         new TargetDisconnectedException("target disconnected", new SocketException("connection reset"))));
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void asynchronousAvailabilityFailureRetainsItsOriginalBackendCause() throws Exception {
+        HazelcastClientOfflineException backendFailure = new HazelcastClientOfflineException();
+        CompletableFuture<RateLimitLeaseResult> completion = new CompletableFuture<>();
+        CountDownLatch submitted = new CountDownLatch(1);
+        IMap<String, RateLimiterClusterState> map = mock(IMap.class);
+        when(map.<RateLimitLeaseResult>submitToKey(anyString(), any())).thenAnswer(invocation -> {
+            submitted.countDown();
+            return completion;
+        });
+        RateLimiterService service = service(map);
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            Future<DomibusRateLimitStorageException> failure = executor.submit(() ->
+                    assertThrows(DomibusRateLimitStorageException.class, () -> service.tryConsume(key, configuration)));
+            assertTrue(submitted.await(5, TimeUnit.SECONDS));
+
+            completion.completeExceptionally(backendFailure);
+
+            assertSame(backendFailure, failure.get(5, TimeUnit.SECONDS).getCause());
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
     @ParameterizedTest
     @MethodSource("unclassifiedFailures")
     void unexpectedFailuresAndTheirWrappersPropagateUnchanged(Throwable backendFailure) {
@@ -116,15 +160,44 @@ class RateLimiterStorageFailureIT {
         assertSame(backendFailure, assertThrows(Throwable.class, () -> service.tryConsume(key, configuration)));
     }
 
+    @ParameterizedTest
+    @MethodSource("unclassifiedFailures")
+    void asynchronouslyCompletedUnexpectedFailuresAndTheirWrappersPropagateUnchanged(Throwable backendFailure) {
+        RateLimiterService service = asynchronouslyFailingService(backendFailure);
+
+        assertSame(backendFailure, assertThrows(Throwable.class, () -> service.tryConsume(key, configuration)));
+    }
+
     @Test
-    void interruptedRequestDoesNotTranslateAvailabilityFailureOrClearItsInterruptFlag() {
+    void submissionCancellationRaisesDomibusCancellationWithItsCause() {
+        CancellationException backendFailure = new CancellationException("cancelled acquisition");
+        RateLimiterService service = failingService(backendFailure);
+
+        DomibusRateLimitCancellationException failure = assertThrows(DomibusRateLimitCancellationException.class,
+                () -> service.tryConsume(key, configuration));
+
+        assertSame(backendFailure, failure.getCause());
+    }
+
+    @Test
+    void asynchronousCancellationRaisesDomibusCancellationWithItsCause() {
+        CancellationException backendFailure = new CancellationException("cancelled acquisition");
+        RateLimiterService service = asynchronouslyFailingService(backendFailure);
+
+        DomibusRateLimitCancellationException failure = assertThrows(DomibusRateLimitCancellationException.class,
+                () -> service.tryConsume(key, configuration));
+
+        assertSame(backendFailure, failure.getCause());
+    }
+
+    @Test
+    void interruptedRequestStopsBeforeAcquisitionAndPreservesItsInterruptFlag() {
         HazelcastInstanceNotActiveException backendFailure = new HazelcastInstanceNotActiveException();
         RateLimiterService service = failingService(backendFailure);
 
         Thread.currentThread().interrupt();
         try {
-            assertSame(backendFailure,
-                    assertThrows(HazelcastInstanceNotActiveException.class, () -> service.tryConsume(key, configuration)));
+            assertThrows(DomibusRateLimitCancellationException.class, () -> service.tryConsume(key, configuration));
             assertTrue(Thread.currentThread().isInterrupted());
         } finally {
             Thread.interrupted();
@@ -138,7 +211,6 @@ class RateLimiterStorageFailureIT {
                 new DomibusRateLimitException("invalid configuration"),
                 new IllegalArgumentException("invalid request"),
                 new NullPointerException("implementation error"),
-                new CancellationException("cancelled request"),
                 new RuntimeInterruptedException("interrupted request"),
                 new OutOfMemoryError("allocation failed"),
                 new HazelcastException("unknown backend error"),
@@ -164,7 +236,20 @@ class RateLimiterStorageFailureIT {
         // Real connection/remote failure timing is nondeterministic: inject only the external SDK
         // boundary while retaining production map validation, adapter and core service behavior.
         IMap<String, RateLimiterClusterState> map = mock(IMap.class);
-        when(map.executeOnKey(anyString(), any())).thenThrow(backendFailure);
+        when(map.submitToKey(anyString(), any())).thenThrow(backendFailure);
+        return service(map);
+    }
+
+    @SuppressWarnings("unchecked")
+    private RateLimiterService asynchronouslyFailingService(Throwable backendFailure) {
+        CompletableFuture<RateLimitLeaseResult> completion = new CompletableFuture<>();
+        completion.completeExceptionally(backendFailure);
+        IMap<String, RateLimiterClusterState> map = mock(IMap.class);
+        when(map.<RateLimitLeaseResult>submitToKey(anyString(), any())).thenReturn(completion);
+        return service(map);
+    }
+
+    private RateLimiterService service(IMap<String, RateLimiterClusterState> map) {
         HazelcastInstance member = mock(HazelcastInstance.class);
         when(member.getConfig()).thenReturn(new Config());
         when(member.<String, RateLimiterClusterState>getMap(anyString())).thenReturn(map);
@@ -176,7 +261,7 @@ class RateLimiterStorageFailureIT {
                 RateLimiterHazelcastMapConfiguration.builder().mapName("rate-limiter-storage-failure")
                         .backupCount(1).timeToLiveSeconds(0).maxIdleSeconds(0).build());
         return new DefaultRateLimiterService(storage,
-                Clock.fixed(Instant.parse("2026-10-05T10:00:00Z"), ZoneOffset.UTC));
+                Clock.fixed(Instant.parse("2026-10-05T10:00:00Z"), ZoneOffset.UTC), 1_000L);
     }
 
     private static Config memberConfiguration() {

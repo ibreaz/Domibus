@@ -3,6 +3,7 @@ package eu.domibus.core.ratelimit;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.ratelimit.DomibusRateLimitStorageException;
+import eu.domibus.api.ratelimit.RateLimitAcquisitionBudget;
 import eu.domibus.api.ratelimit.RateLimitDecision;
 import eu.domibus.api.ratelimit.RateLimitDirection;
 import eu.domibus.api.ratelimit.RateLimiterService;
@@ -56,11 +57,12 @@ public class ConfiguredRateLimiterService {
         }
         final RateLimiterService rateLimiterService =
                 rateLimiterServiceProvider.getRateLimiterService(domainConfiguration.getStorageType());
+        final RateLimitAcquisitionBudget budget = new RateLimitAcquisitionBudget(domainConfiguration.getAcquireTimeoutMillis());
 
         for (ResolvedRateLimitRule rule : rules) {
             final RateLimitDecision decision;
             try {
-                decision = rateLimiterService.tryConsume(rule.getKey(), rule.getConfiguration(), requestCost);
+                decision = rateLimiterService.tryConsume(rule.getKey(), rule.getConfiguration(), requestCost, budget);
             } catch (DomibusRateLimitStorageException e) {
                 if (domainConfiguration.getStorageFailureAction() == RateLimiterStorageFailureAction.ALLOW) {
                     LOG.warn("Rate limiter bypassed quota verification for domain [{}], direction [{}], rule [{}], storage failure action [ALLOW]", domain, direction, rule.getConfiguration().getRuleId(), e);

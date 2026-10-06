@@ -170,7 +170,7 @@ class RateLimiterHazelcastMapIT {
         UUID listenerId = map.addEntryListener(
                 (EntryExpiredListener<String, RateLimiterClusterState>) event -> expired.countDown(), false);
         try {
-            RateLimiterService limiter = new DefaultRateLimiterService(new HazelcastRateLimiterStorage(member, settings), Clock.systemUTC());
+            RateLimiterService limiter = new DefaultRateLimiterService(new HazelcastRateLimiterStorage(member, settings), Clock.systemUTC(), 5_000L);
             RateLimitConfiguration rule = rule(1000, 1000);
             RateLimitKey key = RateLimitKey.global("blue", RateLimitDirection.RECEIVING);
             assertTrue(limiter.tryConsume(key, rule, 5).isAccepted());
@@ -252,13 +252,13 @@ class RateLimiterHazelcastMapIT {
 
     private static RateLimitConfiguration rule(long window, long bucket) {
         return RateLimitConfiguration.builder().ruleId("test").limit(5).windowMillis(window).bucketMillis(bucket)
-                .maxBuckets(10_000).maxLeaseUnits(1).maxLeasePercentage(100).leaseTtlMillis(1)
+                .maxBuckets(10_000).maxLeaseUnits(1).maxLeasePercentage(100).leaseTtlMillis(1_000)
                 .costType(RateLimitCostType.REQUEST_COUNT).build();
     }
 
     private static RateLimiterService service(HazelcastInstance instance, RateLimiterHazelcastMapConfiguration settings) {
         return new DefaultRateLimiterService(new HazelcastRateLimiterStorage(instance, settings),
-                Clock.fixed(Instant.ofEpochMilli(100_000), ZoneOffset.UTC));
+                Clock.fixed(Instant.ofEpochMilli(100_000), ZoneOffset.UTC), 5_000L);
     }
 
     private static Config memberConfiguration(String clusterName) {

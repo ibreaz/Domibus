@@ -8,7 +8,7 @@ High-volume traffic can consume a disproportionate share of Domibus CPU, memory,
 
 The goal is to enforce those limits without writing to shared storage on every request. With `hazelcast` storage, nodes reserve small batches of units from shared cluster quota and consume them locally. With `local` storage, each node maintains independent in-memory quota, including when Domibus is deployed in a cluster. Rate limiting complements reverse-proxy/WAF protection; it does not directly bound concurrent connections, worker threads, total memory, or decompressed payload expansion.
 
-This document specifies required behavior, not a claim of complete implementation. Asynchronous acquisition, per-key coordination, and bounded waiting remain pending. Their examples describe target behavior, not the current direct synchronous Hazelcast call.
+This document specifies required behavior, not a claim of complete implementation. Native asynchronous acquisition, one pending acquisition per local key, bounded waiting, cancellation, and expiry-aware late-grant publication are implemented. Lease pooling and holds, rejection caching, availability cooldown, idle-state cleanup, and the full configuration activation/invalidation lifecycle remain pending. Examples involving those capabilities describe target behavior.
 
 Reading guide: [public API](#31-public-api-and-responsibilities), [design decisions](#4-design-decisions), [configuration](#11-configuration-guidance), and [future integrations](#16-future-transport-integrations).
 
@@ -51,6 +51,7 @@ Outside the core scope:
 | RateLimiterClusterState | Hazelcast IMap value, or an entry in local storage | Stores aggregate reservations per time bucket for one complete storage key. Despite its name, both storage strategies use it. |
 | LocalRateLimitLease | Domibus node memory | Holds granted units and their local expiry. Pooling several grants requires the coordination described in section 4.4. |
 | RateLimitLeaseResult | Storage acquisition result | Reports a confirmed grant with its expiry and remaining unreserved capacity, or a quota rejection with a retry delay. |
+| RateLimitAcquisitionBudget | One caller's evaluation | Carries one monotonic deadline shared across coordination, storage waiting, and matching rules. It does not own or cancel an acquisition. |
 
 ### 3.1 Public API and Responsibilities
 
@@ -61,16 +62,19 @@ RateLimitDecision tryConsume(RateLimitKey key, RateLimitConfiguration configurat
 
 RateLimitDecision tryConsume(RateLimitKey key, RateLimitConfiguration configuration,
                              long requestCost);
+
+RateLimitDecision tryConsume(RateLimitKey key, RateLimitConfiguration configuration,
+                             long requestCost, RateLimitAcquisitionBudget budget);
 ```
 
-The call remains synchronous for Domibus callers, including with the required asynchronous Hazelcast acquisition behind it. The core accepts units; it does not parse AS4 messages, read streams, resolve properties inside storage, or choose transport responses. The tenant component of a key identifies the Domibus domain, not a separate tenancy model.
+The call remains synchronous for Domibus callers, with asynchronous Hazelcast acquisition behind it. ConfiguredRateLimiterService passes the same budget to every matching rule. Direct calls without a supplied budget use the timeout explicitly provided to DefaultRateLimiterService's constructor; there is no Java fallback. The core accepts units; it does not parse AS4 messages, read streams, resolve properties inside storage, or choose transport responses. The tenant component of a key identifies the Domibus domain, not a separate tenancy model.
 
 | Component | Responsibility |
 | --- | --- |
 | RateLimiterService | Public admission contract for one resolved rule; primary interface for core behavior tests. |
-| ConfiguredRateLimiterService | Separate orchestration class that resolves domain rules and delegates to RateLimiterService. It applies ordering and classified per-rule failure policy, retaining ordered outcomes plus the overall admission decision. Per-rule cost selection remains pending. It is not an implementation of RateLimiterService. |
-| DefaultRateLimiterService | Implements the core contract, with local lease handling and storage acquisition. Required pooling and acquisition coordination remain pending. |
-| RateLimiterStorage | Atomically acquires a lease for one complete storage key, using local or Hazelcast-backed reservation accounting. It does not interpret property syntax or message metadata. |
+| ConfiguredRateLimiterService | Separate orchestration class that resolves domain rules and delegates to RateLimiterService. It shares one acquisition budget, applies ordering and classified per-rule failure policy, and retains ordered outcomes plus the overall admission decision. Per-rule cost selection remains pending. It is not an implementation of RateLimiterService. |
+| DefaultRateLimiterService | Implements the core contract, local lease consumption, one pending acquisition per complete key, bounded waiting, and once-only grant publication. Lease pooling and holds remain pending. |
+| RateLimiterStorage | Returns CompletionStage<RateLimitLeaseResult> from acquireLeaseAsync after submitting an atomic reservation for one complete storage key. Local storage completes its mutation directly; Hazelcast uses submitToKey. It does not interpret property syntax or message metadata. |
 
 Selecting RateLimiterService as the main interface does not add message-context matching or multi-rule aggregation to its existing methods. Configuration orchestration has its own supporting tests. Known zero-byte checks must be handled before the positive-cost leasing path; do not pass zero to that path or substitute one unit. Section 4.1.5 defines required outcomes and retry semantics, and section 4.5 defines cost selection.
 
@@ -276,7 +280,7 @@ Requests that can be served from a valid local lease continue consuming already 
 
 The property is declared in domibus-default.properties with value REJECT and is read per domain by DomainRateLimiterConfigurationProvider into RateLimiterStorageFailureAction. Deployments may override it in domibus.properties or the domain configuration. Missing or unsupported action values are configuration errors reported using DomibusRateLimitException, not a reason to assume ALLOW or supply a Java default. Update existing configuration to the new property name and action values; the old boolean property is not retained as an alias.
 
-The property, metadata, typed domain configuration, service checks, deployment examples, logs, and focused tests use REJECT and ALLOW. The service applies this policy only through the classified failure boundary in section 4.2.5. The explicit acquisition timeout in section 4.4.7 is not yet implemented. Transport-specific error mapping remains to be defined.
+The property, metadata, typed domain configuration, service checks, deployment examples, logs, and focused tests use REJECT and ALLOW. The service applies this policy only through the classified failure boundary in section 4.2.5, including the implemented acquisition timeout in section 4.4.7. Transport-specific error mapping remains to be defined.
 
 #### 4.2.5 Restrict the Storage-Failure Action to Availability Failures and Timeouts
 
@@ -293,7 +297,9 @@ Apply domibus.rateLimiter.storage.failure.action only to explicitly classified s
 
 Represent availability failures and acquisition timeouts with distinguishable Domibus-specific exceptions or outcomes, preserving the original cause where relevant. Translate known backend failure conditions at the storage boundary. A remote execution or serialization wrapper must not cause an underlying configuration or programming error to be mislabeled as an availability failure. The existing generic DomibusRateLimitException also represents validation failures and is not sufficient by itself to identify an eligible storage failure.
 
-The synchronous Hazelcast adapter now translates direct HazelcastInstanceNotActiveException, HazelcastClientNotActiveException, HazelcastClientOfflineException, TargetDisconnectedException, and OperationTimeoutException into DomibusRateLimitStorageException, preserving the backend exception as its cause. Translation requires an uninterrupted caller and a causal chain containing only these recognized availability types or supported transport/timeout causes: SocketException, SocketTimeoutException, EOFException, TimeoutException, or ClosedChannelException excluding ClosedByInterruptException. Unknown or cyclic causes leave the original exception unchanged. Generic Hazelcast, execution, and serialization wrappers are not unwrapped into availability failures. Local retention validation remains outside the translation boundary. Hazelcast's own operation timeout is distinct from the planned per-request acquisition-wait budget; this implementation adds no timer, background worker, retry, or cancellation lifecycle.
+The asynchronous Hazelcast adapter translates direct HazelcastInstanceNotActiveException, HazelcastClientNotActiveException, HazelcastClientOfflineException, TargetDisconnectedException, and OperationTimeoutException into DomibusRateLimitStorageException, preserving the backend exception as its cause. This applies to submission failures and exceptional completions. Translation requires a causal chain containing only these recognized availability types or supported transport/timeout causes: SocketException, SocketTimeoutException, EOFException, TimeoutException, or ClosedChannelException excluding ClosedByInterruptException. Synchronous submission also checks the caller's interruption state; asynchronous classification does not confuse the callback thread's interruption state with the caller's cancellation. Unknown or cyclic causes leave the original exception unchanged. Generic Hazelcast, execution, and serialization wrappers are not unwrapped into availability failures. Local retention validation remains outside the translation boundary.
+
+Hazelcast's own operation timeout remains distinct from the caller's acquisition-wait budget. DefaultRateLimiterService reports budget expiry as DomibusRateLimitAcquisitionTimeoutException, a distinct subtype of DomibusRateLimitStorageException eligible for the configured policy. Direct cancellation and interrupted waits use DomibusRateLimitCancellationException, which is outside that availability boundary, and interrupted waits preserve the thread's interruption flag. Native submitToKey acquisition adds no Domibus worker pool or background retry and does not cancel an outstanding operation when a caller stops waiting.
 
 Requests that can consume valid local tokens do not need a storage call. Failure handling does not extend leases, refund reservations, or populate the quota-exhaustion cache. Invalid runtime configuration follows the last-valid-configuration policy in section 4.3.6, not the storage-failure action.
 
@@ -501,6 +507,10 @@ If acquisition is rejected or fails, the waiting threads must be released; quota
 
 DefaultRateLimiterService must coordinate acquisition and publication of local leases, with a second lease check after entering the per-key coordination mechanism. Ensure coordination state can be cleaned up without creating competing acquisitions for the same key. Verification criteria: cover a shared successful refill, insufficient grants, expiry while waiting, rejection, storage failure, and independence of different keys.
 
+Current implementation: DefaultRateLimiterService owns one coordinator per complete storage key. It atomically checks the local lease and registers a pending acquisition; concurrent callers join that operation. Completion publishes its unexpired grant once before releasing waiters, and each waiter rechecks and consumes its own cost under the coordinator. A shared denial is reused only when the caller's cost and numeric allowance match the acquisition's values; other callers may acquire again after it completes, using their remaining budget. Different keys and service instances remain independent. Periodic coordinator cleanup is still pending.
+
+The coordinator currently retains one local lease rather than the multiple-lease pool required by section 4.4.5. A balance too small for a larger request can still be discarded when that request starts a refill; this includes mixed-cost concurrent traffic. Pooling and attempt-owned holds remain separate pending work. The implemented coordination prevents overlapping acquisitions and duplicate publication but does not yet solve partial-balance reuse.
+
 #### 4.4.2 Cache Quota Rejections Locally for One-Token Requests
 
 When storage confirms that a lease cannot be granted for a one-token request because the quota is exhausted, remember the rejection locally until its original retry deadline. Subsequent one-token requests for the same limiter key may reuse that rejection without making another storage call. This section covers request-count rules with a cost of one token; the cost-aware policy for variable-cost payload requests is defined in section 4.4.3.
@@ -601,6 +611,8 @@ This property controls waiting for tokens, not the AS4 processing duration or th
 
 Acquisition waiting must propagate one budget through local coordination and storage waiting, use a Domibus-specific timeout outcome, and apply the configured failure policy. Verification criteria: cover queueing plus storage time sharing the budget, no budget reset on wakeups, release of holds, both storage-failure actions, expiry during waiting, and an outstanding operation completing after its caller timed out.
 
+Current implementation: domibus.rateLimiter.acquire.timeout.millis is shipped with default 1000, registered as cluster-aware domain metadata, and strictly read into DomainRateLimiterConfiguration. Values must be positive and representable as nanoseconds, at most 9223372036854 milliseconds; missing or invalid effective values are configuration errors. ConfiguredRateLimiterService creates one RateLimitAcquisitionBudget for the evaluation and passes it through every rule. A later rule gets no new wait after that deadline expires, but can still consume valid local tokens or reject an oversized cost. Hold release remains pending with lease pooling.
+
 #### 4.4.8 Retain Valid Grants That Arrive After a Caller Times Out
 
 A successful lease result arriving after the waiting caller has timed out may still be added to the local pool for subsequent requests. This is possible because the asynchronous acquisition and the caller's synchronous wait have separate lifetimes, as defined in section 4.4.13. Publish the grant only if it has not expired and remains compatible with the node's active accounting configuration. Preserve its original expiry; receiving a late result does not start a new lease lifetime.
@@ -614,6 +626,8 @@ The original caller's outcome remains final. Do not turn its rejection into acce
 Keep the acquisition tracked until it actually completes, publish its grant at most once, and coordinate publication with timeout handling, local consumers, and configuration invalidation. This requires local completion ownership, not a shared lease-return protocol. Discarding an expired or incompatible result does not refund Hazelcast: its reservations remain until they age out under the normal accounting policy. The same late-result policy applies to the local storage strategy if completion is delayed.
 
 Acquisition coordination must separate caller completion from acquisition completion and provide once-only, expiry-aware, configuration-compatible publication of late grants. Verification criteria: cover results before and after expiry, structural invalidation, numeric limit reductions, both storage-failure actions, timeout/completion races, and no duplicate publication or hold release.
+
+Current implementation separates caller waiting from acquisition ownership, retains a pending operation after timeout or interruption, and publishes a late grant at most once if its original expiry has not passed. Expired grants are discarded without refunds, and completed requests are never charged by callbacks. Publication belongs to the coordinator for the existing complete key. Full activation and invalidation, including structural A-to-B-to-A changes and disable/re-enable transitions, remain pending; key separation alone does not satisfy that lifecycle requirement.
 
 #### 4.4.9 Use a Short Cooldown After a Storage Availability Failure
 
@@ -639,6 +653,8 @@ This property limits repeated acquisition attempts after failures, whereas domib
 
 Availability-cooldown state must remain separate from local lease and rejection-cache state. Verification criteria: cover rapid failures, no storage calls before the deadline, no extension on hits, valid local-token precedence, both configured actions, key and node isolation, acquisition after expiry, success clearing the cooldown, and an outstanding acquisition preventing overlap.
 
+The availability cooldown and its property are not yet implemented. Outstanding acquisitions already remain tracked independently of caller timeout, preventing overlapping refills while they are pending.
+
 #### 4.4.10 Periodically Remove Only Idle Local Runtime State
 
 Periodically clean up local runtime state for limiter keys that are no longer in use. A key is eligible for removal only when it has no valid lease balances, active request users or waiters, local holds, outstanding acquisition, or unexpired cached rejection or availability cooldown. Expired balances and deadlines may be pruned, but expiration of one component does not prove that the whole key is idle.
@@ -652,6 +668,8 @@ Cleanup concerns local lease and coordination state, not quota history. It must 
 Run cleanup periodically without scanning every limiter key on each request. Preserve normal configuration invalidation, once-only late-grant publication, and the original expiry deadlines. This cleanup policy releases idle runtime objects; it is not a capacity policy that evicts live state when memory is tight. Cleanup scheduling remains to be defined; the no-aggregate-capacity-limit policy is defined in section 4.2.7.
 
 Periodic cleanup must be lifecycle-managed, with safe ownership checks and no interference with the request hot path. Verification criteria: cover fully idle removal, valid leases and cached decisions being retained, active waiters and holds, timed-out callers with an outstanding operation, concurrent cleanup and acquisition startup, late callbacks, and local-storage reservations surviving local-pool removal.
+
+Periodic cleanup is not yet implemented; the current coordinator map retains entries after their leases and acquisitions finish.
 
 #### 4.4.11 Do Not Guarantee Quota Shares Between Nodes
 
@@ -724,7 +742,7 @@ Assume rule A needs a lease, rule B has valid local units, and a grant for A has
 
 If the result instead arrives at 10:00:02, its still-valid units can serve later requests until 10:00:05, as in section 4.4.8. Even if all original waiters have finished, keep the acquisition tracked until actual completion so subsequent requests cannot start overlapping refills. Hazelcast execution is not cancelled by a caller's waiting timeout; changing the waiting policy does not introduce a rollback guarantee.
 
-Asynchronous acquisition and its waiting budget are implementation requirements, not existing runtime behavior. HazelcastRateLimiterStorage currently uses direct executeOnKey. ConfiguredRateLimiterService already continues evaluating remaining rules after a classified failure under ALLOW; the asynchronous implementation must preserve that behavior. Verification must cover a result delayed beyond the waiting budget, both failure actions, continuation to a later accepting or rejecting rule, once-only publication with multiple waiters, and no new acquisition while the earlier one is pending.
+HazelcastRateLimiterStorage now uses native submitToKey through RateLimiterStorage.acquireLeaseAsync. DefaultRateLimiterService keeps the public call synchronous with bounded waiting and one pending operation per complete key. ConfiguredRateLimiterService continues evaluating remaining rules under ALLOW after a classified failure or timeout, sharing the same deadline. Publication and consumption recheck original lease expiry. Pooling, holds, cached denials, availability cooldown, and full configuration invalidation remain pending as identified above. Verification must cover a result delayed beyond the waiting budget, both failure actions, continuation to a later accepting or rejecting rule, once-only publication with multiple waiters, and no new acquisition while the earlier one is pending.
 
 ### 4.5 Request Cost and Payload Size
 
@@ -1107,7 +1125,7 @@ Local storage uses the same accounting command with independent quota per node.
 
 ## 9. Pseudo-Code
 
-The request flow describes the target synchronous API with asynchronous Hazelcast acquisition from section 4.4.13. Per-key coordination, pooling, holds, and bounded waiting are pending implementation. The storage command and lease-aware bucket accounting described below already exist and are shared by local and Hazelcast storage.
+The request flow describes the complete target synchronous API with asynchronous Hazelcast acquisition from section 4.4.13. Per-key coordination, bounded waiting, cancellation, and expiry-aware publication are implemented, as are the shared storage command and lease-aware bucket accounting. Pooling, holds, cached outcomes, availability cooldown, idle cleanup, and full active-configuration invalidation in this flow remain pending. The current service uses one local lease and the full request cost as the acquisition minimum.
 
 ### Request Hot Path
 
@@ -1152,12 +1170,12 @@ Acquisition completion handler, independent of any one caller:
 
 ### Submit a Hazelcast Acquisition
 
-**Required asynchronous design, not the current storage implementation.** The example below is an illustrative internal submission helper. It is not an existing method on RateLimiterStorage and does not change the synchronous public RateLimiterService contract.
+The example below shows the implemented native asynchronous submission mechanism in RateLimiterStorage.acquireLeaseAsync. It omits the adapter's submission and completion failure classification for readability and leaves the public RateLimiterService contract synchronous.
 
 The caller builds the complete readable `storageKey` using `key.toStorageKey(configuration)`. Storage receives that string, as it does today. The per-key coordinator invokes this helper only when it owns a new acquisition; requests that already have sufficient local units do not invoke it.
 
 ```java
-CompletionStage<RateLimitLeaseResult> submitLeaseAcquisition(
+CompletionStage<RateLimitLeaseResult> acquireLeaseAsync(
         String storageKey, RateLimitConfiguration configuration,
         long requestedUnits, long minimumUnits, long nowMillis) {
     mapConfiguration.validateRetention(configuration);
@@ -1175,7 +1193,7 @@ This helper submits the owner-side reservation command and returns its completio
 - Observe completion once and publish a still-valid and compatible grant into the node's shared local balance. Clear only that acquisition's pending ownership and notify waiters atomically. Handle submission failures and exceptional completions through the classified error policy; late completion must not resume or charge a completed request.
 - Bound each caller's wait by the remaining evaluation budget. A caller timeout must not cancel or exceptionally complete the shared stage, forget the pending acquisition, or permit an overlapping refill. Recheck the grant's original expiry at publication and consumption.
 
-Today, `RateLimiterStorage.acquireLease` returns RateLimitLeaseResult directly and `HazelcastRateLimiterStorage` calls `map.executeOnKey`. Implementing this example therefore requires an asynchronous internal storage contract and the coordination lifecycle from section 4.4.13 together; replacing the map call alone is insufficient. Domibus callers continue using synchronous `RateLimiterService.tryConsume`.
+`RateLimiterStorage.acquireLeaseAsync` returns CompletionStage<RateLimitLeaseResult>. Hazelcast submits through `map.submitToKey`; local storage runs its atomic map mutation directly and returns a completed stage. DefaultRateLimiterService owns pending acquisition state and completion publication, while each caller owns its bounded wait. The complete target flow above still includes pending pooling, cache, and configuration-lifecycle work; the asynchronous storage contract does not supply those capabilities on its own.
 
 ### EntryProcessor and Atomic Reservation
 
@@ -1238,7 +1256,8 @@ Configuration is per Domibus domain and is read through DomibusPropertyProvider.
 | --- | --- | --- |
 | domibus.rateLimiter.enabled | false | Enables rule evaluation for the domain. Transport hooks still require integration. |
 | domibus.rateLimiter.storage | local | `local` gives independent quotas per node, including in a cluster; `hazelcast` shares quota across nodes. |
-| domibus.rateLimiter.storage.failure.action | REJECT | `REJECT` or per-rule `ALLOW` for classified storage failures, as implemented in section 4.1.4. Bounded acquisition waiting remains pending. |
+| domibus.rateLimiter.storage.failure.action | REJECT | `REJECT` or per-rule `ALLOW` for classified storage failures and acquisition-wait timeouts, as implemented in section 4.1.4. |
+| domibus.rateLimiter.acquire.timeout.millis | 1000 | One monotonic acquisition-wait budget across coordination, storage, and matching rules. Positive integer, at most 9223372036854; section 4.4.7. |
 | domibus.rateLimiter.max.buckets | 10000 | Maximum slots per accounting state, with no per-rule override. Not an aggregate memory limit. |
 | domibus.rateLimiter.default.priority | 100 | Java signed-int evaluation priority inherited by rules without an override; lower first, including negative values and zero. Equal priorities use specific-before-global, then alphabetical ruleName order. |
 | domibus.rateLimiter.default.costType | REQUEST_COUNT | One unit per request. `PAYLOAD_SIZE` uses bytes to limit data volume. |
@@ -1264,10 +1283,9 @@ Shipped deployment examples in domibus.properties must remain commented out unde
 
 | Property | Required default | Purpose |
 | --- | --- | --- |
-| domibus.rateLimiter.acquire.timeout.millis | 1000 | One total acquisition-wait budget across coordination, storage, and all matching rules; section 4.4.7. |
 | domibus.rateLimiter.storage.failure.cooldown.millis | 100 | Node-local, per-key availability cooldown; callers do not wait for it; section 4.4.9. |
 
-These two properties are part of the required design, not currently available tuning controls. Their property metadata, defaults, and runtime behavior must be added with the coordination work.
+The cooldown property remains part of the required design and is not yet an available tuning control. Its property metadata, default, and runtime behavior remain to be added. The acquisition timeout is already shipped and listed above.
 
 ## 12. Design Rationale
 
@@ -1298,13 +1316,13 @@ The serializable command carries only these immutable inputs:
 
 It must not carry Spring services, DomibusPropertyProvider, a Clock bean, or other runtime collaborators. RateLimitConfiguration is already serializable; a separate RateLimitConfigSnapshot type is not used.
 
-With fully consumed five-unit grants, 100 one-unit requests for the same key need about 20 acquisitions. That estimate assumes no unused expiry, quota denial, or additional matching keys. Leasing provides the reduction; changing the object-allocation pattern does not remove network calls. Once per-key acquisition coordination is implemented, concurrent waiters share one pending operation and its grant rather than submitting duplicate refills.
+With fully consumed five-unit grants, 100 one-unit requests for the same key need about 20 acquisitions. That estimate assumes no unused expiry, quota denial, or additional matching keys. Leasing provides the reduction; changing the object-allocation pattern does not remove network calls. Per-key acquisition coordination lets concurrent waiters share one pending operation and its grant rather than submitting overlapping refills.
 
 ## 14. Configuration Examples and Hazelcast Map Creation
 
 ### 14.1 Configuration Layers
 
-- Domain settings select enablement, storage strategy, failure action, and the bucket ceiling.
+- Domain settings select enablement, storage strategy, failure action, acquisition timeout, and the bucket ceiling.
 - Named rules select direction, matching conditions, priority, allowance, cost type, window, buckets, and lease controls.
 - Hazelcast map settings govern shared reservation storage, expiration, and backups. All domains sharing one map must agree on those settings.
 
@@ -1639,7 +1657,7 @@ domibus.rateLimiter.state[
 
 The value contains no limit, priority, or configHash. The acquisition command supplies the current allowance of 25 and applies it to the retained aggregate reservations; it does not carry priority. Changing only the allowance or priority continues using this same entry.
 
-An acquisition runs the entry processor atomically for this complete key. The target async design uses submitToKey and a local completion owner; current storage still uses executeOnKey. In either case, consuming an already valid local grant does not update this entry.
+An acquisition runs the entry processor atomically for this complete key using submitToKey and a local completion owner. Consuming an already valid local grant does not update this entry.
 
 ### 15.6 Multiple Runtime Entries
 

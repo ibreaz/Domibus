@@ -2,6 +2,7 @@ package eu.domibus.core.ratelimit;
 
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.ratelimit.DomibusRateLimitCancellationException;
 import eu.domibus.api.ratelimit.DomibusRateLimitException;
 import eu.domibus.api.ratelimit.DomibusRateLimitStorageException;
 import eu.domibus.api.ratelimit.RateLimitConfiguration;
@@ -10,6 +11,7 @@ import eu.domibus.api.ratelimit.RateLimitDecision;
 import eu.domibus.api.ratelimit.RateLimitDirection;
 import eu.domibus.api.ratelimit.RateLimitKey;
 import eu.domibus.api.ratelimit.RateLimitOutcome;
+import eu.domibus.api.ratelimit.RateLimiterService;
 import eu.domibus.core.multitenancy.DomainContextProviderImpl;
 import eu.domibus.core.property.CorePropertyMetadataManagerImpl;
 import eu.domibus.core.property.DomibusPropertyMetadataMapper;
@@ -24,6 +26,7 @@ import eu.domibus.core.ratelimit.hazelcast.RateLimiterHazelcastMapConfiguration;
 import eu.domibus.core.ratelimit.hazelcast.RateLimiterHazelcastMapConfigurationProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -33,6 +36,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mapstruct.factory.Mappers;
 import org.springframework.core.env.PropertiesPropertySource;
 import org.springframework.core.env.StandardEnvironment;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -44,11 +48,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DATABASE_GENERAL_SCHEMA;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_ACQUIRE_TIMEOUT_MILLIS;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_BUCKET_MILLIS;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_LEASE_TTL_MILLIS;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_MAX_LEASE_PERCENTAGE;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_MAX_LEASE_UNITS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_PRIORITY;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_WINDOW_MILLIS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_ENABLED;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_BACKUP_COUNT;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_MAX_IDLE_SECONDS;
@@ -87,7 +99,10 @@ class RateLimiterConfigurationIT {
         overrides = new Properties();
         overrides.setProperty(DOMIBUS_DATABASE_GENERAL_SCHEMA, "general");
         overrides.setProperty(DOMIBUS_RATE_LIMITER_ENABLED, "true");
+        configurePropertyProvider();
+    }
 
+    private void configurePropertyProvider() {
         StandardEnvironment environment = new StandardEnvironment();
         environment.getPropertySources().remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
         environment.getPropertySources().remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
@@ -118,6 +133,195 @@ class RateLimiterConfigurationIT {
             assertEquals(305_000L, configuration.getAccountingHorizonMillis());
             assertEquals(62, configuration.getBucketCount());
         }
+    }
+
+    @Test
+    void configuredEvaluationPreservesMatchDimensionsAndRuleWindowOverride() {
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_DEFAULT_WINDOW_MILLIS, "60000");
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_DEFAULT_BUCKET_MILLIS, "1000");
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_DEFAULT_MAX_LEASE_UNITS, "10");
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_DEFAULT_MAX_LEASE_PERCENTAGE, "20");
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_DEFAULT_LEASE_TTL_MILLIS, "500");
+        String specific = defineSpecificRule("specific", 25);
+        overrides.setProperty(specific + ".window.millis", "30000");
+        overrides.setProperty(specific + ".match", "[partyFrom=domibus-blue|service=bdx:noprocess|action=TC1Leg1]");
+        ConfiguredRateLimiterService service = configuredService(new InMemoryRateLimiterStorage());
+
+        RateLimiterEvaluationResult result = service.tryConsume(BLUE, RateLimitDirection.RECEIVING,
+                Map.of("partyFrom", "domibus-blue", "service", "bdx:noprocess", "action", "TC1Leg1"), 1);
+
+        assertTrue(result.isAccepted());
+        assertEquals(List.of("specific", "receivingGlobal"), result.getDecisions().stream()
+                .map(RateLimitDecision::getRuleId).toList());
+        RateLimitDecision specificDecision = result.getDecisions().get(0);
+        assertEquals("tenant=blue;type=rateLimiter;direction=receiving;partyFrom=domibus-blue;service=bdx:noprocess;action=TC1Leg1"
+                + ";rule=specific;windowMillis=30000;bucketMillis=1000;costType=REQUEST_COUNT", specificDecision.getStorageKey());
+        assertEquals(5L, specificDecision.getGrantedUnits());
+        assertEquals(4L, specificDecision.getRemainingLocalUnits());
+        assertEquals(500L, rule(BLUE, "specific").getConfiguration().getLeaseTtlMillis());
+    }
+
+    @Test
+    void currentDomainOverloadConsumesOneUnitUsingConfiguredLocalStorage() {
+        overrides.setProperty(DOMIBUS_DATABASE_GENERAL_SCHEMA, "");
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_STORAGE, "local");
+        overrides.setProperty(RECEIVING_RULE + ".limit", "1");
+        configurePropertyProvider();
+        ConfiguredRateLimiterService service = configuredService(new InMemoryRateLimiterStorage());
+
+        RateLimiterEvaluationResult accepted = service.tryConsume(RateLimitDirection.RECEIVING, Map.of());
+
+        assertTrue(accepted.isAccepted());
+        assertEquals("tenant=default;type=rateLimiter;direction=receiving;global=true;rule=receivingGlobal"
+                + ";windowMillis=300000;bucketMillis=5000;costType=REQUEST_COUNT",
+                accepted.getDecisions().get(0).getStorageKey());
+        assertEquals(RateLimitOutcome.QUOTA_EXHAUSTED,
+                service.tryConsume(RateLimitDirection.RECEIVING, Map.of()).getRejectedDecision().getOutcome());
+    }
+
+    @Test
+    void disabledLimiterSkipsMalformedRulesAndMissingDimensionsWithoutRegisteredStorage() {
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_ENABLED, "false");
+        defaults.remove(DOMIBUS_RATE_LIMITER_MAX_BUCKETS);
+        String malformed = DOMIBUS_RATE_LIMITER_RULE + ".malformed";
+        overrides.setProperty(malformed, "Incomplete enabled rule");
+        overrides.setProperty(malformed + ".enabled", "true");
+        ConfiguredRateLimiterService service = configuredService(Map.of());
+
+        RateLimiterEvaluationResult result = service.tryConsume(BLUE, RateLimitDirection.RECEIVING, Map.of(), 1);
+
+        assertTrue(result.isAccepted());
+        assertTrue(result.getDecisions().isEmpty());
+    }
+
+    @Test
+    void disabledCustomRuleDoesNotRequireDirectionOrMatchExpression() {
+        String disabled = DOMIBUS_RATE_LIMITER_RULE + ".disabled";
+        overrides.setProperty(disabled, "Incomplete disabled rule");
+        overrides.setProperty(disabled + ".enabled", "false");
+        ConfiguredRateLimiterService service = configuredService(new InMemoryRateLimiterStorage());
+
+        RateLimiterEvaluationResult result = service.tryConsume(BLUE, RateLimitDirection.RECEIVING, Map.of(), 1);
+
+        assertTrue(result.isAccepted());
+        assertEquals(List.of("receivingGlobal"), result.getDecisions().stream()
+                .map(RateLimitDecision::getRuleId).toList());
+    }
+
+    @Test
+    void customRuleRequiresMatchExpression() {
+        String specific = defineSpecificRule("specific", 25);
+        overrides.remove(specific + ".match");
+        ConfiguredRateLimiterService service = configuredService(new InMemoryRateLimiterStorage());
+
+        DomibusRateLimitException failure = assertThrows(DomibusRateLimitException.class,
+                () -> service.tryConsume(BLUE, RateLimitDirection.RECEIVING, Map.of(), 1));
+
+        assertTrue(failure.getMessage().contains("must define a match expression"));
+    }
+
+    @Test
+    void builtInGlobalRuleMustNotHaveMatchExpression() {
+        overrides.setProperty(RECEIVING_RULE + ".match", "[partyFrom=domibus-blue]");
+        ConfiguredRateLimiterService service = configuredService(new InMemoryRateLimiterStorage());
+
+        DomibusRateLimitException failure = assertThrows(DomibusRateLimitException.class,
+                () -> service.tryConsume(BLUE, RateLimitDirection.RECEIVING, Map.of(), 1));
+
+        assertTrue(failure.getMessage().contains("must not define a match expression"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"REJECT, REJECT", "ALLOW, ALLOW", "reject, REJECT", "' allow ', ALLOW"})
+    void loadsStorageFailureActionFromRealProperties(String value, RateLimiterStorageFailureAction expected) {
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION, value);
+
+        assertEquals(expected, configuration(BLUE).getStorageFailureAction());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"true", "false", "IGNORE", "", " "})
+    void rejectsInvalidStorageFailureActionEvenWhenDisabled(String value) {
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_ENABLED, "false");
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION, value);
+        ConfiguredRateLimiterService service = configuredService(new InMemoryRateLimiterStorage());
+
+        assertThrows(DomibusRateLimitException.class,
+                () -> service.tryConsume(BLUE, RateLimitDirection.RECEIVING, Map.of(), 1));
+    }
+
+    @Test
+    void requiresStorageFailureActionWhenNoEffectivePropertyExists() {
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_ENABLED, "false");
+        defaults.remove(DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION);
+        ConfiguredRateLimiterService service = configuredService(new InMemoryRateLimiterStorage());
+
+        DomibusRateLimitException failure = assertThrows(DomibusRateLimitException.class,
+                () -> service.tryConsume(BLUE, RateLimitDirection.RECEIVING, Map.of(), 1));
+
+        assertTrue(failure.getMessage().contains(DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION));
+    }
+
+    @ParameterizedTest
+    @EnumSource(RateLimiterStorageFailureAction.class)
+    void missingRegisteredStorageServiceIsNotAnAvailabilityFailure(RateLimiterStorageFailureAction action) {
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION, action.name());
+        ConfiguredRateLimiterService service = configuredService(Map.of());
+
+        DomibusRateLimitException failure = assertThrows(DomibusRateLimitException.class,
+                () -> service.tryConsume(BLUE, RateLimitDirection.RECEIVING, Map.of(), 1));
+
+        assertTrue(failure.getMessage().contains("No rate limiter service configured for storage type [local]"));
+        assertFalse(failure instanceof DomibusRateLimitStorageException);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "-1", "", " ", "abc", "1.5", "9223372036855", "9223372036854775808"})
+    void rejectsInvalidAcquisitionTimeoutEvenWhenStorageFailuresAreAllowed(String value) {
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_ACQUIRE_TIMEOUT_MILLIS, value);
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION, "ALLOW");
+        ConfiguredRateLimiterService service = configuredService(new InMemoryRateLimiterStorage());
+
+        DomibusRateLimitException failure = assertThrows(DomibusRateLimitException.class,
+                () -> service.tryConsume(BLUE, RateLimitDirection.RECEIVING, Map.of(), 1));
+
+        assertTrue(failure.getMessage().contains(DOMIBUS_RATE_LIMITER_ACQUIRE_TIMEOUT_MILLIS));
+        assertFalse(failure instanceof DomibusRateLimitStorageException);
+    }
+
+    @Test
+    void inheritsAcquisitionTimeoutFromRealDefaultProperties() {
+        assertEquals(1000L, configuration(BLUE).getAcquireTimeoutMillis());
+        assertEquals(1000L, configuration(RED).getAcquireTimeoutMillis());
+        assertTrue(metadata.getPropertyMetadata(DOMIBUS_RATE_LIMITER_ACQUIRE_TIMEOUT_MILLIS).isClusterAware());
+    }
+
+    @Test
+    void domainAcquisitionTimeoutOverridesDeploymentWithoutAffectingAnotherDomain() {
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_ACQUIRE_TIMEOUT_MILLIS, "250");
+        overrides.setProperty("blue." + DOMIBUS_RATE_LIMITER_ACQUIRE_TIMEOUT_MILLIS, "40");
+
+        assertEquals(40L, configuration(BLUE).getAcquireTimeoutMillis());
+        assertEquals(250L, configuration(RED).getAcquireTimeoutMillis());
+    }
+
+    @Test
+    void missingAcquisitionTimeoutIsAConfigurationErrorInsteadOfUsingJavaFallback() {
+        defaults.remove(DOMIBUS_RATE_LIMITER_ACQUIRE_TIMEOUT_MILLIS);
+
+        DomibusRateLimitException failure = assertThrows(DomibusRateLimitException.class,
+                () -> configuration(BLUE));
+
+        assertTrue(failure.getMessage().contains(DOMIBUS_RATE_LIMITER_ACQUIRE_TIMEOUT_MILLIS));
+        assertTrue(failure.getMessage().contains("is required for domain"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {1L, 9223372036854L})
+    void acceptsAcquisitionTimeoutBoundaries(long value) {
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_ACQUIRE_TIMEOUT_MILLIS, " " + value + " ");
+
+        assertEquals(value, configuration(BLUE).getAcquireTimeoutMillis());
     }
 
     @ParameterizedTest
@@ -301,7 +505,7 @@ class RateLimiterConfigurationIT {
         Clock clock = Clock.fixed(Instant.parse("2026-01-01T12:00:00Z"), ZoneOffset.UTC);
         ConfiguredRateLimiterService service = new ConfiguredRateLimiterService(provider,
                 new RateLimiterServiceProvider(Map.of(RateLimiterStorageType.LOCAL,
-                        new DefaultRateLimiterService(storage, clock))), context);
+                        new DefaultRateLimiterService(storage, clock, 1000L))), context);
 
         RateLimitDecision first = service.tryConsume(BLUE, RateLimitDirection.RECEIVING, Map.of(), 1)
                 .getDecisions().get(0);
@@ -323,17 +527,20 @@ class RateLimiterConfigurationIT {
         // A separate consumer has no local lease, so its denial proves stored quota was retained too.
         ConfiguredRateLimiterService otherConsumer = new ConfiguredRateLimiterService(provider,
                 new RateLimiterServiceProvider(Map.of(RateLimiterStorageType.LOCAL,
-                        new DefaultRateLimiterService(storage, clock))), context);
+                        new DefaultRateLimiterService(storage, clock, 1000L))), context);
         RateLimiterEvaluationResult denied = otherConsumer.tryConsume(BLUE, RateLimitDirection.RECEIVING, Map.of(), 1);
         assertFalse(denied.isAccepted());
         assertEquals(RateLimitOutcome.QUOTA_EXHAUSTED, denied.getRejectedDecision().getOutcome());
     }
 
     @ParameterizedTest
-    @CsvSource({"10, false", "200, true"})
+    @CsvSource({"10, false, 2, REJECT", "200, true, 1, REJECT", "10, false, 2, ALLOW", "200, true, 1, ALLOW"})
     void priorityDeterminesWhetherRejectedSpecificTrafficConsumesGlobalQuota(int globalPriority,
-                                                                            boolean unrelatedMessageAccepted) {
+                                                                            boolean unrelatedMessageAccepted,
+                                                                            int evaluatedRules,
+                                                                            RateLimiterStorageFailureAction action) {
         defineSpecificRule("specific", 1);
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION, action.name());
         overrides.setProperty(RECEIVING_RULE + ".limit", "2");
         overrides.setProperty(RECEIVING_RULE + ".priority", Integer.toString(globalPriority));
         DomainContextProviderImpl context = new DomainContextProviderImpl();
@@ -342,7 +549,7 @@ class RateLimiterConfigurationIT {
         ConfiguredRateLimiterService service = new ConfiguredRateLimiterService(provider,
                 new RateLimiterServiceProvider(Map.of(RateLimiterStorageType.LOCAL,
                         new DefaultRateLimiterService(new InMemoryRateLimiterStorage(),
-                                Clock.fixed(Instant.parse("2026-01-01T12:00:00Z"), ZoneOffset.UTC)))), context);
+                                Clock.fixed(Instant.parse("2026-01-01T12:00:00Z"), ZoneOffset.UTC), 1000L))), context);
         Map<String, String> matching = Map.of("partyFrom", "domibus-blue");
 
         assertTrue(service.tryConsume(BLUE, RateLimitDirection.RECEIVING, matching, 1).isAccepted());
@@ -350,6 +557,7 @@ class RateLimiterConfigurationIT {
 
         assertFalse(denied.isAccepted());
         assertEquals("specific", denied.getRejectedDecision().getRuleId());
+        assertEquals(evaluatedRules, denied.getDecisions().size());
         assertEquals(unrelatedMessageAccepted,
                 service.tryConsume(BLUE, RateLimitDirection.RECEIVING, Map.of("partyFrom", "another-party"), 1).isAccepted());
     }
@@ -371,7 +579,6 @@ class RateLimiterConfigurationIT {
         return Stream.of(RateLimiterStorageFailureAction.values()).flatMap(action -> Stream.of(
                 new DomibusRateLimitException("Invalid storage command"),
                 new IllegalStateException("Programming error"),
-                new CancellationException("Cancelled request"),
                 new com.hazelcast.core.HazelcastException(new IllegalArgumentException("Remote command error")),
                 new com.hazelcast.core.HazelcastException(new DomibusRateLimitException("Remote validation error")),
                 new com.hazelcast.core.HazelcastException(new IOException("Unknown wrapper")),
@@ -381,14 +588,118 @@ class RateLimiterConfigurationIT {
                 .map(failure -> Arguments.of(action, failure)));
     }
 
+    @ParameterizedTest
+    @EnumSource(RateLimiterStorageFailureAction.class)
+    void storageFailurePolicyDoesNotBypassCancellation(RateLimiterStorageFailureAction action) {
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION, action.name());
+        CancellationException cancelled = new CancellationException("Cancelled acquisition");
+        ConfiguredRateLimiterService service = configuredService((key, configuration, requested, minimum, now) -> {
+            throw cancelled;
+        });
+
+        DomibusRateLimitCancellationException failure = assertThrows(DomibusRateLimitCancellationException.class,
+                () -> service.tryConsume(BLUE, RateLimitDirection.RECEIVING, Map.of(), 1));
+
+        assertSame(cancelled, failure.getCause());
+    }
+
     private ConfiguredRateLimiterService configuredService(RateLimiterStorage storage) {
+        return configuredService(Map.of(RateLimiterStorageType.LOCAL,
+                new DefaultRateLimiterService(storage,
+                        Clock.fixed(Instant.parse("2026-01-01T12:00:00Z"), ZoneOffset.UTC), 1000L)));
+    }
+
+    private ConfiguredRateLimiterService configuredService(Map<RateLimiterStorageType, RateLimiterService> services) {
         DomainContextProviderImpl context = new DomainContextProviderImpl();
+        ReflectionTestUtils.setField(context, "domibusPropertyProvider", propertyProvider);
         RateLimiterConfigurationProviderImpl provider = new RateLimiterConfigurationProviderImpl(
                 new DomainRateLimiterConfigurationProviderFactory(propertyProvider), context);
-        return new ConfiguredRateLimiterService(provider,
-                new RateLimiterServiceProvider(Map.of(RateLimiterStorageType.LOCAL,
-                        new DefaultRateLimiterService(storage,
-                                Clock.fixed(Instant.parse("2026-01-01T12:00:00Z"), ZoneOffset.UTC)))), context);
+        return new ConfiguredRateLimiterService(provider, new RateLimiterServiceProvider(services), context);
+    }
+
+    @Test
+    @Timeout(5)
+    void allowSharesOneAcquisitionWaitBudgetAcrossMatchingRules() {
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION, "ALLOW");
+        overrides.setProperty("blue." + DOMIBUS_RATE_LIMITER_ACQUIRE_TIMEOUT_MILLIS, "40");
+        defineSpecificRule("specific", 10);
+        AtomicInteger acquisitions = new AtomicInteger();
+        CompletableFuture<RateLimitLeaseResult> outstanding = new CompletableFuture<>();
+        ConfiguredRateLimiterService service = configuredService((key, configuration, requested, minimum, now) -> {
+            acquisitions.incrementAndGet();
+            return outstanding;
+        });
+
+        RateLimiterEvaluationResult result = service.tryConsume(BLUE, RateLimitDirection.RECEIVING,
+                Map.of("partyFrom", "domibus-blue"), 1);
+
+        assertTrue(result.isAccepted());
+        assertEquals(List.of("specific", "receivingGlobal"),
+                result.getDecisions().stream().map(RateLimitDecision::getRuleId).toList());
+        assertTrue(result.getDecisions().stream()
+                .allMatch(decision -> decision.getOutcome() == RateLimitOutcome.ALLOWED_UNVERIFIED));
+        assertEquals(1, acquisitions.get(), "The later rule must not start a new acquisition after the shared budget expires");
+        assertFalse(outstanding.isDone(), "Timing out must not cancel the pending storage acquisition");
+    }
+
+    @Test
+    @Timeout(5)
+    void allowAfterTimeoutStillConsumesValidLocalTokensFromALaterRule() {
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION, "ALLOW");
+        overrides.setProperty("blue." + DOMIBUS_RATE_LIMITER_ACQUIRE_TIMEOUT_MILLIS, "40");
+        defineSpecificRule("specific", 10);
+        overrides.setProperty(RECEIVING_RULE + ".limit", "3");
+        overrides.setProperty(RECEIVING_RULE + ".max.lease.units", "3");
+        overrides.setProperty(RECEIVING_RULE + ".max.lease.percentage", "100");
+        InMemoryRateLimiterStorage storage = new InMemoryRateLimiterStorage();
+        CompletableFuture<RateLimitLeaseResult> outstanding = new CompletableFuture<>();
+        ConfiguredRateLimiterService service = configuredService((key, configuration, requested, minimum, now) -> {
+            if ("specific".equals(configuration.getRuleId())) {
+                return outstanding;
+            }
+            return storage.acquireLeaseAsync(key, configuration, requested, minimum, now);
+        });
+        RateLimitDecision warmup = service.tryConsume(BLUE, RateLimitDirection.RECEIVING, Map.of(), 1)
+                .getDecisions().get(0);
+        assertEquals(2L, warmup.getRemainingLocalUnits());
+
+        RateLimiterEvaluationResult result = service.tryConsume(BLUE, RateLimitDirection.RECEIVING,
+                Map.of("partyFrom", "domibus-blue"), 1);
+
+        assertTrue(result.isAccepted());
+        assertEquals(RateLimitOutcome.ALLOWED_UNVERIFIED, result.getDecisions().get(0).getOutcome());
+        RateLimitDecision laterRule = result.getDecisions().get(1);
+        assertEquals(RateLimitOutcome.ACCEPTED, laterRule.getOutcome());
+        assertEquals("receivingGlobal", laterRule.getRuleId());
+        assertEquals(0L, laterRule.getGrantedUnits());
+        assertEquals(1L, laterRule.getRemainingLocalUnits());
+        assertFalse(outstanding.isDone());
+    }
+
+    @Test
+    @Timeout(5)
+    void allowAfterTimeoutDoesNotBypassALaterConfirmedOversizedCostRejection() {
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION, "ALLOW");
+        overrides.setProperty("blue." + DOMIBUS_RATE_LIMITER_ACQUIRE_TIMEOUT_MILLIS, "40");
+        defineSpecificRule("specific", 10);
+        overrides.setProperty(RECEIVING_RULE + ".limit", "1");
+        AtomicInteger acquisitions = new AtomicInteger();
+        CompletableFuture<RateLimitLeaseResult> outstanding = new CompletableFuture<>();
+        ConfiguredRateLimiterService service = configuredService((key, configuration, requested, minimum, now) -> {
+            acquisitions.incrementAndGet();
+            return outstanding;
+        });
+
+        RateLimiterEvaluationResult result = service.tryConsume(BLUE, RateLimitDirection.RECEIVING,
+                Map.of("partyFrom", "domibus-blue"), 2);
+
+        assertFalse(result.isAccepted());
+        assertEquals(RateLimitOutcome.ALLOWED_UNVERIFIED, result.getDecisions().get(0).getOutcome());
+        assertEquals("receivingGlobal", result.getRejectedDecision().getRuleId());
+        assertEquals(RateLimitOutcome.COST_EXCEEDS_LIMIT, result.getRejectedDecision().getOutcome());
+        assertNull(result.getRejectedDecision().getRetryAfterMillis());
+        assertEquals(1, acquisitions.get());
+        assertFalse(outstanding.isDone());
     }
 
     @Test
@@ -401,7 +712,7 @@ class RateLimiterConfigurationIT {
             if ("specific".equals(configuration.getRuleId())) {
                 throw unavailable();
             }
-            return storage.acquireLease(key, configuration, requested, minimum, now);
+            return storage.acquireLeaseAsync(key, configuration, requested, minimum, now);
         });
 
         RateLimiterEvaluationResult result = service.tryConsume(BLUE, RateLimitDirection.RECEIVING,
@@ -557,7 +868,7 @@ class RateLimiterConfigurationIT {
             if (failure != null) {
                 throw failure;
             }
-            return storage.acquireLease(key, configuration, requested, minimum, now);
+            return storage.acquireLeaseAsync(key, configuration, requested, minimum, now);
         };
     }
 
@@ -732,9 +1043,25 @@ class RateLimiterConfigurationIT {
     }
 
     @Test
-    void hazelcastDefaultsRequireOneSynchronousBackup() {
-        assertEquals(1, new RateLimiterHazelcastMapConfigurationProvider(propertyProvider)
-                .getConfiguration(BLUE).getBackupCount());
+    void inheritsHazelcastMapSettingsFromRealDefaultProperties() {
+        RateLimiterHazelcastMapConfiguration configuration = new RateLimiterHazelcastMapConfigurationProvider(propertyProvider)
+                .getConfiguration(BLUE);
+
+        assertEquals("domibus.rateLimiter.state", configuration.getMapName());
+        assertEquals(3600, configuration.getTimeToLiveSeconds());
+        assertEquals(3600, configuration.getMaxIdleSeconds());
+        assertEquals(1, configuration.getBackupCount());
+    }
+
+    @Test
+    void hazelcastRequiresMapNameWhenNoEffectivePropertyExists() {
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_STORAGE, "hazelcast");
+        defaults.remove(DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_NAME);
+
+        DomibusRateLimitException failure = assertThrows(DomibusRateLimitException.class,
+                () -> configuration(BLUE));
+
+        assertTrue(failure.getMessage().contains(DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_NAME));
     }
 
     @ParameterizedTest

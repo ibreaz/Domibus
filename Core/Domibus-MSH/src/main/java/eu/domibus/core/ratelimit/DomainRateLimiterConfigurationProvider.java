@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_ACQUIRE_TIMEOUT_MILLIS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_BUCKET_MILLIS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_COST_TYPE;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_LEASE_TTL_MILLIS;
@@ -72,8 +73,9 @@ public class DomainRateLimiterConfigurationProvider {
         final boolean enabled = getRequiredBooleanProperty(DOMIBUS_RATE_LIMITER_ENABLED);
         final RateLimiterStorageType storageType = RateLimiterStorageType.fromKey(requireProperty(DOMIBUS_RATE_LIMITER_STORAGE));
         final RateLimiterStorageFailureAction storageFailureAction = RateLimiterStorageFailureAction.fromKey(requireProperty(DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION));
+        final long acquireTimeoutMillis = getRequiredLongProperty(DOMIBUS_RATE_LIMITER_ACQUIRE_TIMEOUT_MILLIS);
         if (!enabled) {
-            return new DomainRateLimiterConfiguration(false, storageType, storageFailureAction, List.of());
+            return new DomainRateLimiterConfiguration(false, storageType, storageFailureAction, acquireTimeoutMillis, List.of());
         }
 
         final List<RateLimiterRule> rules = createRules(readDefaults());
@@ -87,7 +89,7 @@ public class DomainRateLimiterConfigurationProvider {
             rules.forEach(rule -> mapConfiguration.validateRetention(rule.getConfiguration()));
         }
 
-        return new DomainRateLimiterConfiguration(enabled, storageType, storageFailureAction, rules);
+        return new DomainRateLimiterConfiguration(enabled, storageType, storageFailureAction, acquireTimeoutMillis, rules);
     }
 
     protected RateLimiterDefaults readDefaults() {

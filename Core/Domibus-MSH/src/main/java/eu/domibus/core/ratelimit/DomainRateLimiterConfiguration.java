@@ -1,6 +1,7 @@
 package eu.domibus.core.ratelimit;
 
 import eu.domibus.api.multitenancy.Domain;
+import eu.domibus.api.ratelimit.DomibusRateLimitException;
 import eu.domibus.api.ratelimit.RateLimitDirection;
 
 import java.util.ArrayList;
@@ -8,6 +9,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_ACQUIRE_TIMEOUT_MILLIS;
 import static eu.domibus.api.ratelimit.RateLimitValidation.requireNotNull;
 
 /**
@@ -18,15 +20,22 @@ public class DomainRateLimiterConfiguration {
     protected final boolean enabled;
     protected final RateLimiterStorageType storageType;
     protected final RateLimiterStorageFailureAction storageFailureAction;
+    protected final long acquireTimeoutMillis;
     protected final List<RateLimiterRule> rules;
 
     public DomainRateLimiterConfiguration(boolean enabled,
                                           RateLimiterStorageType storageType,
                                           RateLimiterStorageFailureAction storageFailureAction,
+                                          long acquireTimeoutMillis,
                                           List<RateLimiterRule> rules) {
         this.enabled = enabled;
         this.storageType = requireNotNull(storageType, "storageType");
         this.storageFailureAction = requireNotNull(storageFailureAction, "storageFailureAction");
+        if (acquireTimeoutMillis <= 0 || acquireTimeoutMillis > Long.MAX_VALUE / 1_000_000L) {
+            throw new DomibusRateLimitException("Rate limiter property [" + DOMIBUS_RATE_LIMITER_ACQUIRE_TIMEOUT_MILLIS
+                    + "] must be positive and representable in nanoseconds");
+        }
+        this.acquireTimeoutMillis = acquireTimeoutMillis;
         this.rules = List.copyOf(requireNotNull(rules, "rules"));
     }
 
@@ -73,6 +82,13 @@ public class DomainRateLimiterConfiguration {
 
     public RateLimiterStorageFailureAction getStorageFailureAction() {
         return storageFailureAction;
+    }
+
+    /**
+     * Returns the total acquisition-wait budget shared by all rules in one evaluation.
+     */
+    public long getAcquireTimeoutMillis() {
+        return acquireTimeoutMillis;
     }
 
     public List<RateLimiterRule> getRules() {

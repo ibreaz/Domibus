@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Validates receiver certificate availability and static FINAL_RECIPIENT equivalence.
+ * Validates receiver certificate availability, discovery alias writes and static FINAL_RECIPIENT equivalence.
  * The caller supplies the effective sending profile; validation never changes PMode, stores or lookup data.
  */
 @Service
@@ -32,13 +32,37 @@ public class DynamicDiscoveryEndpointValidator {
     private final PolicyService policyService;
     private final SecurityProfileService securityProfileService;
     private final DynamicDiscoveryCertificateResolver certificateResolver;
+    private final DynamicPartyCertificateAliases dynamicPartyCertificateAliases;
 
     public DynamicDiscoveryEndpointValidator(PolicyService policyService,
                                              SecurityProfileService securityProfileService,
-                                             DynamicDiscoveryCertificateResolver certificateResolver) {
+                                             DynamicDiscoveryCertificateResolver certificateResolver,
+                                             DynamicPartyCertificateAliases dynamicPartyCertificateAliases) {
         this.policyService = policyService;
         this.securityProfileService = securityProfileService;
         this.certificateResolver = certificateResolver;
+        this.dynamicPartyCertificateAliases = dynamicPartyCertificateAliases;
+    }
+
+    public void validateDiscoveryWrites(String partyName, SecurityProfileConfiguration configuration,
+                                         boolean existingDynamicParty, String messageId) throws EbMS3Exception {
+        final Set<String> protectedAliases = dynamicPartyCertificateAliases.getProtectedAliases(List.of(partyName));
+        for (String alias : dynamicPartyCertificateAliases.getAliasesForProfile(partyName, configuration)) {
+            if (protectedAliases.contains(alias)) {
+                rejectAlias(alias, "reserved by another party or a local key", messageId);
+            }
+            if (!existingDynamicParty && certificateResolver.getCertificateFromTruststore(alias, messageId) != null) {
+                rejectAlias(alias, "already present without an existing dynamic party owning it", messageId);
+            }
+            LOG.debug("Certificate alias [{}] is available for discovery of party [{}]", alias, partyName);
+        }
+    }
+
+    private void rejectAlias(String alias, String reason, String messageId) throws EbMS3Exception {
+        LOG.error("Rejecting discovery certificate alias [{}]: [{}]", alias, reason);
+        throw EbMS3ExceptionBuilder.getInstance().ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0003)
+                .message("Discovery certificate alias [" + alias + "] is " + reason)
+                .refToMessageId(messageId).mshRole(MSHRole.SENDING).build();
     }
 
     public String findMissingReceiverCertificateAlias(Party receiverParty, SecurityProfileConfiguration configuration,

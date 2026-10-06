@@ -1,0 +1,121 @@
+package eu.domibus.core.pmode.provider.dynamicdiscovery;
+
+import eu.domibus.api.multitenancy.DomainContextProvider;
+import eu.domibus.api.pki.MultiDomainCryptoService;
+import eu.domibus.api.pki.SecurityProfileService;
+import eu.domibus.api.pki.SecurityProfileProvider;
+import eu.domibus.api.security.CertificatePurpose;
+import eu.domibus.api.security.SecurityProfileConfiguration;
+import eu.domibus.api.security.StoreEntry;
+import eu.domibus.common.model.configuration.Party;
+import eu.domibus.common.model.parties.DynamicParty;
+import eu.domibus.core.party.DynamicPartyDao;
+import eu.domibus.core.pmode.provider.PModeProvider;
+import eu.domibus.logging.DomibusLogger;
+import eu.domibus.logging.DomibusLoggerFactory;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.stereotype.Service;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+
+/** Shared ownership inventory for discovery writes and expired-discovery cleanup. */
+@Service
+public class DynamicPartyCertificateAliases {
+
+    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DynamicPartyCertificateAliases.class);
+    private final PModeProvider pModeProvider;
+    private final DynamicPartyDao dynamicPartyDao;
+    private final MultiDomainCryptoService cryptoService;
+    private final DomainContextProvider domainProvider;
+    private final SecurityProfileService securityProfileService;
+    private final SecurityProfileProvider securityProfileProvider;
+
+    public DynamicPartyCertificateAliases(PModeProvider pModeProvider, DynamicPartyDao dynamicPartyDao,
+                                          MultiDomainCryptoService cryptoService, DomainContextProvider domainProvider,
+                                          SecurityProfileService securityProfileService,
+                                          SecurityProfileProvider securityProfileProvider) {
+        this.pModeProvider = pModeProvider;
+        this.dynamicPartyDao = dynamicPartyDao;
+        this.cryptoService = cryptoService;
+        this.domainProvider = domainProvider;
+        this.securityProfileService = securityProfileService;
+        this.securityProfileProvider = securityProfileProvider;
+    }
+
+    public Set<String> getProtectedAliases(Collection<String> excludedDynamicPartyNames) {
+        final List<SecurityProfileConfiguration> configurations = securityProfileProvider.getSecurityProfileConfigurations(domainProvider.getCurrentDomain());
+        return getProtectedAliases(excludedDynamicPartyNames, configurations);
+    }
+
+    public Set<String> getProtectedAliases(Collection<String> excludedDynamicPartyNames,
+                                           List<SecurityProfileConfiguration> configurations) {
+        final Set<String> aliases = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        addRetainedPmodePartyAliases(excludedDynamicPartyNames, configurations, aliases);
+        addRetainedPersistedPartyAliases(excludedDynamicPartyNames, configurations, aliases);
+        addLocalKeyAliases(configurations, aliases);
+        LOG.debug("Certificate aliases reserved by other parties and local keys: [{}]", aliases);
+        return aliases;
+    }
+
+    private void addRetainedPmodePartyAliases(Collection<String> excludedDynamicPartyNames,
+                                             List<SecurityProfileConfiguration> configurations, Set<String> aliases) {
+        final String gatewayPartyName = pModeProvider.getGatewayParty().getName();
+        for (Party party : pModeProvider.findAllParties()) {
+            if (party.isDynamic() && excludedDynamicPartyNames.contains(party.getName())
+                    && !StringUtils.equalsIgnoreCase(party.getName(), gatewayPartyName)) {
+                LOG.debug("Evaluating aliases for dynamic party [{}] separately", party.getName());
+                continue;
+            }
+            addAllProfileAliases(party.getName(), configurations, aliases);
+        }
+    }
+
+    private void addRetainedPersistedPartyAliases(Collection<String> excludedDynamicPartyNames,
+                                                 List<SecurityProfileConfiguration> configurations, Set<String> aliases) {
+        // A dynamic party may be persisted but not yet visible in this node's active PMode.
+        for (DynamicParty party : dynamicPartyDao.findDynamicParties()) {
+            if (excludedDynamicPartyNames.contains(party.getName())) {
+                LOG.debug("Evaluating persisted dynamic party [{}] aliases separately", party.getName());
+                continue;
+            }
+            addAllProfileAliases(party.getName(), configurations, aliases);
+        }
+    }
+
+    private void addLocalKeyAliases(List<SecurityProfileConfiguration> configurations, Set<String> aliases) {
+        for (StoreEntry entry : cryptoService.getKeyStoreEntries(domainProvider.getCurrentDomain())) {
+            aliases.add(entry.getName());
+            aliases.add(securityProfileService.cleanupHsmSuffix(entry.getName()));
+        }
+        for (SecurityProfileConfiguration configuration : configurations) {
+            if (StringUtils.isNotBlank(configuration.getSignaturePrivateKeyAlias())) {
+                aliases.add(configuration.getSignaturePrivateKeyAlias());
+            }
+            if (StringUtils.isNotBlank(configuration.getEncryptionPrivateKeyAlias())) {
+                aliases.add(configuration.getEncryptionPrivateKeyAlias());
+            }
+        }
+    }
+
+    private void addAllProfileAliases(String partyName, List<SecurityProfileConfiguration> configurations, Set<String> aliases) {
+        aliases.addAll(getAliasesForProfile(partyName, null));
+        // Effective profiles can come from legs, not only Party.securityProfile.
+        for (SecurityProfileConfiguration configuration : configurations) {
+            aliases.addAll(getAliasesForProfile(partyName, configuration));
+        }
+    }
+
+    public Set<String> getAliasesForProfile(String partyName, SecurityProfileConfiguration configuration) {
+        final Set<String> aliases = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        aliases.add(securityProfileService.getCertificateAliasForPurpose(partyName, configuration, CertificatePurpose.SIGN));
+        if (configuration == null || configuration.isLegacyConfiguration() || !configuration.isEncryptionEnabled()) {
+            LOG.debug("No separate ENCRYPT alias required for party [{}] under this security configuration", partyName);
+            return aliases;
+        }
+        aliases.add(securityProfileService.getCertificateAliasForPurpose(partyName, configuration, CertificatePurpose.ENCRYPT));
+        return aliases;
+    }
+}

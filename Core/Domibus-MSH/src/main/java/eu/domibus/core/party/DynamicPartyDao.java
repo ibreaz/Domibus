@@ -53,7 +53,8 @@ public class DynamicPartyDao extends BasicDao<DynamicParty> {
         return getResultsOfQuery("DynamicParty.findByName", partyName);
     }
 
-    private DynamicParty findAnyByName(String partyName) {
+    @Transactional(readOnly = true)
+    public DynamicParty findAnyByName(String partyName) {
         return getResultsOfQuery("DynamicParty.findAnyByName", partyName);
     }
 

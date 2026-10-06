@@ -32,6 +32,7 @@ import eu.domibus.messaging.PModeMissingException;
 import jakarta.persistence.PersistenceException;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.collections4.MapUtils;
+import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -125,8 +126,11 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     protected static final String DEFAULT_RESPONDER_ROLE = "http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/receiver";
     protected static final String MSH_ENDPOINT = "msh_endpoint";
 
-    public DynamicDiscoveryPModeProvider(Domain domain) {
+    private final DynamicPartyNameGenerator dynamicPartyNameGenerator;
+
+    public DynamicDiscoveryPModeProvider(Domain domain, DynamicPartyNameGenerator dynamicPartyNameGenerator) {
         super(domain);
+        this.dynamicPartyNameGenerator = dynamicPartyNameGenerator;
     }
 
     @Override
@@ -491,7 +495,14 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         Collection<Process> candidates = getCandidateProcesses(userMessage, ProcessingType.PUSH, MSHRole.RECEIVING);
 
         PartyId fromPartyId = getFromPartyId(userMessage);
-        final Party existingSender = findPartyByIdentifierAndType(fromPartyId.getValue(), fromPartyId.getType());
+        final Party existingSender;
+        try {
+            existingSender = resolveOrRestorePartyForDynamicRegistration(fromPartyId.getValue(), fromPartyId.getType());
+        } catch (EbMS3Exception e) {
+            e.setRefToMessageId(userMessage.getMessageId());
+            LOG.debug("Incoming sender registration rejected for message [{}]", userMessage.getMessageId(), e);
+            throw e;
+        }
         if (existingSender != null) {
             // Known senders already match eligible dynamic-initiator processes without explicit membership.
             // Receiving supplies no discovered configuration; full process validation still runs afterwards.
@@ -665,7 +676,26 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     }
 
     private void addReceiverPartyInPush(UserMessage userMessage, PartyEndpointInfo partyEndpointInfo, PartyId receiverPartyId) throws EbMS3Exception {
-        addReceiverParty(ProcessingType.PUSH, userMessage, receiverPartyId.getValue(), receiverPartyId.getType(), partyEndpointInfo.getEndpointUrl(), partyEndpointInfo.getSecurityProfile());
+        try {
+            validateReceiverRegistration(userMessage, partyEndpointInfo, receiverPartyId);
+            addReceiverParty(ProcessingType.PUSH, userMessage, receiverPartyId.getValue(), receiverPartyId.getType(), partyEndpointInfo.getEndpointUrl(), partyEndpointInfo.getSecurityProfile());
+        } catch (EbMS3Exception e) {
+            e.setRefToMessageId(userMessage.getMessageId());
+            LOG.debug("Receiver registration rejected for message [{}] and PartyId [{}]", userMessage.getMessageId(), receiverPartyId.getValue(), e);
+            throw e;
+        }
+    }
+
+    private void validateReceiverRegistration(UserMessage userMessage, PartyEndpointInfo partyEndpointInfo, PartyId receiverPartyId) throws EbMS3Exception {
+        final Party existingReceiver = resolveOrRestorePartyForDynamicRegistration(receiverPartyId.getValue(), receiverPartyId.getType());
+        if (existingReceiver == null || existingReceiver.isDynamic()) {
+            final String partyName = resolveDynamicPartyName(existingReceiver, receiverPartyId.getValue(), receiverPartyId.getType());
+            // Discovery always supplies the profile assigned to the receiver; it takes precedence over leg/domain selection.
+            final SecurityProfileConfiguration configuration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(partyEndpointInfo.getSecurityProfile());
+            endpointValidator.validateDiscoveryWrites(partyName, configuration, existingReceiver != null, userMessage.getMessageId());
+        } else {
+            LOG.debug("No discovery alias writes for reused static receiver [{}]", existingReceiver.getName());
+        }
     }
 
     private void addReceiverPartyInPull(UserMessage userMessage, PartyId partyId) throws EbMS3Exception {
@@ -814,10 +844,8 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
 
     protected synchronized Party createOrUpdateParty(String partyIdentifier, String partyType, String endpoint, String securityProfile) throws EbMS3Exception {
         LOG.info("Update the configuration party with identifier [{}], type [{}], endpoint [{}] and security profile [{}]", partyIdentifier, partyType, endpoint, securityProfile);
-        Party party = findPartyByIdentifierAndType(partyIdentifier, partyType);
-        if (party == null) {
-            validatePartyNameAvailable(partyIdentifier, partyType);
-        }
+        Party party = resolveOrRestorePartyForDynamicRegistration(partyIdentifier, partyType);
+        final String partyName = resolveDynamicPartyName(party, partyIdentifier, partyType);
         if (party != null && !party.isDynamic()) {
             LOG.info("Party [{}] already exists as a static party with identifier [{}] and type [{}]; keeping the static configuration", party.getName(), partyIdentifier, partyType);
             return party;
@@ -851,23 +879,76 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
             return party;
         } else {
             //add the party in the pMode
-            Party newParty = buildNewDynamicParty(partyIdentifier, partyIdType, newEndpoint, securityProfile);
+            Party newParty = buildNewDynamicParty(partyName, partyIdentifier, partyIdType, newEndpoint, securityProfile);
             LOG.debug("Add new configuration party in the in-memory Pmode [{}]", newParty);
             doGetConfiguration().getBusinessProcesses().addParty(newParty);
             return newParty;
         }
     }
 
-    protected void validatePartyNameAvailable(String partyName, String partyIdentifierType) throws EbMS3Exception {
+    private Party resolveOrRestorePartyForDynamicRegistration(String partyIdentifier, String partyType) throws EbMS3Exception {
+        final Party localParty = findPartyByIdentifierAndType(partyIdentifier, partyType);
+        if (localParty != null) {
+            LOG.debug("Resolved existing local party [{}] for dynamic registration", localParty.getName());
+            return localParty;
+        }
+
+        final String generatedName = dynamicPartyNameGenerator.generatePartyName(partyIdentifier, partyType);
+        validatePartyNameAvailable(generatedName, partyIdentifier, partyType);
+        final DynamicParty persistedOwner = dynamicPartyDao.findAnyByName(generatedName);
+        if (persistedOwner == null) {
+            LOG.debug("Generated party name [{}] is also available in persistence", generatedName);
+            return null;
+        }
+        if (BooleanUtils.isNotTrue(persistedOwner.isDynamic()) || !matchesPersistedIdentity(persistedOwner, partyIdentifier, partyType)) {
+            LOG.error("Generated party name [{}] is occupied in persistence; refusing registration of PartyId [{}] and type [{}]",
+                    generatedName, partyIdentifier, partyType);
+            throw EbMS3ExceptionBuilder.getInstance()
+                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0003)
+                    .message("Party name [" + generatedName + "] is already used in persistence by a static party or a different identity; requested PartyId ["
+                            + partyIdentifier + "] and type [" + partyType + "]")
+                    .build();
+        }
+
+        // Another node may have registered this same identity before its cluster signal reaches us.
+        // Restore its full configuration, including profile and credentials, instead of recreating it.
+        enrichDynamicParty(persistedOwner, doGetConfiguration());
+        LOG.debug("Restoring persisted dynamic party [{}] before registration", generatedName);
+        return addDynamicParty(persistedOwner);
+    }
+
+    private boolean matchesPersistedIdentity(DynamicParty party, String partyIdentifier, String partyType) {
+        for (DynamicIdentifier identifier : party.getIdentifiers()) {
+            if (StringUtils.equalsIgnoreCase(partyIdentifier, identifier.getPartyId())
+                    && isPartyIdTypeMatching(partyType, identifier.getPartyIdTypeValue())) {
+                LOG.debug("Persisted party [{}] matches PartyId [{}] and type [{}]", party.getName(), partyIdentifier, partyType);
+                return true;
+            }
+        }
+        LOG.debug("Persisted party [{}] does not match PartyId [{}] and type [{}]", party.getName(), partyIdentifier, partyType);
+        return false;
+    }
+
+    private String resolveDynamicPartyName(Party existingParty, String partyIdentifier, String partyType) throws EbMS3Exception {
+        if (existingParty != null) {
+            LOG.debug("Retaining internal name [{}] for existing PartyId [{}] and type [{}]", existingParty.getName(), partyIdentifier, partyType);
+            return existingParty.getName();
+        }
+        final String partyName = dynamicPartyNameGenerator.generatePartyName(partyIdentifier, partyType);
+        validatePartyNameAvailable(partyName, partyIdentifier, partyType);
+        return partyName;
+    }
+
+    protected void validatePartyNameAvailable(String partyName, String partyIdentifier, String partyIdentifierType) throws EbMS3Exception {
         final Party nameOwner = getPartyByName(partyName);
         if (nameOwner == null) {
             LOG.debug("Party name [{}] is available for dynamic registration", partyName);
             return;
         }
-        LOG.error("Cannot register dynamic party with identifier [{}] and type [{}]: name [{}] is already used by a different identity with dynamic status [{}]", partyName, partyIdentifierType, nameOwner.getName(), nameOwner.isDynamic());
+        LOG.error("Cannot register dynamic party with identifier [{}] and type [{}]: generated name [{}] is already occupied by party [{}] with dynamic status [{}]", partyIdentifier, partyIdentifierType, partyName, nameOwner.getName(), nameOwner.isDynamic());
         throw EbMS3ExceptionBuilder.getInstance()
                 .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0003)
-                .message("Party name [" + partyName + "] is already used by a different identity; requested PartyId [" + partyName + "] and type [" + partyIdentifierType + "]")
+                .message("Party name [" + partyName + "] is already used by a different identity; requested PartyId [" + partyIdentifier + "] and type [" + partyIdentifierType + "]")
                 .build();
     }
 
@@ -1092,13 +1173,13 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         return process.getInitiatorParties().stream().anyMatch(p -> p.getName().equals(newParty.getName()));
     }
 
-    protected Party buildNewDynamicParty(String partyIdentifier, PartyIdType configurationType, String endpoint, String securityProfile) {
+    protected Party buildNewDynamicParty(String partyName, String partyIdentifier, PartyIdType configurationType, String endpoint, String securityProfile) {
         Party newConfigurationParty = new Party();
         final Identifier identifier = new Identifier();
         identifier.setPartyId(partyIdentifier);
         identifier.setPartyIdType(configurationType);
 
-        newConfigurationParty.setName(partyIdentifier);
+        newConfigurationParty.setName(partyName);
         applyDynamicPartyConfiguration(newConfigurationParty, Collections.singletonList(identifier), endpoint, securityProfile);
         newConfigurationParty.setCreationTime(newConfigurationParty.getModificationTime());
 

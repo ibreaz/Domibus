@@ -285,7 +285,7 @@
       <ul style="margin: 8px 0 0; padding-left: 20px; font-size: 14px; color: var(--text);">
         <li><strong>Static Overwrite &amp; Duplication:</strong> Automatic lookup could overwrite manually verified static configurations or generate duplicate identities.</li>
         <li><strong>Certificate Purge at Cleanup:</strong> Background housekeeping automatically deleted security certificates still actively required by static business parties.</li>
-        <li><strong>Risk of Partial Truststore Updates:</strong> Current code attempts to add the signing certificate before checking whether a required encryption certificate is present. Whether that write remains after the send fails still requires a focused test; upfront validation is planned to prevent any write for an incomplete bundle.</li>
+        <li><strong>Incomplete Certificate Bundles:</strong> Previously, the signing certificate could be written before a missing encryption certificate caused rejection. Step 4 checks required certificates before the first write.</li>
         <li><strong>Delivery Risks:</strong> These defects can cause incorrect routing or certificate selection and rejected messages. Their exact effect on completed exchanges still needs end-to-end verification.</li>
       </ul>
     </div>
@@ -330,10 +330,10 @@
       <div class="rule-num">2</div>
       <div class="rule-content">
         <strong>Static Configurations Are Sovereign: Zero Silent Overwrite &amp; Full Certificate Integrity</strong>
-        <p>In <code>FINAL_RECIPIENT</code> mode, Domibus queries SMP for the final recipient (C4) before the receiving Access Point (C3) is known. When the SMP result identifies a C3 that already exists as a static party in local PMode, the target design compares the discovered URL and required certificates with the static configuration. If they match, the static party is reused. If the URL or a required certificate differs, the send is rejected and the difference is reported in the Admin Console Error Log page; the static configuration is not changed. This comparison is not part of the normal <code>PARTY_TO</code> flow: an eligible static party with the message's PartyId and type is used before any SMP lookup.</p>
+        <p>In <code>FINAL_RECIPIENT</code> mode, Domibus queries SMP for the final recipient (C4) before the receiving Access Point (C3) is known. When the SMP result identifies a C3 that already exists as a static party in local PMode, Domibus compares the discovered URL and required certificates with the static configuration. If they match, the static party is reused. If the URL or a required certificate differs, the send is rejected with the difference identified; the static configuration is not changed. This comparison is not part of the normal <code>PARTY_TO</code> flow: an eligible static party with the message's PartyId and type is used before any SMP lookup.</p>
         <p><strong>Compatibility:</strong> SMP 1.x remains the baseline; this task does not change existing defaults or introduce a migration to SMP 2.x or AS4 2.0. The target is to check all required certificates using the effective security profile before writing discovered certificates to the truststore. Existing support for other profiles is retained.</p>
         <p>For reference, <a href="https://ec.europa.eu/digital-building-blocks/sites/spaces/DIGITAL/pages/930451568/eDelivery+SMP+-+2.1" target="_blank" rel="noopener">eDelivery SMP 2.1, section 3.2</a> uses <code>#Encryption</code> for AS4 versions before 2.0 and <code>#Exchange</code> for AS4 2.0. That distinction concerns the AS4 profile, not the SMP version alone; it does not require changing this task's defaults.</p>
-        <p class="rule-example"><strong>Example:</strong> In <code>FINAL_RECIPIENT</code> mode, SMP resolves recipient C4 to gateway <code>Bank A</code>, which is already configured statically with URL-1 and Cert-1. If SMP returns URL-2 or a renewed Cert-2, Domibus stops the transfer and logs the conflict in the Admin Console Error Log page rather than silently swapping keys or redirecting traffic.</p>
+        <p class="rule-example"><strong>Example:</strong> In <code>FINAL_RECIPIENT</code> mode, SMP resolves recipient C4 to gateway <code>Bank A</code>, which is already configured statically with URL-1 and Cert-1. If SMP returns URL-2 or a renewed Cert-2, Domibus rejects the transfer with the URL or certificate difference identified, leaving the static configuration unchanged.</p>
       </div>
     </div>
 
@@ -342,7 +342,7 @@
       <div class="rule-content">
         <strong>Dynamic Parties Update Automatically with Audit Notifications &amp; Multitenant URL Routing</strong>
         <p>If a previously discovered dynamic receiving party changes its endpoint URL or renews its certificate in SMP, the target behaviour is to validate and update its details and log the normal change at INFO level, not as a warning.</p>
-        <p>When multiple final recipients share the <strong>same receiving Access Point (C3) identity</strong> (e.g. C4-A and C4-B), they can use one internal party. Today, Domibus selects each <code>FINAL_RECIPIENT</code> message's URL by <code>finalRecipient</code> from <code>TB_DDC_LOOKUP</code>, but sends <code>PARTY_TO</code> messages to the URL on the PMode party. The new requirement is to store a dynamically discovered <code>PARTY_TO</code> URL in <code>TB_DDC_LOOKUP</code> and use that URL when sending; the dynamic party's PMode URL would be a technical placeholder. Static parties keep their configured URLs. Certificates are held in the truststore under aliases associated with the party, not in the party record. Consistent URL and certificate selection for an active message during concurrent updates still needs implementation and end-to-end verification.</p>
+        <p>When multiple final recipients share the <strong>same receiving Access Point (C3) identity</strong> (e.g. C4-A and C4-B), they can use one internal party. Dynamic PUSH sends now use the source-specific URL saved in <code>TB_DDC_LOOKUP</code>, for both <code>FINAL_RECIPIENT</code> and <code>PARTY_TO</code>. The real PMode endpoint is retained for direct consumers such as PULL; no placeholder URL is introduced. Static parties keep their configured URLs. Certificates are held in the truststore under aliases associated with the party, not in the party record. Consistent URL and certificate selection for an active message during concurrent updates still needs implementation and end-to-end verification.</p>
         <p class="rule-example"><strong>Example:</strong> C4-A and C4-B share C3 and publish the same certificate but different URLs. A message for C4-A uses <code>https://c3.eu/msh?domain=tenantA</code>; a message for C4-B uses <code>https://c3.eu/msh?domain=tenantB</code>. Both may refer to the same internal C3 party and certificate alias while the URL is selected separately for each <code>finalRecipient</code>.</p>
       </div>
     </div>
@@ -351,8 +351,8 @@
       <div class="rule-num">4</div>
       <div class="rule-content">
         <strong>Conflict-Free Naming for Distinct Parties</strong>
-        <p>Every new dynamic party, whether discovered for sending or registered when receiving, gets an internal name in the form <code>dyn_disc_&lt;readable-PartyId&gt;_&lt;identity-hash&gt;</code>. The readable PartyId portion is shortened if needed. The proposed hash is at least <strong>16 hexadecimal characters from SHA-256</strong> of an unambiguous representation of PartyId and party type; it does not depend on the URL, certificate, time, or node. The exact encoding of that identity remains to be fixed in implementation. An existing dynamic party keeps its current name.</p>
-        <p class="rule-example"><strong>Example:</strong> A static gateway has party name <code>red_gw</code> and PartyId <code>domibus-red</code>. Dynamic Discovery resolves a different receiving party with PartyId <code>red_gw</code>. Its separate internal name would look like <code>dyn_disc_red_gw_&lt;16-hex-hash&gt;</code>; the suffix shown is a placeholder, not a calculated value. The static party keeps its name, and the message retains PartyId <code>red_gw</code>. If the generated name belongs to another identity, Domibus reports a conflict rather than overwriting it.</p>
+        <p>Every new dynamic party, whether discovered for sending or registered when receiving, gets an internal name in the form <code>dyn_disc_&lt;readable-PartyId&gt;_&lt;identity-hash&gt;</code>. The readable portion is limited to 24 characters. The suffix uses the first <strong>16 hexadecimal characters from SHA-256</strong> of PartyId and party type, encoded unambiguously with the existing case-insensitive identity rules. It does not depend on the URL, certificate, time, or node. An existing dynamic party keeps its current name.</p>
+        <p class="rule-example"><strong>Example:</strong> A static gateway has party name <code>red_gw</code> and PartyId <code>domibus-red</code>. Dynamic Discovery resolves a different receiving party with PartyId <code>red_gw</code>. For party type <code>urn:fdc:peppol.eu:2017:identifiers:ap</code>, its calculated internal name is <code>dyn_disc_red_gw_7ae82bf55c923a4c</code>. The static party keeps its name, and the message retains PartyId <code>red_gw</code>. If the generated name belongs to another identity, Domibus reports a conflict rather than overwriting it.</p>
       </div>
     </div>
 
@@ -360,8 +360,8 @@
       <div class="rule-num">5</div>
       <div class="rule-content">
         <strong>Safe Housekeeping: Zero Impact on Active or Static Exchanges</strong>
-        <p>Automated cleanup tasks and startup certificate scans target only expired dynamic data. They never remove certificates or routing details needed by static parties, active exchanges, or local access point keys.</p>
-        <p class="rule-example"><strong>Example:</strong> If a temporary dynamic lookup expires after its retention period, cleanup purges only its unused dynamic alias; any certificates shared with static parties or required for ongoing transmissions remain untouched.</p>
+        <p>Expiry cleanup protects static and retained dynamic aliases and local-key references. Startup certificate reconciliation is still planned. Protection during concurrent delivery and cleanup still needs separate end-to-end verification.</p>
+        <p class="rule-example"><strong>Example:</strong> If a temporary dynamic lookup expires after its retention period, cleanup checks the recorded certificate and retained references before deleting the dynamic aliases. An active lookup or a static/local-key reference prevents their removal.</p>
       </div>
     </div>
   </section>
@@ -370,24 +370,24 @@
     <h2>3. Impact on Business Applications &amp; REST Users</h2>
     <div class="summary-grid">
       <div class="summary-card">
-        <strong>Configurable Discovery Mode &amp; Parity (Planned for 5.2.2)</strong>
-        <p>Planned for Domibus 5.2.2: REST callers will be able to select <code>FINAL_RECIPIENT</code> (lookup by end recipient C4) or <code>PARTY_TO</code> (lookup by receiving AP C3). As with the WS Plugin contract, omitting the field will use the domain default from <code>domibus.dynamicdiscovery.lookup.source</code>; a supplied value will act as an optional per-message override. Core now preserves an explicit source, but REST still ignores the field, so the REST override is not yet working end to end.</p>
+        <strong>Discovery Source Selection</strong>
+        <p>REST create-message callers can select <code>FINAL_RECIPIENT</code> (lookup by end recipient C4) or <code>PARTY_TO</code> (lookup by receiving AP C3). As with the WS Plugin contract, omitting the field uses the domain default from <code>domibus.dynamicdiscovery.lookup.source</code>; a supplied value acts as an optional per-message override. Core preserves the explicit source.</p>
         <p class="rule-example"><strong>Example:</strong> When no mode is provided in the REST payload, Domibus defaults to the domain property (e.g. <code>FINAL_RECIPIENT</code>). An ERP can supply an optional override per message when targeting an access point directly via <code>PARTY_TO</code>.</p>
       </div>
       <div class="summary-card">
-        <strong>Transparent Diagnostics &amp; Atomic Updates</strong>
-        <p>If a <code>FINAL_RECIPIENT</code> lookup reveals a static URL or certificate conflict, or SMP metadata lacks a required certificate, the target behavior is a clear, actionable diagnostic. Upfront checking of required certificates is planned to prevent partial truststore writes when the discovered bundle is incomplete.</p>
-        <p class="rule-example"><strong>Example:</strong> The Admin Console Error Log page reports: <em>"Static party 'Bank A': registry returned new URL 'https://new-bank.eu' (expected 'https://bank-a.eu'). Transfer halted; static settings preserved."</em></p>
+        <strong>Clear Rejection Before Certificate Writes</strong>
+        <p>If a <code>FINAL_RECIPIENT</code> lookup reveals a static URL or certificate conflict, or SMP metadata lacks a required certificate, the target behavior is a clear, actionable diagnostic. Required certificates are checked before the first truststore write, so an incomplete bundle is rejected without inserting its signing certificate.</p>
+        <p class="rule-example"><strong>Example:</strong> A REST create-message request returns HTTP 422 when the SMP URL conflicts with a static party. The response identifies the difference; no message is stored. This pre-submission rejection is not a message-linked Admin Console Error Log entry.</p>
       </div>
       <div class="summary-card">
         <strong>Multi-Tenancy &amp; Shared Access Point Routing</strong>
-        <p>When multiple final recipients share one receiving AP (C3), Domibus selects each <code>FINAL_RECIPIENT</code> message's URL from <code>TB_DDC_LOOKUP</code>. Today, <code>PARTY_TO</code> sends use the party-level PMode URL. The planned change makes dynamically discovered <code>PARTY_TO</code> sends use their saved lookup URL instead; known static parties continue to use their configured URL. Across multi-domain installations, discovery and cleanup must respect each domain's configuration.</p>
+        <p>When multiple final recipients share one receiving AP (C3), Domibus selects each <code>FINAL_RECIPIENT</code> message's URL from <code>TB_DDC_LOOKUP</code>. Dynamic PUSH through <code>PARTY_TO</code> also uses its own saved lookup URL; known static parties continue to use their configured URL. Across multi-domain installations, discovery and cleanup must respect each domain's configuration.</p>
         <p class="rule-example"><strong>Example:</strong> Recipients C4-A and C4-B share Access Point C3, but receive messages at <code>.../msh?domain=tenantA</code> and <code>.../msh?domain=tenantB</code>. In a multi-domain installation, routing for Domain "Red" must not affect Domain "Blue"; this isolation still needs verification.</p>
       </div>
       <div class="summary-card">
-        <strong>Direct Access Point Discovery · PARTY_TO (Planned)</strong>
-        <p>If no eligible party is already known, Domibus queries SMP using the message's <code>To</code> PartyId and type. Today it saves the discovered URL on the dynamic PMode party and uses that URL to send. The target is to save the URL under a distinct <code>PARTY_TO</code> lookup and route from that saved value. The dynamic party's PMode endpoint would then be the technical placeholder <code>http://dummy</code>, never the dispatch destination. A missing or expired lookup must not cause delivery to the placeholder.</p>
-        <p class="rule-example"><strong>Example:</strong> SMP returns <code>https://ap-new.example/msh</code> for <code>To=AP-New</code>, even when the message has no <code>finalRecipient</code> property. Domibus stores that address in the lookup and sends the message there; the internal dynamic party retains its identity, certificates and process association without using its placeholder URL for delivery. An eligible static <code>AP-New</code> is still used directly without SMP.</p>
+        <strong>Direct Access Point Discovery · PARTY_TO</strong>
+        <p>If no eligible party is already known, Domibus queries SMP using the message's <code>To</code> PartyId and type. It saves the URL under a distinct <code>PARTY_TO</code> lookup and routes dynamic PUSH from that value. A missing lookup must be restored or discovery must fail; it does not silently fall back to the PMode endpoint. The real endpoint remains in PMode because direct consumers such as PULL still need it.</p>
+        <p class="rule-example"><strong>Example:</strong> SMP returns <code>https://ap-new.example/msh</code> for <code>To=AP-New</code>, even when the message has no <code>finalRecipient</code> property. Domibus stores that address in the lookup and sends the message there; the internal dynamic party retains its identity, certificates and process association while PUSH uses the source-specific lookup URL. An eligible static <code>AP-New</code> is still used directly without SMP.</p>
       </div>
       <div class="summary-card">
         <strong>Inbound Reply Encryption at Receiver (C3 &rarr; C2)</strong>
@@ -423,12 +423,12 @@
           <tr>
             <td>Cleanup Protection for Static Records</td>
             <td><span class="status-pill pill-green">Implemented</span></td>
-            <td>Commit <code>0175249edb</code> protects static parties and their certificates during cleanup under the current naming conventions; new alias schemes still need coverage.</td>
+            <td>Static and retained dynamic aliases, including profile/purpose aliases, are protected. Focused IT covers cleanup; AS4 delivery after scheduled cleanup remains to be verified.</td>
           </tr>
           <tr>
             <td>Static vs. Discovered Conflict Detection</td>
-            <td><span class="status-pill pill-amber">Planned</span></td>
-            <td>For <code>FINAL_RECIPIENT</code> lookups, comparing the SMP URL and required certificates with a matching static C3, rejecting differences and reporting them in the Admin Console Error Log page.</td>
+            <td><span class="status-pill pill-green">Implemented</span></td>
+            <td>FINAL_RECIPIENT compares the SMP URL and required certificates with the matching static C3. Differences reject without changing the static party. Pre-submission REST rejection is returned as HTTP 422.</td>
           </tr>
           <tr>
             <td>Known Static Receiver (0 SMP Lookups)</td>
@@ -436,9 +436,9 @@
             <td>An otherwise compatible dynamic process can use a matching static receiver without querying SMP solely because it is absent from the process's explicit receiver list.</td>
           </tr>
           <tr>
-            <td>Upfront Validation &amp; Atomic Truststore Protection</td>
-            <td><span class="status-pill pill-amber">Planned</span></td>
-            <td>Checking that certificates required by the selected security profile are present before writing discovered certificates to the truststore. Any further SMP 2.x conformance checks require a separate assessment of existing validation.</td>
+            <td>Required Certificates Checked Before Writes</td>
+            <td><span class="status-pill pill-green">Implemented</span></td>
+            <td>Certificates required by the effective profile are checked before the first truststore write. Additional SMP 2.x conformance work is not implied.</td>
           </tr>
           <tr>
             <td>Multitenant URL Routing per Final Recipient</td>
@@ -447,33 +447,33 @@
           </tr>
           <tr>
             <td>Lookup URL Routing for Dynamic PARTY_TO</td>
-            <td><span class="status-pill pill-amber">Planned</span></td>
-            <td>Save and resolve the discovered URL separately for <code>PARTY_TO</code>; only after that route is safe, use a placeholder URL on dynamic PMode parties. Static parties keep their own endpoint. Verify delivery, retry, restart and cleanup without dispatching to the placeholder.</td>
+            <td><span class="status-pill pill-green">Implemented</span></td>
+            <td>Dynamic PUSH uses its source-specific lookup URL, including after PMode reload and automatic retry. The real PMode endpoint remains available for PULL. Restart, cluster and scheduled-cleanup delivery require separate evidence.</td>
           </tr>
           <tr>
             <td>Security Profile Persistence at Restart</td>
-            <td><span class="status-pill pill-amber">Planned</span></td>
-            <td>Saving <code>SECURITY_PROFILE</code> in <code>DynamicPartyDao</code> and restoring PartyId at gateway boot.</td>
+            <td><span class="status-pill pill-amber">Implemented; reload verified</span></td>
+            <td>The dynamic name, all PartyId/type pairs, profile, credentials and process associations survive PMode reload. Cold restart and real multi-node delivery remain separate checks.</td>
           </tr>
           <tr>
             <td>Seamless Dynamic Party Updates</td>
-            <td><span class="status-pill pill-amber">Planned</span></td>
-            <td>Enabling safe in-place updates with informative audit logging when dynamic parties change endpoints or renew credentials.</td>
+            <td><span class="status-pill pill-amber">Partly verified</span></td>
+            <td>Sequential certificate/URL updates preserve the dynamic identity and static configuration. Coherent selection during concurrent refresh and delivery remains Step 13.</td>
           </tr>
           <tr>
             <td>Deterministic Conflict Naming</td>
-            <td><span class="status-pill pill-amber">Planned</span></td>
-            <td>Using a readable PartyId and a minimum 16-hex-character SHA-256 identity hash for every new dynamic party, consistently across cluster nodes.</td>
+            <td><span class="status-pill pill-green">Implemented</span></td>
+            <td>Every new dynamic party uses a readable PartyId of at most 24 characters and a 16-hex-character SHA-256 identity hash. Existing names remain unchanged. Real cluster-race validation is separate.</td>
           </tr>
           <tr>
             <td>REST Plugin Discovery Source Support</td>
-            <td><span class="status-pill pill-amber">Planned</span></td>
-            <td>Using the domain's <code>domibus.dynamicdiscovery.lookup.source</code> default when REST omits the field and exposing an optional per-message source override; Core sender source retention is already fixed.</td>
+            <td><span class="status-pill pill-green">Implemented</span></td>
+            <td>REST create-message accepts an optional source override; omission uses the domain default. The separate plugin-backend submission path is unchanged.</td>
           </tr>
           <tr>
             <td>Core Sender Discovery Source</td>
             <td><span class="status-pill pill-green">Implemented</span></td>
-            <td>An explicit <code>FINAL_RECIPIENT</code> or <code>PARTY_TO</code> value is retained; when absent, the domain default is used. Focused integration tests passed. This does not establish REST end-to-end support.</td>
+            <td>An explicit FINAL_RECIPIENT or PARTY_TO value is retained; when absent, the domain default is used. Focused AS4 tests exercise the REST override through Core.</td>
           </tr>
           <tr>
             <td>Startup Dynamic Certificate Scanning</td>
@@ -483,7 +483,7 @@
         </tbody>
       </table>
     </div>
-    <p>The <code>PARTY_TO</code> URL change belongs between identity/persistence preparation and the introduction of new dynamic party names. First make the lookup unambiguous and compatible with cleanup; then switch routing and introduce the placeholder together. It is neither a prerequisite for the already completed safeguards nor work to leave until after end-to-end delivery testing.</p>
+    <p>The <code>PARTY_TO</code> URL change belongs between identity/persistence preparation and the introduction of new dynamic party names. The lookup is now source-specific and routing uses it. Keep the real PMode endpoint for direct consumers; do not introduce a placeholder. It is neither a prerequisite for the already completed safeguards nor work to leave until after end-to-end delivery testing.</p>
   </section>
 
   <section>

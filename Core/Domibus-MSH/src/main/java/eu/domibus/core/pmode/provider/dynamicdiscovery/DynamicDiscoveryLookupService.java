@@ -15,7 +15,6 @@ import eu.domibus.api.security.CertificatePurpose;
 import eu.domibus.api.security.SecurityProfileConfiguration;
 import eu.domibus.api.security.StoreEntry;
 import eu.domibus.common.model.configuration.Party;
-import eu.domibus.common.model.parties.DynamicParty;
 import eu.domibus.core.party.DynamicPartyDao;
 import eu.domibus.core.message.UserMessageServiceHelper;
 import eu.domibus.core.pmode.provider.PModeProvider;
@@ -63,6 +62,7 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
     protected DynamicPartyDao dynamicPartyDao;
     private final PartyToLookupKeyProvider partyToLookupKeyProvider;
     private final UserMessageServiceHelper userMessageServiceHelper;
+    private final DynamicPartyCertificateAliases dynamicPartyCertificateAliases;
 
     public DynamicDiscoveryLookupService(DynamicDiscoveryLookupDao dynamicDiscoveryLookupDao, CertificateService certificateService,
                                          MultiDomainCryptoService multiDomainCryptoService, DomainContextProvider domainProvider,
@@ -70,7 +70,8 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
                                          SignalService signalService, SecurityProfileProvider securityProfileProvider,
                                          SecurityProfileService securityProfileService, DynamicPartyDao dynamicPartyDao,
                                          PartyToLookupKeyProvider partyToLookupKeyProvider,
-                                         UserMessageServiceHelper userMessageServiceHelper) {
+                                         UserMessageServiceHelper userMessageServiceHelper,
+                                         DynamicPartyCertificateAliases dynamicPartyCertificateAliases) {
         this.dynamicDiscoveryLookupDao = dynamicDiscoveryLookupDao;
         this.certificateService = certificateService;
         this.multiDomainCryptoService = multiDomainCryptoService;
@@ -83,6 +84,7 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
         this.dynamicPartyDao = dynamicPartyDao;
         this.partyToLookupKeyProvider = partyToLookupKeyProvider;
         this.userMessageServiceHelper = userMessageServiceHelper;
+        this.dynamicPartyCertificateAliases = dynamicPartyCertificateAliases;
     }
 
     @Override
@@ -232,7 +234,7 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
         }
 
         final List<SecurityProfileConfiguration> configurations = securityProfileProvider.getSecurityProfileConfigurations(domainProvider.getCurrentDomain());
-        final Set<String> protectedAliases = getProtectedCertificateAliases(expiredPartyNames, configurations);
+        final Set<String> protectedAliases = dynamicPartyCertificateAliases.getProtectedAliases(expiredPartyNames, configurations);
         final Set<String> aliasesToDelete = getExpiredDiscoveryCertificateAliases(expiredPartyNames, configurations, dateLimit);
         for (String protectedAlias : protectedAliases) {
             if (aliasesToDelete.remove(protectedAlias)) {
@@ -297,7 +299,7 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
             LOG.debug("Keeping aliases for party [{}] and SIGN alias [{}]: no stored signing certificate matches its expired discovery records", partyName, signatureAlias);
             return;
         }
-        final Set<String> discoveredAliases = getPartyCertificateAliasesForProfile(partyName, configuration);
+        final Set<String> discoveredAliases = dynamicPartyCertificateAliases.getAliasesForProfile(partyName, configuration);
         discoveredAliases.retainAll(truststoreEntries.keySet());
         aliases.addAll(discoveredAliases);
     }
@@ -346,74 +348,6 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
 
         LOG.info("Deleting [{}] from PMode the DDC parties not discovered more recently than [{}] with the following party names: [{}]", partyNamesToDelete.size(), dateLimit, partyNamesToDelete);
         pModeProvider.removePartiesAndPersist(partyNamesToDelete);
-    }
-
-    protected Set<String> getProtectedCertificateAliases(List<String> expiredPartyNames, List<SecurityProfileConfiguration> configurations) {
-        final Set<String> aliases = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-        addRetainedPmodePartyCertificateAliases(expiredPartyNames, configurations, aliases);
-        addRetainedPersistedPartyCertificateAliases(expiredPartyNames, configurations, aliases);
-        addLocalKeyCertificateAliases(configurations, aliases);
-        LOG.debug("Certificate aliases reserved by remaining parties and local keys: [{}]", aliases);
-        return aliases;
-    }
-
-    private void addRetainedPmodePartyCertificateAliases(List<String> expiredPartyNames,
-                                                        List<SecurityProfileConfiguration> configurations, Set<String> aliases) {
-        for (Party party : pModeProvider.findAllParties()) {
-            if (party.isDynamic() && expiredPartyNames.contains(party.getName())
-                    && !StringUtils.equalsIgnoreCase(party.getName(), pModeProvider.getGatewayParty().getName())) {
-                LOG.debug("Evaluating certificate aliases of expired dynamic party [{}] separately", party.getName());
-                continue;
-            }
-            addPartyCertificateAliases(party.getName(), configurations, aliases);
-        }
-    }
-
-    private void addRetainedPersistedPartyCertificateAliases(List<String> expiredPartyNames,
-                                                            List<SecurityProfileConfiguration> configurations, Set<String> aliases) {
-        // A dynamic party can temporarily be absent from this node's active PMode.
-        for (DynamicParty party : dynamicPartyDao.findDynamicParties()) {
-            if (expiredPartyNames.contains(party.getName())) {
-                LOG.debug("Skipping alias protection for persisted expired dynamic party [{}]", party.getName());
-                continue;
-            }
-            addPartyCertificateAliases(party.getName(), configurations, aliases);
-        }
-    }
-
-    private void addLocalKeyCertificateAliases(List<SecurityProfileConfiguration> configurations, Set<String> aliases) {
-        for (StoreEntry entry : multiDomainCryptoService.getKeyStoreEntries(domainProvider.getCurrentDomain())) {
-            aliases.add(entry.getName());
-            aliases.add(securityProfileService.cleanupHsmSuffix(entry.getName()));
-        }
-        for (SecurityProfileConfiguration configuration : configurations) {
-            if (StringUtils.isNotBlank(configuration.getSignaturePrivateKeyAlias())) {
-                aliases.add(configuration.getSignaturePrivateKeyAlias());
-            }
-            if (StringUtils.isNotBlank(configuration.getEncryptionPrivateKeyAlias())) {
-                aliases.add(configuration.getEncryptionPrivateKeyAlias());
-            }
-        }
-    }
-
-    protected void addPartyCertificateAliases(String partyName, List<SecurityProfileConfiguration> configurations, Set<String> aliases) {
-        // Preserve legacy aliases as well as aliases for the domain's configured profiles.
-        aliases.addAll(getPartyCertificateAliasesForProfile(partyName, null));
-        // The effective profile can come from the leg, not only from Party.securityProfile.
-        for (SecurityProfileConfiguration configuration : configurations) {
-            aliases.addAll(getPartyCertificateAliasesForProfile(partyName, configuration));
-        }
-    }
-
-    private Set<String> getPartyCertificateAliasesForProfile(String partyName, SecurityProfileConfiguration configuration) {
-        final Set<String> aliases = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-        aliases.add(securityProfileService.getCertificateAliasForPurpose(partyName, configuration, CertificatePurpose.SIGN));
-        if (configuration == null || configuration.isLegacyConfiguration() || !configuration.isEncryptionEnabled()) {
-            LOG.debug("No separate ENCRYPT alias required for party [{}] under this security configuration", partyName);
-            return aliases;
-        }
-        aliases.add(securityProfileService.getCertificateAliasForPurpose(partyName, configuration, CertificatePurpose.ENCRYPT));
-        return aliases;
     }
 
     public void deleteExpiredDdcFinalRecipients(Date dateLimit) {

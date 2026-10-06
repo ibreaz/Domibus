@@ -42,6 +42,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.MessageConstants;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -118,7 +119,7 @@ public class DynamicDiscoveryPModeProviderTest {
     // the instance is supplied so Mockito does field injection: with only a Domain constructor it
     // would otherwise use constructor injection and skip the @Autowired collaborators entirely
     @InjectMocks
-    private DynamicDiscoveryPModeProvider dynamicDiscoveryPModeProvider = new DynamicDiscoveryPModeProvider(DomainService.DEFAULT_DOMAIN);
+    private DynamicDiscoveryPModeProvider dynamicDiscoveryPModeProvider = new DynamicDiscoveryPModeProvider(DomainService.DEFAULT_DOMAIN, new DynamicPartyNameGenerator());
 
     @Mock
     DynamicDiscoveryService dynamicDiscoveryService;
@@ -166,6 +167,11 @@ public class DynamicDiscoveryPModeProviderTest {
 
     @Mock
     private DynamicDiscoveryHelper dynamicDiscoveryHelper;
+
+    @BeforeEach
+    void configurePersistedPartyLookup() {
+        lenient().doReturn(null).when(dynamicPartyDao).findAnyByName(anyString());
+    }
 
     private CertificateServiceImpl initCertificateService() {
         return new CertificateServiceImpl(
@@ -428,7 +434,8 @@ public class DynamicDiscoveryPModeProviderTest {
         dynamicDiscoveryPModeProvider.init();
 
         Party party = dynamicDiscoveryPModeProvider.createOrUpdateParty("Name", null, null, "rsa");
-        assertEquals("Name", party.getName());
+        assertEquals(new DynamicPartyNameGenerator().generatePartyName("Name", null), party.getName());
+        assertEquals("Name", party.getIdentifiers().getFirst().getPartyId());
         assertEquals("msh_endpoint", party.getEndpoint());
         assertTrue(dynamicDiscoveryPModeProvider.getConfiguration().getBusinessProcesses().getParties().contains(party));
     }
@@ -461,6 +468,7 @@ public class DynamicDiscoveryPModeProviderTest {
     public void testUpdateConfigurationParty_nameCollisionPreservesStaticParty() throws Exception {
         Configuration testData = initializeConfiguration(DYNAMIC_DISCOVERY_ENABLED);
         doReturn(testData).when(configurationDAO).readEager();
+        doNothing().when(dynamicPartyDao).persistDynamicPartyIdType(any(), any());
         dynamicDiscoveryPModeProvider.init();
 
         final Party staticParty = dynamicDiscoveryPModeProvider.getPartyByName("self");
@@ -468,11 +476,10 @@ public class DynamicDiscoveryPModeProviderTest {
         final List<Identifier> identifiers = new ArrayList<>(staticParty.getIdentifiers());
         final int partyCount = dynamicDiscoveryPModeProvider.findAllParties().size();
 
-        final EbMS3Exception error = assertThrows(EbMS3Exception.class,
-                () -> dynamicDiscoveryPModeProvider.createOrUpdateParty("self", null, "http://discovered.example.test/msh", "rsa"));
-        LOG.info("Name-only collision correctly rejected; checking that the static identity is unchanged", error);
-        assertEquals(ErrorCode.EBMS_0003, error.getErrorCodeObject());
-        assertTrue(error.getMessage().contains("Party name [self] is already used by a different identity"));
+        final Party dynamicParty = dynamicDiscoveryPModeProvider.createOrUpdateParty("self", null, "http://discovered.example.test/msh", "rsa");
+        assertEquals(new DynamicPartyNameGenerator().generatePartyName("self", null), dynamicParty.getName());
+        assertEquals("self", dynamicParty.getIdentifiers().getFirst().getPartyId());
+        assertTrue(dynamicParty.isDynamic());
         assertSame(staticParty, dynamicDiscoveryPModeProvider.getPartyByName("self"));
         assertFalse(staticParty.isDynamic());
         assertEquals("http://test.domibus.eu/domibus-msh", staticParty.getEndpoint());
@@ -480,7 +487,7 @@ public class DynamicDiscoveryPModeProviderTest {
         assertEquals(identifiers, staticParty.getIdentifiers());
         assertEquals("TEST_10000", staticParty.getIdentifiers().getFirst().getPartyId());
         assertEquals("", staticParty.getIdentifiers().getFirst().getPartyIdType().getValue());
-        assertEquals(partyCount, dynamicDiscoveryPModeProvider.findAllParties().size());
+        assertEquals(partyCount + 1, dynamicDiscoveryPModeProvider.findAllParties().size());
     }
 
     /**

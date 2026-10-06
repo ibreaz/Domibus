@@ -19,6 +19,9 @@ import eu.domibus.core.crypto.spi.model.UserMessagePmodeData;
 import eu.domibus.core.message.MessageExchangeService;
 import eu.domibus.core.message.pull.PullContext;
 import eu.domibus.core.pmode.provider.PModeProvider;
+import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicPartyNameGenerator;
+import eu.domibus.common.model.configuration.Party;
+import eu.domibus.common.model.configuration.Identifier;
 import eu.domibus.ext.domain.PullRequestDTO;
 import eu.domibus.ext.domain.SecurityProfileDTO;
 import eu.domibus.ext.domain.UserMessageDTO;
@@ -49,6 +52,12 @@ public class DefaultAuthorizationServiceSpiImpl implements AuthorizationServiceS
     private static final Logger LOG = LoggerFactory.getLogger(DefaultAuthorizationServiceSpiImpl.class);
 
     protected static final String DEFAULT_IAM_AUTHORIZATION_IDENTIFIER = "DEFAULT_AUTHORIZATION_SPI";
+
+    private final DynamicPartyNameGenerator dynamicPartyNameGenerator;
+
+    public DefaultAuthorizationServiceSpiImpl(DynamicPartyNameGenerator dynamicPartyNameGenerator) {
+        this.dynamicPartyNameGenerator = dynamicPartyNameGenerator;
+    }
 
     @Autowired
     private MessageExchangeService messageExchangeService;
@@ -139,8 +148,29 @@ public class DefaultAuthorizationServiceSpiImpl implements AuthorizationServiceS
     protected void doAuthorize(X509Certificate signingCertificate, String alias, String senderPartyName) {
         authorizeAgainstTruststoreAlias(signingCertificate, alias);
         authorizeAgainstCertificateSubjectExpression(signingCertificate);
-        authorizeAgainstCertificateCNMatch(signingCertificate, alias);
+        authorizeAgainstCertificateCNMatch(signingCertificate, getCertificateSubjectMatchValue(senderPartyName, alias));
         authorizeAgainstCertificatePolicyMatch(signingCertificate, alias, senderPartyName);
+    }
+
+    private String getCertificateSubjectMatchValue(String senderPartyName, String certificateAlias) {
+        if (!BooleanUtils.isTrue(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_SUBJECT_CHECK))) {
+            LOG.debug("Subject check is disabled; retaining alias [{}]", certificateAlias);
+            return certificateAlias;
+        }
+        final Party sender = pModeProvider.getPartyByName(senderPartyName);
+        if (sender == null || !sender.isDynamic()) {
+            LOG.debug("Retaining configured subject-check value [{}] for sender [{}]", certificateAlias, senderPartyName);
+            return certificateAlias;
+        }
+        for (Identifier identifier : sender.getIdentifiers()) {
+            final String partyType = identifier.getPartyIdType() == null ? null : identifier.getPartyIdType().getValue();
+            if (StringUtils.equals(senderPartyName, dynamicPartyNameGenerator.generatePartyName(identifier.getPartyId(), partyType))) {
+                LOG.debug("Checking certificate subject against PartyId [{}] for generated dynamic party [{}]", identifier.getPartyId(), senderPartyName);
+                return identifier.getPartyId();
+            }
+        }
+        LOG.debug("Retaining legacy dynamic party subject-check value [{}]", certificateAlias);
+        return certificateAlias;
     }
 
     protected void authorizeAgainstTruststoreAlias(X509Certificate signingCertificate, String alias) {

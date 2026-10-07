@@ -76,9 +76,12 @@ public class DomibusMTTestDatasourceConfiguration {
 
         HikariDataSource dataSource = new HikariDataSource();
         dataSource.setDriverClassName("org.h2.Driver");
+        // no INIT in this URL: pooled connections must not re-run the scripts
         dataSource.setJdbcUrl(h2DataSource.getUrl());
         dataSource.setUsername(h2DataSource.getUser());
         dataSource.setPassword(h2DataSource.getPassword());
+        // the scripts leave the connection on the last schema they create; keep it as the default schema for the pooled connections
+        dataSource.setConnectionInitSql("SET SCHEMA " + SCHEMA_RED);
         dataSource.setAutoCommit(false);
 
         dataSource.setConnectionTestQuery("SELECT 1");

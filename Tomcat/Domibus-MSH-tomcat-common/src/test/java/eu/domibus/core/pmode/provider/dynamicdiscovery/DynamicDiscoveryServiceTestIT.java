@@ -180,6 +180,9 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     DynamicDiscoveryCertificateResolver certificateResolver;
 
     @Autowired
+    DynamicDiscoveryEndpointValidator endpointValidator;
+
+    @Autowired
     DynamicDiscoveryLookupDao dynamicDiscoveryLookupDao;
 
     @Autowired
@@ -3014,6 +3017,65 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             } finally {
                 domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
             }
+        }
+    }
+
+    /** Uses the real static-party validator and truststore; only the per-call security flags vary. */
+    @ParameterizedTest
+    @CsvSource({
+            "true,true,true",
+            "true,true,false",
+            "true,false,true",
+            "true,false,false",
+            "false,true,true",
+            "false,true,false",
+            "false,false,false"
+    })
+    public void legacyStaticCertificateComparisonUsesEnabledPurposes(boolean signatureEnabled,
+            boolean encryptionEnabled, boolean sameCertificate) throws Exception {
+        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, false);
+            final SecurityProfileConfiguration configuration = securityProfileProvider
+                    .getSecurityProfileConfigurationWithRSAAsDefault(null).copy()
+                    .signatureEnabled(signatureEnabled).encryptionEnabled(encryptionEnabled);
+            assertTrue(configuration.isLegacyConfiguration());
+            final Party staticParty = multiDomainPModeProvider.getPartyByName("blue_gw");
+            assertFalse(staticParty.isDynamic());
+            final String signAlias = securityProfileService.getCertificateAliasForPurpose(staticParty.getName(), configuration, CertificatePurpose.SIGN);
+            assertEquals(signAlias, securityProfileService.getCertificateAliasForPurpose(staticParty.getName(), configuration, CertificatePurpose.ENCRYPT));
+            final X509Certificate staticCertificate = multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, signAlias);
+            final X509Certificate differentCertificate = certificateResolver.getSignatureCertificate(
+                    participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint().getCertificates());
+            assertNotNull(staticCertificate);
+            assertNotNull(differentCertificate);
+            assertNotEquals(staticCertificate, differentCertificate);
+            final X509Certificate discoveredCertificate = sameCertificate ? staticCertificate : differentCertificate;
+            final EndpointInfo endpoint = new EndpointInfo(TRANSPORT_PROFILE, staticParty.getEndpoint(),
+                    Map.of("http://www.w3.org/2002/03/xkms#Signature", discoveredCertificate));
+            final PartyEndpointInfo partyEndpoint = new PartyEndpointInfo(staticParty.getName(), discoveredCertificate,
+                    staticParty.getEndpoint(), null);
+            final List<StoreEntry> originalCertificates = new ArrayList<>(multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
+            final String messageId = "legacy-static-comparison-" + UUID.randomUUID() + "@domibus.eu";
+
+            if (sameCertificate || (!signatureEnabled && !encryptionEnabled)) {
+                assertDoesNotThrow(() -> endpointValidator.validateStaticReceiver(staticParty, endpoint, partyEndpoint,
+                        configuration, messageId));
+            } else {
+                final EbMS3Exception error = assertThrows(EbMS3Exception.class,
+                        () -> endpointValidator.validateStaticReceiver(staticParty, endpoint, partyEndpoint, configuration, messageId));
+                LOG.info("Expected legacy static certificate mismatch with signature [{}] and encryption [{}]", signatureEnabled, encryptionEnabled, error);
+                assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0010, error.getEbMS3ErrorCode());
+                assertEquals(messageId, error.getRefToMessageId());
+                assertEquals(1, StringUtils.countMatches(error.getMessage(), "certificate differs or is missing"),
+                        "The shared legacy certificate must be compared once, not once per purpose");
+                assertTrue(error.getMessage().contains((signatureEnabled ? "SIGN" : "ENCRYPT") + " certificate"));
+            }
+            assertEquals(originalCertificates, multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
+        } finally {
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
         }
     }
 

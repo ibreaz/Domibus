@@ -36,13 +36,18 @@ public class DynamicDiscoveryLookupDao extends BasicDao<DynamicDiscoveryLookupEn
         return DataAccessUtils.singleResult(query.getResultList());
     }
 
-    public DynamicDiscoveryLookupEntity findByPartyName(String partyName) {
-        if (StringUtils.isBlank(partyName)) {
+    /**
+     * Replaces party-name lookup with the complete persisted PARTY_TO key, avoiding reuse across
+     * distinct message contexts. Returns null for a blank/missing key; does not reuse legacy unkeyed rows.
+     */
+    public DynamicDiscoveryLookupEntity findByPartyToLookupKey(String lookupKey) {
+        if (StringUtils.isBlank(lookupKey)) {
+            LOG.debug("No PARTY_TO lookup key provided; skipping lookup read");
             return null;
         }
 
-        final TypedQuery<DynamicDiscoveryLookupEntity> query = this.em.createNamedQuery("DynamicDiscoveryLookupEntity.findByPartyName", DynamicDiscoveryLookupEntity.class);
-        query.setParameter("PARTY_NAME", partyName);
+        final TypedQuery<DynamicDiscoveryLookupEntity> query = this.em.createNamedQuery("DynamicDiscoveryLookupEntity.findByPartyToLookupKey", DynamicDiscoveryLookupEntity.class);
+        query.setParameter("LOOKUP_KEY", lookupKey);
         return DataAccessUtils.singleResult(query.getResultList());
     }
 
@@ -59,18 +64,8 @@ public class DynamicDiscoveryLookupDao extends BasicDao<DynamicDiscoveryLookupEn
     }
 
     /**
-     * Finds certificates which were not discovered more recent than the specified date
-     * It gets the entity which has the latest discovery time(grouped per certificate)
-     */
-    public List<String> findCertificatesNotDiscoveredInTheLastPeriod(Date dateLimit) {
-        final TypedQuery<String> query = em.createNamedQuery("DynamicDiscoveryLookupEntity.findCertificatesNotDiscoveredInTheLastPeriod", String.class);
-        query.setParameter("DDC_TIME", dateLimit);
-        return query.getResultList();
-    }
-
-    /**
-     * Finds parties which were not discovered more recent than the specified date
-     * It gets the entity which has the latest discovery time(grouped per party name)
+     * Finds internal party names for which every lookup has a known time older than the cutoff.
+     * An active or undated reference, from either discovery source, prevents expiry of the party.
      */
     public List<String> findPartiesNotDiscoveredInTheLastPeriod(Date dateLimit) {
         final TypedQuery<String> query = em.createNamedQuery("DynamicDiscoveryLookupEntity.findPartiesNotDiscoveredInTheLastPeriod", String.class);
@@ -79,10 +74,21 @@ public class DynamicDiscoveryLookupDao extends BasicDao<DynamicDiscoveryLookupEn
     }
 
     /**
-     * Finds final recipients which were not discovered more recent than the specified date
+     * Returns internal party names with a recent or undated lookup from either source. Party-age
+     * cleanup uses this list to retain references even when the party's own timestamp is older;
+     * legacy unkeyed rows also participate in this protection.
      */
-    public List<DynamicDiscoveryLookupEntity> findFinalRecipientsNotDiscoveredInTheLastPeriod(Date dateLimit) {
-        final TypedQuery<DynamicDiscoveryLookupEntity> query = em.createNamedQuery("DynamicDiscoveryLookupEntity.findFinalRecipientsNotDiscoveredInTheLastPeriod", DynamicDiscoveryLookupEntity.class);
+    public List<String> findPartyNamesWithActiveLookups(Date dateLimit) {
+        final TypedQuery<String> query = em.createNamedQuery("DynamicDiscoveryLookupEntity.findPartyNamesWithActiveLookups", String.class);
+        query.setParameter("DDC_TIME", dateLimit);
+        return query.getResultList();
+    }
+
+    /**
+     * Finds expired lookup rows for all discovery sources using the specified date limit.
+     */
+    public List<DynamicDiscoveryLookupEntity> findLookupsNotDiscoveredInTheLastPeriod(Date dateLimit) {
+        final TypedQuery<DynamicDiscoveryLookupEntity> query = em.createNamedQuery("DynamicDiscoveryLookupEntity.findLookupsNotDiscoveredInTheLastPeriod", DynamicDiscoveryLookupEntity.class);
         query.setParameter("DDC_TIME", dateLimit);
         return query.getResultList();
     }

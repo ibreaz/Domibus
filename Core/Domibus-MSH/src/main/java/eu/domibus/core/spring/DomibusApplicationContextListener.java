@@ -25,6 +25,7 @@ import eu.domibus.core.plugin.routing.RoutingService;
 import eu.domibus.core.plugin.validation.DomibusApiSpiVersionValidator;
 import eu.domibus.core.property.DomibusPropertyValidatorService;
 import eu.domibus.core.property.GatewayConfigurationValidator;
+import eu.domibus.core.pmode.provider.dynamicdiscovery.TruststoreReferenceReporter;
 import eu.domibus.core.scheduler.DomibusQuartzStarter;
 import eu.domibus.core.user.UserService;
 import eu.domibus.core.user.multitenancy.SuperUserManagementServiceImpl;
@@ -106,6 +107,8 @@ public class DomibusApplicationContextListener {
 
     protected DomibusApiSpiVersionValidator domibusApiSpiVersionValidator;
 
+    private final TruststoreReferenceReporter truststoreReferenceReporter;
+
     public DomibusApplicationContextListener(EncryptionService encryptionService,
                                              BackendFilterInitializerService backendFilterInitializerService,
                                              StaticDictionaryService messageDictionaryService,
@@ -129,7 +132,8 @@ public class DomibusApplicationContextListener {
                                              ClusterNodeIdentifierService clusterNodeIdentifierService,
                                              PullMessageService pullMessageService,
                                              PModeInitializer pModeInitializer,
-                                             DomibusApiSpiVersionValidator domibusApiSpiVersionValidator) {
+                                             DomibusApiSpiVersionValidator domibusApiSpiVersionValidator,
+                                             TruststoreReferenceReporter truststoreReferenceReporter) {
         this.encryptionService = encryptionService;
         this.backendFilterInitializerService = backendFilterInitializerService;
         this.messageDictionaryService = messageDictionaryService;
@@ -154,6 +158,7 @@ public class DomibusApplicationContextListener {
         this.mshEndpoint = mshEndpoint;
         this.pModeInitializer = pModeInitializer;
         this.domibusApiSpiVersionValidator = domibusApiSpiVersionValidator;
+        this.truststoreReferenceReporter = truststoreReferenceReporter;
     }
 
     @EventListener
@@ -260,6 +265,8 @@ public class DomibusApplicationContextListener {
         initializePluginsNonSynchronized();
 
         if (completeInitialization) {
+            // PMode initialization has completed; report per-node before starting message consumers and jobs.
+            truststoreReferenceReporter.reportAtStartup();
             messageListenerContainerInitializer.initialize();
             //this is added on purpose in the non-synchronized area; the initialize method has a more complex logic to decide if it executes in synchronized way
             domibusQuartzStarter.initialize();

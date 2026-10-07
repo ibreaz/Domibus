@@ -10,11 +10,13 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.ChainCertificateInvalidException;
 import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.api.security.SecurityProfileConfiguration;
+import eu.domibus.api.security.SecurityProfileException;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.common.model.configuration.Party;
 import eu.domibus.common.model.configuration.Security;
 import eu.domibus.core.crypto.SecurityProfileProviderImpl;
+import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.sender.client.MSHDispatcher;
 import eu.domibus.core.ebms3.sender.retry.SmartRetryService;
 import eu.domibus.core.ebms3.ws.policy.PolicyService;
@@ -172,8 +174,7 @@ public class AbstractUserMessageSenderTest {
         when(pModeProvider.getPartyByName("blue_gw")).thenReturn(senderParty);
         when(pModeProvider.getPartyByName("red_gw")).thenReturn(receiverParty);
         when(receiverParty.getName()).thenReturn(receiverName);
-        when(legConfiguration.getSecurity()).thenReturn(security);
-        when(securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(null)).thenReturn(securityProfileConfiguration);
+        when(securityProfileProvider.getSecurityProfileConfigurationForSending(legConfiguration, receiverParty)).thenReturn(securityProfileConfiguration);
         when(securityProfileConfiguration.getSecurityProfile()).thenReturn(new SecurityProfile(SecurityProfile.RSA, "RSA", 1));
         doThrow(chainCertificateInvalidException).when(messageExchangeService).verifyReceiverCertificate(securityProfileConfiguration, legConfiguration, receiverName);
 
@@ -183,6 +184,37 @@ public class AbstractUserMessageSenderTest {
         verify(reliabilityService).handleReliability(reliabilityDTOArgumentCaptor.capture());
         Assertions.assertEquals(reliabilityCheckSuccessful, reliabilityDTOArgumentCaptor.getValue().getReliabilityCheck());
         verify(errorLogService).createErrorLog(messageId, ErrorCode.EBMS_0004, chainCertificateInvalidException.getMessage(), MSHRole.SENDING, userMessage);
+    }
+
+    @Test
+    public void testSendMessage_MissingSecurityProfile_PreservesMappedErrorAndCause(
+            @Mock UserMessage userMessage, @Mock UserMessageLog userMessageLog,
+            @Mock LegConfiguration legConfiguration, @Mock Party senderParty,
+            @Mock Party receiverParty) throws Exception {
+        final SecurityProfileException missingConfiguration = new SecurityProfileException(
+                "Security Profile configuration was not found for security profile: missing-profile");
+        when(userMessage.getMessageId()).thenReturn(messageId);
+        when(pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH, null, null))
+                .thenReturn(messageExchangeConfiguration);
+        when(pModeProvider.getLegConfigurationByName("pushTestLeg")).thenReturn(legConfiguration);
+        when(pModeProvider.getPartyByName("blue_gw")).thenReturn(senderParty);
+        when(pModeProvider.getPartyByName("red_gw")).thenReturn(receiverParty);
+        when(securityProfileProvider.getSecurityProfileConfigurationForSending(legConfiguration, receiverParty))
+                .thenThrow(missingConfiguration);
+
+        abstractUserMessageSender.sendMessage(userMessage, userMessageLog);
+
+        final ArgumentCaptor<EbMS3Exception> errorCaptor = ArgumentCaptor.forClass(EbMS3Exception.class);
+        verify(reliabilityChecker).handleEbms3Exception(errorCaptor.capture(), same(userMessage));
+        final EbMS3Exception error = errorCaptor.getValue();
+        Assertions.assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0010, error.getEbMS3ErrorCode());
+        Assertions.assertEquals("No security configuration found", error.getMessage());
+        Assertions.assertSame(missingConfiguration, error.getCause());
+        final ArgumentCaptor<ReliabilityDTO> reliabilityCaptor = ArgumentCaptor.forClass(ReliabilityDTO.class);
+        verify(reliabilityService).handleReliability(reliabilityCaptor.capture());
+        Assertions.assertEquals(ReliabilityChecker.CheckResult.SEND_FAIL, reliabilityCaptor.getValue().getReliabilityCheck());
+        Assertions.assertSame(error, reliabilityCaptor.getValue().getThrowable());
+        verifyNoInteractions(mshDispatcher, messageExchangeService);
     }
 
     private UserMessage getUserMessage() {
@@ -245,12 +277,11 @@ public class AbstractUserMessageSenderTest {
         when(pModeProvider.getPartyByName("red_gw")).thenReturn(receiverParty);
         when(receiverParty.getName()).thenReturn(receiverName);
         when(senderParty.getName()).thenReturn(senderName);
-        when(securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(null)).thenReturn(securityProfileConfiguration);
+        when(securityProfileProvider.getSecurityProfileConfigurationForSending(legConfiguration, receiverParty)).thenReturn(securityProfileConfiguration);
         when(securityProfileConfiguration.getSecurityProfile()).thenReturn(new SecurityProfile(SecurityProfile.RSA, "RSA", 1));
         doReturn(soapMessage).when(spySender).createSOAPMessage(userMessage, legConfiguration);
         when(userMessageSoapEnvelopeSpiDelegate.beforeSigningAndEncryption(soapMessage)).thenReturn(soapMessage);
-        when(userMessageServiceHelper.getFinalRecipientValue(userMessage)).thenReturn(finalRecipient);
-        when(pModeService.getReceiverPartyEndpoint(receiverParty.getName(), receiverParty.getEndpoint(), finalRecipient, null)).thenReturn(receiverURL);
+        when(pModeService.getReceiverPartyEndpoint(receiverParty.getName(), receiverParty.getEndpoint(), receiverParty.isDynamic(), userMessage, null)).thenReturn(receiverURL);
         when(mshDispatcher.dispatch(soapMessage, receiverURL, false, securityProfileConfiguration, legConfiguration, pModeKey)).thenThrow(new OutOfMemoryError(attemptError));
 
         //tested method

@@ -711,9 +711,15 @@ public class PartyServiceImpl implements PartyService {
 
     @Override
     public void removeDynamicPartiesOlderThan(Date dateLimit) {
+        final String accessPointPartyName = pModeProvider.getGatewayParty().getName();
         final Set<String> partiesWithActiveLookups = new HashSet<>(dynamicDiscoveryLookupDao.findPartyNamesWithActiveLookups(dateLimit));
         final List<String> partyNames = new ArrayList<>();
         for (eu.domibus.common.model.configuration.Party party : pModeProvider.findAllParties()) {
+            // The local access point must never be removed, even if it is marked dynamic.
+            if (StringUtils.equalsIgnoreCase(party.getName(), accessPointPartyName)) {
+                LOG.info("Keeping party [{}] during expiry cleanup because it is the access point party", party.getName());
+                continue;
+            }
             if (!isDynamicPartyOlderThan(party, dateLimit)) {
                 LOG.debug("Skipping party [{}] during expiry cleanup: it is static or its last update is not older than [{}]", party.getName(), dateLimit);
                 continue;

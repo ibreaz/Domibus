@@ -27,7 +27,9 @@ public class PartyToLookupKeyProvider {
      * routing so the same party can retain different URLs for different service/action contexts.
      * Hashes source, domain, To PartyId/type, action and service value/type in that order using
      * length-prefixed values and SHA-256 (64 lowercase hex characters). Values are not normalized;
-     * transport profile is not included. Requires the PARTY_TO message fields to be populated.
+     * transport profile is not included. Requires a populated PartyInfo.To.ToPartyId, a nonblank
+     * To PartyId value and a Service. PartyId type and service type may be null. Discovery validates
+     * the required To before calling this method so missing input produces a correlated ebMS error.
      */
     public String getLookupKey(UserMessage userMessage) {
         final StringBuilder context = new StringBuilder();

@@ -146,7 +146,7 @@ public class DynamicDiscoveryLookupServiceTestIT extends AbstractTomcatTestIT {
 
         executeInTransaction(() -> dynamicDiscoveryLookupDao.findByPartyToLookupKey(lookupKey)
                 .setDynamicDiscoveryTime(DateUtils.addHours(new Date(), -2)));
-        dynamicDiscoveryLookupService.deleteExpiredDdcFinalRecipients(DateUtils.addHours(new Date(), -1));
+        dynamicDiscoveryLookupService.deleteExpiredDdcLookups(DateUtils.addHours(new Date(), -1));
         assertNull(dynamicDiscoveryLookupService.getPartyToEndpointURL(lookupKey),
                 "An expired lookup must not leave a stale URL available after cleanup");
     }
@@ -281,7 +281,7 @@ public class DynamicDiscoveryLookupServiceTestIT extends AbstractTomcatTestIT {
         List<DynamicDiscoveryLookupEntity> dynamicDiscoveryLookupEntities = dynamicDiscoveryLookupDao.findAll();
         assertEquals(1, dynamicDiscoveryLookupEntities.size());
 
-        dynamicDiscoveryLookupService.deleteExpiredDdcFinalRecipients(new Date());
+        dynamicDiscoveryLookupService.deleteExpiredDdcLookups(new Date());
 
         dynamicDiscoveryLookupEntities = dynamicDiscoveryLookupDao.findAll();
         assertEquals(0, dynamicDiscoveryLookupEntities.size());

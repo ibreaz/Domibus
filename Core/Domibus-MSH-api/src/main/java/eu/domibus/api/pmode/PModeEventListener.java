@@ -24,7 +24,7 @@ public interface PModeEventListener {
      * must not confuse the internal party name with the wire identifier or certificate CN.
      *
      * @param finalRecipientValue message finalRecipient, possibly null for PARTY_TO
-     * @param finalRecipientUrl discovered endpoint URL for either lookup source
+     * @param discoveredEndpointUrl discovered endpoint URL for either lookup source
      * @param partyName resolved internal PMode receiver name, not PartyId or certificate CN
      * @param partyType resolved receiver identifier type
      * @param partyProcessNames names of candidate processes supplied by discovery
@@ -34,7 +34,7 @@ public interface PModeEventListener {
      * @param lookupKey metadata-cache key; PARTY_TO also persists it as the full context hash
      */
     void afterDynamicDiscoveryLookup(String finalRecipientValue,
-                                     String finalRecipientUrl,
+                                     String discoveredEndpointUrl,
                                      String partyName,
                                      String partyType,
                                      List<String> partyProcessNames,

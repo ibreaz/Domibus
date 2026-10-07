@@ -31,6 +31,7 @@ import eu.domibus.core.message.reliability.ReliabilityService;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.core.pmode.provider.PModeProvider;
+import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryHelper;
 import eu.domibus.core.util.SoapUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusMessageCode;
@@ -44,7 +45,6 @@ import org.springframework.context.annotation.Lazy;
 
 import java.sql.Timestamp;
 
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_LOOKUP_SOURCE;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY;
 import static eu.domibus.logging.DomibusMessageCode.BUS_MESSAGE_RECEIPT_RECEIVED_FAILED;
 import static eu.domibus.logging.DomibusMessageCode.BUS_MESSAGE_RECEIPT_RECEIVED_SUCCESS;
@@ -68,6 +68,9 @@ public abstract class AbstractUserMessageSender implements MessageSender {
 
     @Autowired
     protected DomibusPropertyProvider domibusPropertyProvider;
+
+    @Autowired
+    protected DynamicDiscoveryHelper dynamicDiscoveryHelper;
 
     @Autowired
     protected SoapUtil soapUtil;
@@ -173,7 +176,7 @@ public abstract class AbstractUserMessageSender implements MessageSender {
                 //set the resolved security profile in the user message log to be saved in the database;
                 //a legacy configuration means security profiles are not used, so no security profile is recorded
                 userMessageLog.setSecurityProfile(securityProfileConfiguration.isLegacyConfiguration() ? null : securityProfileConfiguration.getSecurityProfile().getCode());
-            } catch (final SecurityProfileException | NullPointerException e) {
+            } catch (final SecurityProfileException e) {
                 throw EbMS3ExceptionBuilder.getInstance()
                         .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0010)
                         .message("No security configuration found")
@@ -268,16 +271,7 @@ public abstract class AbstractUserMessageSender implements MessageSender {
             return null;
         }
 
-        if (userProvidedDynamicDiscoveryValueSource != null) {
-            getLog().debug("Using explicitly provided dynamic discovery value source [{}]", userProvidedDynamicDiscoveryValueSource);
-            return userProvidedDynamicDiscoveryValueSource;
-        }
-
-        final String dynamicDiscoveryLookupSourceConfigurationValue = domibusPropertyProvider.getProperty(DOMIBUS_DYNAMICDISCOVERY_LOOKUP_SOURCE);
-        final DynamicDiscoveryValueSource dynamicDiscoveryValueSource = DynamicDiscoveryValueSource.valueOf(dynamicDiscoveryLookupSourceConfigurationValue);
-        getLog().debug("Retrieved the configured dynamic discovery lookup source [{}]", dynamicDiscoveryValueSource);
-        getLog().debug("Using dynamic discovery value source [{}] for dynamic discovery", dynamicDiscoveryValueSource);
-        return dynamicDiscoveryValueSource;
+        return dynamicDiscoveryHelper.resolveDynamicDiscoveryValueSource(userProvidedDynamicDiscoveryValueSource);
     }
 
     protected void validateBeforeSending(final UserMessage userMessage) {

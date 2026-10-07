@@ -139,6 +139,9 @@ public class DynamicPartyCertificateAliases {
      * PartyId or CN. Includes SIGN and, for non-legacy encryption-enabled profiles, ENCRYPT;
      * legacy uses one shared alias. Deriving an alias does not establish whether it exists in the store
      * or whether its certificate was installed by dynamic discovery.
+     * This inventory deliberately includes SIGN even when signing is disabled: discovery stores
+     * the signing certificate as well. It must not be replaced by the narrower send-time checks
+     * that require only the certificate purposes enabled by the effective security profile.
      */
     public Set<String> getAliasesForProfile(String partyName, SecurityProfileConfiguration configuration) {
         final Set<String> aliases = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);

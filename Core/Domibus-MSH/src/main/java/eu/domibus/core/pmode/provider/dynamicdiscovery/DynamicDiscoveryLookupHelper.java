@@ -51,7 +51,7 @@ public class DynamicDiscoveryLookupHelper {
      */
     @Transactional
     public void saveDynamicDiscoveryLookupTime(String finalRecipientValue,
-                                               String finalRecipientUrl,
+                                               String discoveredEndpointUrl,
                                                String partyName,
                                                String partyType,
                                                List<String> partyProcessNames,
@@ -76,7 +76,7 @@ public class DynamicDiscoveryLookupHelper {
             lookupEntity.setFinalRecipientValue(finalRecipientValue);
         }
 
-        lookupEntity.setFinalRecipientUrl(finalRecipientUrl);
+        lookupEntity.setFinalRecipientUrl(discoveredEndpointUrl);
         lookupEntity.setPartyName(partyName);
         lookupEntity.setPartyType(partyType);
         lookupEntity.setPartyProcesses(partyProcessNames);

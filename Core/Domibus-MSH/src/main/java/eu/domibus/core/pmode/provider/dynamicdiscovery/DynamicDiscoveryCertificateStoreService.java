@@ -77,17 +77,11 @@ public class DynamicDiscoveryCertificateStoreService {
             LOG.debug("Resolved the required encryption certificate for alias base [{}] before writing SMP certificates", certificateAliasBase);
         }
 
-        if (securityProfileConfiguration.isLegacyConfiguration()) {
-            String alias = securityProfileService.getCertificateAliasForPurpose(certificateAliasBase, securityProfileConfiguration, CertificatePurpose.SIGN);
-            addCertificate(alias, signatureCertificate);
-        } else {
-            String signatureAlias = securityProfileService.getCertificateAliasForPurpose(certificateAliasBase, securityProfileConfiguration, CertificatePurpose.SIGN);
-            addCertificate(signatureAlias, signatureCertificate);
-
-            if (securityProfileConfiguration.isEncryptionEnabled()) {
-                String encryptionAlias = securityProfileService.getCertificateAliasForPurpose(certificateAliasBase, securityProfileConfiguration, CertificatePurpose.ENCRYPT);
-                addCertificate(encryptionAlias, encryptionCertificate);
-            }
+        final String signatureAlias = securityProfileService.getCertificateAliasForPurpose(certificateAliasBase, securityProfileConfiguration, CertificatePurpose.SIGN);
+        addCertificate(signatureAlias, signatureCertificate);
+        if (!securityProfileConfiguration.isLegacyConfiguration() && securityProfileConfiguration.isEncryptionEnabled()) {
+            final String encryptionAlias = securityProfileService.getCertificateAliasForPurpose(certificateAliasBase, securityProfileConfiguration, CertificatePurpose.ENCRYPT);
+            addCertificate(encryptionAlias, encryptionCertificate);
         }
     }
 
@@ -103,7 +97,7 @@ public class DynamicDiscoveryCertificateStoreService {
         Domain currentDomain = domainProvider.getCurrentDomain();
         boolean added = multiDomainCertificateProvider.addCertificateToTrustStore(currentDomain, certificate, alias, true);
         if (added) {
-            LOG.info("Added public certificate [{}] with alias [{}] to the truststore for domain [{}]", certificate, alias, currentDomain);
+            LOG.info("Added public certificate with alias [{}] to the truststore for domain [{}]", alias, currentDomain);
         }
     }
 

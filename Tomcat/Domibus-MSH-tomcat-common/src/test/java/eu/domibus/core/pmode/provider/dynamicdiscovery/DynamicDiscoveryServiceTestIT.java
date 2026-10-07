@@ -31,10 +31,13 @@ import eu.domibus.api.scheduler.DomibusQuartzStatusService;
 import eu.domibus.api.security.AuthenticationException;
 import eu.domibus.api.security.CertificatePurpose;
 import eu.domibus.api.security.SecurityProfileConfiguration;
+import eu.domibus.api.security.SecurityProfileException;
 import eu.domibus.api.security.StoreEntry;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.Configuration;
 import eu.domibus.common.model.configuration.Identifier;
+import eu.domibus.common.model.configuration.LegConfiguration;
+import eu.domibus.common.model.configuration.Security;
 import eu.domibus.common.model.configuration.Party;
 import eu.domibus.core.exception.ConfigurationException;
 import eu.domibus.common.model.configuration.Process;
@@ -2455,8 +2458,9 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         }
     }
 
-    @Test
-    public void dynamicPartyInitiatorAndResponderAssociationsSurvivePmodeReload() throws Exception {
+    @ParameterizedTest
+    @CsvSource({"false", "true"})
+    public void dynamicPartyInitiatorAndResponderAssociationsSurvivePmodeReload(boolean sameProcess) throws Exception {
         final String finalRecipient = "0208:2006";
         final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
         originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
@@ -2465,14 +2469,15 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 
         try {
             initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
-            uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
-                    Map.of("</businessProcesses>", """
+            final Map<String, String> processChanges = Map.of("</businessProcesses>", """
                             <process name="incomingDynamicReloadProcess" mep="oneway" binding="push"
                                      initiatorRole="defaultSenderRole" responderRole="defaultReceiverRole">
                                 <responderParties><responderParty name="blue_gw"/></responderParties>
                                 <legs><leg name="pushTestcase1tc1Action"/></legs>
                             </process></businessProcesses>
-                            """));
+                            """);
+            uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION, processChanges);
+            final byte[] uploadedPmode = pModeService.getPModeFile(pModeService.getCurrentPMode().getId());
             cleanBeforeLookup();
             domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
 
@@ -2493,15 +2498,25 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             final Process outgoingProcess = multiDomainPModeProvider.findAllProcesses().stream()
                     .filter(process -> "tc1Process".equals(process.getName()))
                     .findFirst().orElseThrow();
+            if (sameProcess) {
+                // Keep the local gateway as initiator and persist an additional dynamic-party association.
+                // Reload must restore both roles even when they belong to the same process.
+                outgoingProcess.getInitiatorParties().add(configuredParty);
+                final DynamicDiscoveryPModeProvider provider =
+                        (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
+                provider.persistAndSignal(configuredParty);
+            }
+            final String incomingProcessName = sameProcess ? "tc1Process" : "incomingDynamicReloadProcess";
             final Process incomingProcess = multiDomainPModeProvider.findAllProcesses().stream()
-                    .filter(process -> "incomingDynamicReloadProcess".equals(process.getName()))
+                    .filter(process -> incomingProcessName.equals(process.getName()))
                     .findFirst().orElseThrow();
             assertTrue(outgoingProcess.getResponderParties().contains(configuredParty),
                     "The sending flow must associate the dynamic party as responder before reload");
             assertTrue(incomingProcess.getInitiatorParties().contains(configuredParty),
-                    "The receiving flow must associate the dynamic party as initiator before reload");
+                    "The dynamic party must be associated as initiator before reload");
 
-            refreshPmode();
+            // Use the production upload service, not the setup helper that deletes the existing PMode.
+            pModeService.updatePModeFile(uploadedPmode, "Restore dynamic initiator and responder associations");
 
             final Party reloadedParty = multiDomainPModeProvider.getPartyByName(expectedDynamicPartyName(PARTY_NAME_20));
             assertNotNull(reloadedParty);
@@ -2511,7 +2526,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                     .filter(process -> "tc1Process".equals(process.getName()))
                     .findFirst().orElseThrow();
             final Process reloadedIncomingProcess = multiDomainPModeProvider.findAllProcesses().stream()
-                    .filter(process -> "incomingDynamicReloadProcess".equals(process.getName()))
+                    .filter(process -> incomingProcessName.equals(process.getName()))
                     .findFirst().orElseThrow();
             assertTrue(reloadedOutgoingProcess.getResponderParties().contains(reloadedParty),
                     "PMode reload must restore the dynamic responder association");
@@ -2871,8 +2886,34 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         LOG.info("Expected missing security profile [{}] to be mapped to EBMS:0010", missingProfile, error);
         assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0010, error.getEbMS3ErrorCode());
         assertEquals("No security configuration found", error.getMessage());
-        final NullPointerException cause = assertInstanceOf(NullPointerException.class, error.getCause());
-        assertEquals("Security Profile configuration was not found for security profile: " + missingProfile, cause.getMessage());
+        final SecurityProfileException cause = assertInstanceOf(SecurityProfileException.class, error.getCause());
+        assertEquals("[DOM_013]:Security Profile configuration was not found for security profile: " + missingProfile, cause.getMessage());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"receiver", "leg", "legSecurity"})
+    public void sendingProfileRejectsMissingPmodeConfiguration(String missingConfiguration) throws Exception {
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+        final Party receiver = multiDomainPModeProvider.getPartyByName("blue_gw");
+        final LegConfiguration leg = multiDomainPModeProvider.getLegConfigurationByName("pushTestcase1tc1Action");
+        final String originalProfile = receiver.getSecurityProfile();
+        final Security originalSecurity = leg.getSecurity();
+        try {
+            receiver.setSecurityProfile(null);
+            if ("legSecurity".equals(missingConfiguration)) {
+                leg.setSecurity(null);
+            }
+            final SecurityProfileException error = assertThrows(SecurityProfileException.class,
+                    () -> securityProfileProvider.getSecurityProfileConfigurationForSending(
+                            "leg".equals(missingConfiguration) ? null : leg,
+                            "receiver".equals(missingConfiguration) ? null : receiver));
+            LOG.info("Expected missing PMode configuration [{}] to produce a security-profile error", missingConfiguration, error);
+            assertTrue(error.getMessage().contains("receiver".equals(missingConfiguration) ? "Receiver party" : "PMode leg"));
+        } finally {
+            receiver.setSecurityProfile(originalProfile);
+            leg.setSecurity(originalSecurity);
+        }
     }
 
     @ParameterizedTest

@@ -10,6 +10,7 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.ChainCertificateInvalidException;
 import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.api.security.SecurityProfileConfiguration;
+import eu.domibus.api.security.SecurityProfileException;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.common.model.configuration.Party;
@@ -190,7 +191,7 @@ public class AbstractUserMessageSenderTest {
             @Mock UserMessage userMessage, @Mock UserMessageLog userMessageLog,
             @Mock LegConfiguration legConfiguration, @Mock Party senderParty,
             @Mock Party receiverParty) throws Exception {
-        final NullPointerException missingConfiguration = new NullPointerException(
+        final SecurityProfileException missingConfiguration = new SecurityProfileException(
                 "Security Profile configuration was not found for security profile: missing-profile");
         when(userMessage.getMessageId()).thenReturn(messageId);
         when(pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH, null, null))

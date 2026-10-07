@@ -79,7 +79,7 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
      */
     @Override
     public void afterDynamicDiscoveryLookup(String finalRecipientValue,
-                                            String finalRecipientUrl,
+                                            String discoveredEndpointUrl,
                                             String partyName,
                                             String partyType,
                                             List<String> partyProcessNames,
@@ -88,14 +88,14 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
                                             DynamicDiscoveryValueSource dynamicDiscoveryValueSource,
                                             String lookupKey) {
         if (dynamicDiscoveryValueSource != null && dynamicDiscoveryValueSource.isFinalRecipientLookup() && finalRecipientValue == null) {
-            LOG.debug("Final recipient value is null for party [{}] when using Dynamic Discovery Value Source [{}]. Skipping final recipient URL [{}] caching in afterDynamicDiscoveryLookup", partyName, dynamicDiscoveryValueSource, finalRecipientUrl);
+            LOG.debug("Final recipient value is null for party [{}] when using Dynamic Discovery Value Source [{}]. Skipping discovered URL [{}] caching in afterDynamicDiscoveryLookup", partyName, dynamicDiscoveryValueSource, discoveredEndpointUrl);
             return;
         }
 
-        dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime(finalRecipientValue, finalRecipientUrl, partyName, partyType, partyProcessNames, certificateCn, x509Certificate, dynamicDiscoveryValueSource, lookupKey);
+        dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime(finalRecipientValue, discoveredEndpointUrl, partyName, partyType, partyProcessNames, certificateCn, x509Certificate, dynamicDiscoveryValueSource, lookupKey);
 
         if (dynamicDiscoveryValueSource != null && dynamicDiscoveryValueSource.isFinalRecipientLookup()) {
-            finalRecipientAccessPointUrls.put(finalRecipientValue, finalRecipientUrl);
+            finalRecipientAccessPointUrls.put(finalRecipientValue, discoveredEndpointUrl);
         } else {
             LOG.debug("Persisted PARTY_TO URL for lookup key [{}]; final-recipient URL cache is unchanged", lookupKey);
         }
@@ -203,6 +203,7 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
         }
 
         //clean expired DDC parties from the PMode
+        // Query retention again: discovery can refresh a lookup while certificate cleanup is running.
         deleteFromPmodeExpiredDdcParties(dateLimit);
 
         if (shouldStop != null && shouldStop.getAsBoolean()) {
@@ -210,8 +211,8 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
             return;
         }
 
-        //clean expired DDC final recipients from the database and from the cache
-        deleteExpiredDdcFinalRecipients(dateLimit);
+        // Clean expired PARTY_TO and FINAL_RECIPIENT lookups; only the latter have URL-cache entries.
+        deleteExpiredDdcLookups(dateLimit);
     }
 
     /**
@@ -253,10 +254,11 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
         pModeProvider.removePartiesAndPersist(partyNamesToDelete);
     }
 
-    public void deleteExpiredDdcFinalRecipients(Date dateLimit) {
+    /** Deletes expired lookups for both sources and invalidates the FINAL_RECIPIENT URL cache where applicable. */
+    public void deleteExpiredDdcLookups(Date dateLimit) {
         final List<DynamicDiscoveryLookupEntity> dynamicDiscoveryLookupEntities = dynamicDiscoveryLookupHelper.deleteFromDatabaseExpiredDdcLookups(dateLimit);
         if (CollectionUtils.isEmpty(dynamicDiscoveryLookupEntities)) {
-            LOG.debug("There are no expired DDC final recipients entities to delete");
+            LOG.debug("There are no expired DDC lookup entities to delete");
             return;
         }
 

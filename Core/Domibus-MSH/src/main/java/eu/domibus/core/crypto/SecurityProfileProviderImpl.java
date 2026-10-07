@@ -6,6 +6,7 @@ import eu.domibus.api.pki.SecurityProfileProvider;
 import eu.domibus.api.pmode.PModeException;
 import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.api.security.SecurityProfileConfiguration;
+import eu.domibus.api.security.SecurityProfileException;
 import eu.domibus.api.security.SecurityProfileMetadata;
 import eu.domibus.api.security.SecurityTokenReferenceEnum;
 import eu.domibus.common.model.configuration.LegConfiguration;
@@ -14,7 +15,6 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.lang3.Validate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -134,11 +134,24 @@ public class SecurityProfileProviderImpl implements SecurityProfileProvider {
      * Extracted from {@code AbstractUserMessageSender} so dynamic-discovery validation and
      * message sending use the same security-profile resolution. Preserves the existing
      * precedence: receiver party, PMode leg, then domain/default configuration.
+     * Missing PMode references or profile configuration raise SecurityProfileException so callers
+     * can report a configuration error without catching unrelated NullPointerExceptions.
      */
     public SecurityProfileConfiguration getSecurityProfileConfigurationForSending(LegConfiguration legConfiguration, Party receiverParty) {
+        if (receiverParty == null) {
+            LOG.debug("Cannot resolve sending security profile: receiver party is missing");
+            throw new SecurityProfileException("Receiver party was not found when resolving the sending security profile");
+        }
+        if (legConfiguration == null) {
+            LOG.debug("Cannot resolve sending security profile for party [{}]: PMode leg is missing", receiverParty.getName());
+            throw new SecurityProfileException("PMode leg was not found when resolving the sending security profile");
+        }
         final String configuredSecurityProfile = getSecurityProfileForSending(legConfiguration, receiverParty);
         final SecurityProfileConfiguration securityProfileConfiguration = getSecurityProfileConfigurationWithRSAAsDefault(configuredSecurityProfile);
-        Validate.notNull(securityProfileConfiguration, "Security Profile configuration was not found for security profile: %s", configuredSecurityProfile);
+        if (securityProfileConfiguration == null) {
+            LOG.debug("Security profile configuration [{}] is missing for receiver party [{}]", configuredSecurityProfile, receiverParty.getName());
+            throw new SecurityProfileException("Security Profile configuration was not found for security profile: " + configuredSecurityProfile);
+        }
         return securityProfileConfiguration;
     }
 
@@ -154,6 +167,10 @@ public class SecurityProfileProviderImpl implements SecurityProfileProvider {
             return receiverPartySecurityProfile;
         }
 
+        if (legConfiguration.getSecurity() == null) {
+            LOG.debug("Cannot resolve sending security profile: PMode leg [{}] has no security configuration", legConfiguration.getName());
+            throw new SecurityProfileException("PMode leg [" + legConfiguration.getName() + "] has no security configuration");
+        }
         final String legSecurityProfile = legConfiguration.getSecurity().getSecurityProfile();
         if (StringUtils.isNotBlank(legSecurityProfile)) {
             LOG.info("Using security profile [{}] configured in the PMode leg [{}]", legSecurityProfile, legConfiguration.getName());

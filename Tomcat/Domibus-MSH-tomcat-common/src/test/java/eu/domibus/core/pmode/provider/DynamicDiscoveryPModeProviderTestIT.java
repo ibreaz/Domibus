@@ -1,5 +1,8 @@
 package eu.domibus.core.pmode.provider;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.model.DynamicDiscoveryValueSource;
 import eu.domibus.api.model.MSHRole;
@@ -12,6 +15,7 @@ import eu.domibus.common.model.configuration.Party;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.party.PartyResponseRo;
+import eu.domibus.core.party.DynamicPartyDao;
 import eu.domibus.core.pmode.multitenancy.MultiDomainPModeProvider;
 import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryPModeProvider;
 import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicPartyNameGenerator;
@@ -25,6 +29,7 @@ import eu.domibus.web.rest.ro.PartyFilterRequestRO;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
@@ -336,6 +341,10 @@ public class DynamicDiscoveryPModeProviderTestIT extends AbstractTomcatTestIT {
         final String pmodeXml = setupPmodeWithDynamicInitiatorProcess();
         final String partyIdentifier = "yellow_gw";
         final String staticPartyName = "yellow_static_gw";
+        final Logger daoLogger = (Logger) LoggerFactory.getLogger(DynamicPartyDao.class);
+        final ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        daoLogger.addAppender(appender);
         try {
             simulateReceivingPushMessageFromDynamicParty(partyIdentifier);
             final var dynamicProcess = pmodeProvider.findAllProcesses().stream()
@@ -361,7 +370,12 @@ public class DynamicDiscoveryPModeProviderTestIT extends AbstractTomcatTestIT {
                     .filter(process -> "tc1DynamicProcess".equals(process.getName())).findFirst().orElseThrow();
             assertTrue(reloadedProcess.getInitiatorParties().isEmpty(),
                     "Reload must preserve the uploaded process: the static party must not inherit the dynamic sender's association");
+            assertFalse(appender.list.stream().anyMatch(event -> event.getFormattedMessage().contains(
+                            "collides with a statically configured party")),
+                    "Preserving the static party on reload must not attempt a dynamic update and report a false collision");
         } finally {
+            daoLogger.detachAppender(appender);
+            appender.stop();
             setupPmodeWithDynamicInitiatorProcess();
         }
     }

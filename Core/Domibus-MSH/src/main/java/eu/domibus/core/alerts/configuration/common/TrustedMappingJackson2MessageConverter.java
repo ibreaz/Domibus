@@ -7,8 +7,8 @@ import org.springframework.jms.support.converter.MappingJackson2MessageConverter
 import org.springframework.jms.support.converter.MessageConversionException;
 import org.springframework.util.StringUtils;
 
-import javax.jms.JMSException;
-import javax.jms.Message;
+import jakarta.jms.JMSException;
+import jakarta.jms.Message;
 import java.util.LinkedHashSet;
 import java.util.Set;
 

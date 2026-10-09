@@ -2,6 +2,7 @@ package eu.domibus.core.pmode.provider;
 
 import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.model.DynamicDiscoveryValueSource;
+import eu.domibus.api.dynamicdyscovery.DynamicDiscoveryLookupEntity;
 import eu.domibus.api.model.MessageProperty;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.pmode.PModeService;
@@ -16,7 +17,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigInteger;
 import java.security.cert.X509Certificate;
@@ -25,15 +25,18 @@ import java.util.Set;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Cosmin Baciu
  * @since 5.1.1
  */
-@Transactional
 public class PmodeServiceTestIT extends AbstractTomcatTestIT {
 
+    private static final String FINAL_RECIPIENT = "0001:recipient1";
+    private String originalDynamicDiscoveryEnabled;
 
     @Autowired
     protected DynamicDiscoveryLookupDao dynamicDiscoveryLookupDao;
@@ -54,14 +57,25 @@ public class PmodeServiceTestIT extends AbstractTomcatTestIT {
     public void setUp() throws Exception {
         assertEquals(DomibusMTTestDatasourceConfiguration.SCHEMA_DEFAULT,
                 em.createNativeQuery("SELECT CURRENT_SCHEMA").getSingleResult(),
-                "The test transaction must start in the default tenant schema");
-        dynamicDiscoveryLookupDao.deleteAll(dynamicDiscoveryLookupDao.findAll());
+                "The test must use the default tenant schema");
+        originalDynamicDiscoveryEnabled = domibusPropertyProvider.getProperty(
+                domainContextProvider.getCurrentDomain(), DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY);
         domibusPropertyProvider.setProperty(domainContextProvider.getCurrentDomain(), DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, "true");
     }
 
     @AfterEach
     public void clean() {
-        domibusPropertyProvider.setProperty(domainContextProvider.getCurrentDomain(), DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, "false");
+        assertAll("Restore lookup, cache and DDC property independently",
+                () -> {
+                    final DynamicDiscoveryLookupEntity lookup = dynamicDiscoveryLookupDao.findByFinalRecipient(FINAL_RECIPIENT);
+                    if (lookup != null) {
+                        dynamicDiscoveryLookupDao.delete(lookup);
+                    }
+                    assertNull(dynamicDiscoveryLookupDao.findByFinalRecipient(FINAL_RECIPIENT));
+                },
+                () -> dynamicDiscoveryLookupService.clearFinalRecipientAccessPointUrlsCache(),
+                () -> domibusPropertyProvider.setProperty(domainContextProvider.getCurrentDomain(),
+                        DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, originalDynamicDiscoveryEnabled));
     }
 
     @Test
@@ -69,7 +83,7 @@ public class PmodeServiceTestIT extends AbstractTomcatTestIT {
         //no final recipients saved in the database
         assertTrue(dynamicDiscoveryLookupDao.findAll().isEmpty());
 
-        String finalRecipient = "0001:recipient1";
+        String finalRecipient = FINAL_RECIPIENT;
         Party party = new Party();
         party.setName("domibus-blue");
         final String partyEndpoint = "http://localhost:8080/domibus/services/msh?domain=default";
@@ -86,7 +100,7 @@ public class PmodeServiceTestIT extends AbstractTomcatTestIT {
         //no final recipients saved in the database
         assertTrue(dynamicDiscoveryLookupDao.findAll().isEmpty());
 
-        String finalRecipient = "0001:recipient1";
+        String finalRecipient = FINAL_RECIPIENT;
         String finalRecipientURL = "http://localhost:8080/domibus/services/msh?domain=domain1";
         Party party = new Party();
         final String partyName = "domibus-blue";

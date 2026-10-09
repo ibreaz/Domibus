@@ -306,17 +306,12 @@ public class DynamicDiscoveryLookupServiceTestIT extends AbstractTomcatTestIT {
         try {
             final TransactionTemplate callerTransaction = new TransactionTemplate(lookupTransactionManager);
             final Executable saveInCallerTransaction = () -> callerTransaction.executeWithoutResult(status -> {
-                try {
-                    dynamicDiscoveryLookupService.afterDynamicDiscoveryLookup(finalRecipient, endpointUrl,
-                            partyName, "partyType", List.of("process"), partyName, certificate, source, lookupKey);
-                    assertTrue(competingInsertCommitted.get(), "The test must exercise a real competing insert");
-                    assertFalse(status.isRollbackOnly(), "A duplicate lookup must not mark the caller for rollback");
-                    dynamicDiscoveryLookupDao.findByFinalRecipient(markerRecipient)
-                            .setFinalRecipientUrl(committedMarkerEndpoint);
-                } catch (RuntimeException exception) {
-                    LOG.error("Concurrent [{}] lookup creation failed inside the caller transaction", source, exception);
-                    throw exception;
-                }
+                dynamicDiscoveryLookupService.afterDynamicDiscoveryLookup(finalRecipient, endpointUrl,
+                        partyName, "partyType", List.of("process"), partyName, certificate, source, lookupKey);
+                assertTrue(competingInsertCommitted.get(), "The test must exercise a real competing insert");
+                assertFalse(status.isRollbackOnly(), "A duplicate lookup must not mark the caller for rollback");
+                dynamicDiscoveryLookupDao.findByFinalRecipient(markerRecipient)
+                        .setFinalRecipientUrl(committedMarkerEndpoint);
             });
             final boolean conflictingMetadata = differentEndpoint || differentCertificate;
             if (conflictingMetadata) {

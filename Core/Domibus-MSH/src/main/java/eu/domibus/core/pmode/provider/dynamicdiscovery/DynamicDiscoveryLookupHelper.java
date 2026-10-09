@@ -7,7 +7,9 @@ import eu.domibus.api.model.DynamicDiscoveryValueSource;
 import eu.domibus.api.pki.CertificateService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import jakarta.persistence.PersistenceException;
 import org.apache.commons.lang3.StringUtils;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.security.cert.X509Certificate;
 import java.util.Date;
 import java.util.List;
-import java.util.stream.Collectors;
+import java.util.Objects;
 
 /**
  * @author Cosmin Baciu
@@ -98,17 +100,67 @@ public class DynamicDiscoveryLookupHelper {
 
 
         LOG.debug("Saving/updating DDC lookup details [{}]", lookupEntity);
-        try {
-            if (newLookup) {
-                dynamicDiscoveryLookupDao.create(lookupEntity);
-            } else {
-                LOG.debug("Updated managed DDC lookup entity [{}]; transaction commit persists the changes", lookupEntity.getEntityId());
-            }
-        } catch (DataIntegrityViolationException e) {
-            //in a cluster environment, a DDC lookup entity can be created/updated in parallel and a unique constraint is raised
-            //in case a constraint violation occurs we don't do anything because the other node added the latest data in parallel
-            LOG.warn("Could not create or update DDC lookup entity with entity id [{}]. It could be that another node updated the same entity in parallel", lookupEntity.getEntityId(), e);
+        if (newLookup) {
+            createLookupOrVerifyConcurrentInsert(lookupEntity);
+        } else {
+            LOG.debug("Updated managed DDC lookup entity [{}]; transaction commit persists the changes", lookupEntity.getEntityId());
         }
+    }
+
+    /**
+     * Isolates insertion failure from the caller. A duplicate is successful only when the committed
+     * row contains the same routing and recorded SIGN-certificate metadata; this is not a comparison
+     * of ENCRYPT aliases or a guarantee of atomic PMode/truststore updates. Different concurrent
+     * discovery results must not be silently accepted and subsequently cached as if they were saved.
+     */
+    private void createLookupOrVerifyConcurrentInsert(DynamicDiscoveryLookupEntity lookupEntity) {
+        try {
+            dynamicDiscoveryLookupDao.createInNewTransaction(lookupEntity);
+        } catch (PersistenceException | DataIntegrityViolationException exception) {
+            if (!isLookupUniqueConstraintViolation(exception, lookupEntity.getDynamicDiscoveryValueSource())) {
+                LOG.debug("DDC lookup insertion failed for a reason other than the expected lookup uniqueness constraint", exception);
+                throw exception;
+            }
+            final DynamicDiscoveryLookupEntity committedLookup = lookupEntity.getDynamicDiscoveryValueSource().isPartyToLookup()
+                    ? dynamicDiscoveryLookupDao.findByPartyToLookupKeyInNewTransaction(lookupEntity.getLookupKey())
+                    : dynamicDiscoveryLookupDao.findByFinalRecipientInNewTransaction(lookupEntity.getFinalRecipientValue());
+            if (committedLookup == null || !hasSameDiscoveredConfiguration(lookupEntity, committedLookup)) {
+                LOG.warn("Cannot reuse concurrent DDC lookup for source [{}], recipient [{}], key [{}]: committed row is absent or has different discovery data",
+                        lookupEntity.getDynamicDiscoveryValueSource(), lookupEntity.getFinalRecipientValue(), lookupEntity.getLookupKey(), exception);
+                throw exception;
+            }
+            LOG.info("Reusing concurrently created DDC lookup [{}] with identical discovery data for party [{}]",
+                    committedLookup.getEntityId(), committedLookup.getPartyName(), exception);
+        }
+    }
+
+    /** Matches only the source's known lookup constraint, not arbitrary integrity errors or SQL message text. */
+    private boolean isLookupUniqueConstraintViolation(Throwable exception, DynamicDiscoveryValueSource source) {
+        final String expectedConstraint = source.isPartyToLookup() ? "UK_DDC_LOOKUP_KEY" : "UK_DDC_FINAL_RECIPIENT_PARTY";
+        for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+            if (cause instanceof ConstraintViolationException) {
+                final String constraintName = ((ConstraintViolationException) cause).getConstraintName();
+                // H2 includes index details after " INDEX "; Oracle/MySQL can qualify the constraint with its schema/table.
+                final String qualifiedName = StringUtils.substringBefore(constraintName, " INDEX ");
+                final String unqualifiedName = StringUtils.substringAfterLast(qualifiedName, ".");
+                return StringUtils.equalsIgnoreCase(expectedConstraint,
+                        StringUtils.isEmpty(unqualifiedName) ? qualifiedName : unqualifiedName);
+            }
+        }
+        return false;
+    }
+
+    /** Compares persisted discovery data, excluding generated IDs, audit fields and lookup timestamps. */
+    private boolean hasSameDiscoveredConfiguration(DynamicDiscoveryLookupEntity requested, DynamicDiscoveryLookupEntity committed) {
+        return Objects.equals(requested.getDynamicDiscoveryValueSource(), committed.getDynamicDiscoveryValueSource())
+                && Objects.equals(requested.getLookupKey(), committed.getLookupKey())
+                && Objects.equals(requested.getFinalRecipientValue(), committed.getFinalRecipientValue())
+                && Objects.equals(requested.getPartyName(), committed.getPartyName())
+                && Objects.equals(requested.getPartyType(), committed.getPartyType())
+                && Objects.equals(requested.getPartyProcesses(), committed.getPartyProcesses())
+                && Objects.equals(requested.getFinalRecipientUrl(), committed.getFinalRecipientUrl())
+                && Objects.equals(requested.getCn(), committed.getCn())
+                && Objects.equals(requested.getFingerprint(), committed.getFingerprint());
     }
 
     /**

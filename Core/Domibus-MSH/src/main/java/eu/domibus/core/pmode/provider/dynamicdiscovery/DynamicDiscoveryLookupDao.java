@@ -7,6 +7,7 @@ import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.dao.support.DataAccessUtils;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.persistence.TypedQuery;
@@ -24,6 +25,29 @@ public class DynamicDiscoveryLookupDao extends BasicDao<DynamicDiscoveryLookupEn
 
     public DynamicDiscoveryLookupDao() {
         super(DynamicDiscoveryLookupEntity.class);
+    }
+
+    /**
+     * Commits a new lookup independently so a concurrent unique-key violation rolls back only
+     * this insertion, not the caller's transaction. Called through the Spring DAO proxy; the
+     * caller handles the exception after this transaction has ended. The lookup can therefore
+     * remain committed even if the caller later rolls back. Existing-row updates do not use this method.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void createInNewTransaction(DynamicDiscoveryLookupEntity lookupEntity) {
+        create(lookupEntity);
+    }
+
+    /** Reads the competing committed row outside the caller's potentially older repeatable-read snapshot. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    public DynamicDiscoveryLookupEntity findByFinalRecipientInNewTransaction(String finalRecipient) {
+        return findByFinalRecipient(finalRecipient);
+    }
+
+    /** Reads the competing committed PARTY_TO row without reusing the caller's transaction snapshot. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    public DynamicDiscoveryLookupEntity findByPartyToLookupKeyInNewTransaction(String lookupKey) {
+        return findByPartyToLookupKey(lookupKey);
     }
 
     public DynamicDiscoveryLookupEntity findByFinalRecipient(String finalRecipient) {

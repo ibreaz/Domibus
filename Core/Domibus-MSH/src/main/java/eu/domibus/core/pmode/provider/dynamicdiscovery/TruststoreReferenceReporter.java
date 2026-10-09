@@ -87,6 +87,7 @@ public class TruststoreReferenceReporter {
      */
     public void reportForCurrentDomain() {
         final Domain domain = domainContextProvider.getCurrentDomain();
+        LOG.info("Starting AS4 truststore reference report for domain [{}]", domain);
         try {
             if (!pModeProvider.isConfigurationLoaded()) {
                 LOG.info("Skipping AS4 truststore reference report for domain [{}]: no PMode available; no entries classified", domain);
@@ -110,6 +111,8 @@ public class TruststoreReferenceReporter {
         } catch (RuntimeException ex) {
             // Incomplete or unavailable certificate alias references do not establish that certificates are unused.
             LOG.warn("AS4 truststore reference report unavailable or incomplete for domain [{}]; no changes made", domain, ex);
+        } finally {
+            LOG.info("Finished AS4 truststore reference report execution for domain [{}]", domain);
         }
     }
 }

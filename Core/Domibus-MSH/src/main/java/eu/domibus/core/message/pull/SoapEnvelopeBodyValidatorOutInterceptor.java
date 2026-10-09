@@ -44,7 +44,8 @@ public class SoapEnvelopeBodyValidatorOutInterceptor extends AbstractSoapInterce
         // <env:Body/> becomes <env:Body><xenc:EncryptedData>...</xenc:EncryptedData></env:Body>.
         // In WRITE_ENDING, the validator rejected this encryption-generated element with
         // "SOAP Body must be empty", preventing the outgoing receipt from being sent.
-        // Validate after marshalling but before encryption in POST_PROTOCOL instead.
+        // Run this validator in POST_MARSHAL, after the SOAP Body is populated.
+        // WSS4J encrypts the Body later, in POST_PROTOCOL.
         // The same empty-Body rule still rejects application content in the original Body.
         super(Phase.POST_MARSHAL);
     }

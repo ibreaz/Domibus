@@ -9,6 +9,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import jakarta.persistence.PersistenceException;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -137,7 +138,7 @@ public class DynamicDiscoveryLookupHelper {
     /** Matches only the source's known lookup constraint, not arbitrary integrity errors or SQL message text. */
     private boolean isLookupUniqueConstraintViolation(Throwable exception, DynamicDiscoveryValueSource source) {
         final String expectedConstraint = source.isPartyToLookup() ? "UK_DDC_LOOKUP_KEY" : "UK_DDC_FINAL_RECIPIENT_PARTY";
-        for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+        for (Throwable cause : ExceptionUtils.getThrowableList(exception)) {
             if (cause instanceof ConstraintViolationException) {
                 final String constraintName = ((ConstraintViolationException) cause).getConstraintName();
                 // H2 includes index details after " INDEX "; Oracle/MySQL can qualify the constraint with its schema/table.

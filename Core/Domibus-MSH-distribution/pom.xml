@@ -147,7 +147,7 @@
         <profile>
             <id>tomcat</id>
             <properties>
-                <tomcat.version>10.1.54</tomcat.version>
+                <tomcat.version>10.1.60</tomcat.version>
             </properties>
             <build>
                 <plugins>
@@ -317,7 +317,7 @@
         <profile>
             <id>tomcat-cas</id>
             <properties>
-                <tomcat.version>10.1.57</tomcat.version>
+                <tomcat.version>10.1.60</tomcat.version>
             </properties>
             <build>
                 <plugins>

@@ -18,12 +18,12 @@ The `override-licenses-process` profile writes the generated output directly to 
 `THIRD-PARTY.txt` and `Notice.md` files, so no manual copy is needed.
 It requires a full profile set; use:
 
-- **5.2.x-JEE-10**:
+- **5.2.x-JEE10**:
 ```shell
 mvn clean install -Poverride-licenses-process,tomcat,tomcat-cas,wildfly,distribution,sample-configuration,default-plugins,database,UI,license-generate-notice -DskipTests -DskipITs
 ```
 
-- **5.2.x-JEE-8**:
+- **5.2.x-JEE8**:
 ```shell
 mvn clean install -Poverride-licenses-process,weblogic-ecas,weblogic,distribution,sample-configuration,default-plugins,database,UI,license-generate-notice -DskipTests -DskipITs
 ```
@@ -48,12 +48,12 @@ the committed files without writing anything.
 **1. Check license commands:**
 
 On the development split **branches**, commands with different profiles need to be run:
-- **5.2.x-JEE-10**:
+- **5.2.x-JEE10**:
 ```shell
 mvn clean process-resources -Ptomcat,tomcat-cas,wildfly,database,sample-configuration,license-generate-notice,distribution,default-plugins,licenses-process
 ```
 
-- **5.2.x-JEE-8**:
+- **5.2.x-JEE8**:
 ```shell
 mvn clean process-resources -Pweblogic,weblogic-ecas,database,sample-configuration,license-generate-notice,distribution,default-plugins,licenses-process
 ```

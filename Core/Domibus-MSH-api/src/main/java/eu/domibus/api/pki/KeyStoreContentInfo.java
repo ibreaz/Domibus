@@ -2,6 +2,8 @@ package eu.domibus.api.pki;
 
 import eu.domibus.api.crypto.CryptoException;
 import eu.domibus.core.certificate.CertificateHelper;
+import eu.domibus.logging.DomibusLogger;
+import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.builder.EqualsBuilder;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
 
@@ -10,6 +12,8 @@ import java.io.InputStream;
 import java.security.KeyStore;
 
 public class KeyStoreContentInfo {
+
+    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(KeyStoreContentInfo.class);
 
     private final CertificateHelper certificateHelper;
 
@@ -119,14 +123,17 @@ public class KeyStoreContentInfo {
                 .toHashCode();
     }
 
+    @Override
+    public String toString() {
+        return "KeyStoreContentInfo {" +
+                "name='" + name + '\'' +
+                ", type='" + type + '\'' +
+                ", fileName='" + fileName + '\'' +
+                ", allowChangingDiskStoreProps=" + allowChangingDiskStoreProps +
+                '}';
+    }
+
     public KeyStore loadKeyStore() {
-        try (InputStream contentStream = new ByteArrayInputStream(getContent())) {
-            // Prefer BouncyCastle provider for loading the keystore just in this method
-            KeyStore keystore = certificateHelper.getNewKeystore(type, "BC");
-            keystore.load(contentStream, getPassword().toCharArray());
-            return keystore;
-        } catch (Exception ex) {
-            throw new CryptoException("Could not load store named " + getName(), ex);
-        }
+        return certificateHelper.getNewKeystore(type, getContent(), getPassword());
     }
 }

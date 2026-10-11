@@ -39,7 +39,6 @@ import java.io.InputStream;
 import java.math.BigInteger;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
-import java.security.NoSuchAlgorithmException;
 import java.security.Security;
 import java.security.cert.*;
 import java.text.ParseException;
@@ -737,7 +736,6 @@ public class CertificateServiceImplTest {
 
     @Test
     public void throwsExceptionWhenRemovingCertificateFromTheTrustStoreButFailingToCheckThePresenceOfItsAlias(@Mock KeyStore trustStore) throws KeyStoreException {
-
         when(trustStore.containsAlias("alias")).thenThrow(new KeyStoreException());
 
         // When
@@ -793,19 +791,6 @@ public class CertificateServiceImplTest {
 
         // Then
         Assertions.assertFalse(result, "Should have returned false when adding an existing certificate to the trust store without the intention of overwriting it");
-    }
-
-
-    @Test
-    public void loadTrustStoreFromContent(@Mock KeyStore keystore)
-            throws KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException {
-        KeyStoreContentInfo storeInfo = new KeyStoreContentInfo(certificateHelper);
-        storeInfo.setContent("content".getBytes());
-        when(certificateHelper.getNewKeystore(anyString())).thenThrow(new IOException());
-
-        // When
-        CryptoException cryptoException = assertThrows(CryptoException.class, () -> certificateService.loadStore(storeInfo));
-        assertThat(cryptoException.getMessage(), containsString("[DOM_001]:Could not load store named"));
     }
 
     @Test

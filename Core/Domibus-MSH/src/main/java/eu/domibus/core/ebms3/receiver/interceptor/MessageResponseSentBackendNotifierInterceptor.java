@@ -51,13 +51,14 @@ public class MessageResponseSentBackendNotifierInterceptor extends AbstractSoapI
 
         Boolean asyncNotificationForLeg = (Boolean) userMessageContextKeyProvider.getObjectFromTheCurrentMessage(ASYNC_NOTIFICATION_FOR_LEG);
         BackendFilter matchingBackendFilter = (BackendFilter) userMessageContextKeyProvider.getObjectFromTheCurrentMessage(BACKEND_FILTER);
-        LOG.debug("Notifying plugin of message response sent event for message [{}]", userMessage);
+        String backendName = matchingBackendFilter != null ? matchingBackendFilter.getBackendName() : null;
+        LOG.debug("Notifying plugin [{}] of message response sent event for message [{}]", backendName, userMessage);
 
         try {
-            backendNotificationService.notifyMessageResponseSent(matchingBackendFilter, userMessage, asyncNotificationForLeg);
+            backendNotificationService.notifyMessageResponseSent(backendName, userMessage, asyncNotificationForLeg);
         } catch (Throwable ex) {
             // we swallow the exception because it is too late to send an error reply
-            LOG.businessWarn(DomibusMessageCode.BUS_NOTIFY_MESSAGE_RESPONSE_SENT_ERROR, matchingBackendFilter.getBackendName(), ex);
+            LOG.businessWarn(DomibusMessageCode.BUS_NOTIFY_MESSAGE_RESPONSE_SENT_ERROR, backendName, ex);
         }
     }
 

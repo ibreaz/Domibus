@@ -18,6 +18,8 @@ import static org.mockito.Mockito.*;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import jakarta.activation.DataHandler;
 import java.io.File;
@@ -48,6 +50,22 @@ public class UserMessageDefaultFactoryTest {
         MessageGroupEntity messageGroupEntity = mock(MessageGroupEntity.class);
         Long fragmentNumber = 1L;
         Assertions.assertNotNull(userMessageDefaultFactory.createMessageFragmentEntity(messageGroupEntity, fragmentNumber));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/defaultMPC", "urn:example:pull:custom"})
+    public void cloneUserMessageFragmentPreservesMpc(String mpcValue) {
+        UserMessage fragment = new UserMessage();
+        MpcEntity mpc = new MpcEntity();
+        mpc.setValue(mpcValue);
+        fragment.setMpc(mpc);
+        fragment.setService(new ServiceEntity());
+        fragment.setPartyInfo(new PartyInfo());
+        fragment.setMessageProperties(new HashSet<>());
+
+        UserMessage clone = userMessageDefaultFactory.cloneUserMessageFragment(fragment);
+
+        Assertions.assertEquals(mpcValue, clone.getMpcValue());
     }
 
     @Test

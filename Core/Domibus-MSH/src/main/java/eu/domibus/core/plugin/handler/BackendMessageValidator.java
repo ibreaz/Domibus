@@ -623,18 +623,7 @@ public class BackendMessageValidator {
         validatePropertyProfile(userMessage, legConfiguration);
     }
 
-    public void validateSplitAndJoinSubmission(UserMessage userMessage, eu.domibus.api.model.ProcessingType processingType) throws EbMS3Exception {
-        if (processingType == eu.domibus.api.model.ProcessingType.PULL) {
-            // TODO: remove this validation when implementing split&join for PULL messages - EDELIVERY-4092
-            LOG.error("SplitAndJoin feature does not work with PULL processing type");
-            throw EbMS3ExceptionBuilder.getInstance()
-                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0002)
-                    .message("SplitAndJoin feature supports only PUSH processing type")
-                    .refToMessageId(userMessage.getMessageId())
-                    .mshRole(MSHRole.SENDING)
-                    .build();
-        }
-
+    public void validateSplitAndJoinSubmission(UserMessage userMessage) throws EbMS3Exception {
         final DomibusPayloadManagerSpi domibusPayloadManagerSpiForCurrentDomain = domibusPayloadManagerSpiProvider.getDomibusPayloadManagerSpiForCurrentDomain();
         if (domibusPayloadManagerSpiForCurrentDomain.arePayloadsStoredInDomibusDatabase()) {
             LOG.error("SplitAndJoin feature needs payload storage on the file system");

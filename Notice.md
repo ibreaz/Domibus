@@ -414,26 +414,12 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2024, Fabio Lima, Vlad Mihalcea
 
-***io.micrometer:micrometer-commons:1.15.12*** 
-- License: Apache-2.0
-- Url: http://www.apache.org/licenses/LICENSE-2.0.txt
-- File: license/third-party-licenses/Apache-2.0.txt
-- Copyright:
-  - Copyright (c) 2024, Tommy Ludwig
-
 ***io.micrometer:micrometer-commons:1.16.7*** 
 - License: Apache-2.0
 - Url: http://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2024, Tommy Ludwig, Jonatan Ivanov
-
-***io.micrometer:micrometer-observation:1.15.12*** 
-- License: Apache-2.0
-- Url: http://www.apache.org/licenses/LICENSE-2.0.txt
-- File: license/third-party-licenses/Apache-2.0.txt
-- Copyright:
-  - Copyright (c) 2024, Tommy Ludwig
 
 ***io.micrometer:micrometer-observation:1.16.7*** 
 - License: Apache-2.0
@@ -1715,13 +1701,6 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2024 Spring IO (https://spring.io/projects/spring-framework), Juergen Hoeller
 
-***org.springframework:spring-expression:6.2.19*** 
-- License: Apache-2.0
-- Url: https://www.apache.org/licenses/LICENSE-2.0
-- File: license/third-party-licenses/Apache-2.0.txt
-- Copyright:
-  - Copyright (c) 2024 Spring IO (https://spring.io/projects/spring-framework), Juergen Hoeller
-
 ***org.springframework:spring-expression:7.0.9*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
@@ -1792,35 +1771,35 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2024 Spring IO (https://spring.io), Dave Syer, Gary Russell, Artem Bilan
 
-***org.springframework.security:spring-security-cas:6.5.11*** 
+***org.springframework.security:spring-security-cas:7.0.7*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2024 Pivotal Software, Inc. (https://spring.io), Pivotal
 
-***org.springframework.security:spring-security-config:6.5.11*** 
+***org.springframework.security:spring-security-config:7.0.7*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2024 Pivotal Software, Inc. (https://spring.io), Pivotal
 
-***org.springframework.security:spring-security-core:6.5.11*** 
+***org.springframework.security:spring-security-core:7.0.7*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2024 Pivotal Software, Inc. (https://spring.io), Pivotal
 
-***org.springframework.security:spring-security-crypto:6.5.11*** 
+***org.springframework.security:spring-security-crypto:7.0.7*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2024 Pivotal Software, Inc. (https://spring.io), Pivotal
 
-***org.springframework.security:spring-security-web:6.5.11*** 
+***org.springframework.security:spring-security-web:7.0.7*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt

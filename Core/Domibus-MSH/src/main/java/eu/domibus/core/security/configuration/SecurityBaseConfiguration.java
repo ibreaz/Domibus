@@ -32,7 +32,7 @@ public class SecurityBaseConfiguration {
     @Bean
     public CsrfTokenRepository tokenRepository() {
         CookieCsrfTokenRepository csrfTokenRepository = new CookieCsrfTokenRepository();
-        csrfTokenRepository.setCookieHttpOnly(false);
+        csrfTokenRepository.setCookieCustomizer(cookie -> cookie.httpOnly(false));
         return csrfTokenRepository;
     }
 

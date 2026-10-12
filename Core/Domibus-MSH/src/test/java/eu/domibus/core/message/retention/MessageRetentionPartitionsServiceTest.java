@@ -324,4 +324,36 @@ public class MessageRetentionPartitionsServiceTest {
 
         verify(userMessageDao, times(1)).dropPartitions(anyString(), eq(10), eq(10));
     }
+
+    @Test
+    public void deleteExpiredMessages_emptyStringErrorTreatedAsSuccess() {
+        // Given: dropPartitions returns empty string "" (e.g. from Oracle procedure when no error)
+        List<DatabasePartition> partitions = Arrays.asList(
+                DB_PARTITION_DEFAULT,
+                new DatabasePartition("P122", 230701080000000000L),
+                DB_PARTITION_MESSAGES_BEFORE_PARTIONING,
+                DB_PARTITION_UNTIL_NOW_MINUS_1H,
+                DB_PARTITION_UNTIL_NOW,
+                DB_PARTITION_UNTIL_NOW_PLUS_1H
+        );
+        when(domibusPropertyProvider.isMultiTenantAware()).thenReturn(false);
+        when(userMessageDao.findAllPartitions()).thenReturn(partitions);
+        when(partitionService.getNewestNonDefaultPartition(partitions)).thenReturn(DB_PARTITION_UNTIL_NOW_PLUS_1H);
+        when(partitionService.getPartitionHighValueFromDate(any())).thenReturn(NOW_AS_NUMBER);
+        when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_MAX_PARTITIONS)).thenReturn(10);
+        when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_BATCH_SIZE)).thenReturn(10);
+        when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_BATCH_RETRIES)).thenReturn(3);
+        when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_SLEEP_DELAY_SECONDS)).thenReturn(0);
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_EARCHIVE_ACTIVE)).thenReturn(false);
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_PARTITIONS_DROP_CHECK_MESSAGES_EARCHIVED)).thenReturn(false);
+        when(userMessageLogDao.existsMessageOnPartitionWithStatusInList(any(), anyString())).thenReturn(false);
+        when(retentionPModeHelper.getMpcURIList()).thenReturn(Collections.emptyList());
+        when(userMessageDao.dropPartitions(anyString(), anyInt(), anyInt())).thenReturn("");
+
+        messageRetentionPartitionsService.deleteExpiredMessages();
+
+        // Empty string error must be treated as success (no individual retries triggered)
+        verify(userMessageDao, times(1)).dropPartitions(anyString(), eq(3), eq(0));
+        verify(partInfoService, times(1)).deleteAllPayloadFromFileSystem(argThat(list -> list.size() == 3));
+    }
 }

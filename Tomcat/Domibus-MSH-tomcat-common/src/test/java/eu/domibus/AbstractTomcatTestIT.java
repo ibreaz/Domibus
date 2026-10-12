@@ -48,13 +48,13 @@ public class AbstractTomcatTestIT extends AbstractIT {
     /**
      * Not a JUnit @TempDir: EhCache keeps the .lock file of its disk store open while the (cached) Spring context is alive,
      * so JUnit cannot delete the directory after the test class on Windows. The directory is removed by mvn clean instead.
+     * This method is invoked for every new Spring context, so each context gets its own directory: several contexts can be
+     * cached at the same time and EhCache does not allow two cache managers to share the same persistence directory.
      */
-    private static final Path CACHE_DIR = Path.of("target", "ehcache-" + UUID.randomUUID());
-
     @DynamicPropertySource
     static void dynamicProperties(DynamicPropertyRegistry registry) {
-        registry.add("domibus.cache.location",
-                () -> CACHE_DIR.toAbsolutePath().toString());
+        String cacheLocation = Path.of("target", "ehcache-" + UUID.randomUUID()).toAbsolutePath().toString();
+        registry.add("domibus.cache.location", () -> cacheLocation);
     }
 
     /**

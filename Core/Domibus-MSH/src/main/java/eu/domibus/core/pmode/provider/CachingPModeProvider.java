@@ -50,8 +50,6 @@ import static org.apache.commons.lang3.StringUtils.*;
 public abstract class CachingPModeProvider extends PModeProvider {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(CachingPModeProvider.class);
-    private static final String DOES_NOT_MATCH_END_STRING = "] does not match";
-    private static final String CURRENTLY_UNAVAILABLE = "currently unavailable";
 
     @Autowired
     protected SecurityProfileHelper securityProfileHelper;
@@ -147,6 +145,7 @@ public abstract class CachingPModeProvider extends PModeProvider {
         final List<Process> processes = doGetConfiguration().getBusinessProcesses().getProcesses();
         return processes.stream()
                 .filter(process -> getProcessingType(process) == ProcessingType.PULL)
+                .sorted(Comparator.comparing(Process::getName))
                 .collect(Collectors.toList());
     }
 
@@ -569,7 +568,7 @@ public abstract class CachingPModeProvider extends PModeProvider {
             return Lists.newArrayList();
         }
         // return list with no duplicates
-        return Lists.newArrayList(new HashSet<>(processes));
+        return processesSortedByName(new HashSet<>(processes));
     }
 
     @Override
@@ -578,16 +577,20 @@ public abstract class CachingPModeProvider extends PModeProvider {
         if (processes == null) {
             return Lists.newArrayList();
         }
-        return Lists.newArrayList(processes);
+        return processesSortedByName(processes);
     }
 
     @Override
     public List<Process> findAllProcesses() {
         try {
-            return Lists.newArrayList(doGetConfiguration().getBusinessProcesses().getProcesses());
+            return processesSortedByName(doGetConfiguration().getBusinessProcesses().getProcesses());
         } catch (IllegalArgumentException e) {
             return Lists.newArrayList();
         }
+    }
+
+    private List<Process> processesSortedByName(Iterable<Process> processes) {
+        return Lists.newArrayList(processes).stream().sorted(Comparator.comparing(Process::getName)).collect(Collectors.toList());
     }
 
     @Override
@@ -651,7 +654,9 @@ public abstract class CachingPModeProvider extends PModeProvider {
 
     protected List<Process> filterProcessesByMep(final List<MessageExchangePattern> meps) {
         List<Process> processes = this.doGetConfiguration().getBusinessProcesses().getProcesses();
-        processes = processes.stream().filter(process -> isMEPMatch(process, meps)).collect(Collectors.toList());
+        processes = processes.stream().filter(process -> isMEPMatch(process, meps))
+                .sorted(Comparator.comparing(Process::getName))
+                .collect(Collectors.toList());
 
         return processes;
     }
@@ -724,6 +729,7 @@ public abstract class CachingPModeProvider extends PModeProvider {
                 .filter(process -> getProcessingType(process) == processingType)
                 .filter(process -> matchesService(process, testService))
                 .filter(process -> matchesInitiatorAndResponder(process, initiatorParty, responderParty))
+                .sorted(Comparator.comparing(Process::getName))
                 .collect(Collectors.toList());
     }
 

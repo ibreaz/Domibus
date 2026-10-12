@@ -35,7 +35,7 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2005 - 2024 QOS.ch (http://www.qos.ch), Ceki Gulcu, Joern Huxhorn
 
-***com.fasterxml:classmate:1.5.1*** 
+***com.fasterxml:classmate:1.7.0*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
@@ -547,7 +547,7 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2013 - 2024, David Karnok
 
-***io.smallrye:jandex:3.2.0*** 
+***io.smallrye:jandex:3.3.1*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
@@ -612,7 +612,7 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2017 - 2024 Eclipse Foundation (https://www.eclipse.org), Eclipse EE4J Developers
 
-***jakarta.persistence:jakarta.persistence-api:3.1.0*** 
+***jakarta.persistence:jakarta.persistence-api:3.2.0*** 
 - License: EPL-2.0
 - Url: http://www.eclipse.org/legal/epl-2.0
 - File: license/third-party-licenses/EPL-2.0.txt
@@ -711,14 +711,14 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2002 - 2024 Joda.org (https://www.joda.org), Stephen Colebourne, Brian S O'Neill
 
-***net.bytebuddy:byte-buddy:1.17.7*** 
+***net.bytebuddy:byte-buddy:1.17.6*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2014 - 2024, Rafael Winterhalter
 
-***net.bytebuddy:byte-buddy:1.17.8*** 
+***net.bytebuddy:byte-buddy:1.17.7*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
@@ -760,7 +760,7 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 1999 - 2024 Shibboleth Consortium (https://shibboleth.net), Ian Young, Brent Putman, Rod Widdowson, Scott Cantor, Daniel Fisher, Phil Smart, Henri Mikkonen
 
-***org.antlr:antlr4-runtime:4.13.0*** 
+***org.antlr:antlr4-runtime:4.13.2*** 
 - License: BSD-3-Clause
 - Url: https://www.antlr.org/license.html
 - File: license/third-party-licenses/BSD-3-Clause.txt
@@ -1304,31 +1304,31 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2017 - 2024 Eclipse Foundation (https://www.eclipse.org), Roman Grigoriadi
 
-***org.hibernate.common:hibernate-commons-annotations:7.0.3.Final*** 
+***org.hibernate.models:hibernate-models:1.0.1*** 
 - License: Apache-2.0
-- Url: https://opensource.org/licenses/Apache-2.0
+- Url: http://www.apache.org/licenses/
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
-  - Copyright (c) 2024 Hibernate.org (http://hibernate.org), The Hibernate Development Team
+  - Copyright (c) 2024 Hibernate.org (https://hibernate.org), The Hibernate Development Team
 
-***org.hibernate.orm:hibernate-core:6.6.49.Final*** 
-- License: LGPL-2.1+
-- Url: https://www.opensource.org/licenses/LGPL-2.1
-- File: license/third-party-licenses/LGPL-2.1+.txt
+***org.hibernate.orm:hibernate-core:7.1.36.Final*** 
+- License: Apache-2.0
+- Url: https://www.apache.org/licenses/LICENSE-2.0.txt
+- File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2024 Hibernate.org (https://hibernate.org), The Hibernate Development Team
 
-***org.hibernate.orm:hibernate-envers:6.6.49.Final*** 
-- License: LGPL-2.1+
-- Url: https://www.opensource.org/licenses/LGPL-2.1
-- File: license/third-party-licenses/LGPL-2.1+.txt
+***org.hibernate.orm:hibernate-envers:7.1.36.Final*** 
+- License: Apache-2.0
+- Url: https://www.apache.org/licenses/LICENSE-2.0.txt
+- File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2024 Hibernate.org (https://hibernate.org), The Hibernate Development Team
 
-***org.hibernate.orm:hibernate-jcache:6.6.49.Final*** 
-- License: LGPL-2.1+
-- Url: https://www.opensource.org/licenses/LGPL-2.1
-- File: license/third-party-licenses/LGPL-2.1+.txt
+***org.hibernate.orm:hibernate-jcache:7.1.36.Final*** 
+- License: Apache-2.0
+- Url: https://www.apache.org/licenses/LICENSE-2.0.txt
+- File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2024 Hibernate.org (https://hibernate.org), The Hibernate Development Team
 

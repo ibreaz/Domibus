@@ -3,7 +3,9 @@ package eu.domibus.core.message.splitandjoin;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.MSHRoleEntity;
 import eu.domibus.api.model.PartInfo;
+import eu.domibus.api.model.ProcessingType;
 import eu.domibus.api.model.UserMessage;
+import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.model.splitandjoin.MessageFragmentEntity;
 import eu.domibus.api.model.splitandjoin.MessageGroupEntity;
 import eu.domibus.core.message.UserMessageFactory;
@@ -44,26 +46,35 @@ public class SplitAndJoinHelper {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW, timeout = 1200) // 20 minutes
     public void createMessageFragments(UserMessage sourceMessage, MessageGroupEntity messageGroupEntity, List<SplitAndJoinFragmentMetadata> fragmentFiles) {
+        final UserMessageLog sourceMessageLog = userMessageLogDao.findByEntityId(sourceMessage.getEntityId());
+        if (sourceMessageLog == null) {
+            throw new SplitAndJoinException("Could not create message fragments: source message log not found for message [" + sourceMessage.getMessageId() + "]");
+        }
+        final ProcessingType processingType = sourceMessageLog.getProcessingType();
+        if (processingType == null) {
+            throw new SplitAndJoinException("Could not create message fragments: processing type is missing for source message [" + sourceMessage.getMessageId() + "]");
+        }
+
         messageGroupDao.create(messageGroupEntity);
 
-        String backendName = userMessageLogDao.findBackendForMessageEntityId(sourceMessage.getEntityId());
+        final String backendName = sourceMessageLog.getBackend();
         for (int index = 0; index < fragmentFiles.size(); index++) {
             try {
                 final SplitAndJoinFragmentMetadata fragmentFile = fragmentFiles.get(index);
-                createMessagingForFragment(sourceMessage, messageGroupEntity, backendName, fragmentFile, index + 1);
+                createMessagingForFragment(sourceMessage, messageGroupEntity, backendName, processingType, fragmentFile, index + 1);
             } catch (MessagingProcessingException e) {
                 throw new SplitAndJoinException("Could not create Messaging for fragment " + index, e);
             }
         }
     }
 
-    protected void createMessagingForFragment(UserMessage sourceUserMessage, MessageGroupEntity messageGroupEntity, String backendName, SplitAndJoinFragmentMetadata splitAndJoinFragmentMetadata, int index) throws MessagingProcessingException {
+    protected void createMessagingForFragment(UserMessage sourceUserMessage, MessageGroupEntity messageGroupEntity, String backendName, ProcessingType processingType, SplitAndJoinFragmentMetadata splitAndJoinFragmentMetadata, int index) throws MessagingProcessingException {
         Long fragmentNumber = Long.valueOf(index);
         final UserMessage userMessageFragment = userMessageFactory.createUserMessageFragment(sourceUserMessage, messageGroupEntity, fragmentNumber, splitAndJoinFragmentMetadata.getFragmentFileName());
         final MSHRoleEntity mshRoleEntity = mshRoleDao.findByValue(MSHRole.SENDING); // or the role of the source message
         userMessageFragment.setMshRole(mshRoleEntity);
         MessageFragmentEntity messageFragmentEntity = userMessageFactory.createMessageFragmentEntity(messageGroupEntity, fragmentNumber);
         PartInfo messageFragmentPartInfo = userMessageFactory.createMessageFragmentPartInfo(splitAndJoinFragmentMetadata, fragmentNumber);
-        messageSubmitter.submitMessageFragment(userMessageFragment, messageFragmentEntity, messageFragmentPartInfo, backendName);
+        messageSubmitter.submitMessageFragment(userMessageFragment, messageFragmentEntity, messageFragmentPartInfo, backendName, processingType);
     }
 }

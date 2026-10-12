@@ -251,7 +251,7 @@ public class MessageSubmitterImpl implements MessageSubmitter {
 
             final boolean splitAndJoin = splitAndJoinConfigurationService.useSplitAndJoin(legConfiguration);
             if (splitAndJoin) {
-                backendMessageValidator.validateSplitAndJoinSubmission(userMessage, processingType);
+                backendMessageValidator.validateSplitAndJoinSubmission(userMessage);
             }
             userMessage.setSourceMessage(splitAndJoin);
 
@@ -337,7 +337,7 @@ public class MessageSubmitterImpl implements MessageSubmitter {
 
     @Transactional
     @MDCKey({DomibusLogger.MDC_MESSAGE_ID, DomibusLogger.MDC_MESSAGE_ROLE, DomibusLogger.MDC_MESSAGE_ENTITY_ID})
-    public String submitMessageFragment(UserMessage userMessage, MessageFragmentEntity messageFragmentEntity, PartInfo partInfo, String backendName) throws MessagingProcessingException {
+    public String submitMessageFragment(UserMessage userMessage, MessageFragmentEntity messageFragmentEntity, PartInfo partInfo, String backendName, eu.domibus.api.model.ProcessingType processingType) throws MessagingProcessingException {
         if (userMessage == null) {
             LOG.warn(USER_MESSAGE_IS_NULL);
             throw new MessageNotFoundException(USER_MESSAGE_IS_NULL);
@@ -355,9 +355,6 @@ public class MessageSubmitterImpl implements MessageSubmitter {
 
         try {
             backendMessageValidator.validateMessageIsUnique(messageId, userMessage.getMshRole().getRole());
-
-            // FIXME: split and join with pull - EDELIVERY-4092
-            eu.domibus.api.model.ProcessingType processingType = eu.domibus.api.model.ProcessingType.PUSH;
 
             MessageExchangeConfiguration exchangeConfig = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, processingType);
 

@@ -5,6 +5,7 @@ import eu.domibus.api.ebms3.model.Ebms3SignalMessage;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.core.message.MessageExchangeService;
 import eu.domibus.core.message.UserMessageDao;
+import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import org.apache.commons.collections.CollectionUtils;
 import org.apache.cxf.binding.soap.SoapMessage;
@@ -24,10 +25,12 @@ import org.springframework.stereotype.Component;
 public class ServerInReceiptLegConfigurationFactory extends AbstractMessageLegConfigurationFactory {
 
     private final UserMessageDao userMessageDao;
+    private final UserMessageLogDao userMessageLogDao;
     private final PModeProvider pModeProvider;
 
-    public ServerInReceiptLegConfigurationFactory(UserMessageDao userMessageDao, PModeProvider pModeProvider) {
+    public ServerInReceiptLegConfigurationFactory(UserMessageDao userMessageDao, UserMessageLogDao userMessageLogDao, PModeProvider pModeProvider) {
         this.userMessageDao = userMessageDao;
+        this.userMessageLogDao = userMessageLogDao;
         this.pModeProvider = pModeProvider;
     }
 
@@ -35,7 +38,7 @@ public class ServerInReceiptLegConfigurationFactory extends AbstractMessageLegCo
     protected LegConfigurationExtractor doGetConfigurationExtractor(SoapMessage soapMessage, Ebms3Messaging messaging) {
         ReceiptLegConfigurationExtractor receiptLegConfigurationExtractor = null;
         if (messaging.getSignalMessage().getReceipt() != null || handleError(messaging.getSignalMessage())) {
-            receiptLegConfigurationExtractor = new ReceiptLegConfigurationExtractor(soapMessage, messaging, userMessageDao, pModeProvider);
+            receiptLegConfigurationExtractor = new ReceiptLegConfigurationExtractor(soapMessage, messaging, userMessageDao, userMessageLogDao, pModeProvider);
         }
         return receiptLegConfigurationExtractor;
     }

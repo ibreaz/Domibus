@@ -28,13 +28,6 @@ public interface PullMessageStateService {
      */
     void sendFailed(UserMessageLog userMessageLog, UserMessage userMessage);
 
-    /**
-     * Reset the next attempt date, put the message in send_failure and notify if configure.
-     *
-     * @param userMessageLog the user message.
-     */
-    void sendFailed(UserMessageLog userMessageLog, String messageId);
-
 
     /**
      * Reset a failed message into ready to pull..

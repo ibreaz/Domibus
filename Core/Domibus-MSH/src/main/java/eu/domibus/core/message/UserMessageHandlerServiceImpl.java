@@ -20,7 +20,7 @@ import eu.domibus.core.message.dictionary.MshRoleDao;
 import eu.domibus.core.message.nonrepudiation.NonRepudiationService;
 import eu.domibus.core.message.receipt.AS4ReceiptService;
 import eu.domibus.core.message.splitandjoin.MessageGroupDao;
-import eu.domibus.core.message.splitandjoin.SplitAndJoinService;
+import eu.domibus.core.message.splitandjoin.MessageGroupService;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.core.payload.PayloadProfileValidator;
@@ -104,12 +104,11 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
     @Autowired
     protected MessageGroupDao messageGroupDao;
 
-
     @Autowired
     protected AS4ReceiptService as4ReceiptService;
 
     @Autowired
-    protected SplitAndJoinService splitAndJoinService;
+    protected MessageGroupService messageGroupService;
 
     @Autowired
     protected DomibusPayloadManagerSpiProviderImpl domibusPayloadManagerSpiProvider;
@@ -237,33 +236,27 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
 
         LOG.debug("Message duplication status:{}", messageExists);
         if (messageExists) {
-            LOG.debug("No handling required: message already exists");
+            LOG.warn("No handling required for incoming source message [{}]: message already exists", messageId);
             return;
         }
-        LOG.debug("Handling incoming SourceMessage [{}]", messageId);
+        LOG.debug("Handling incoming SourceMessage [{}], processing type is [{}]", messageId, processingType);
 
         final boolean testMessage = testMessageValidator.checkTestMessage(userMessage);
-        if (testMessage) {
-            // ping messages are only stored and not notified to the plugins
-            String messageInfoId = persistReceivedSourceMessage(request, legConfiguration, exchangeConfig, processingType,null, null, userMessage, partInfoList, null, securityProfile);
-            LOG.debug("Test source message saved: [{}]", messageInfoId);
-        } else {
-            final BackendFilter matchingBackendFilter = routingService.getMatchingBackendFilter(userMessage);
-            String backendName = (matchingBackendFilter != null ? matchingBackendFilter.getBackendName() : null);
+        final BackendFilter matchingBackendFilter = testMessage ? null : routingService.getMatchingBackendFilter(userMessage); // ping messages are only stored and not notified to the plugins
+        String backendName = (matchingBackendFilter != null ? matchingBackendFilter.getBackendName() : null);
 
-            String messageInfoId = persistReceivedSourceMessage(request, legConfiguration, exchangeConfig, processingType, null, backendName, userMessage, partInfoList, null, securityProfile);
-            LOG.debug("Source message saved: [{}]", messageInfoId);
+        String messageInfoId = persistReceivedSourceMessage(request, legConfiguration, exchangeConfig, processingType, null, backendName, userMessage, partInfoList, null, securityProfile);
+        LOG.debug("Source message saved: [{}]", messageInfoId);
 
-            try {
-                backendNotificationService.notifyMessageReceived(matchingBackendFilter, userMessage, legConfiguration.isAsyncNotification());
-            } catch (PluginMessageReceiveException e) {
-                throw EbMS3ExceptionBuilder.getInstance()
-                        .ebMS3ErrorCode(e.getEbMS3ErrorCode())
-                        .message(e.getMessage())
-                        .refToMessageId(messageId)
-                        .cause(e)
-                        .build();
-            }
+        try {
+            backendNotificationService.notifyMessageReceived(backendName, userMessage, legConfiguration.isAsyncNotification());
+        } catch (PluginMessageReceiveException e) {
+            throw EbMS3ExceptionBuilder.getInstance()
+                    .ebMS3ErrorCode(e.getEbMS3ErrorCode())
+                    .message(e.getMessage())
+                    .refToMessageId(messageId)
+                    .cause(e)
+                    .build();
         }
     }
 
@@ -309,7 +302,7 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
 
         String backendName = matchingBackendFilter.getBackendName();
         try {
-            persistReceivedMessage(request, legConfiguration, exchangeConfig, processingType, userMessage, partInfoList, ebms3MessageFragmentType, backendName, signalMessageResult, () -> notifyMessageReceived(legConfiguration, userMessage, messageId, matchingBackendFilter, backendName), securityProfile);
+            persistReceivedMessage(request, legConfiguration, exchangeConfig, processingType, userMessage, partInfoList, ebms3MessageFragmentType, backendName, signalMessageResult, () -> notifyMessageReceived(legConfiguration, userMessage, messageId, backendName), securityProfile);
         } catch (PluginMessageReceiveException e) {
             LOG.businessError(DomibusMessageCode.BUS_MESSAGE_PLUGIN_RECEIVE_FAILED, backendName);
             throw EbMS3ExceptionBuilder.getInstance()
@@ -321,14 +314,14 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
         }
 
         if (ebms3MessageFragmentType != null) {
-            LOG.debug("Received UserMessage fragment");
+            LOG.debug("Received UserMessage fragment [{}/{}] for group [{}]", ebms3MessageFragmentType.getFragmentNum(), ebms3MessageFragmentType.getFragmentCount(), ebms3MessageFragmentType.getGroupId());
 
-            splitAndJoinService.incrementReceivedFragments(ebms3MessageFragmentType.getGroupId(), backendName);
+            messageGroupService.incrementReceivedFragments(ebms3MessageFragmentType.getGroupId(), backendName);
         }
     }
 
-    private void notifyMessageReceived(LegConfiguration legConfiguration, UserMessage userMessage, String messageId, BackendFilter matchingBackendFilter, String backendName) throws PluginMessageReceiveException {
-        backendNotificationService.notifyMessageReceived(matchingBackendFilter, userMessage, legConfiguration.isAsyncNotification());
+    private void notifyMessageReceived(LegConfiguration legConfiguration, UserMessage userMessage, String messageId, String backendName) throws PluginMessageReceiveException {
+        backendNotificationService.notifyMessageReceived(backendName, userMessage, legConfiguration.isAsyncNotification());
     }
 
     /**
@@ -365,7 +358,7 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
         final String messageId = saveReceivedMessage(request, legConfiguration, exchangeConfig, processingType, ebms3MessageFragmentType, backendName, userMessage, partInfoList, signalMessageResult, notifyRunnable, securityProfile);
 
         if (ebms3MessageFragmentType != null) {
-            handleMessageFragment(userMessage, ebms3MessageFragmentType, legConfiguration);
+            handleMessageFragment(userMessage, ebms3MessageFragmentType, legConfiguration, processingType);
         }
         return messageId;
     }
@@ -456,7 +449,21 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
         return userMessage.getMessageId();
     }
 
-    protected void handleMessageFragment(UserMessage userMessage, Ebms3MessageFragmentType ebms3MessageFragmentType, final LegConfiguration legConfiguration) throws EbMS3Exception {
+    protected void handleMessageFragment(UserMessage userMessage, Ebms3MessageFragmentType ebms3MessageFragmentType, final LegConfiguration legConfiguration, ProcessingType processingType) throws EbMS3Exception {
+        MessageGroupEntity messageGroupEntity = findOrCreateMessageGroup(ebms3MessageFragmentType, processingType);
+
+        validateUserMessageFragment(userMessage, messageGroupEntity, ebms3MessageFragmentType, legConfiguration);
+
+        MessageFragmentEntity messageFragmentEntity = new MessageFragmentEntity();
+        messageFragmentEntity.setUserMessage(userMessage);
+        messageFragmentEntity.setGroup(messageGroupEntity);
+        messageFragmentEntity.setFragmentNumber(ebms3MessageFragmentType.getFragmentNum());
+        messageFragmentDao.create(messageFragmentEntity);
+    }
+
+    // Synchronization prevents concurrent group creation within this instance only - for now.
+    // The race can still occur in a cluster when fragments are received on different nodes. TODO: EDELIVERY-17374
+    protected synchronized MessageGroupEntity findOrCreateMessageGroup(Ebms3MessageFragmentType ebms3MessageFragmentType, ProcessingType processingType) {
         MessageGroupEntity messageGroupEntity = messageGroupDao.findByGroupId(ebms3MessageFragmentType.getGroupId());
 
         if (messageGroupEntity == null) {
@@ -477,17 +484,11 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
             messageGroupEntity.setCompressedMessageSize(ebms3MessageFragmentType.getCompressedMessageSize());
             messageGroupEntity.setGroupId(ebms3MessageFragmentType.getGroupId());
             messageGroupEntity.setFragmentCount(ebms3MessageFragmentType.getFragmentCount());
+            messageGroupEntity.setProcessingType(processingType);
             messageGroupDao.create(messageGroupEntity);
         }
 
-        validateUserMessageFragment(userMessage, messageGroupEntity, ebms3MessageFragmentType, legConfiguration);
-
-        MessageFragmentEntity messageFragmentEntity = new MessageFragmentEntity();
-        messageFragmentEntity.setUserMessage(userMessage);
-        messageFragmentEntity.setGroup(messageGroupEntity);
-        messageFragmentEntity.setFragmentNumber(ebms3MessageFragmentType.getFragmentNum());
-        messageFragmentDao.create(messageFragmentEntity);
-
+        return messageGroupEntity;
     }
 
     protected void validateUserMessageFragment(UserMessage userMessage, MessageGroupEntity messageGroupEntity, Ebms3MessageFragmentType ebms3MessageFragmentType, final LegConfiguration legConfiguration) throws EbMS3Exception {

@@ -2,11 +2,8 @@ package eu.domibus.core.message.splitandjoin;
 
 import eu.domibus.api.ebms3.model.Ebms3Messaging;
 import eu.domibus.api.ebms3.model.Ebms3MessagingWithSecurityProfileMetadata;
-import eu.domibus.api.ebms3.model.mf.Ebms3MessageFragmentType;
-import eu.domibus.api.ebms3.model.mf.Ebms3MessageHeaderType;
 import eu.domibus.api.messaging.MessageNotFoundException;
 import eu.domibus.api.model.*;
-import eu.domibus.api.model.splitandjoin.MessageFragmentEntity;
 import eu.domibus.api.model.splitandjoin.MessageGroupEntity;
 import eu.domibus.api.model.splitandjoin.MessageHeaderEntity;
 import eu.domibus.api.multitenancy.Domain;
@@ -53,8 +50,6 @@ import org.apache.cxf.message.Message;
 import org.apache.cxf.message.MessageImpl;
 import org.apache.http.entity.ContentType;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
-import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -74,10 +69,7 @@ import java.util.stream.Collectors;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
-import static eu.domibus.api.model.ProcessingType.PUSH;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_ATTACHMENT_TEMP_STORAGE_LOCATION;
-
-import static org.apache.commons.lang3.BooleanUtils.isTrue;
 
 /**
  * @author Cosmin Baciu
@@ -94,9 +86,6 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
     public static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(SplitAndJoinDefaultService.class);
     public static final String ERROR_MESSAGE_GROUP_HAS_EXPIRED = "Group has expired";
     public static final String ERROR_GENERATING_THE_SIGNAL_SOAPMESSAGE_FOR_SOURCE_MESSAGE = "Error generating the Signal SOAPMessage for SourceMessage [";
-
-    @Autowired
-    protected MessageFragmentDao messageFragmentDao;
 
     @Autowired
     protected DomainContextProvider domainContextProvider;
@@ -130,9 +119,6 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
 
     @Autowired
     protected AttachmentCleanupService attachmentCleanupService;
-
-    @Autowired
-    protected UserMessagePayloadService userMessagePayloadService;
 
     @Autowired
     protected MessagingService messagingService;
@@ -180,14 +166,16 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
     protected SecurityProfileProviderImpl securityProfileProvider;
 
     @Override
-    public void createUserFragmentsFromSourceFile(String sourceMessageFileName, SOAPMessage sourceMessageRequest, UserMessage userMessage, String contentTypeString, boolean compression) {
+    public void createUserFragmentsFromSourceFile(String sourceMessageFileName, SOAPMessage sourceMessageRequest, UserMessage userMessage, String contentTypeString, boolean compression, ProcessingType processingType) {
         MessageGroupEntity messageGroupEntity = new MessageGroupEntity();
 
         UserMessageDefaultService.setMDCContext(userMessage);
+        LOG.debug("Creating UserMessage fragments from source file [{}] for message [{}]. Compression is [{}]", sourceMessageFileName, userMessage.getMessageId(), compression);
 
         MSHRoleEntity mshRoleEntity = mshRoleDao.findByValue(MSHRole.SENDING);
         messageGroupEntity.setMshRole(mshRoleEntity);
         messageGroupEntity.setGroupId(userMessage.getMessageId());
+        messageGroupEntity.setProcessingType(processingType);
         File sourceMessageFile = new File(sourceMessageFileName);
         messageGroupEntity.setMessageSize(BigInteger.valueOf(sourceMessageFile.length()));
         if (compression) {
@@ -205,17 +193,21 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
         }
 
         messageGroupEntity.setSoapAction(StringUtils.EMPTY);
-        final UserMessage dbUserMessage = userMessageDao.findByMessageId(userMessage.getMessageId());
+        final UserMessage dbUserMessage = userMessageDao.findByMessageId(userMessage.getMessageId(), MSHRole.SENDING);
         messageGroupEntity.setSourceMessage(dbUserMessage);
 
         MessageExchangeConfiguration exchangeConfig;
         LegConfiguration legConfiguration;
         try {
-            exchangeConfig = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH); // FIXME: split and join with pull - EDELIVERY-4092
+            exchangeConfig = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, processingType);
             legConfiguration = pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg());
             LOG.debug("Leg found : [{}]", legConfiguration.getName());
         } catch (EbMS3Exception e) {
-            throw new SplitAndJoinException("Could not get LegConfiguration", e);
+            throw new SplitAndJoinException("Could not split SourceMessage " + userMessage.getMessageId() + ". Could not get LegConfiguration", e);
+        }
+
+        if (legConfiguration.getSplitting() == null) {
+            throw new SplitAndJoinException("Could not split SourceMessage " + userMessage.getMessageId() + ". Splitting configuration is missing for leg " + legConfiguration.getName());
         }
 
         List<SplitAndJoinFragmentMetadata> fragmentFiles;
@@ -250,7 +242,8 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
     public void rejoinSourceMessage(String groupId, String sourceMessageFile, String backendName) {
         LOG.debug("Rejoining SourceMessage for group [{}]", groupId);
 
-        final SOAPMessage sourceRequest = rejoinSourceMessage(groupId, new File(sourceMessageFile));
+        final MessageGroupEntity messageGroupEntity = messageGroupDao.findByGroupIdWithMessageHeader(groupId);
+        final SOAPMessage sourceRequest = rejoinSourceMessage(messageGroupEntity, new File(sourceMessageFile));
         Ebms3MessagingWithSecurityProfileMetadata ebms3MessagingWithSecurityProfileMetadata = messageUtil.getMessagingWithSecurityProfileMetadata(sourceRequest);
 
         Ebms3Messaging ebms3Messaging = ebms3MessagingWithSecurityProfileMetadata.getEbms3Messaging();
@@ -260,10 +253,11 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
 
         MessageExchangeConfiguration exchangeConfig;
         try {
-            exchangeConfig = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.RECEIVING, ProcessingType.PUSH); // FIXME: split and join with pull - EDELIVERY-4092
+            exchangeConfig = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.RECEIVING, messageGroupEntity.getProcessingType());
             sourceRequest.setProperty(PModeConstants.PMODE_KEY_CONTEXT_PROPERTY, exchangeConfig.getPmodeKey());
+            sourceRequest.setProperty(ProcessingType.class.getName(), messageGroupEntity.getProcessingType());
         } catch (EbMS3Exception | SOAPException e) {
-            throw new SplitAndJoinException("Error getting the pmodeKey", e);
+            throw new SplitAndJoinException("Error getting the pmodeKey for source message [" + userMessage.getMessageId() + "]", e);
         }
 
         incomingSourceMessageHandler.processMessage(sourceRequest, ebms3MessagingWithSecurityProfileMetadata);
@@ -273,7 +267,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
 
         userMessageService.scheduleSourceMessageReceipt(sourceMessageId, exchangeConfig.getReversePmodeKey());
 
-        LOG.debug("Finished rejoining SourceMessage for group [{}]", groupId);
+        LOG.info("Finished rejoining SourceMessage for group [{}]", groupId);
     }
 
     @Override
@@ -377,10 +371,9 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
         return sourceMessageFile;
     }
 
-    protected SOAPMessage rejoinSourceMessage(String groupId, File sourceMessageFile) {
-        LOG.debug("Creating the SOAPMessage for group [{}] from file [{}] ", groupId, sourceMessageFile);
+    protected SOAPMessage rejoinSourceMessage(MessageGroupEntity messageGroupEntity, File sourceMessageFile) {
+        LOG.debug("Creating the SOAPMessage for group [{}] from file [{}] ", messageGroupEntity.getGroupId(), sourceMessageFile);
 
-        final MessageGroupEntity messageGroupEntity = messageGroupDao.findByGroupIdWithMessageHeader(groupId);
         final String contentType = createContentType(messageGroupEntity.getMessageHeaderEntity().getBoundary(), messageGroupEntity.getMessageHeaderEntity().getStart());
 
         return getUserMessage(sourceMessageFile, contentType);
@@ -417,28 +410,37 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
         updateRetryLoggingService.setSourceMessageAsFailed(userMessage);
     }
 
+    @Transactional
     @Override
-    public void setUserMessageFragmentAsFailed(String messageId) {
+    public void setUserMessageFragmentAsFailed(String messageId, MSHRole mshRole) {
         LOG.debug("Setting the UserMessage fragment [{}] as failed", messageId);
 
-        final UserMessage userMessage = userMessageDao.findByMessageId(messageId, MSHRole.RECEIVING);
-        if (userMessage == null) {
-            LOG.error("UserMessage not found for message [{}]: could not mark the message as failed", messageId);
+        if (mshRole == MSHRole.RECEIVING) {
+            LOG.error("Invalid MSHRole [{}] for message fragment [{}]: we can only mark SENDING message fragments as failed", mshRole, messageId);
             return;
         }
 
-        final UserMessageLog messageLog = userMessageLogDao.findByMessageIdSafely(messageId, MSHRole.RECEIVING);
+        final UserMessage userMessage = userMessageDao.findByMessageId(messageId, mshRole);
+        if (userMessage == null) {
+            LOG.error("UserMessage not found for message fragment [{}]: could not mark the message fragment as failed", messageId);
+            return;
+        }
+
+        final UserMessageLog messageLog = userMessageLogDao.findByEntityId(userMessage.getEntityId());
         if (messageLog == null) {
-            LOG.error("UserMessageLogEntity not found for message [{}]: could not mark the message as failed", messageId);
+            LOG.error("UserMessageLogEntity not found for message [{}] with entityId [{}]: could not mark the message fragment as failed", messageId, userMessage.getEntityId());
             return;
         }
         final MessageStatus messageStatus = messageLog.getMessageStatus();
         if (MessageStatus.ACKNOWLEDGED == messageStatus || MessageStatus.SEND_FAILURE == messageStatus) {
-            LOG.debug("UserMessage fragment [{}] was not scheduled to be marked as failed: status is [{}]", messageId, messageStatus);
+            LOG.debug("UserMessage fragment [{}] not scheduled to be marked as failed: status is already [{}]", messageId, messageStatus);
             return;
         }
 
-        updateRetryLoggingService.messageFailed(userMessage, messageLog, PUSH);
+        LOG.info("[Split-and-Join] Changing status of message fragment [{}] from [{}] to [{}]", messageId, messageStatus, MessageStatus.SEND_FAILURE);
+        updateRetryLoggingService.messageFailed(userMessage, messageLog);
+
+        // TODO: EDELIVERY-4092 delete/update to DEL the messagingLock record
     }
 
     @Transactional(propagation = Propagation.REQUIRED)
@@ -517,6 +519,10 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
         messageGroupEntity.setExpired(true);
         messageGroupDao.update(messageGroupEntity);
         UserMessage sourceMessage = userMessageDao.findByGroupEntityId(messageGroupEntity.getEntityId());
+        if (sourceMessage == null) {
+            LOG.error("Source message not found for group [{}]: could not schedule receive failed", messageGroupEntity.getGroupId());
+            return;
+        }
         userMessageService.scheduleSplitAndJoinReceiveFailed(messageGroupEntity.getGroupId(), sourceMessage.getMessageId(), ErrorCode.EbMS3ErrorCode.EBMS_0051.getCode().getErrorCode().getErrorCodeName(), ERROR_MESSAGE_GROUP_HAS_EXPIRED);
     }
 
@@ -526,19 +532,36 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
 
     protected boolean isSendGroupExpired(MessageGroupEntity messageGroupEntity) {
         final UserMessage sourceUserMessage = userMessageDao.findByGroupEntityId(messageGroupEntity.getEntityId());
-        return isGroupExpired(sourceUserMessage, messageGroupEntity.getGroupId());
+        if (sourceUserMessage == null) {
+            LOG.error("Source message not found for group [{}]: could not check if the group is expired", messageGroupEntity.getGroupId());
+            return false;
+        }
+        return isGroupExpired(sourceUserMessage, messageGroupEntity.getGroupId(), MSHRole.SENDING, messageGroupEntity.getProcessingType());
     }
 
-    protected boolean isGroupExpired(final UserMessage userMessage, String groupId) {
+    protected boolean isReceivedGroupExpired(MessageGroupEntity messageGroupEntity) {
+        final String groupId = messageGroupEntity.getGroupId();
+        final List<UserMessage> fragments = userMessageDao.findUserMessageByGroupId(groupId, MSHRole.RECEIVING);
+        if (CollectionUtils.isEmpty(fragments)) {
+            LOG.debug("No fragments found for group [{}]", groupId);
+            return false;
+        }
+
+        fragments.sort(Comparator.comparing(UserMessage::getTimestamp));
+        final UserMessage firstFragment = fragments.get(0);
+        return isGroupExpired(firstFragment, groupId, MSHRole.RECEIVING, messageGroupEntity.getProcessingType());
+    }
+
+    protected boolean isGroupExpired(final UserMessage userMessage, String groupId, final MSHRole mshRole, final ProcessingType processingType) {
         LegConfiguration legConfiguration;
         try {
-            MessageExchangeConfiguration exchangeConfig = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH); // FIXME: split and join with pull - EDELIVERY-4092
+            MessageExchangeConfiguration exchangeConfig = pModeProvider.findUserMessageExchangeContext(userMessage, mshRole, processingType);
             legConfiguration = pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg());
         } catch (EbMS3Exception e) {
-            throw new SplitAndJoinException("Error getting the pmodeKey", e);
+            throw new SplitAndJoinException("Error getting the pmodeKey for group " + groupId, e);
         }
         if (legConfiguration.getSplitting() == null) {
-            LOG.debug("Could no find Splitting configuration");
+            LOG.warn("Could not find Splitting configuration");
             return false;
         }
 
@@ -561,31 +584,18 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
         final LocalDateTime now = LocalDateTime.now();
         final LocalDateTime messageCreationTime = new Timestamp(messageCreationDate.getTime()).toLocalDateTime();
 
-        LOG.debug("Checking if the (current time [{}] - message [{}] creationTime  time [{}]) > join interval [{}]", now, messageId, messageCreationTime, joinInterval);
+        LOG.debug("Checking if the (current time [{}] - message [{}] creationTime  time [{}]) > join interval [{} minutes]", now, messageId, messageCreationTime, joinInterval);
         if (Duration.between(messageCreationTime, now).toMinutes() > joinInterval) {
-            LOG.debug("Message [{}] creationTime [{}] is > join interval [{}]", messageId, messageCreationTime, joinInterval);
+            LOG.debug("Message [{}] creationTime [{}] is older than join interval [{} minutes]", messageId, messageCreationTime, joinInterval);
             return true;
         }
         return false;
     }
 
-    protected boolean isReceivedGroupExpired(MessageGroupEntity messageGroupEntity) {
-        final String groupId = messageGroupEntity.getGroupId();
-        final List<UserMessage> fragments = userMessageDao.findUserMessageByGroupId(groupId, MSHRole.RECEIVING);
-        if (CollectionUtils.isEmpty(fragments)) {
-            LOG.debug("No fragments found for group [{}]", groupId);
-            return false;
-        }
-
-        fragments.sort(Comparator.comparing(UserMessage::getTimestamp));
-        final UserMessage firstFragment = fragments.get(0);
-        return isGroupExpired(firstFragment, groupId);
-    }
-
     @Transactional
     @Override
     public void splitAndJoinSendFailed(final String groupId, final String errorDetail) {
-        LOG.debug("SplitAndJoin send failed for group [{}]", groupId);
+        LOG.debug("SplitAndJoin send failed for group [{}]. Reason: {}", groupId, errorDetail);
 
         sendSplitAndJoinFailed(groupId);
 
@@ -601,7 +611,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
     protected void sendSplitAndJoinFailed(final String groupId) {
         final MessageGroupEntity messageGroupEntity = messageGroupDao.findByGroupId(groupId);
         if (messageGroupEntity == null) {
-            LOG.warn("Group not found [{}]: could't clear SplitAndJoin messages for group", groupId);
+            LOG.error("Group not found [{}]: couldn't clear SplitAndJoin messages for group", groupId);
             return;
         }
 
@@ -625,7 +635,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
 
         final MessageGroupEntity messageGroupEntity = messageGroupDao.findByGroupId(groupId);
         if (messageGroupEntity == null) {
-            LOG.warn("Group not found [{}]: could not handle splitAndJoinReceiveFailed", groupId);
+            LOG.error("Group not found [{}]: could not handle splitAndJoinReceiveFailed", groupId);
             return;
         }
 
@@ -646,37 +656,11 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
             final UserMessage messageFragment = userMessageFragments.iterator().next();
             MessageExchangeConfiguration exchangeConfig;
             try {
-                exchangeConfig = pModeProvider.findUserMessageExchangeContext(messageFragment, MSHRole.RECEIVING, ProcessingType.PUSH); // FIXME: split and join with pull - EDELIVERY-4092
+                exchangeConfig = pModeProvider.findUserMessageExchangeContext(messageFragment, MSHRole.RECEIVING, messageGroupEntity.getProcessingType());
             } catch (EbMS3Exception e) {
                 throw new SplitAndJoinException(ERROR_GENERATING_THE_SIGNAL_SOAPMESSAGE_FOR_SOURCE_MESSAGE + sourceMessageId + "]: could not get the MessageExchangeConfiguration", e);
             }
             userMessageDefaultService.scheduleSendingSignalError(sourceMessageId, ebMS3ErrorCode, errorDetail, exchangeConfig.getReversePmodeKey());
-        }
-    }
-
-    @Override
-    @Retryable(retryFor = {ObjectOptimisticLockingFailureException.class}, maxAttempts = 3)
-    public synchronized void incrementSentFragments(String groupId) {
-        LOG.debug("Incrementing the sentFragments count for group [{}]", groupId);
-
-        final MessageGroupEntity groupEntity = messageGroupDao.incrementSentFragments(groupId);
-
-        LOG.debug("Sent fragments [{}] out of [{}] for group [{}]", groupEntity.getSentFragments(), groupEntity.getFragmentCount(), groupId);
-    }
-
-    @Override
-    @Retryable(retryFor = {ObjectOptimisticLockingFailureException.class}, maxAttempts = 3)
-    public synchronized void incrementReceivedFragments(String groupId, String backendName) {
-        LOG.debug("Incrementing receivedFragments count for group [{}]", groupId);
-
-        final MessageGroupEntity groupEntity = messageGroupDao.incrementReceivedFragments(groupId);
-
-        LOG.debug("Received fragments [{}] out of expected [{}] for group [{}]", groupEntity.getReceivedFragments(), groupEntity.getFragmentCount(), groupEntity.getGroupId());
-
-        if (groupEntity.getReceivedFragments().equals(groupEntity.getFragmentCount())) {
-            LOG.info("All fragment files received for group [{}], scheduling the source message rejoin", groupEntity.getGroupId());
-
-            userMessageService.scheduleSourceMessageRejoinFile(groupEntity.getGroupId(), backendName);
         }
     }
 
@@ -848,98 +832,6 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
             try (FileOutputStream out = new FileOutputStream(output)) {
                 IOUtils.copy(in, out, PayloadPersistence.DEFAULT_BUFFER_SIZE);
             }
-        }
-    }
-
-
-    @Transactional
-    @Override
-    public void persistReceivedUserFragment(UserMessage userMessage, Ebms3MessageFragmentType ebms3MessageFragmentType, LegConfiguration legConfiguration) throws EbMS3Exception {
-        MessageGroupEntity messageGroupEntity = messageGroupDao.findByGroupId(ebms3MessageFragmentType.getGroupId());
-
-        if (messageGroupEntity == null) {
-            LOG.debug("Creating messageGroupEntity");
-
-            messageGroupEntity = new MessageGroupEntity();
-            MessageHeaderEntity messageHeaderEntity = new MessageHeaderEntity();
-            final Ebms3MessageHeaderType messageHeader = ebms3MessageFragmentType.getMessageHeader();
-            messageHeaderEntity.setStart(messageHeader.getStart());
-            messageHeaderEntity.setBoundary(messageHeader.getBoundary());
-
-            MSHRoleEntity role = mshRoleDao.findByValue(MSHRole.RECEIVING);
-            messageGroupEntity.setMshRole(role);
-            messageGroupEntity.setMessageHeaderEntity(messageHeaderEntity);
-            messageGroupEntity.setSoapAction(ebms3MessageFragmentType.getAction());
-            messageGroupEntity.setCompressionAlgorithm(ebms3MessageFragmentType.getCompressionAlgorithm());
-            messageGroupEntity.setMessageSize(ebms3MessageFragmentType.getMessageSize());
-            messageGroupEntity.setCompressedMessageSize(ebms3MessageFragmentType.getCompressedMessageSize());
-            messageGroupEntity.setGroupId(ebms3MessageFragmentType.getGroupId());
-            messageGroupEntity.setFragmentCount(ebms3MessageFragmentType.getFragmentCount());
-            messageGroupDao.create(messageGroupEntity);
-        }
-
-        validateUserMessageFragment(userMessage, messageGroupEntity, ebms3MessageFragmentType, legConfiguration);
-
-        MessageFragmentEntity messageFragmentEntity = new MessageFragmentEntity();
-        messageFragmentEntity.setUserMessage(userMessageDao.findByReference(userMessage.getEntityId()));
-        messageFragmentEntity.setGroup(messageGroupEntity);
-        messageFragmentEntity.setFragmentNumber(ebms3MessageFragmentType.getFragmentNum());
-        messageFragmentDao.create(messageFragmentEntity);
-    }
-
-    protected void validateUserMessageFragment(UserMessage userMessage, MessageGroupEntity messageGroupEntity, Ebms3MessageFragmentType ebms3MessageFragmentType, final LegConfiguration legConfiguration) throws EbMS3Exception {
-        if (legConfiguration.getSplitting() == null) {
-            LOG.error("No splitting configuration found on leg [{}]", legConfiguration.getName());
-            throw EbMS3ExceptionBuilder.getInstance()
-                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0002)
-                    .message("No splitting configuration found")
-                    .refToMessageId(userMessage.getMessageId())
-                    .mshRole(MSHRole.RECEIVING)
-                    .build();
-        }
-
-        final DomibusPayloadManagerSpi domibusPayloadManagerSpiForCurrentDomain = domibusPayloadManagerSpiProvider.getDomibusPayloadManagerSpiForCurrentDomain();
-
-        if (domibusPayloadManagerSpiForCurrentDomain.arePayloadsStoredInDomibusDatabase()) {
-            LOG.error("SplitAndJoin feature works only with payload storage configured on the file system");
-            throw EbMS3ExceptionBuilder.getInstance()
-                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0002)
-                    .message("SplitAndJoin feature needs payload storage on the file system")
-                    .refToMessageId(userMessage.getMessageId())
-                    .mshRole(MSHRole.RECEIVING)
-                    .build();
-        }
-
-        final String groupId = ebms3MessageFragmentType.getGroupId();
-        if (messageGroupEntity == null) {
-            LOG.warn("Could not validate UserMessage fragment [[{}] for group [{}]: messageGroupEntity is null", userMessage.getMessageId(), groupId);
-            return;
-        }
-        if (isTrue(messageGroupEntity.getExpired())) {
-            throw EbMS3ExceptionBuilder.getInstance()
-                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0051)
-                    .message("More time than Pmode[].Splitting.JoinInterval has passed since the first fragment was received but not all other fragments are received")
-                    .refToMessageId(userMessage.getMessageId())
-                    .mshRole(MSHRole.RECEIVING)
-                    .build();
-        }
-        if (isTrue(messageGroupEntity.getRejected())) {
-            throw EbMS3ExceptionBuilder.getInstance()
-                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0040)
-                    .message("A fragment is received that relates to a group that was previously rejected")
-                    .refToMessageId(userMessage.getMessageId())
-                    .mshRole(MSHRole.RECEIVING)
-                    .build();
-        }
-        final Long fragmentCount = messageGroupEntity.getFragmentCount();
-        if (fragmentCount != null && ebms3MessageFragmentType.getFragmentCount() != null && ebms3MessageFragmentType.getFragmentCount() > fragmentCount) {
-            LOG.error("An incoming message fragment has a value greater than the known FragmentCount for group [{}]", groupId);
-            throw EbMS3ExceptionBuilder.getInstance()
-                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0048)
-                    .message("An incoming message fragment has a a value greater than the known FragmentCount")
-                    .refToMessageId(userMessage.getMessageId())
-                    .mshRole(MSHRole.RECEIVING)
-                    .build();
         }
     }
 }

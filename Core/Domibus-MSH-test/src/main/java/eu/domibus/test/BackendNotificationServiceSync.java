@@ -39,8 +39,22 @@ public class BackendNotificationServiceSync extends BackendNotificationService {
             super(jmsManager, routingService, asyncNotificationConfigurationService, userMessageLogDao, unknownReceiverQueue, userMessageDao, domibusPropertyProvider, eventService, userMessageServiceHelper, pluginEventNotifierProvider, backendConnectorProvider, backendConnectorHelper, backendConnectorService, objectMapper);
         }
 
+    private volatile boolean asyncNotification = false;
+
     @Override
     public Boolean isAsyncNotification(Boolean legConfigurationAsyncNotification) {
-        return Boolean.FALSE;
+        return asyncNotification;
+    }
+
+    /**
+     * Forces the asynchronous notification of the backends (synchronous by default).
+     * Tests changing it must call {@link #reset()} afterwards since this bean is shared by the Spring context.
+     */
+    public void setAsyncNotification(boolean asyncNotification) {
+        this.asyncNotification = asyncNotification;
+    }
+
+    public void reset() {
+        this.asyncNotification = false;
     }
 }

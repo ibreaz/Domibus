@@ -104,22 +104,69 @@ public class KeyStorePersistenceServiceImpl implements KeystorePersistenceServic
     public void saveStore(KeyStoreContentInfo contentInfo, KeystorePersistenceInfo persistenceInfo) {
         String diskFileLocation = persistenceInfo.getFileLocation();
         String diskFileName = FilenameUtils.getName(diskFileLocation);
+        String diskType = persistenceInfo.getType();
+        String diskPassword = persistenceInfo.getPassword();
+        String storeFileLocation = diskFileLocation;
         if (!StringUtils.equals(contentInfo.getFileName(), diskFileName)) {
             Path newStoreFileLocation = Paths.get(FilenameUtils.getFullPath(diskFileLocation), contentInfo.getFileName());
-            String newFileLocationString = newStoreFileLocation.toString().replace("\\", "/");
-
-            doSaveStore(contentInfo.getContent(), newFileLocationString, persistenceInfo);
-            persistenceInfo.updateFileLocation(newFileLocationString);
-        } else {
-            doSaveStore(contentInfo.getContent(), persistenceInfo);
+            storeFileLocation = newStoreFileLocation.toString().replace("\\", "/");
         }
 
-        if (!StringUtils.equals(contentInfo.getType(), persistenceInfo.getType())) {
-            persistenceInfo.updateType(contentInfo.getType());
+        // the content overwritten by the upload (null if the upload creates the file), put back if updating the properties fails
+        byte[] previousContent = storeFileExists(storeFileLocation) ? getStoreContentFromFile(storeFileLocation, persistenceInfo.getName()) : null;
+        doSaveStore(contentInfo.getContent(), storeFileLocation, persistenceInfo);
+
+        boolean typeChanged = !StringUtils.equals(contentInfo.getType(), diskType);
+        boolean passwordChanged = !StringUtils.equals(contentInfo.getPassword(), diskPassword);
+        try {
+            if (typeChanged) {
+                persistenceInfo.updateType(contentInfo.getType());
+            }
+            if (passwordChanged) {
+                persistenceInfo.updatePassword(contentInfo.getPassword());
+            }
+            // the location last: changing it reloads the store, which must find the new type and password
+            if (!StringUtils.equals(storeFileLocation, diskFileLocation)) {
+                persistenceInfo.updateFileLocation(storeFileLocation);
+            }
+        } catch (RuntimeException e) {
+            LOG.warn("Could not update the properties of store [{}]; restoring its previous file, type and password.", persistenceInfo.getName(), e);
+            restorePreviousStore(persistenceInfo, storeFileLocation, previousContent, typeChanged, diskType, passwordChanged, diskPassword);
+            throw e;
         }
-        if (!StringUtils.equals(contentInfo.getPassword(), persistenceInfo.getPassword())) {
-            persistenceInfo.updatePassword(contentInfo.getPassword());
+    }
+
+    private void restorePreviousStore(KeystorePersistenceInfo persistenceInfo, String storeFileLocation, byte[] previousContent,
+                                      boolean typeChanged, String previousType, boolean passwordChanged, String previousPassword) {
+        try {
+            if (previousContent == null) {
+                deleteStoreFile(storeFileLocation, persistenceInfo);
+            } else {
+                doSaveStore(previousContent, storeFileLocation, persistenceInfo);
+            }
+        } catch (Exception ex) {
+            LOG.error("Could not restore the store file [{}].", storeFileLocation, ex);
         }
+        try {
+            // a property cannot be set to null; empty is treated as not set
+            if (typeChanged) {
+                persistenceInfo.updateType(StringUtils.defaultString(previousType));
+            }
+            if (passwordChanged) {
+                persistenceInfo.updatePassword(StringUtils.defaultString(previousPassword));
+            }
+        } catch (RuntimeException ex) {
+            LOG.error("Could not restore the type and password of store [{}].", persistenceInfo.getName(), ex);
+        }
+    }
+
+    protected boolean storeFileExists(String storeFileLocation) {
+        return DomibusConfigurationManagerSpiProvider.getConfigurationProvider().exists(storeFileLocation);
+    }
+
+    protected void deleteStoreFile(String storeFileLocation, KeystorePersistenceInfo persistenceInfo) {
+        DomibusConfigurationManagerSpiProvider.getConfigurationProvider()
+                .deleteResource(new DomibusResource(persistenceInfo.getName(), persistenceInfo.getName(), storeFileLocation, null, null, null));
     }
 
     @Override

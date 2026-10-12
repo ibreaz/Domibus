@@ -16,6 +16,7 @@ import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.common.model.configuration.Party;
 import eu.domibus.core.crypto.SecurityProfileProviderImpl;
+import eu.domibus.core.jms.recovery.JmsRecoveryService;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.ebms3.sender.client.MSHDispatcher;
@@ -57,6 +58,9 @@ import static eu.domibus.logging.DomibusMessageCode.BUS_MESSAGE_RECEIPT_RECEIVED
  * @since 4.1
  */
 public abstract class AbstractUserMessageSender implements MessageSender {
+
+    @Autowired
+    protected JmsRecoveryService jmsRecoveryService;
 
     @Autowired
     protected UserMessageSoapEnvelopeSpiDelegate userMessageSoapEnvelopeSpiDelegate;
@@ -253,8 +257,9 @@ public abstract class AbstractUserMessageSender implements MessageSender {
                     .legConfiguration(legConfiguration)
                     .attempt(attempt);
 
-            getLog().debug("Finally handle reliability");
-            reliabilityService.handleReliability(reliabilityDTOBuilder.build());
+            getLog().debug("Invoking reliability processing for PUSH result [{}] and message [{}]",
+                    reliabilityCheckResult, messageId);
+            jmsRecoveryService.executeWithJmsRecovery(messageId, () -> reliabilityService.handleReliability(reliabilityDTOBuilder.build()));
             if (ReliabilityChecker.CheckResult.OK == reliabilityCheckResult) {
                 getLog().businessInfo(BUS_MESSAGE_RECEIPT_RECEIVED_SUCCESS, ProcessingType.PUSH);
                 getLog().businessInfo(isTestMessage ? DomibusMessageCode.BUS_TEST_MESSAGE_SEND_SUCCESS : DomibusMessageCode.BUS_MESSAGE_SEND_SUCCESS,

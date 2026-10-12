@@ -1,0 +1,97 @@
+package eu.domibus.core.jms.recovery;
+
+import eu.domibus.api.multitenancy.Domain;
+import eu.domibus.logging.DomibusLogger;
+import eu.domibus.logging.DomibusLoggerFactory;
+import org.springframework.stereotype.Service;
+
+import java.util.Date;
+import java.util.List;
+
+@Service
+public class JmsRecoveryBatchProcessor {
+    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(JmsRecoveryBatchProcessor.class);
+
+    private final JmsRecoveryPersistenceService jmsRecoveryPersistenceService;
+
+    private final JmsRecoveryPublisher jmsRecoveryPublisher;
+
+    private final JmsRecoveryPolicy jmsRecoveryPolicy;
+
+    public JmsRecoveryBatchProcessor(JmsRecoveryPersistenceService jmsRecoveryPersistenceService, JmsRecoveryPublisher jmsRecoveryPublisher,
+                             JmsRecoveryPolicy jmsRecoveryPolicy) {
+        this.jmsRecoveryPersistenceService = jmsRecoveryPersistenceService;
+        this.jmsRecoveryPublisher = jmsRecoveryPublisher;
+        this.jmsRecoveryPolicy = jmsRecoveryPolicy;
+    }
+
+    public void recoverPendingBatches(Domain domain) {
+        if (!jmsRecoveryPolicy.isRecoveryEnabled()) {
+            LOG.debug("Skipping JMS recovery scan in domain [{}]: recovery is disabled", domain.getCode());
+            return;
+        }
+        Date now = new Date();
+        Date expiryCutoff = new Date(now.getTime() - jmsRecoveryPolicy.getMaxRecoveryAgeMillis());
+        int maxBatchesPerScan = jmsRecoveryPolicy.getMaxBatchesPerScan();
+        List<JmsRecoveryBatch> expiredBatches = jmsRecoveryPersistenceService.findAndMarkExpiredBatches(expiryCutoff, maxBatchesPerScan);
+        for (JmsRecoveryBatch batch : expiredBatches) {
+            // The separate database transaction has committed the sticky exhausted flag before this diagnostic.
+            LOG.error("JMS recovery batch [{}] for message [{}] in domain [{}] exceeded its maximum recovery age; created [{}], attempts [{}]. Automatic retries stopped; manual intervention is required",
+                    batch.getEntityId(), batch.getMessageId(), domain.getCode(), batch.getCreationTime(), batch.getAttempts());
+        }
+        List<JmsRecoveryBatch> overdueBatches = jmsRecoveryPersistenceService.findAndMarkOverdueBatchesForAlert(
+                new Date(now.getTime() - jmsRecoveryPolicy.getOverdueThresholdMillis()), now, expiryCutoff, maxBatchesPerScan);
+        for (JmsRecoveryBatch batch : overdueBatches) {
+            // Report overdue work before replay; a blocked JMS call delays the next scan and its diagnostics.
+            LOG.error("JMS recovery batch [{}] for message [{}] in domain [{}] is overdue since [{}]; attempts [{}]. Recovery will continue",
+                    batch.getEntityId(), batch.getMessageId(), domain.getCode(), batch.getCreationTime(), batch.getAttempts());
+        }
+        List<Long> dueBatchIds = jmsRecoveryPersistenceService.findDueBatchIds(now, expiryCutoff, maxBatchesPerScan);
+        LOG.debug("Found [{}] due JMS recovery batches in domain [{}] at [{}]", dueBatchIds.size(), domain.getCode(), now);
+        for (Long id : dueBatchIds) {
+            try {
+                // Quartz owns the execution thread and its domain/security context for the entire scan.
+                recoverBatch(domain.getCode(), id);
+            } catch (RuntimeException failure) {
+                LOG.error("JMS recovery execution failed for batch [{}] in domain [{}]; the persisted batch is retained for subsequent processing",
+                        id, domain.getCode(), failure);
+            }
+        }
+    }
+
+    void recoverBatch(String domain, long id) {
+        if (!jmsRecoveryPolicy.isRecoveryEnabled()) {
+            LOG.debug("Skipping JMS recovery batch [{}] in domain [{}]: recovery is disabled", id, domain);
+            return;
+        }
+        // Keep the row due until completion or backoff so an interrupted attempt can be retried.
+        // Recheck age at each attempt: an earlier publish may have blocked since the due IDs were selected.
+        Date now = new Date();
+        Date expiryCutoff = new Date(now.getTime() - jmsRecoveryPolicy.getMaxRecoveryAgeMillis());
+        JmsRecoveryBatch batch = jmsRecoveryPersistenceService.recordRecoveryAttempt(id, now, expiryCutoff);
+        if (batch == null) {
+            LOG.debug("Skipping JMS recovery batch [{}] in domain [{}]: the batch is no longer due, active or within its recovery age limit", id, domain);
+            return;
+        }
+        try {
+            List<JmsMessageSnapshot> snapshots = jmsRecoveryPersistenceService.deserializeSnapshots(batch);
+            LOG.debug("Recovering JMS batch [{}] for message [{}] in domain [{}] on attempt [{}] with [{}] messages",
+                    batch.getEntityId(), batch.getMessageId(), domain, batch.getAttempts(), snapshots.size());
+            jmsRecoveryPublisher.publishRecoveredMessages(snapshots);
+            LOG.debug("Committed JMS publication for batch [{}] for message [{}] in domain [{}] with [{}] recovered messages",
+                    batch.getEntityId(), batch.getMessageId(), domain, snapshots.size());
+            // Delete only after all synchronized JMS sessions have committed successfully.
+            jmsRecoveryPersistenceService.deleteRecoveredBatch(batch);
+            LOG.info("Recovered JMS batch [{}] for message [{}] in domain [{}] on attempt [{}]; published [{}] messages and removed the recovery batch",
+                    batch.getEntityId(), batch.getMessageId(), domain, batch.getAttempts(), snapshots.size());
+        } catch (RuntimeException failure) {
+            LOG.warn("JMS recovery batch [{}] for message [{}] in domain [{}] failed on attempt [{}]; scheduling another recovery attempt",
+                    batch.getEntityId(), batch.getMessageId(), domain, batch.getAttempts(), failure);
+            long delay = jmsRecoveryPolicy.calculateRetryDelayMillis(batch.getAttempts());
+            Date nextAttempt = new Date(System.currentTimeMillis() + delay);
+            jmsRecoveryPersistenceService.scheduleNextRecoveryAttempt(batch, nextAttempt, failure);
+            LOG.debug("Requested next attempt for JMS recovery batch [{}] for message [{}] in domain [{}] at [{}], after [{}] ms",
+                    batch.getEntityId(), batch.getMessageId(), domain, nextAttempt, delay);
+        }
+    }
+}

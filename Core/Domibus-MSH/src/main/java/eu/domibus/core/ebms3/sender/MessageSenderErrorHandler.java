@@ -9,7 +9,9 @@ import eu.domibus.api.model.UserMessage;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.sender.retry.UpdateRetryLoggingService;
-import eu.domibus.core.message.MessageExchangeConfiguration;
+import eu.domibus.core.jms.recovery.JmsPostCommitException;
+import eu.domibus.core.jms.recovery.JmsRecoveryPolicy;
+import eu.domibus.core.jms.recovery.JmsRecoveryService;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageDefaultService;
 import eu.domibus.core.pmode.provider.PModeProvider;
@@ -36,17 +38,31 @@ public class MessageSenderErrorHandler implements ErrorHandler {
 
     private UpdateRetryLoggingService updateRetryLoggingService;
 
+    private final JmsRecoveryPolicy jmsRecoveryPolicy;
+
+    private final JmsRecoveryService jmsRecoveryService;
+
     public MessageSenderErrorHandler(UserMessageDao userMessageDao,
                                      PModeProvider pModeProvider,
-                                     UpdateRetryLoggingService updateRetryLoggingService) {
+                                     UpdateRetryLoggingService updateRetryLoggingService,
+                                     JmsRecoveryPolicy jmsRecoveryPolicy,
+                                     JmsRecoveryService jmsRecoveryService) {
         this.userMessageDao = userMessageDao;
         this.pModeProvider = pModeProvider;
         this.updateRetryLoggingService = updateRetryLoggingService;
+        this.jmsRecoveryPolicy = jmsRecoveryPolicy;
+        this.jmsRecoveryService = jmsRecoveryService;
     }
 
     @Override
     public void handleError(Throwable t) {
         String messageId = LOG.getMDC(DomibusLogger.MDC_MESSAGE_ID);
+        // Apply this protection only when recovery is enabled so disabling it restores the previous error handling.
+        if (t instanceof JmsPostCommitException && jmsRecoveryPolicy.isRecoveryEnabled()) {
+            LOG.warn("JMS notification failed after database commit for message [{}]; preserving committed status and send attempts",
+                    messageId, t);
+            return;
+        }
         LOG.warn("Handling dispatch error for message [{}]", messageId, t);
 
         final UserMessage userMessage = userMessageDao.findByMessageId(messageId, MSHRole.SENDING);
@@ -73,7 +89,10 @@ public class MessageSenderErrorHandler implements ErrorHandler {
 
         LOG.warn("Updating the retry logging for message [{}]", messageId);
         try {
-            updateRetryLoggingService.updatePushedMessageRetryLogging(userMessage, legConfiguration, attempt, t);
+            jmsRecoveryService.executeWithJmsRecovery(messageId,
+                    () -> updateRetryLoggingService.updatePushedMessageRetryLogging(userMessage, legConfiguration, attempt, t),
+                    failure -> LOG.warn("JMS notification commit failed after retry logging committed for message [{}]; preserving committed status and send attempts",
+                            messageId, failure));
         } catch (Exception e) {
             // NOTE: just log the exception here
             // we don't want the errorHandler of a Message listener container to fail:

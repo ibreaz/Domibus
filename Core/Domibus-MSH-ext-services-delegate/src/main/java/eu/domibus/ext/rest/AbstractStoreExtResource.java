@@ -10,11 +10,7 @@ import eu.domibus.api.util.DateUtil;
 import eu.domibus.api.util.MultiPartFileUtil;
 import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.ext.delegate.mapper.DomibusExtMapper;
-import eu.domibus.ext.domain.CertificatePurposeDTO;
-import eu.domibus.ext.domain.DomainDTO;
-import eu.domibus.ext.domain.ErrorDTO;
-import eu.domibus.ext.domain.KeyStoreContentInfoDTO;
-import eu.domibus.ext.domain.StoreEntryDTO;
+import eu.domibus.ext.domain.*;
 import eu.domibus.ext.exceptions.CryptoExtException;
 import eu.domibus.ext.rest.error.ExtExceptionHelper;
 import eu.domibus.ext.services.DomainContextExtService;
@@ -144,8 +140,20 @@ public abstract class AbstractStoreExtResource {
     protected String removeCertificateByParty(String partyName,
                                               String securityProfile,
                                               CertificatePurposeDTO certificatePurposeDTO) {
+        if (securityProfileProvider.areSecurityProfilesDisabled()) {
+            return removeEntryByAlias(partyName);
+        }
+        if (StringUtils.isBlank(securityProfile)) {
+            throw new RequestValidationException("The security profile parameter shouldn't be empty because security profiles are enabled for this domain.");
+        }
+        if (certificatePurposeDTO == null) {
+            throw new RequestValidationException("The certificate purpose parameter shouldn't be null because security profiles are enabled for this domain.");
+        }
         CertificatePurpose certificatePurpose = domibusExtMapper.certificatePurposeDTOToApi(certificatePurposeDTO);
         SecurityProfileConfiguration securityProfileConfiguration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(securityProfile);
+        if (securityProfileConfiguration == null) {
+            throw new RequestValidationException("No security profile configuration found with the given code");
+        }
         String alias = securityProfileService.getCertificateAliasForPurpose(partyName, securityProfileConfiguration, certificatePurpose);
         return removeEntryByAlias(alias);
     }

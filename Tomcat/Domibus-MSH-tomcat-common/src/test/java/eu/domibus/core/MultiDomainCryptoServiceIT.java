@@ -66,7 +66,7 @@ public class MultiDomainCryptoServiceIT extends MultiDomainCryptoServiceBase {
 
 //        Path path = getPath(newStoreName);
         byte[] content = getKeystoreContentForDomainFromClasspath(newStoreName, domain);
-        KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(DOMIBUS_TRUSTSTORE_NAME, newStoreName, content, storePassword);
+        KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(DOMIBUS_TRUSTSTORE_NAME, newStoreName, content, storePassword, false);
 
         KeyStore initialStore = multiDomainCryptoService.getTrustStore(domain);
         KeyStoreContentInfo initialStoreContent = multiDomainCryptoService.getTrustStoreContent(domain);
@@ -99,7 +99,7 @@ public class MultiDomainCryptoServiceIT extends MultiDomainCryptoServiceBase {
 
 //            Path path = getPath(newStoreName);
             byte[] content = getResourceFromClasspath("keystores/" + newStoreName);//  Files.readAllBytes(path);
-            KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(DOMIBUS_TRUSTSTORE_NAME, newStoreName, content, newStorePassword);
+            KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(DOMIBUS_TRUSTSTORE_NAME, newStoreName, content, newStorePassword, false);
 
             KeyStore initialStore = multiDomainCryptoService.getTrustStore(domain);
             KeyStoreContentInfo initialStoreContent = multiDomainCryptoService.getTrustStoreContent(domain);
@@ -145,7 +145,7 @@ public class MultiDomainCryptoServiceIT extends MultiDomainCryptoServiceBase {
 
         Path path = Paths.get(domibusConfigurationService.getConfigLocation(), KEYSTORES, newStoreName);
         byte[] content = Files.readAllBytes(path);
-        KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(DOMIBUS_TRUSTSTORE_NAME, newStoreName, content, newStorePassword);
+        KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(DOMIBUS_TRUSTSTORE_NAME, newStoreName, content, newStorePassword, false);
 
         // error trying to check that the store is changed on disk and reload since the password is not correct
         Assertions.assertThrows(CryptoException.class, () -> multiDomainCryptoService.isTrustStoreChangedOnDisk(domain));
@@ -297,7 +297,7 @@ public class MultiDomainCryptoServiceIT extends MultiDomainCryptoServiceBase {
         byte[] content = getKeystoreContentForDomainFromClasspath(fileName, domain);
 
         String password = "test123";
-        KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(DOMIBUS_TRUSTSTORE_NAME, fileName, content, password);
+        KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(DOMIBUS_TRUSTSTORE_NAME, fileName, content, password, false);
 
         multiDomainCryptoService.replaceTrustStore(DomainService.DEFAULT_DOMAIN, storeInfo);
 

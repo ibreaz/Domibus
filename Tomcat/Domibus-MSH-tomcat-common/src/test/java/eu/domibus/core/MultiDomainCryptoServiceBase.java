@@ -134,7 +134,7 @@ public class MultiDomainCryptoServiceBase extends AbstractTomcatTestIT {
             domibusPropertyProvider.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, storePassword);
 
             byte[] content = getResourceFromClasspath("keystores/gateway_truststore_original.p12");
-            KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(DOMIBUS_TRUSTSTORE_NAME, "gateway_truststore.p12", content, storePassword);
+            KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(DOMIBUS_TRUSTSTORE_NAME, "gateway_truststore.p12", content, storePassword, false);
             multiDomainCryptoService.replaceTrustStore(domain, storeInfo);
         } catch (SameResourceCryptoException e) {
             LOG.info(e.getMessage());

@@ -858,12 +858,12 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
 
         final String generatedName = dynamicPartyNameGenerator.generatePartyName(partyIdentifier, partyType);
         validatePartyNameAvailable(generatedName, partyIdentifier, partyType);
-        final DynamicParty persistedOwner = dynamicPartyDao.findAnyByName(generatedName);
-        if (persistedOwner == null) {
-            LOG.debug("Generated party name [{}] is also available in persistence", generatedName);
+        final DynamicParty persistedParty = dynamicPartyDao.findAnyByName(generatedName);
+        if (persistedParty == null) {
+            LOG.debug("No persisted party found with generated name [{}]", generatedName);
             return null;
         }
-        if (BooleanUtils.isNotTrue(persistedOwner.isDynamic()) || !matchesPersistedIdentity(persistedOwner, partyIdentifier, partyType)) {
+        if (BooleanUtils.isNotTrue(persistedParty.isDynamic()) || !matchesPersistedIdentity(persistedParty, partyIdentifier, partyType)) {
             LOG.error("Generated party name [{}] is occupied in persistence; refusing registration of PartyId [{}] and type [{}]",
                     generatedName, partyIdentifier, partyType);
             throw EbMS3ExceptionBuilder.getInstance()
@@ -875,9 +875,9 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
 
         // Another node may have registered this dynamic party with the same PartyId/type before its cluster signal reaches us.
         // Restore its full configuration, including profile and credentials, instead of recreating it.
-        enrichDynamicParty(persistedOwner, doGetConfiguration());
+        enrichDynamicParty(persistedParty, doGetConfiguration());
         LOG.debug("Restoring persisted dynamic party [{}] before registration", generatedName);
-        return addDynamicParty(persistedOwner);
+        return addDynamicParty(persistedParty);
     }
 
     /** Checks the persisted party's identifiers using the existing PartyId/type comparison before reusing that party. */

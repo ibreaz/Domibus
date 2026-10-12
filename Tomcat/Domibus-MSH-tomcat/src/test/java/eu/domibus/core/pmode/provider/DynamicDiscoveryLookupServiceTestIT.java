@@ -11,11 +11,19 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.test.common.PKIUtil;
 import org.apache.commons.lang3.time.DateUtils;
+import org.aopalliance.intercept.MethodInterceptor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.api.function.Executable;
+import org.springframework.aop.framework.Advised;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigInteger;
 import java.io.IOException;
@@ -24,6 +32,7 @@ import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -43,6 +52,9 @@ public class DynamicDiscoveryLookupServiceTestIT extends AbstractTomcatTestIT {
 
     @Autowired
     protected DynamicDiscoveryLookupHelper dynamicDiscoveryLookupHelper;
+
+    @Autowired
+    private PlatformTransactionManager lookupTransactionManager;
 
     @BeforeEach
     public void initialize() {
@@ -228,6 +240,155 @@ public class DynamicDiscoveryLookupServiceTestIT extends AbstractTomcatTestIT {
             //in case a constraint violation occurs we don't do anything because the other node added the latest data in parallel
             LOG.warn("Could not create or update lookup entity with entity id [{}]. It could be that another node updated the same entity in parallel", lookupEntity2.getEntityId(), e);
         }
+    }
+
+    /**
+     * Interleaves two real transactions: after the caller reads an absent lookup, another
+     * thread commits that lookup before the caller inserts it. The advice only controls
+     * ordering; neither the DAO result nor the database constraint/exception is mocked.
+     */
+    @ParameterizedTest
+    @EnumSource(value = DynamicDiscoveryValueSource.class, names = {"FINAL_RECIPIENT", "PARTY_TO"})
+    public void concurrentLookupCreationPreservesCallerTransaction(DynamicDiscoveryValueSource source) {
+        checkConcurrentLookupCreation(source, false, false);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"FINAL_RECIPIENT,true,false", "PARTY_TO,true,false",
+            "FINAL_RECIPIENT,false,true", "PARTY_TO,false,true"})
+    public void concurrentLookupWithDifferentDataIsNotSilentlyAccepted(DynamicDiscoveryValueSource source,
+                                                                      boolean differentEndpoint, boolean differentCertificate) {
+        checkConcurrentLookupCreation(source, differentEndpoint, differentCertificate);
+    }
+
+    private void checkConcurrentLookupCreation(DynamicDiscoveryValueSource source,
+                                               boolean differentEndpoint, boolean differentCertificate) {
+        final String finalRecipient = "0208:concurrent-lookup";
+        final String lookupKey = "e".repeat(64);
+        final String partyName = "concurrent-lookup-party";
+        final String endpointUrl = "http://concurrent.example/msh";
+        final String markerRecipient = "0208:caller-transaction";
+        final String markerEndpoint = "http://before.example/msh";
+        final String committedMarkerEndpoint = "http://committed.example/msh";
+        final Domain domain = domainContextProvider.getCurrentDomain();
+        final X509Certificate certificate = new PKIUtil().createCertificateWithSubject(
+                BigInteger.valueOf(17396), "CN=" + partyName + ",O=eDelivery,C=EU");
+        final String competingEndpoint = differentEndpoint ? "http://other.example/msh" : endpointUrl;
+        final X509Certificate competingCertificate = differentCertificate
+                ? new PKIUtil().createCertificateWithSubject(BigInteger.valueOf(17397), "CN=" + partyName + ",O=eDelivery,C=EU")
+                : certificate;
+        dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime(markerRecipient, markerEndpoint,
+                partyName, "partyType", List.of("process"), partyName, certificate,
+                DynamicDiscoveryValueSource.FINAL_RECIPIENT, null);
+
+        final String readMethod = source.isPartyToLookup() ? "findByPartyToLookupKey" : "findByFinalRecipient";
+        final String readKey = source.isPartyToLookup() ? lookupKey : finalRecipient;
+        final AtomicBoolean competingInsertStarted = new AtomicBoolean();
+        final AtomicBoolean competingInsertCommitted = new AtomicBoolean();
+        final MethodInterceptor concurrentInsert = invocation -> {
+            final Object result = invocation.proceed();
+            if (invocation.getMethod().getName().equals(readMethod)
+                    && readKey.equals(invocation.getArguments()[0]) && result == null
+                    && competingInsertStarted.compareAndSet(false, true)) {
+                LOG.info("Caller read no [{}] lookup; committing competing discovery before caller insert", source);
+                final Boolean committed = domainTaskExecutor.submit(() -> {
+                    dynamicDiscoveryLookupService.afterDynamicDiscoveryLookup(finalRecipient, competingEndpoint,
+                            partyName, "partyType", List.of("process"), partyName, competingCertificate, source, lookupKey);
+                    return Boolean.TRUE;
+                }, domain);
+                assertEquals(Boolean.TRUE, committed, "The competing transaction must commit before caller insertion");
+                competingInsertCommitted.set(true);
+            }
+            return result;
+        };
+        final Advised daoProxy = (Advised) dynamicDiscoveryLookupDao;
+        daoProxy.addAdvice(0, concurrentInsert);
+        try {
+            final TransactionTemplate callerTransaction = new TransactionTemplate(lookupTransactionManager);
+            final Executable saveInCallerTransaction = () -> callerTransaction.executeWithoutResult(status -> {
+                dynamicDiscoveryLookupService.afterDynamicDiscoveryLookup(finalRecipient, endpointUrl,
+                        partyName, "partyType", List.of("process"), partyName, certificate, source, lookupKey);
+                assertTrue(competingInsertCommitted.get(), "The test must exercise a real competing insert");
+                assertFalse(status.isRollbackOnly(), "A duplicate lookup must not mark the caller for rollback");
+                dynamicDiscoveryLookupDao.findByFinalRecipient(markerRecipient)
+                        .setFinalRecipientUrl(committedMarkerEndpoint);
+            });
+            final boolean conflictingMetadata = differentEndpoint || differentCertificate;
+            if (conflictingMetadata) {
+                final DataIntegrityViolationException conflict = assertThrows(DataIntegrityViolationException.class, saveInCallerTransaction);
+                LOG.info("Concurrent [{}] lookup with different discovery data correctly rejected", source, conflict);
+            } else {
+                assertDoesNotThrow(saveInCallerTransaction,
+                        "A concurrent insertion of identical discovery metadata must not fail the caller commit");
+            }
+            assertTrue(competingInsertCommitted.get(), "The competing transaction must have committed");
+
+            assertEquals(conflictingMetadata ? markerEndpoint : committedMarkerEndpoint,
+                    dynamicDiscoveryLookupDao.findByFinalRecipient(markerRecipient).getFinalRecipientUrl(),
+                    "Caller work commits only when the concurrent lookup contains identical discovery data");
+            final DynamicDiscoveryLookupEntity lookup = source.isPartyToLookup()
+                    ? dynamicDiscoveryLookupDao.findByPartyToLookupKey(lookupKey)
+                    : dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient);
+            assertNotNull(lookup);
+            assertEquals(partyName, lookup.getPartyName());
+            assertEquals(competingEndpoint, lookup.getFinalRecipientUrl());
+            assertEquals(competingCertificate.getSerialNumber().toString(), lookup.getSerial());
+            assertEquals(source, lookup.getDynamicDiscoveryValueSource());
+            assertEquals(2, dynamicDiscoveryLookupDao.findAll().size(), "Keep only the lookup and the caller marker");
+            final String cachedUrl = source.isPartyToLookup()
+                    ? dynamicDiscoveryLookupService.getPartyToEndpointURL(lookupKey)
+                    : dynamicDiscoveryLookupService.getEndpointURL(finalRecipient);
+            assertEquals(lookup.getFinalRecipientUrl(), cachedUrl, "Routing and persisted discovery must agree");
+        } finally {
+            daoProxy.removeAdvice(concurrentInsert);
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = DynamicDiscoveryValueSource.class, names = {"FINAL_RECIPIENT", "PARTY_TO"})
+    public void invalidLookupInsertIsNotSuppressed(DynamicDiscoveryValueSource source) {
+        final String finalRecipient = "0208:invalid-lookup";
+        final String lookupKey = "f".repeat(64);
+        final String partyName = "invalid-lookup-party";
+        final X509Certificate certificate = new PKIUtil().createCertificateWithSubject(
+                BigInteger.valueOf(17398), "CN=" + partyName + ",O=eDelivery,C=EU");
+        final String oversizedEndpoint = "http://example.test/" + "x".repeat(10000);
+        final DataIntegrityViolationException failure = assertThrows(DataIntegrityViolationException.class,
+                () -> dynamicDiscoveryLookupService.afterDynamicDiscoveryLookup(finalRecipient, oversizedEndpoint,
+                        partyName, "partyType", List.of("process"), partyName, certificate, source, lookupKey));
+        LOG.info("Invalid [{}] discovery endpoint correctly rejected by the database, not treated as a duplicate", source, failure);
+        assertTrue(dynamicDiscoveryLookupDao.findAll().isEmpty());
+        assertNull(dynamicDiscoveryLookupService.getEndpointURL(finalRecipient), "Failed insert must not populate URL cache");
+        assertNull(dynamicDiscoveryLookupService.getPartyToEndpointURL(lookupKey));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"FINAL_RECIPIENT,false", "PARTY_TO,false", "FINAL_RECIPIENT,true", "PARTY_TO,true"})
+    public void existingLookupUpdateKeepsCallerTransaction(DynamicDiscoveryValueSource source, boolean rollback) {
+        final String finalRecipient = "0208:update-transaction";
+        final String lookupKey = "a".repeat(64);
+        final String partyName = "update-transaction-party";
+        final String originalEndpoint = "http://original.example/msh";
+        final String updatedEndpoint = "http://updated.example/msh";
+        final X509Certificate certificate = new PKIUtil().createCertificateWithSubject(
+                BigInteger.valueOf(17399), "CN=" + partyName + ",O=eDelivery,C=EU");
+        dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime(finalRecipient, originalEndpoint,
+                partyName, "partyType", List.of("process"), partyName, certificate, source, lookupKey);
+        final long lookupId = dynamicDiscoveryLookupDao.findAll().getFirst().getEntityId();
+
+        new TransactionTemplate(lookupTransactionManager).executeWithoutResult(status -> {
+            dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime(finalRecipient, updatedEndpoint,
+                    partyName, "partyType", List.of("process"), partyName, certificate, source, lookupKey);
+            if (rollback) {
+                status.setRollbackOnly();
+            }
+        });
+
+        final List<DynamicDiscoveryLookupEntity> lookups = dynamicDiscoveryLookupDao.findAll();
+        assertEquals(1, lookups.size());
+        assertEquals(lookupId, lookups.getFirst().getEntityId());
+        assertEquals(rollback ? originalEndpoint : updatedEndpoint, lookups.getFirst().getFinalRecipientUrl(),
+                "Existing lookup updates must still commit/roll back with the caller");
     }
 
     protected DynamicDiscoveryLookupEntity createNewDynamicDiscoveryLookupEntityInstance() {

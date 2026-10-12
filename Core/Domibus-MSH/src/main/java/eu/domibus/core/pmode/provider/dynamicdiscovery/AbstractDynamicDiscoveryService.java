@@ -445,6 +445,7 @@ public abstract class AbstractDynamicDiscoveryService implements DynamicDiscover
         final String finalRecipientValue = userMessageServiceHelper.getFinalRecipientValue(userMessage);
         final String finalRecipientType = userMessageServiceHelper.getFinalRecipientType(userMessage);
 
+        // Cache key: domain + participantId + participantIdScheme + documentId + processId + processIdScheme.
         return domainProvider.getCurrentDomain().getCode() +
                 finalRecipientValue +
                 finalRecipientType +

@@ -154,12 +154,23 @@ public class DynamicDiscoveryEndpointValidator {
     }
 
     /**
-     * Collects differences only for enabled certificate purposes. Legacy encryption reuses the
-     * discovered signing certificate; configured profiles use the shared encryption resolver,
-     * matching the selection used when installing discovery certificates.
+     * Collects differences only for enabled certificate purposes. Legacy SIGN and ENCRYPT use the
+     * same alias and discovered signing certificate, so compare once if either purpose is enabled.
+     * Configured profiles retain separate purpose checks, matching discovery certificate installation.
      */
     private void compareRequiredStaticCertificates(Party staticReceiver, EndpointInfo endpointInfo, PartyEndpointInfo partyEndpointInfo,
                                                    SecurityProfileConfiguration configuration, String messageId, List<String> differences) throws EbMS3Exception {
+        if (configuration.isLegacyConfiguration()) {
+            if (!configuration.isSignatureEnabled() && !configuration.isEncryptionEnabled()) {
+                LOG.debug("Signature and encryption are disabled: skipping legacy static certificate comparison for [{}]", staticReceiver.getName());
+                return;
+            }
+            final CertificatePurpose purpose = configuration.isSignatureEnabled() ? CertificatePurpose.SIGN : CertificatePurpose.ENCRYPT;
+            compareStaticCertificate(staticReceiver, configuration, purpose,
+                    partyEndpointInfo.getSignatureX509Certificate(), messageId, differences);
+            LOG.debug("Legacy certificate comparison completed for [{}]; SIGN and ENCRYPT share the same alias and discovered certificate", staticReceiver.getName());
+            return;
+        }
         if (configuration.isSignatureEnabled()) {
             compareStaticCertificate(staticReceiver, configuration, CertificatePurpose.SIGN,
                     partyEndpointInfo.getSignatureX509Certificate(), messageId, differences);
@@ -167,9 +178,7 @@ public class DynamicDiscoveryEndpointValidator {
             LOG.debug("Signature is disabled: skipping static SIGN certificate comparison for [{}]", staticReceiver.getName());
         }
         if (configuration.isEncryptionEnabled()) {
-            // Legacy discovery installs one certificate for both purposes; keep the same selection here.
-            final X509Certificate encryptionCertificate = configuration.isLegacyConfiguration()
-                    ? partyEndpointInfo.getSignatureX509Certificate() : certificateResolver.getEncryptionCertificate(endpointInfo.getCertificates());
+            final X509Certificate encryptionCertificate = certificateResolver.getEncryptionCertificate(endpointInfo.getCertificates());
             compareStaticCertificate(staticReceiver, configuration, CertificatePurpose.ENCRYPT,
                     encryptionCertificate, messageId, differences);
         } else {

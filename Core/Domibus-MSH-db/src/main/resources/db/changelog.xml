@@ -3147,14 +3147,6 @@
             <column name="DDC_LOOKUP_TIME"/>
         </createIndex>
     </changeSet>
-    <changeSet dbms="oracle" author="ion perpegel" id="EDELIVERY-17392-ddc-legacy-uniqueness">
-        <!-- Oracle compares the non-null portion of composite keys. Exclude all PARTY_TO
-             rows, including historical rows whose complete lookup context is unknown. -->
-        <dropUniqueConstraint tableName="TB_DDC_LOOKUP" constraintName="UK_DDC_FINAL_RECIPIENT_PARTY"/>
-        <sql>CREATE UNIQUE INDEX UK_DDC_FINAL_RECIPIENT_PARTY ON TB_DDC_LOOKUP
-            (CASE WHEN DYNAMIC_DISCOVERY_VALUE_SOURCE IS NULL OR DYNAMIC_DISCOVERY_VALUE_SOURCE = 'FINAL_RECIPIENT' THEN FINAL_RECIPIENT END,
-             CASE WHEN DYNAMIC_DISCOVERY_VALUE_SOURCE IS NULL OR DYNAMIC_DISCOVERY_VALUE_SOURCE = 'FINAL_RECIPIENT' THEN PARTY_NAME END)</sql>
-    </changeSet>
     <changeSet dbms="mysql" author="Cosmin Baciu" id="12066-1"> <!-- oracle creates index for the unique constraint -->
         <createIndex indexName="IDX_DDC_FINAL_RECIPIENT" tableName="TB_DDC_LOOKUP">
             <column name="FINAL_RECIPIENT"/> <!-- We only need an index on the final_recipient, there is no query to retrieve records based on the party name -->

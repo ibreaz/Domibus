@@ -1451,7 +1451,7 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         if (source != null && source.isPartyToLookup()) {
             errorMessage = "Dynamic discovery process found and lookup source is set to [PARTY_TO] but PartyTo is missing.";
         }
-        LOG.debug("Rejecting discovery for message [{}]: [{}]", userMessage.getMessageId(), errorMessage);
+        LOG.error("Rejecting discovery for message [{}]: [{}]", userMessage.getMessageId(), errorMessage);
         throw EbMS3ExceptionBuilder.getInstance()
                 .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0010)
                 .message(errorMessage)

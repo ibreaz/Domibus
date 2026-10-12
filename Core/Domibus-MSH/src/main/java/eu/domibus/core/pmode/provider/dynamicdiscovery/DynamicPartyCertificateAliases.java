@@ -8,7 +8,6 @@ import eu.domibus.api.security.CertificatePurpose;
 import eu.domibus.api.security.SecurityProfileConfiguration;
 import eu.domibus.api.security.StoreEntry;
 import eu.domibus.common.model.configuration.Party;
-import eu.domibus.common.model.parties.DynamicParty;
 import eu.domibus.core.party.DynamicPartyDao;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.logging.DomibusLogger;
@@ -100,12 +99,12 @@ public class DynamicPartyCertificateAliases {
     private void addRetainedPersistedPartyAliases(Collection<String> excludedDynamicPartyNames,
                                                  List<SecurityProfileConfiguration> configurations, Set<String> aliases) {
         // A dynamic party may be persisted but not yet visible in this node's active PMode.
-        for (DynamicParty party : dynamicPartyDao.findDynamicParties()) {
-            if (excludedDynamicPartyNames.contains(party.getName())) {
-                LOG.debug("Evaluating persisted dynamic party [{}] aliases separately", party.getName());
+        for (String partyName : dynamicPartyDao.findDynamicPartyNames()) {
+            if (excludedDynamicPartyNames.contains(partyName)) {
+                LOG.debug("Evaluating persisted dynamic party [{}] aliases separately", partyName);
                 continue;
             }
-            addAllProfileAliases(party.getName(), configurations, aliases);
+            addAllProfileAliases(partyName, configurations, aliases);
         }
     }
 

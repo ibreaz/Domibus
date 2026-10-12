@@ -139,17 +139,17 @@ public class SecurityProfileProviderImpl implements SecurityProfileProvider {
      */
     public SecurityProfileConfiguration getSecurityProfileConfigurationForSending(LegConfiguration legConfiguration, Party receiverParty) {
         if (receiverParty == null) {
-            LOG.debug("Cannot resolve sending security profile: receiver party is missing");
+            LOG.error("Cannot resolve sending security profile: receiver party is missing");
             throw new SecurityProfileException("Receiver party was not found when resolving the sending security profile");
         }
         if (legConfiguration == null) {
-            LOG.debug("Cannot resolve sending security profile for party [{}]: PMode leg is missing", receiverParty.getName());
+            LOG.error("Cannot resolve sending security profile for party [{}]: PMode leg is missing", receiverParty.getName());
             throw new SecurityProfileException("PMode leg was not found when resolving the sending security profile");
         }
         final String configuredSecurityProfile = getSecurityProfileForSending(legConfiguration, receiverParty);
         final SecurityProfileConfiguration securityProfileConfiguration = getSecurityProfileConfigurationWithRSAAsDefault(configuredSecurityProfile);
         if (securityProfileConfiguration == null) {
-            LOG.debug("Security profile configuration [{}] is missing for receiver party [{}]", configuredSecurityProfile, receiverParty.getName());
+            LOG.error("Security profile configuration [{}] is missing for receiver party [{}]", configuredSecurityProfile, receiverParty.getName());
             throw new SecurityProfileException("Security Profile configuration was not found for security profile: " + configuredSecurityProfile);
         }
         return securityProfileConfiguration;
@@ -168,7 +168,7 @@ public class SecurityProfileProviderImpl implements SecurityProfileProvider {
         }
 
         if (legConfiguration.getSecurity() == null) {
-            LOG.debug("Cannot resolve sending security profile: PMode leg [{}] has no security configuration", legConfiguration.getName());
+            LOG.error("Cannot resolve sending security profile: PMode leg [{}] has no security configuration", legConfiguration.getName());
             throw new SecurityProfileException("PMode leg [" + legConfiguration.getName() + "] has no security configuration");
         }
         final String legSecurityProfile = legConfiguration.getSecurity().getSecurityProfile();

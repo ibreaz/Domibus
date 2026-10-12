@@ -10,6 +10,7 @@ import eu.domibus.core.metrics.Timer;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.hibernate.procedure.ProcedureOutputs;
 import org.springframework.dao.IncorrectResultSizeDataAccessException;
 import org.springframework.dao.support.DataAccessUtils;
@@ -205,10 +206,11 @@ public class UserMessageDao extends BasicDao<UserMessage> {
         try {
             query.execute();
             String errorMessage = (String) query.getOutputParameterValue("error_message");
-            if (errorMessage != null) {
+            if (StringUtils.isNotEmpty(errorMessage)) {
                 LOG.error("DROP_PARTITION procedure reported errors for partitions [{}]: {}", partitionNames, errorMessage);
+                return errorMessage;
             }
-            return errorMessage;
+            return null;
         } catch (Exception ex) {
             LOG.error("Exception encountered when dropping partitions [{}]", partitionNames, ex);
             return ex.getMessage();

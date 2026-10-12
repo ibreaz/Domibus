@@ -19,6 +19,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -116,17 +117,20 @@ public class KeyStorePersistenceServiceImpl implements KeystorePersistenceServic
         byte[] previousContent = storeFileExists(storeFileLocation) ? getStoreContentFromFile(storeFileLocation, persistenceInfo.getName()) : null;
         doSaveStore(contentInfo.getContent(), storeFileLocation, persistenceInfo);
 
-        boolean typeChanged = !StringUtils.equals(contentInfo.getType(), diskType);
+        boolean typeChanged = !Strings.CI.equals(contentInfo.getType(), diskType);
         boolean passwordChanged = !StringUtils.equals(contentInfo.getPassword(), diskPassword);
         try {
             if (typeChanged) {
+                LOG.info("Updating the type of store [{}] from [{}] to [{}].", persistenceInfo.getName(), diskType, contentInfo.getType());
                 persistenceInfo.updateType(contentInfo.getType());
             }
             if (passwordChanged) {
+                LOG.info("Updating the password of store [{}].", persistenceInfo.getName());
                 persistenceInfo.updatePassword(contentInfo.getPassword());
             }
             // the location last: changing it reloads the store, which must find the new type and password
             if (!StringUtils.equals(storeFileLocation, diskFileLocation)) {
+                LOG.info("Switching store [{}] from the file [{}] to [{}].", persistenceInfo.getName(), diskFileLocation, storeFileLocation);
                 persistenceInfo.updateFileLocation(storeFileLocation);
             }
         } catch (RuntimeException e) {
@@ -147,16 +151,20 @@ public class KeyStorePersistenceServiceImpl implements KeystorePersistenceServic
         } catch (Exception ex) {
             LOG.error("Could not restore the store file [{}].", storeFileLocation, ex);
         }
-        try {
-            // a property cannot be set to null; empty is treated as not set
-            if (typeChanged) {
+        // a property cannot be set to null; empty is treated as not set
+        if (typeChanged) {
+            try {
                 persistenceInfo.updateType(StringUtils.defaultString(previousType));
+            } catch (RuntimeException ex) {
+                LOG.error("Could not restore the type of store [{}].", persistenceInfo.getName(), ex);
             }
-            if (passwordChanged) {
+        }
+        if (passwordChanged) {
+            try {
                 persistenceInfo.updatePassword(StringUtils.defaultString(previousPassword));
+            } catch (RuntimeException ex) {
+                LOG.error("Could not restore the password of store [{}].", persistenceInfo.getName(), ex);
             }
-        } catch (RuntimeException ex) {
-            LOG.error("Could not restore the type and password of store [{}].", persistenceInfo.getName(), ex);
         }
     }
 

@@ -185,6 +185,9 @@
     <!-- Show ActiveMQ lifecycle events, including shared-store standby lock waiting. -->
     <logger name="org.apache.activemq" level="INFO"/>
 
+    <!--  EhCache logs cache access failures (e.g. serialization errors when writing to the disk tier) at INFO: keep them visible -->
+    <logger name="org.ehcache.impl.internal.resilience" level="INFO"/>
+
     <root level="WARN">
         <appender-ref ref="file"/>
         <!--        REPLACE appender-ref "file" with "DEFAULT-ASYNC-FILE" for async logging-->

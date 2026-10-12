@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import jakarta.activation.DataHandler;
 import java.io.InputStream;
 import java.util.*;
+import java.util.function.Supplier;
 
 /**
  * Factory for creating UserMessage instances
@@ -127,8 +128,9 @@ public class UserMessageDefaultFactory implements UserMessageFactory {
 
         //SPI get absolute location
         final String absolutePayloadLocation = domibusPayloadManagerSpiForCurrentDomain.getAbsolutePayloadLocation(domainCode, splitAndJoinFragmentMetadata.getFragmentFileName());
-        final InputStream inputStream = domibusPayloadManagerSpiForCurrentDomain.readPayload(domainCode, absolutePayloadLocation);
-        partInfo.setPayloadDatahandler(new DataHandler(new AutoCloseDataSource(splitAndJoinFragmentMetadata.getFragmentFileName(), mimeType, inputStream)));
+        // open the fragment file lazily: the fragment is already on disk and this data handler is usually never read, so an eagerly opened stream would leak a file handle
+        final Supplier<InputStream> inputStreamSupplier = () -> domibusPayloadManagerSpiForCurrentDomain.readPayload(domainCode, absolutePayloadLocation);
+        partInfo.setPayloadDatahandler(new DataHandler(new AutoCloseDataSource(splitAndJoinFragmentMetadata.getFragmentFileName(), mimeType, inputStreamSupplier)));
 
         partInfo.setFileName(absolutePayloadLocation);
         partInfo.setLength(splitAndJoinFragmentMetadata.getBytesLength());

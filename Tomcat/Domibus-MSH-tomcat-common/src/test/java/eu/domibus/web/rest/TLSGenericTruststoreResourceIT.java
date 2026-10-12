@@ -270,7 +270,7 @@ public class TLSGenericTruststoreResourceIT extends BaseResourceIT {
             domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_GENERIC_TRUSTSTORE_TYPE, "pkcs12");
             domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_GENERIC_TRUSTSTORE_PASSWORD, "test123");
 
-            KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(TLS_GENERIC_TRUSTSTORE_NAME, KEYSTORES + "/mykeystore.p12", content, storePassword);
+            KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(TLS_GENERIC_TRUSTSTORE_NAME, KEYSTORES + "/mykeystore.p12", content, storePassword, false);
             tlsGenericTruststoreResource.doUploadStore(storeInfo);
         } catch (Exception e) {
             LOG.info("Error restoring initial keystore", e);

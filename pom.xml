@@ -20,7 +20,7 @@
         <wss4j-ws-security.version>4.0.1-hsm.3</wss4j-ws-security.version>                    <!-- Fork location: https://ec.europa.eu/digital-building-blocks/code/scm/edelivery/domibus-custom-wss4j.git -->
         <xmlsec.version>4.0.4</xmlsec.version>
         <messaging.saaj.version>3.0.4</messaging.saaj.version>
-        <spring.version>6.2.19</spring.version>
+        <spring.version>7.0.9</spring.version>
         <spring.security.version>6.5.11</spring.security.version>
         <spring.session.core.version>3.5.6</spring.session.core.version>
         <spring.session.jdbc.version>3.5.6</spring.session.jdbc.version>

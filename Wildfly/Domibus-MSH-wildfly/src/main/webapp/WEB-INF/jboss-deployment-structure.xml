@@ -5,6 +5,9 @@
             <subsystem name="webservices" />
             <subsystem name="jaxrs" />
             <subsystem name="jsf"/>
+            <!-- JPA is managed by Spring with the JPA 3.2 API and Hibernate 7 bundled in the war: the jpa subsystem would add
+            the server's jakarta.persistence.api module, which takes precedence over WEB-INF/lib -->
+            <subsystem name="jpa"/>
         </exclude-subsystems>
 
         <dependencies>
@@ -30,6 +33,8 @@
             <module name="org.apache.log4j" />
             <module name="org.apache.commons.logging"/>
             <module name="org.jboss.logging"/>
+            <module name="jakarta.persistence.api"/>
+            <module name="org.hibernate"/>
         </exclusions>
 
     </deployment>

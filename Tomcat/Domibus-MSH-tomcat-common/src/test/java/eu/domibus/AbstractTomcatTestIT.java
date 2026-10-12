@@ -13,7 +13,6 @@ import eu.domibus.test.AbstractIT;
 import eu.domibus.test.common.BackendConnectorMock;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
@@ -25,6 +24,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 
 import static org.hamcrest.CoreMatchers.containsString;
 import static org.hamcrest.MatcherAssert.assertThat;
@@ -45,13 +45,16 @@ public class AbstractTomcatTestIT extends AbstractIT {
         return Arrays.asList(backendConnectorMock);
     }
 
-    @TempDir
-    private static Path TEMP_DIR;
+    /**
+     * Not a JUnit @TempDir: EhCache keeps the .lock file of its disk store open while the (cached) Spring context is alive,
+     * so JUnit cannot delete the directory after the test class on Windows. The directory is removed by mvn clean instead.
+     */
+    private static final Path CACHE_DIR = Path.of("target", "ehcache-" + UUID.randomUUID());
 
     @DynamicPropertySource
     static void dynamicProperties(DynamicPropertyRegistry registry) {
         registry.add("domibus.cache.location",
-                () -> TEMP_DIR.resolve("cache").toString());
+                () -> CACHE_DIR.toAbsolutePath().toString());
     }
 
     /**

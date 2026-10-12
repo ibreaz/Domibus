@@ -11,6 +11,7 @@ import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import org.springframework.dao.IncorrectResultSizeDataAccessException;
 import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.dao.support.DataAccessUtils;
 import org.springframework.stereotype.Repository;
@@ -60,7 +61,12 @@ public class MessageGroupDao extends BasicDao<MessageGroupEntity> {
     public MessageGroupEntity findByGroupId(String groupId) {
         final TypedQuery<MessageGroupEntity> namedQuery = em.createNamedQuery("MessageGroupEntity.findByGroupId", MessageGroupEntity.class);
         namedQuery.setParameter("GROUP_ID", groupId);
-        return DataAccessUtils.singleResult(namedQuery.getResultList());
+        try {
+            return DataAccessUtils.singleResult(namedQuery.getResultList());
+        } catch (IncorrectResultSizeDataAccessException e) {
+            LOG.error("Error while finding MessageGroupEntity by groupId [{}]: {}", groupId, e.getMessage(), e);
+            throw e;
+        }
     }
 
     @Transactional
@@ -80,8 +86,10 @@ public class MessageGroupDao extends BasicDao<MessageGroupEntity> {
         TypedQuery<MessageGroupEntity> query = this.em.createNamedQuery("MessageGroupEntity.findSendNonExpiredOrRejected", MessageGroupEntity.class);
         query.setParameter("MSH_ROLE", MSHRole.SENDING);
 
-        MessageStatusEntity statusEntity = messageStatusDao.findByValue(MessageStatus.SEND_ENQUEUED);
-        query.setParameter("SOURCE_MSG_STATUS_ID", statusEntity.getEntityId());
+        MessageStatusEntity sendEnqueuedStatusEntity = messageStatusDao.findByValue(MessageStatus.SEND_ENQUEUED);
+        MessageStatusEntity readyToPullStatusEntity = messageStatusDao.findByValue(MessageStatus.READY_TO_PULL);
+        query.setParameter("SEND_ENQUEUED_STATUS_ID", sendEnqueuedStatusEntity.getEntityId());
+        query.setParameter("READY_TO_PULL_STATUS_ID", readyToPullStatusEntity.getEntityId());
 
         return query.getResultList();
     }
@@ -96,7 +104,13 @@ public class MessageGroupDao extends BasicDao<MessageGroupEntity> {
         super.create(messageGroupEntity);
     }
 
-    @Transactional
+    /*
+     * While current callers have no active transaction, REQUIRES_NEW makes the transaction boundary explicit.
+     *
+     * The commit needs to happen here so that any optimistic locking exception is thrown within the caller's @Retryable scope,
+     * even if an outer transaction is introduced in the future.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public MessageGroupEntity incrementReceivedFragments(String groupId) {
         final MessageGroupEntity groupEntity = findByGroupId(groupId);
         groupEntity.incrementReceivedFragments();

@@ -687,27 +687,21 @@ public class BackendNotificationServiceTest {
 
     @Test
     public void notifyMessageReceived_isPluginNotificationDisabled_migratedToMockito() {
-        BackendFilter matchingBackendFilter = mock(BackendFilter.class);
         UserMessage userMessage = mock(UserMessage.class);
-        when(matchingBackendFilter.getBackendName()).thenReturn(BACKEND_NAME);
         // lenient: the service reaches this through the BackendFilter overload, which is left real
         // so that the filter is actually asked for its backend name
         lenient().doReturn(false).when(backendNotificationService).shouldNotify(userMessage, BACKEND_NAME);
-        backendNotificationService.notifyMessageReceived(matchingBackendFilter, userMessage, false);
-        verify(matchingBackendFilter).getBackendName();
+        backendNotificationService.notifyMessageReceived(BACKEND_NAME, userMessage, false);
         verify(backendNotificationService).shouldNotify(userMessage, BACKEND_NAME);
     }
 
     @Test
     public void notifyMessageReceived_fragment_migratedToMockito() {
-        BackendFilter matchingBackendFilter = mock(BackendFilter.class);
         UserMessage userMessage = mock(UserMessage.class);
-        when(matchingBackendFilter.getBackendName()).thenReturn(BACKEND_NAME);
         // lenient: the service reaches this through the BackendFilter overload, which is left real
         // so that the filter is actually asked for its backend name
         lenient().doReturn(false).when(backendNotificationService).shouldNotify(userMessage, BACKEND_NAME);
-        backendNotificationService.notifyMessageReceived(matchingBackendFilter, userMessage, false);
-        verify(matchingBackendFilter).getBackendName();
+        backendNotificationService.notifyMessageReceived(BACKEND_NAME, userMessage, false);
         verify(backendNotificationService).shouldNotify(userMessage, BACKEND_NAME);
     }
 
@@ -715,9 +709,9 @@ public class BackendNotificationServiceTest {
     public void notifyMessageReceived_NotFragment_migratedToMockito() {
         BackendFilter matchingBackendFilter = mock(BackendFilter.class);
         UserMessage userMessage = getUserMessage();
-        doReturn(true).when(backendNotificationService).shouldNotify(eq(userMessage), any(BackendFilter.class));
-        backendNotificationService.notifyMessageReceived(matchingBackendFilter, userMessage, false);
-        verify(backendNotificationService).shouldNotify(eq(userMessage), any(BackendFilter.class));
+        doReturn(true).when(backendNotificationService).shouldNotify(eq(userMessage), eq(BACKEND_NAME));
+        backendNotificationService.notifyMessageReceived(BACKEND_NAME, userMessage, false);
+        verify(backendNotificationService).shouldNotify(eq(userMessage), eq(BACKEND_NAME));
     }
 
     @Test

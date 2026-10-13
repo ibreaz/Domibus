@@ -8,6 +8,7 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.DatabaseUtil;
 import eu.domibus.core.earchive.EArchivingDefaultService;
 import eu.domibus.core.earchive.eark.FileSystemEArchivePersistence;
+import eu.domibus.core.jms.recovery.JmsRecoveryService;
 import eu.domibus.core.util.JmsUtil;
 import eu.domibus.messaging.MessageConstants;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,6 +39,9 @@ class EArchiveListenerTest {
 
     @Mock
     private EArchiveErrorHandler eArchiveErrorHandler;
+
+    @Mock
+    private JmsRecoveryService jmsRecoveryService;
 
     @Mock
     private FileSystemEArchivePersistence fileSystemEArchivePersistence;

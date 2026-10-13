@@ -3319,4 +3319,54 @@
 
         </sql>
     </changeSet>
+
+    <changeSet author="Cosmin Baciu" id="jms-post-commit-recovery">
+        <createTable tableName="TB_JMS_RECOVERY">
+            <column name="ID_PK" type="BIGINT">
+                <constraints primaryKey="true" primaryKeyName="PK_JMS_RECOVERY" nullable="false"/>
+            </column>
+            <column name="MESSAGE_ID" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="JMS_SNAPSHOTS" type="CLOB">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="${now}" name="CREATION_TIME" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="${current_db_user}" name="CREATED_BY" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="MODIFICATION_TIME" type="TIMESTAMP"/>
+            <column name="MODIFIED_BY" type="VARCHAR(255)"/>
+            <column name="NEXT_ATTEMPT" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="ATTEMPTS" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="EXHAUSTED" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="EXHAUSTED_AT" type="TIMESTAMP"/>
+            <column name="LAST_ERROR" type="VARCHAR(2000)">
+            </column>
+            <column name="LAST_ALERT" type="TIMESTAMP">
+            </column>
+        </createTable>
+        <createIndex tableName="TB_JMS_RECOVERY" indexName="IDX_JMS_RECOVERY_DUE">
+            <column name="EXHAUSTED"/>
+            <column name="NEXT_ATTEMPT"/>
+        </createIndex>
+        <createIndex tableName="TB_JMS_RECOVERY" indexName="IDX_JMS_RECOVERY_AGE">
+            <column name="EXHAUSTED"/>
+            <column name="CREATION_TIME"/>
+        </createIndex>
+        <createIndex tableName="TB_JMS_RECOVERY" indexName="IDX_JMS_RECOVERY_CLEANUP">
+            <column name="EXHAUSTED"/>
+            <column name="EXHAUSTED_AT"/>
+            <column name="ID_PK"/>
+        </createIndex>
+    </changeSet>
+
 </databaseChangeLog>

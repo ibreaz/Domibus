@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.jms.core.JmsOperations;
+import org.springframework.jms.core.MessageCreator;
 
 import javax.jms.MapMessage;
 import javax.management.*;
@@ -66,6 +67,19 @@ public class InternalJMSManagerWildFlyArtemisTest {
 
     @Injectable
     private ServerInfoService serverInfoService;
+
+    @Test
+    public void sendsToConfiguredDestinationWithoutManagementLookup(@Injectable javax.jms.Queue queue) {
+        InternalJmsMessage message = new InternalJmsMessage();
+        message.setContent("success notification");
+
+        jmsManager.sendMessage(message, queue, jmsOperations);
+
+        new FullVerifications(jmsOperations, mBeanServer, activeMQServerControl, jmsDestinationHelper) {{
+            jmsOperations.send(queue, (MessageCreator) any);
+            times = 1;
+        }};
+    }
 
     @Test
     public void createFilterFromJMSSelector_null() {

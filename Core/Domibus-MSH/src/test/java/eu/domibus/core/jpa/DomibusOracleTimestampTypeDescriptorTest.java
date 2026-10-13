@@ -73,7 +73,7 @@ public class DomibusOracleTimestampTypeDescriptorTest {
     public void testBindPreparedStatementNull() throws SQLException {
         dateBinder.bind(preparedStatement, null, 1, options);
 
-        verify(preparedStatement, times(1)).setObject(1, null, Types.TIMESTAMP);
+        verify(preparedStatement, times(1)).setObject(1, null, Types.TIMESTAMP, DomibusOracleTimestampTypeDescriptor.DEFAULT_TIMESTAMP_SCALE);
         verify(preparedStatement, never()).setNull(anyInt(), anyInt());
     }
 
@@ -84,7 +84,7 @@ public class DomibusOracleTimestampTypeDescriptorTest {
         dateBinder.bind(preparedStatement, timestamp, 2, options);
 
         verify(preparedStatement, times(1)).setTimestamp(2, timestamp);
-        verify(preparedStatement, never()).setObject(anyInt(), any(), anyInt());
+        verify(preparedStatement, never()).setObject(anyInt(), any(), anyInt(), anyInt());
         verify(preparedStatement, never()).setNull(anyInt(), anyInt());
     }
 
@@ -95,7 +95,7 @@ public class DomibusOracleTimestampTypeDescriptorTest {
         dateBinder.bind(preparedStatement, date, 3, options);
 
         verify(preparedStatement, times(1)).setTimestamp(eq(3), any(Timestamp.class));
-        verify(preparedStatement, never()).setObject(anyInt(), any(), anyInt());
+        verify(preparedStatement, never()).setObject(anyInt(), any(), anyInt(), anyInt());
         verify(preparedStatement, never()).setNull(anyInt(), anyInt());
     }
 
@@ -103,7 +103,7 @@ public class DomibusOracleTimestampTypeDescriptorTest {
     public void testBindCallableStatementNull() throws SQLException {
         dateBinder.bind(callableStatement, null, "param1", options);
 
-        verify(callableStatement, times(1)).setObject("param1", null, Types.TIMESTAMP);
+        verify(callableStatement, times(1)).setObject("param1", null, Types.TIMESTAMP, DomibusOracleTimestampTypeDescriptor.DEFAULT_TIMESTAMP_SCALE);
         verify(callableStatement, never()).setNull(anyString(), anyInt());
     }
 
@@ -114,7 +114,7 @@ public class DomibusOracleTimestampTypeDescriptorTest {
         dateBinder.bind(callableStatement, timestamp, "param2", options);
 
         verify(callableStatement, times(1)).setTimestamp("param2", timestamp);
-        verify(callableStatement, never()).setObject(anyString(), any(), anyInt());
+        verify(callableStatement, never()).setObject(anyString(), any(), anyInt(), anyInt());
         verify(callableStatement, never()).setNull(anyString(), anyInt());
     }
 }

@@ -18,7 +18,8 @@ import java.sql.Types;
 
 /**
  * Custom {@link TimestampTypeDescriptor} for Oracle that forces binding null timestamp values
- * via {@code setObject(..., null, Types.TIMESTAMP)} instead of {@code setNull(..., Types.TIMESTAMP)}.
+ * with an explicit scale (9) via {@code setObject(..., null, Types.TIMESTAMP, DEFAULT_TIMESTAMP_SCALE)}
+ * instead of {@code setNull(..., Types.TIMESTAMP)}.
  * This prevents the scale 0 &lt;-&gt; 9 alternation on Oracle bind metadata that causes child cursor explosion
  * (Bind mismatch 14) and database mutex contention (EDELIVERY-17017, EDELIVERY-16952).
  *
@@ -30,6 +31,7 @@ public class DomibusOracleTimestampTypeDescriptor extends TimestampTypeDescripto
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DomibusOracleTimestampTypeDescriptor.class);
     private static final Logger HIBERNATE_LOG = CoreLogging.logger(BasicBinder.class);
 
+    public static final int DEFAULT_TIMESTAMP_SCALE = 9;
     public static final DomibusOracleTimestampTypeDescriptor INSTANCE = new DomibusOracleTimestampTypeDescriptor();
 
     @Override
@@ -42,7 +44,7 @@ public class DomibusOracleTimestampTypeDescriptor extends TimestampTypeDescripto
                     if (HIBERNATE_LOG.isTraceEnabled()) {
                         HIBERNATE_LOG.trace(String.format("binding parameter [%s] as [%s] - [null]", index, JdbcTypeNameMapper.getTypeName(getSqlType())));
                     }
-                    st.setObject(index, null, Types.TIMESTAMP);
+                    st.setObject(index, null, Types.TIMESTAMP, DEFAULT_TIMESTAMP_SCALE);
                 } else {
                     delegate.bind(st, value, index, options);
                 }
@@ -54,7 +56,7 @@ public class DomibusOracleTimestampTypeDescriptor extends TimestampTypeDescripto
                     if (HIBERNATE_LOG.isTraceEnabled()) {
                         HIBERNATE_LOG.trace(String.format("binding parameter [%s] as [%s] - [null]", name, JdbcTypeNameMapper.getTypeName(getSqlType())));
                     }
-                    st.setObject(name, null, Types.TIMESTAMP);
+                    st.setObject(name, null, Types.TIMESTAMP, DEFAULT_TIMESTAMP_SCALE);
                 } else {
                     delegate.bind(st, value, name, options);
                 }

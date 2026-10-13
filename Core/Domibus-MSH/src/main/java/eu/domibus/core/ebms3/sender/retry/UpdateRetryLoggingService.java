@@ -167,8 +167,7 @@ public class UpdateRetryLoggingService {
         }
         // Preserve successful delivery after a JMS commit failure only when recovery is enabled.
         // Disabling recovery restores the previous retry handling, including for acknowledged messages.
-        if ((userMessageLog.getMessageStatus() == MessageStatus.ACKNOWLEDGED
-                || userMessageLog.getMessageStatus() == MessageStatus.ACKNOWLEDGED_WITH_WARNING)
+        if ((userMessageLog.getMessageStatus() == MessageStatus.ACKNOWLEDGED)
                 && Boolean.TRUE.equals(domibusPropertyProvider.getBooleanProperty(DOMIBUS_JMS_RECOVERY_ENABLED))) {
             LOG.warn("Skipping retry update for acknowledged message [{}] in status [{}]",
                     userMessage.getEntityId(), userMessageLog.getMessageStatus());

@@ -126,12 +126,13 @@ public class JmsRecoveryPersistenceServiceIT extends AbstractJmsRecoveryIT {
         Date expiryCutoff = new Date(now.getTime() - 21600000L);
         setCreationTime(id, expiryCutoff);
 
-        List<JmsRecoveryBatch> expired = jmsRecoveryPersistenceService.findAndMarkExpiredBatches(expiryCutoff, 10);
+        List<JmsRecoveryBatch> expired = jmsRecoveryPersistenceService.findAndMarkExpiredBatches(expiryCutoff, now, 10);
 
         assertEquals(1, expired.size());
         JmsRecoveryBatch exhausted = expired.get(0);
         assertEquals(id, exhausted.getEntityId());
         assertTrue(exhausted.isExhausted());
+        assertEquals(now, exhausted.getExhaustedAt());
         assertEquals(expiryCutoff, exhausted.getCreationTime());
         assertEquals("expired-message", exhausted.getMessageId());
         assertEquals(batch.getSnapshots(), exhausted.getSnapshots());
@@ -141,7 +142,8 @@ public class JmsRecoveryPersistenceServiceIT extends AbstractJmsRecoveryIT {
         assertEquals(DomibusCoreException.class.getName(), exhausted.getLastError());
         assertNull(exhausted.getLastAlert());
 
-        assertTrue(jmsRecoveryPersistenceService.findAndMarkExpiredBatches(expiryCutoff, 10).isEmpty());
+        assertTrue(jmsRecoveryPersistenceService.findAndMarkExpiredBatches(expiryCutoff, new Date(now.getTime() + 1000), 10).isEmpty());
+        assertEquals(now, readRecoveryBatch(id).getExhaustedAt(), "Repeated scans must not restart retention");
         // Moving the cutoff earlier represents increasing the configured maximum recovery age.
         Date longerAgeCutoff = new Date(expiryCutoff.getTime() - 21600000L);
         assertTrue(jmsRecoveryPersistenceService.findDueBatchIds(retryAt, longerAgeCutoff, 10).isEmpty());
@@ -173,16 +175,16 @@ public class JmsRecoveryPersistenceServiceIT extends AbstractJmsRecoveryIT {
         assertEquals(List.of(activeId), jmsRecoveryPersistenceService.findAndMarkOverdueBatchesForAlert(now, now, expiryCutoff, 10)
                 .stream().map(JmsRecoveryBatch::getEntityId).toList());
 
-        assertEquals(List.of(oldestId), jmsRecoveryPersistenceService.findAndMarkExpiredBatches(expiryCutoff, 1)
+        assertEquals(List.of(oldestId), jmsRecoveryPersistenceService.findAndMarkExpiredBatches(expiryCutoff, now, 1)
                 .stream().map(JmsRecoveryBatch::getEntityId).toList());
         assertFalse(readRecoveryBatch(boundaryId).isExhausted());
         assertEquals(List.of(activeId), jmsRecoveryPersistenceService.findDueBatchIds(now, expiryCutoff, 10));
         assertNull(jmsRecoveryPersistenceService.recordRecoveryAttempt(boundaryId, now, expiryCutoff));
         assertNull(readRecoveryBatch(boundaryId).getLastAlert());
         assertEquals(0, readRecoveryBatch(boundaryId).getAttempts());
-        assertEquals(List.of(boundaryId), jmsRecoveryPersistenceService.findAndMarkExpiredBatches(expiryCutoff, 1)
+        assertEquals(List.of(boundaryId), jmsRecoveryPersistenceService.findAndMarkExpiredBatches(expiryCutoff, now, 1)
                 .stream().map(JmsRecoveryBatch::getEntityId).toList());
-        assertTrue(jmsRecoveryPersistenceService.findAndMarkExpiredBatches(expiryCutoff, 1).isEmpty());
+        assertTrue(jmsRecoveryPersistenceService.findAndMarkExpiredBatches(expiryCutoff, now, 1).isEmpty());
         assertNotNull(jmsRecoveryPersistenceService.recordRecoveryAttempt(activeId, now, expiryCutoff));
     }
 
@@ -219,7 +221,7 @@ public class JmsRecoveryPersistenceServiceIT extends AbstractJmsRecoveryIT {
         jmsRecoveryPersistenceService.deleteRecoveredBatch(defaultBatch);
         assertNotNull(readRecoveryBatch(redId));
         assertEquals(DOMAIN_RED, jmsRecoveryPersistenceService.deserializeSnapshots(readRecoveryBatch(redId)).get(0).properties().get("DOMAIN"));
-        assertEquals(List.of(redId), jmsRecoveryPersistenceService.findAndMarkExpiredBatches(new Date(now.getTime() + 1000), 10)
+        assertEquals(List.of(redId), jmsRecoveryPersistenceService.findAndMarkExpiredBatches(new Date(now.getTime() + 1000), now, 10)
                 .stream().map(JmsRecoveryBatch::getEntityId).toList());
 
         domainContextProvider.setCurrentDomain(getDomain(DOMAIN_DEFAULT));
@@ -234,6 +236,57 @@ public class JmsRecoveryPersistenceServiceIT extends AbstractJmsRecoveryIT {
         domainContextProvider.setCurrentDomain(getDomain(DOMAIN_RED));
         assertTrue(readRecoveryBatch(redId).isExhausted());
         assertEquals(0, readRecoveryBatch(redId).getAttempts());
+    }
+
+    @Test
+    void cleanupIsBoundedAndUsesExhaustionTimeInsteadOfCreationTime() {
+        Date cutoff = new Date(System.currentTimeMillis() - java.util.concurrent.TimeUnit.DAYS.toMillis(60));
+        long oldest = createExhaustedBatch("oldest", new Date(cutoff.getTime() - 1));
+        long boundary = createExhaustedBatch("boundary", cutoff);
+        long recent = createExhaustedBatch("recent", new Date(cutoff.getTime() + 1));
+        long missingTimestamp = createExhaustedBatch("no-exhaustion-time", null);
+        long pending = jmsRecoveryPersistenceService.saveRecoveryBatch("pending", snapshots());
+        // An old creation date must not shorten retention for recently exhausted or pending batches.
+        Date oldCreationTime = new Date(cutoff.getTime() - java.util.concurrent.TimeUnit.DAYS.toMillis(1));
+        setCreationTime(recent, oldCreationTime);
+        setCreationTime(pending, oldCreationTime);
+
+        assertEquals(1, jmsRecoveryPersistenceService.deleteExhaustedBatches(cutoff, 1));
+        assertNull(readRecoveryBatch(oldest));
+        assertNotNull(readRecoveryBatch(boundary));
+        assertEquals(1, jmsRecoveryPersistenceService.deleteExhaustedBatches(cutoff, 1));
+        assertNull(readRecoveryBatch(boundary));
+        assertEquals(0, jmsRecoveryPersistenceService.deleteExhaustedBatches(cutoff, 10));
+        assertNotNull(readRecoveryBatch(recent));
+        assertNotNull(readRecoveryBatch(missingTimestamp));
+        assertNotNull(readRecoveryBatch(pending));
+    }
+
+    @Test
+    void cleanupDeletesOnlyFromTheCurrentDomain() {
+        Date exhaustedAt = new Date(System.currentTimeMillis() - 1000);
+        domainContextProvider.setCurrentDomain(getDomain(DOMAIN_DEFAULT));
+        long defaultId = createExhaustedBatch("default-exhausted", exhaustedAt);
+        domainContextProvider.setCurrentDomain(getDomain(DOMAIN_RED));
+        long redId = createExhaustedBatch("red-exhausted", exhaustedAt);
+
+        assertEquals(1, jmsRecoveryPersistenceService.deleteExhaustedBatches(new Date(), 10));
+        assertNull(readRecoveryBatch(redId));
+        domainContextProvider.setCurrentDomain(getDomain(DOMAIN_DEFAULT));
+        assertNotNull(readRecoveryBatch(defaultId));
+        assertEquals(1, jmsRecoveryPersistenceService.deleteExhaustedBatches(new Date(), 10));
+        assertNull(readRecoveryBatch(defaultId));
+    }
+
+    private long createExhaustedBatch(String messageId, Date exhaustedAt) {
+        long id = jmsRecoveryPersistenceService.saveRecoveryBatch(messageId, snapshots());
+        inRecoveryTransaction(() -> {
+            JmsRecoveryBatch batch = em.find(JmsRecoveryBatch.class, id);
+            batch.setExhausted(true);
+            batch.setExhaustedAt(exhaustedAt);
+            return null;
+        });
+        return id;
     }
 
     private void setCreationTime(long id, Date creationTime) {

@@ -3356,6 +3356,7 @@
             <column name="EXHAUSTED" type="BOOLEAN" defaultValueBoolean="false">
                 <constraints nullable="false"/>
             </column>
+            <column name="EXHAUSTED_AT" type="TIMESTAMP"/>
             <column name="LAST_ERROR" type="VARCHAR(2000)">
             </column>
             <column name="LAST_ALERT" type="TIMESTAMP">
@@ -3368,6 +3369,11 @@
         <createIndex tableName="TB_JMS_RECOVERY" indexName="IDX_JMS_RECOVERY_AGE">
             <column name="EXHAUSTED"/>
             <column name="CREATION_TIME"/>
+        </createIndex>
+        <createIndex tableName="TB_JMS_RECOVERY" indexName="IDX_JMS_RECOVERY_CLEANUP">
+            <column name="EXHAUSTED"/>
+            <column name="EXHAUSTED_AT"/>
+            <column name="ID_PK"/>
         </createIndex>
     </changeSet>
 

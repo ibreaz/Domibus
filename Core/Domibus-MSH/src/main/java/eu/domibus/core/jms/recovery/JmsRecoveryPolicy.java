@@ -6,6 +6,8 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.springframework.stereotype.Component;
 
+import java.util.concurrent.TimeUnit;
+
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 
 /**
@@ -38,6 +40,14 @@ public class JmsRecoveryPolicy {
 
     public long getMaxRecoveryAgeMillis() {
         return getPositiveIntegerProperty(DOMIBUS_JMS_RECOVERY_RETRY_MAX_AGE) * 1000L;
+    }
+
+    public long getExhaustedRetentionMillis() {
+        Integer days = domibusPropertyProvider.getIntegerProperty(DOMIBUS_JMS_RECOVERY_EXHAUSTED_RETENTION_DAYS);
+        if (days == null || days < 0) {
+            throw new DomibusPropertyException("JMS recovery property must not be negative: " + DOMIBUS_JMS_RECOVERY_EXHAUSTED_RETENTION_DAYS);
+        }
+        return TimeUnit.DAYS.toMillis(days);
     }
 
     public long calculateRetryDelayMillis(long attempts) {

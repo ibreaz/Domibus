@@ -259,7 +259,10 @@ public abstract class AbstractUserMessageSender implements MessageSender {
 
             getLog().debug("Invoking reliability processing for PUSH result [{}] and message [{}]",
                     reliabilityCheckResult, messageId);
-            jmsRecoveryService.executeWithJmsRecovery(messageId, () -> reliabilityService.handleReliability(reliabilityDTOBuilder.build()));
+            jmsRecoveryService.executeWithJmsRecovery(messageId,
+                    () -> reliabilityService.handleReliability(reliabilityDTOBuilder.build()),
+                    failure -> getLog().warn("JMS notification commit failed after reliability processing committed for message [{}]; preserving the committed business outcome",
+                            messageId, failure));
             if (ReliabilityChecker.CheckResult.OK == reliabilityCheckResult) {
                 getLog().businessInfo(BUS_MESSAGE_RECEIPT_RECEIVED_SUCCESS, ProcessingType.PUSH);
                 getLog().businessInfo(isTestMessage ? DomibusMessageCode.BUS_TEST_MESSAGE_SEND_SUCCESS : DomibusMessageCode.BUS_MESSAGE_SEND_SUCCESS,

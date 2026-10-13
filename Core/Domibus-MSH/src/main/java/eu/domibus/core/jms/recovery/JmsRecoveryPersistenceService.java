@@ -4,8 +4,11 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.domibus.api.jms.DomibusJMSException;
+import eu.domibus.core.metrics.Counter;
+import eu.domibus.core.metrics.Timer;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,6 +18,7 @@ import java.util.List;
 import java.util.Objects;
 
 import static eu.domibus.api.exceptions.DomibusCoreErrorCode.DOM_001;
+import static eu.domibus.api.property.DomibusGeneralConstants.JSON_MAPPER_BEAN;
 
 /**
  * Persists recovery batches; batch-processing writes are called by the nontransactional Quartz processor.
@@ -26,16 +30,19 @@ import static eu.domibus.api.exceptions.DomibusCoreErrorCode.DOM_001;
 public class JmsRecoveryPersistenceService {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(JmsRecoveryPersistenceService.class);
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper;
 
     private final JmsRecoveryBatchDao jmsRecoveryBatchDao;
 
-    public JmsRecoveryPersistenceService(JmsRecoveryBatchDao jmsRecoveryBatchDao) {
+    public JmsRecoveryPersistenceService(JmsRecoveryBatchDao jmsRecoveryBatchDao, @Qualifier(JSON_MAPPER_BEAN) ObjectMapper objectMapper) {
         this.jmsRecoveryBatchDao = jmsRecoveryBatchDao;
+        this.objectMapper = objectMapper;
     }
 
     /** Commit captured notifications independently of any caller transaction. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Timer(clazz = JmsRecoveryPersistenceService.class, value = "saveRecoveryBatch")
+    @Counter(clazz = JmsRecoveryPersistenceService.class, value = "saveRecoveryBatch")
     public long saveRecoveryBatch(String messageId, List<JmsMessageSnapshot> snapshots) {
         if (snapshots == null) {
             throw new DomibusJMSException("JMS recovery batch snapshots must not be null");
@@ -92,10 +99,17 @@ public class JmsRecoveryPersistenceService {
 
     /** Retain expired snapshots for manual intervention; increasing the age limit does not reactivate them. */
     @Transactional
-    public List<JmsRecoveryBatch> findAndMarkExpiredBatches(Date expiryCutoff, int limit) {
+    public List<JmsRecoveryBatch> findAndMarkExpiredBatches(Date expiryCutoff, Date now, int limit) {
         return jmsRecoveryBatchDao.findExpiredBatchIds(expiryCutoff, limit).stream()
-                .map(id -> jmsRecoveryBatchDao.markBatchAsExhausted(id, expiryCutoff))
+                .map(id -> jmsRecoveryBatchDao.markBatchAsExhausted(id, expiryCutoff, now))
                 .filter(Objects::nonNull).toList();
+    }
+
+    /** Delete a bounded set of exhausted batches after their retention period, without loading their snapshots. */
+    @Transactional
+    public int deleteExhaustedBatches(Date cutoff, int limit) {
+        List<Long> ids = jmsRecoveryBatchDao.findExhaustedBatchIdsForCleanup(cutoff, limit);
+        return jmsRecoveryBatchDao.deleteExhaustedBatches(ids, cutoff);
     }
 
     public List<JmsMessageSnapshot> deserializeSnapshots(JmsRecoveryBatch batch) {

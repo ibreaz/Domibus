@@ -169,7 +169,7 @@ public class UpdateRetryLoggingService {
         // Disabling recovery restores the previous retry handling, including for acknowledged messages.
         if ((userMessageLog.getMessageStatus() == MessageStatus.ACKNOWLEDGED)
                 && Boolean.TRUE.equals(domibusPropertyProvider.getBooleanProperty(DOMIBUS_JMS_RECOVERY_ENABLED))) {
-            LOG.warn("Skipping retry update for acknowledged message [{}] in status [{}]",
+            LOG.info("Skipping retry update for acknowledged message [{}] in status [{}]",
                     userMessage.getEntityId(), userMessageLog.getMessageStatus());
             return;
         }

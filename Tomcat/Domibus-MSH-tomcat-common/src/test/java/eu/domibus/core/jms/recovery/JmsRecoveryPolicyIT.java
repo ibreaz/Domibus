@@ -3,6 +3,8 @@ package eu.domibus.core.jms.recovery;
 import eu.domibus.api.multitenancy.Domain;
 import org.junit.jupiter.api.Test;
 
+import java.util.concurrent.TimeUnit;
+
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static eu.domibus.test.common.DomibusMTDomains.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -12,6 +14,21 @@ import static org.junit.jupiter.api.Assertions.*;
  * @since 5.2.2
  */
 class JmsRecoveryPolicyIT extends AbstractJmsRecoveryIT {
+
+    @Test
+    void exhaustedRetentionDefaultsToSixtyDaysAndCanBeChangedOrDisabledPerDomain() {
+        domainContextProvider.setCurrentDomain(getDomain(DOMAIN_DEFAULT));
+        assertEquals(TimeUnit.DAYS.toMillis(60), jmsRecoveryPolicy.getExhaustedRetentionMillis());
+        setRecoveryProperty(DOMIBUS_JMS_RECOVERY_EXHAUSTED_RETENTION_DAYS, "0");
+        assertEquals(0, jmsRecoveryPolicy.getExhaustedRetentionMillis());
+
+        domainContextProvider.setCurrentDomain(getDomain(DOMAIN_RED));
+        assertEquals(TimeUnit.DAYS.toMillis(60), jmsRecoveryPolicy.getExhaustedRetentionMillis());
+        setRecoveryProperty(DOMIBUS_JMS_RECOVERY_EXHAUSTED_RETENTION_DAYS, "30");
+        assertEquals(TimeUnit.DAYS.toMillis(30), jmsRecoveryPolicy.getExhaustedRetentionMillis());
+        domainContextProvider.setCurrentDomain(getDomain(DOMAIN_DEFAULT));
+        assertEquals(0, jmsRecoveryPolicy.getExhaustedRetentionMillis());
+    }
 
     @Test
     void recoveryIsEnabledByDefaultAndCanBeChangedForEachDomainAtRuntime() {

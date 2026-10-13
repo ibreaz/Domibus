@@ -19,6 +19,8 @@ public class JmsRecoveryBatchDao extends BasicDao<JmsRecoveryBatch> {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(JmsRecoveryBatchDao.class);
 
+    private static final int MAX_IDS_PER_DELETE = 1000;
+
     public JmsRecoveryBatchDao() {
         super(JmsRecoveryBatch.class);
     }
@@ -83,9 +85,10 @@ public class JmsRecoveryBatchDao extends BasicDao<JmsRecoveryBatch> {
                 .setMaxResults(limit).getResultList();
     }
 
-    public JmsRecoveryBatch markBatchAsExhausted(long id, Date expiryCutoff) {
+    public JmsRecoveryBatch markBatchAsExhausted(long id, Date expiryCutoff, Date now) {
         int changed = em.createNamedQuery("JmsRecoveryBatch.markExhausted")
                 .setParameter("id", id).setParameter("expiryCutoff", expiryCutoff)
+                .setParameter("now", now)
                 .executeUpdate();
         if (changed == 0) {
             LOG.trace("Skipping exhaustion of JMS recovery batch [{}]: no non-exhausted batch created at or before [{}] matches this ID",
@@ -94,5 +97,24 @@ public class JmsRecoveryBatchDao extends BasicDao<JmsRecoveryBatch> {
         }
         LOG.debug("Marked JMS recovery batch [{}] as exhausted; awaiting database transaction completion", id);
         return read(id);
+    }
+
+    public List<Long> findExhaustedBatchIdsForCleanup(Date cutoff, int limit) {
+        return em.createNamedQuery("JmsRecoveryBatch.findExhaustedForCleanup", Long.class)
+                .setParameter("cutoff", cutoff)
+                .setMaxResults(limit).getResultList();
+    }
+
+    public int deleteExhaustedBatches(List<Long> ids, Date cutoff) {
+        int deleted = 0;
+        // Oracle limits an IN clause to 1000 values, even when the configured scan size is larger.
+        for (int start = 0; start < ids.size(); start += MAX_IDS_PER_DELETE) {
+            List<Long> batchIds = ids.subList(start, Math.min(start + MAX_IDS_PER_DELETE, ids.size()));
+            deleted += em.createNamedQuery("JmsRecoveryBatch.deleteExhausted")
+                    .setParameter("ids", batchIds).setParameter("cutoff", cutoff).executeUpdate();
+        }
+        LOG.debug("JMS recovery exhausted-batch cleanup affected [{}] rows exhausted at or before [{}]; awaiting database transaction completion",
+                deleted, cutoff);
+        return deleted;
     }
 }

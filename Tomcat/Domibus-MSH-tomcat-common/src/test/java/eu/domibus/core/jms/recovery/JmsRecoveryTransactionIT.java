@@ -359,7 +359,7 @@ class JmsRecoveryTransactionIT extends AbstractJmsRecoveryIT {
 
     @Test
     void resumedCaptureCanRebindToTheOriginalTransactionAndExcludesRequiresNewMessages() {
-        JmsRecoveryCapture.Scope scope = jmsRecoveryCapture.openCaptureScope();
+        JmsRecoveryContext jmsRecoveryContext = jmsRecoveryCapture.openCaptureScope();
         try {
             transaction(() -> {
                 jmsRecoveryCapture.captureMessage(internalMessage("outer-before"), queue);
@@ -372,8 +372,8 @@ class JmsRecoveryTransactionIT extends AbstractJmsRecoveryIT {
                 assertEquals(synchronizations, TransactionSynchronizationManager.getSynchronizations());
                 jmsRecoveryCapture.captureMessage(internalMessage("outer-after"), queue);
             });
-            assertTrue(scope.canRecover());
-            assertEquals(List.of("outer-before", "outer-after"), scope.getSnapshots().stream().map(JmsMessageSnapshot::content).toList());
+            assertTrue(jmsRecoveryContext.canRecover());
+            assertEquals(List.of("outer-before", "outer-after"), jmsRecoveryContext.getSnapshots().stream().map(JmsMessageSnapshot::content).toList());
         } finally {
             jmsRecoveryCapture.closeCaptureScope();
         }

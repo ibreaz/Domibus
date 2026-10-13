@@ -4,6 +4,7 @@ import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.springframework.jms.connection.SynchedLocalTransactionFailedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -62,13 +63,13 @@ public class JmsRecoveryService {
             return;
         }
         LOG.debug("Starting JMS recovery capture for message [{}] in domain [{}]", messageId, domain.getCode());
-        JmsRecoveryCapture.Scope scope = jmsRecoveryCapture.openCaptureScope();
+        JmsRecoveryContext jmsRecoveryContext = jmsRecoveryCapture.openCaptureScope();
         try {
             action.run();
             LOG.debug("Transactional action completed for message [{}] in domain [{}] with [{}] captured JMS messages; no recovery is required",
-                    messageId, domain.getCode(), scope.getSnapshotCount());
+                    messageId, domain.getCode(), jmsRecoveryContext.getSnapshotCount());
         } catch (RuntimeException failure) {
-            handleTransactionFailure(messageId, domain, scope, failure, postCommitFailureHandler);
+            handleTransactionFailure(messageId, domain, jmsRecoveryContext, failure, postCommitFailureHandler);
         } finally {
             jmsRecoveryCapture.closeCaptureScope();
         }
@@ -86,33 +87,33 @@ public class JmsRecoveryService {
         action.run();
     }
 
-    private void handleTransactionFailure(String messageId, Domain domain, JmsRecoveryCapture.Scope scope, RuntimeException failure,
+    private void handleTransactionFailure(String messageId, Domain domain, JmsRecoveryContext jmsRecoveryContext, RuntimeException failure,
                                           Consumer<JmsPostCommitException> postCommitFailureHandler) {
         LOG.warn("Transactional action failed for message [{}] in domain [{}]; evaluating JMS recovery",
                 messageId, domain.getCode(), failure);
-        if (scope.hasCommittedTransaction() && isPostCommitJmsFailure(failure)) {
+        if (jmsRecoveryContext.hasCommittedTransaction() && isPostCommitJmsFailure(failure)) {
             LOG.debug("Recognized JMS commit failure after database commit for message [{}] in domain [{}]; captured messages [{}], recoverable [{}]",
-                    messageId, domain.getCode(), scope.getSnapshotCount(), scope.canRecover());
-            if (scope.canRecover()) {
-                persistRecoveryBatch(messageId, domain, scope, failure);
+                    messageId, domain.getCode(), jmsRecoveryContext.getSnapshotCount(), jmsRecoveryContext.canRecover());
+            if (jmsRecoveryContext.canRecover()) {
+                persistRecoveryBatch(messageId, domain, jmsRecoveryContext, failure);
             } else {
                 LOG.error("No recoverable JMS snapshots for message [{}] in domain [{}] after database commit with [{}] captured messages; manual notification reconciliation is required",
-                        messageId, domain.getCode(), scope.getSnapshotCount(), failure);
+                        messageId, domain.getCode(), jmsRecoveryContext.getSnapshotCount(), failure);
             }
             // Notification recovery cannot undo the committed business outcome.
             postCommitFailureHandler.accept(new JmsPostCommitException(failure));
             return;
         }
         LOG.debug("Skipping JMS recovery for message [{}] in domain [{}]: owned database commit confirmed [{}], failure type [{}]",
-                messageId, domain.getCode(), scope.hasCommittedTransaction(), failure.getClass().getName());
+                messageId, domain.getCode(), jmsRecoveryContext.hasCommittedTransaction(), failure.getClass().getName());
         throw failure;
     }
 
-    private void persistRecoveryBatch(String messageId, Domain domain, JmsRecoveryCapture.Scope scope, RuntimeException failure) {
+    private void persistRecoveryBatch(String messageId, Domain domain, JmsRecoveryContext jmsRecoveryContext, RuntimeException failure) {
         try {
-            long batchId = jmsRecoveryPersistenceService.saveRecoveryBatch(messageId, scope.getSnapshots());
+            long batchId = jmsRecoveryPersistenceService.saveRecoveryBatch(messageId, jmsRecoveryContext.getSnapshots());
             LOG.warn("Persisted JMS recovery batch [{}] for message [{}] in domain [{}] after database commit with [{}] captured JMS messages",
-                    batchId, messageId, domain.getCode(), scope.getSnapshotCount());
+                    batchId, messageId, domain.getCode(), jmsRecoveryContext.getSnapshotCount());
         } catch (RuntimeException persistenceFailure) {
             failure.addSuppressed(persistenceFailure);
             LOG.error("Could not persist JMS recovery for message [{}] in domain [{}]; manual notification reconciliation is required",
@@ -121,14 +122,6 @@ public class JmsRecoveryService {
     }
 
     private boolean isPostCommitJmsFailure(Throwable failure) {
-        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
-            if (cause instanceof SynchedLocalTransactionFailedException) {
-                return true;
-            }
-            if (cause == cause.getCause()) {
-                break;
-            }
-        }
-        return false;
+        return ExceptionUtils.throwableOfType(failure, SynchedLocalTransactionFailedException.class) != null;
     }
 }

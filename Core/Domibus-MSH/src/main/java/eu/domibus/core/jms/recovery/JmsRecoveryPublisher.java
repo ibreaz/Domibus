@@ -1,6 +1,8 @@
 package eu.domibus.core.jms.recovery;
 
 import eu.domibus.core.jms.JMSManagerImpl;
+import eu.domibus.core.metrics.Counter;
+import eu.domibus.core.metrics.Timer;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.springframework.stereotype.Service;
@@ -26,6 +28,8 @@ public class JmsRecoveryPublisher {
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Timer(clazz = JmsRecoveryPublisher.class, value = "publishRecoveredMessages")
+    @Counter(clazz = JmsRecoveryPublisher.class, value = "publishRecoveredMessages")
     public void publishRecoveredMessages(List<JmsMessageSnapshot> jmsMessageSnapshotList) {
         LOG.debug("Publishing [{}] recovered JMS messages with their configured JMS senders", jmsMessageSnapshotList.size());
         for (JmsMessageSnapshot jmsMessageSnapshot : jmsMessageSnapshotList) {

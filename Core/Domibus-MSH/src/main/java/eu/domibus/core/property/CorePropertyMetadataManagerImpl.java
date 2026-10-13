@@ -510,6 +510,7 @@ public class CorePropertyMetadataManagerImpl implements DomibusPropertyMetadataM
                 new DomibusPropertyMetadata(DOMIBUS_JMS_RECOVERY_RETRY_MAX_DELAY, Type.POSITIVE_INTEGER, Usage.DOMAIN, true),
                 new DomibusPropertyMetadata(DOMIBUS_JMS_RECOVERY_RETRY_MAX_AGE, Type.POSITIVE_INTEGER, Usage.DOMAIN, true),
                 new DomibusPropertyMetadata(DOMIBUS_JMS_RECOVERY_ALERT_SECONDS, Type.POSITIVE_INTEGER, Usage.DOMAIN, true),
+                new DomibusPropertyMetadata(DOMIBUS_JMS_RECOVERY_EXHAUSTED_RETENTION_DAYS, Type.POSITIVE_INTEGER, Usage.DOMAIN, true),
                 new DomibusPropertyMetadata(DOMIBUS_ALERT_RETRY_CRON, Type.CRON, Usage.DOMAIN_AND_SUPER, true),
                 new DomibusPropertyMetadata(DOMIBUS_SPLIT_AND_JOIN_RECEIVE_EXPIRATION_CRON, Type.CRON, Usage.DOMAIN, true),
                 new DomibusPropertyMetadata(DOMIBUS_MONITORING_CONNECTION_CRON, Type.CRON, Usage.DOMAIN, true),

@@ -343,6 +343,8 @@ public interface DomibusPropertyMetadataManagerSPI {
 
     String DOMIBUS_JMS_RECOVERY_ALERT_SECONDS = "domibus.jms.recovery.alert.seconds";
 
+    String DOMIBUS_JMS_RECOVERY_EXHAUSTED_RETENTION_DAYS = "domibus.jms.recovery.exhausted.retention.days";
+
     String DOMIBUS_ALERT_RETRY_CRON = "domibus.alert.retry.cron";
     String DOMIBUS_SPLIT_AND_JOIN_RECEIVE_EXPIRATION_CRON = "domibus.splitAndJoin.receive.expiration.cron";
 

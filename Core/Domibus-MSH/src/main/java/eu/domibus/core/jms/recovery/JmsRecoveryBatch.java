@@ -24,6 +24,8 @@ import java.util.Date;
         @NamedQuery(name = "JmsRecoveryBatch.findDue", query = "select b.entityId from JmsRecoveryBatch b where b.exhausted = false "
                 + "and b.creationTime > :expiryCutoff "
                 + "and b.nextAttempt <= :now order by b.nextAttempt, b.creationTime, b.entityId"),
+        // nextAttempt is initialized at batch creation and advanced only when a failed attempt is rescheduled.
+        // It stays unchanged here so an interrupted attempt remains eligible for retry.
         @NamedQuery(name = "JmsRecoveryBatch.recordAttempt", query = "update JmsRecoveryBatch b set b.attempts = b.attempts + 1 "
                 + "where b.entityId = :id and b.exhausted = false "
                 + "and b.creationTime > :expiryCutoff and b.nextAttempt <= :now"),
@@ -38,8 +40,12 @@ import java.util.Date;
                 + "and b.creationTime > :expiryCutoff and (b.lastAlert is null or b.lastAlert <= :cutoff)"),
         @NamedQuery(name = "JmsRecoveryBatch.findExpired", query = "select b.entityId from JmsRecoveryBatch b where b.exhausted = false "
                 + "and b.creationTime <= :expiryCutoff order by b.creationTime, b.entityId"),
-        @NamedQuery(name = "JmsRecoveryBatch.markExhausted", query = "update JmsRecoveryBatch b set b.exhausted = true "
-                + "where b.entityId = :id and b.exhausted = false and b.creationTime <= :expiryCutoff")
+        @NamedQuery(name = "JmsRecoveryBatch.markExhausted", query = "update JmsRecoveryBatch b set b.exhausted = true, b.exhaustedAt = :now "
+                + "where b.entityId = :id and b.exhausted = false and b.creationTime <= :expiryCutoff"),
+        @NamedQuery(name = "JmsRecoveryBatch.findExhaustedForCleanup", query = "select b.entityId from JmsRecoveryBatch b "
+                + "where b.exhausted = true and b.exhaustedAt <= :cutoff order by b.exhaustedAt, b.entityId"),
+        @NamedQuery(name = "JmsRecoveryBatch.deleteExhausted", query = "delete from JmsRecoveryBatch b where b.entityId in :ids "
+                + "and b.exhausted = true and b.exhaustedAt <= :cutoff")
 })
 public class JmsRecoveryBatch extends AbstractBaseEntity {
     @Column(name = "MESSAGE_ID", nullable = false)
@@ -56,9 +62,14 @@ public class JmsRecoveryBatch extends AbstractBaseEntity {
     @Column(name = "ATTEMPTS", nullable = false)
     private long attempts;
 
-    /** Stops automatic retries and overdue alerts after expiry; snapshots are retained for manual recovery. */
+    /** Stops automatic retries and overdue alerts after expiry; snapshots are retained until exhausted-batch cleanup. */
     @Column(name = "EXHAUSTED", nullable = false)
     private boolean exhausted;
+
+    /** Time when automatic retries stopped; starts the retention period for exhausted-batch cleanup. */
+    @Temporal(TemporalType.TIMESTAMP)
+    @Column(name = "EXHAUSTED_AT")
+    private Date exhaustedAt;
 
     /** Exception class name from the latest failed recovery attempt; excludes the exception message and stack trace. */
     @Column(name = "LAST_ERROR", length = 2000)
@@ -114,6 +125,14 @@ public class JmsRecoveryBatch extends AbstractBaseEntity {
 
     public void setExhausted(boolean exhausted) {
         this.exhausted = exhausted;
+    }
+
+    public Date getExhaustedAt() {
+        return exhaustedAt;
+    }
+
+    public void setExhaustedAt(Date exhaustedAt) {
+        this.exhaustedAt = exhaustedAt;
     }
 
     public String getLastError() {

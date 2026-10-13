@@ -1,6 +1,7 @@
 package eu.domibus.core.ebms3.sender;
 
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
+import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.message.SignalMessageSoapEnvelopeSpiDelegate;
 import eu.domibus.api.message.UserMessageSoapEnvelopeSpiDelegate;
 import eu.domibus.api.model.*;
@@ -19,6 +20,7 @@ import eu.domibus.core.ebms3.sender.client.MSHDispatcher;
 import eu.domibus.core.ebms3.sender.retry.SmartRetryService;
 import eu.domibus.core.ebms3.ws.policy.PolicyService;
 import eu.domibus.core.error.ErrorLogService;
+import eu.domibus.core.jms.recovery.JmsPostCommitException;
 import eu.domibus.core.jms.recovery.JmsRecoveryService;
 import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.message.MessageExchangeService;
@@ -29,6 +31,7 @@ import eu.domibus.core.message.reliability.ReliabilityDTO;
 import eu.domibus.core.message.reliability.ReliabilityService;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.util.SoapUtil;
+import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.neethi.Policy;
 import org.junit.jupiter.api.Assertions;
@@ -36,17 +39,22 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.jms.connection.SynchedLocalTransactionFailedException;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import jakarta.jms.JMSException;
 import jakarta.xml.soap.SOAPMessage;
 import java.util.UUID;
+import java.util.function.Consumer;
 
+import static eu.domibus.logging.DomibusMessageCode.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -107,6 +115,9 @@ public class AbstractUserMessageSenderTest {
     protected JmsRecoveryService jmsRecoveryService;
 
     @Mock
+    DomibusLogger domibusLogger;
+
+    @Mock
     protected ErrorLogService errorLogService;
 
     @Mock
@@ -164,7 +175,7 @@ public class AbstractUserMessageSenderTest {
         doAnswer(invocation -> {
             invocation.getArgument(1, Runnable.class).run();
             return null;
-        }).when(jmsRecoveryService).executeWithJmsRecovery(anyString(), any(Runnable.class));
+        }).when(jmsRecoveryService).executeWithJmsRecovery(anyString(), any(Runnable.class), any());
     }
 
     @ParameterizedTest
@@ -172,6 +183,75 @@ public class AbstractUserMessageSenderTest {
     void everyPushReliabilityOutcomeUsesJmsRecovery(ReliabilityChecker.CheckResult outcome) throws Exception {
         UserMessage userMessage = mock(UserMessage.class, RETURNS_DEEP_STUBS);
         UserMessageLog userMessageLog = mock(UserMessageLog.class);
+        UserMessageSender sender = prepareSender(userMessage, outcome);
+
+        sender.sendMessage(userMessage, userMessageLog);
+
+        verify(reliabilityChecker).check(any(SOAPMessage.class), any(SOAPMessage.class), any(ResponseResult.class), any());
+        verify(jmsRecoveryService).executeWithJmsRecovery(eq(messageId), any(Runnable.class), any());
+        ArgumentCaptor<ReliabilityDTO> reliability = ArgumentCaptor.forClass(ReliabilityDTO.class);
+        verify(reliabilityService).handleReliability(reliability.capture());
+        Assertions.assertEquals(outcome, reliability.getValue().getReliabilityCheck());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"OK, false", "OK, true", "SEND_FAIL, false", "WAITING_FOR_CALLBACK, false", "ABORT, false"})
+    void postCommitJmsFailureStillLogsCommittedOutcome(ReliabilityChecker.CheckResult outcome, boolean testMessage) throws Exception {
+        UserMessage userMessage = mock(UserMessage.class, RETURNS_DEEP_STUBS);
+        UserMessageLog userMessageLog = mock(UserMessageLog.class);
+        UserMessageSender sender = prepareSender(userMessage, outcome);
+        when(userMessage.isTestMessage()).thenReturn(testMessage);
+        JmsPostCommitException failure = new JmsPostCommitException(
+                new SynchedLocalTransactionFailedException("Injected JMS commit failure", new JMSException("Broker unavailable")));
+        doAnswer(invocation -> {
+            invocation.getArgument(1, Runnable.class).run();
+            Consumer<JmsPostCommitException> failureHandler = invocation.getArgument(2);
+            failureHandler.accept(failure);
+            return null;
+        }).when(jmsRecoveryService).executeWithJmsRecovery(eq(messageId), any(Runnable.class), any());
+
+        Assertions.assertDoesNotThrow(() -> sender.sendMessage(userMessage, userMessageLog));
+
+        verify(reliabilityService).handleReliability(any(ReliabilityDTO.class));
+        verify(domibusLogger).warn(anyString(), eq(messageId), same(failure));
+        if (outcome == ReliabilityChecker.CheckResult.OK) {
+            verify(domibusLogger).businessInfo(BUS_MESSAGE_RECEIPT_RECEIVED_SUCCESS, ProcessingType.PUSH);
+            verify(domibusLogger).businessInfo(testMessage ? BUS_TEST_MESSAGE_SEND_SUCCESS : BUS_MESSAGE_SEND_SUCCESS,
+                    ProcessingType.PUSH, senderName, receiverName);
+            verify(domibusLogger, never()).businessInfo(testMessage ? BUS_MESSAGE_SEND_SUCCESS : BUS_TEST_MESSAGE_SEND_SUCCESS,
+                    ProcessingType.PUSH, senderName, receiverName);
+            verify(domibusLogger, never()).businessError(BUS_MESSAGE_RECEIPT_RECEIVED_FAILED, null, ProcessingType.PUSH);
+        } else {
+            verify(domibusLogger).businessError(BUS_MESSAGE_RECEIPT_RECEIVED_FAILED, null, ProcessingType.PUSH);
+            verifyNoSuccessBusinessLogs();
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"OK, false", "OK, true", "SEND_FAIL, false", "SEND_FAIL, true"})
+    void unhandledReliabilityFailuresPropagateWithoutBusinessOutcomeLogs(ReliabilityChecker.CheckResult outcome, boolean jmsCommitFailure) throws Exception {
+        UserMessage userMessage = mock(UserMessage.class, RETURNS_DEEP_STUBS);
+        UserMessageLog userMessageLog = mock(UserMessageLog.class);
+        UserMessageSender sender = prepareSender(userMessage, outcome);
+        RuntimeException failure = jmsCommitFailure
+                ? new SynchedLocalTransactionFailedException("Unrecognized JMS commit failure", new JMSException("Broker unavailable"))
+                : new DomibusCoreException("Reliability transaction failed");
+        doThrow(failure).when(reliabilityService).handleReliability(any(ReliabilityDTO.class));
+
+        Assertions.assertSame(failure, Assertions.assertThrows(RuntimeException.class,
+                () -> sender.sendMessage(userMessage, userMessageLog)));
+
+        verifyNoSuccessBusinessLogs();
+        verify(domibusLogger, never()).businessError(BUS_MESSAGE_RECEIPT_RECEIVED_FAILED, null, ProcessingType.PUSH);
+    }
+
+    private void verifyNoSuccessBusinessLogs() {
+        verify(domibusLogger, never()).businessInfo(BUS_MESSAGE_RECEIPT_RECEIVED_SUCCESS, ProcessingType.PUSH);
+        verify(domibusLogger, never()).businessInfo(BUS_MESSAGE_SEND_SUCCESS, ProcessingType.PUSH, senderName, receiverName);
+        verify(domibusLogger, never()).businessInfo(BUS_TEST_MESSAGE_SEND_SUCCESS, ProcessingType.PUSH, senderName, receiverName);
+    }
+
+    private UserMessageSender prepareSender(UserMessage userMessage, ReliabilityChecker.CheckResult outcome) throws Exception {
         LegConfiguration legConfiguration = mock(LegConfiguration.class);
         Party senderParty = mock(Party.class);
         Party receiverParty = mock(Party.class);
@@ -180,7 +260,10 @@ public class AbstractUserMessageSenderTest {
         ResponseResult responseResult = mock(ResponseResult.class);
         SecurityProfileConfiguration profile = mock(SecurityProfileConfiguration.class, RETURNS_DEEP_STUBS);
         UserMessageSender sender = spy(abstractUserMessageSender);
+        doReturn(domibusLogger).when(sender).getLog();
         when(userMessage.getMessageId()).thenReturn(messageId);
+        when(userMessage.getPartyInfo().getFromParty()).thenReturn(senderName);
+        when(userMessage.getPartyInfo().getToParty()).thenReturn(receiverName);
         when(pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH, null, null)).thenReturn(messageExchangeConfiguration);
         when(pModeProvider.getLegConfigurationByName("pushTestLeg")).thenReturn(legConfiguration);
         when(legConfiguration.getSecurity()).thenReturn(mock(Security.class));
@@ -196,13 +279,7 @@ public class AbstractUserMessageSenderTest {
         when(responseHandler.verifyResponse(response, messageId)).thenReturn(responseResult);
         when(reliabilityChecker.check(request, response, responseResult, legConfiguration.getReliability())).thenReturn(outcome);
 
-        sender.sendMessage(userMessage, userMessageLog);
-
-        verify(reliabilityChecker).check(request, response, responseResult, legConfiguration.getReliability());
-        verify(jmsRecoveryService).executeWithJmsRecovery(eq(messageId), any(Runnable.class));
-        ArgumentCaptor<ReliabilityDTO> reliability = ArgumentCaptor.forClass(ReliabilityDTO.class);
-        verify(reliabilityService).handleReliability(reliability.capture());
-        Assertions.assertEquals(outcome, reliability.getValue().getReliabilityCheck());
+        return sender;
     }
 
     @Test

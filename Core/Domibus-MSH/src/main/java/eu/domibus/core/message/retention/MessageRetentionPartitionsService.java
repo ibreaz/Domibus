@@ -19,6 +19,7 @@ import eu.domibus.core.pmode.provider.RetentionPModeHelper;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.time.DateUtils;
 import org.springframework.stereotype.Service;
 
@@ -132,6 +133,11 @@ public class MessageRetentionPartitionsService implements MessageRetentionServic
         int batchRetries = domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_BATCH_RETRIES);
         int sleepDelay = domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_SLEEP_DELAY_SECONDS);
 
+        if (batchRetries * sleepDelay > 60) {
+            LOG.warn("Partition drop retry configuration (batchRetries=[{}] * sleepDelay=[{}]s = [{}]s) exceeds 60 seconds and may cause transaction timeouts.",
+                    batchRetries, sleepDelay, batchRetries * sleepDelay);
+        }
+
         LOG.info("Dropping [{}] partitions in batches of [{}] (retries=[{}], sleepDelay=[{}]s)",
                 toDeletePartition.size(), batchSize, batchRetries, sleepDelay);
 
@@ -147,7 +153,7 @@ public class MessageRetentionPartitionsService implements MessageRetentionServic
             LOG.info("Dropping partition batch [{}]", chunkNames);
 
             String error = userMessageDao.dropPartitions(chunkNames, batchRetries, sleepDelay);
-            if (error == null) {
+            if (StringUtils.isEmpty(error)) {
                 LOG.info("Successfully dropped partition batch [{}]", chunkNames);
                 successfullyDropped.addAll(chunk);
             } else {
@@ -156,7 +162,7 @@ public class MessageRetentionPartitionsService implements MessageRetentionServic
                 for (DatabasePartition partition : chunk) {
                     String partName = partition.getPartitionName();
                     String singleError = userMessageDao.dropPartitions(partName, 0, 0);
-                    if (singleError == null) {
+                    if (StringUtils.isEmpty(singleError)) {
                         LOG.info("Successfully dropped partition [{}] individually", partName);
                         successfullyDropped.add(partition);
                     } else {

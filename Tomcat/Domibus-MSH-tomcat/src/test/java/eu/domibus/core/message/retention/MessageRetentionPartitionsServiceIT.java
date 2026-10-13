@@ -7,6 +7,7 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -191,12 +192,12 @@ public class MessageRetentionPartitionsServiceIT extends AbstractTomcatTestIT {
                     .map(DatabasePartition::getPartitionName)
                     .collect(java.util.stream.Collectors.joining(","));
             String error = userMessageDaoSpy.dropPartitions(chunkNames, batchRetries, sleepDelay);
-            if (error == null) {
+            if (StringUtils.isEmpty(error)) {
                 successfullyDropped.addAll(chunk);
             } else {
                 for (DatabasePartition partition : chunk) {
                     String singleError = userMessageDaoSpy.dropPartitions(partition.getPartitionName(), 0, 0);
-                    if (singleError == null) {
+                    if (StringUtils.isEmpty(singleError)) {
                         successfullyDropped.add(partition);
                     } else {
                         LOG.error("IT: Failed to drop partition [{}]: {}", partition.getPartitionName(), singleError);

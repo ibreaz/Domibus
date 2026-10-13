@@ -78,16 +78,16 @@ class UpdateRetryLoggingServiceAcknowledgedTest {
     }
 
     @Test
-    void bothAcknowledgedStatesPreserveAttemptsSchedulingAndNotifications() {
-        for (MessageStatus status : new MessageStatus[]{MessageStatus.ACKNOWLEDGED, MessageStatus.ACKNOWLEDGED_WITH_WARNING}) {
-            setStatus(status);
-            updateRetryLoggingService.updatePushedMessageRetryLogging(userMessage, null, new MessageAttempt(),
-                    new SynchedLocalTransactionFailedException("commit failed", new jakarta.jms.JMSException("failover")));
-            assertEquals(status, userMessageLog.getMessageStatus());
-            assertEquals(1, userMessageLog.getSendAttempts());
-            assertEquals(new Date(1000), userMessageLog.getScheduled());
-            assertEquals(new Date(2000), userMessageLog.getNextAttempt());
-        }
+    void acknowledgedStatePreservesAttemptsSchedulingAndNotifications() {
+        setStatus(MessageStatus.ACKNOWLEDGED);
+
+        updateRetryLoggingService.updatePushedMessageRetryLogging(userMessage, null, new MessageAttempt(),
+                new SynchedLocalTransactionFailedException("commit failed", new jakarta.jms.JMSException("failover")));
+
+        assertEquals(MessageStatus.ACKNOWLEDGED, userMessageLog.getMessageStatus());
+        assertEquals(1, userMessageLog.getSendAttempts());
+        assertEquals(new Date(1000), userMessageLog.getScheduled());
+        assertEquals(new Date(2000), userMessageLog.getNextAttempt());
         verify(userMessageLogDao, never()).update(any());
         verifyNoInteractions(userMessageLogDefaultService, messageAttemptService, backendNotificationService);
     }

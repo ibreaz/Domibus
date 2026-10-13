@@ -118,8 +118,8 @@ public class DynamicDiscoveryLookupHelper {
         try {
             dynamicDiscoveryLookupDao.createInNewTransaction(lookupEntity);
         } catch (PersistenceException | DataIntegrityViolationException exception) {
-            if (!isLookupUniqueConstraintViolation(exception, lookupEntity.getDynamicDiscoveryValueSource())) {
-                LOG.debug("DDC lookup insertion failed for a reason other than the expected lookup uniqueness constraint", exception);
+            if (!isUniqueConstraintViolation(exception)) {
+                LOG.debug("DDC lookup insertion failed for a reason other than a unique constraint violation", exception);
                 throw exception;
             }
             final DynamicDiscoveryLookupEntity committedLookup = lookupEntity.getDynamicDiscoveryValueSource().isPartyToLookup()
@@ -135,20 +135,10 @@ public class DynamicDiscoveryLookupHelper {
         }
     }
 
-    /** Matches only the source's known lookup constraint, not arbitrary integrity errors or SQL message text. */
-    private boolean isLookupUniqueConstraintViolation(Throwable exception, DynamicDiscoveryValueSource source) {
-        final String expectedConstraint = source.isPartyToLookup() ? "UK_DDC_LOOKUP_KEY" : "UK_DDC_FINAL_RECIPIENT_PARTY";
-        for (Throwable cause : ExceptionUtils.getThrowableList(exception)) {
-            if (cause instanceof ConstraintViolationException) {
-                final String constraintName = ((ConstraintViolationException) cause).getConstraintName();
-                // H2 includes index details after " INDEX "; Oracle/MySQL can qualify the constraint with its schema/table.
-                final String qualifiedName = StringUtils.substringBefore(constraintName, " INDEX ");
-                final String unqualifiedName = StringUtils.substringAfterLast(qualifiedName, ".");
-                return StringUtils.equalsIgnoreCase(expectedConstraint,
-                        StringUtils.isEmpty(unqualifiedName) ? qualifiedName : unqualifiedName);
-            }
-        }
-        return false;
+    /** Uses Hibernate's constraint classification; the caller separately verifies the lookup key and discovery data. */
+    private boolean isUniqueConstraintViolation(Throwable exception) {
+        final ConstraintViolationException constraintViolation = ExceptionUtils.throwableOfType(exception, ConstraintViolationException.class);
+        return constraintViolation != null && constraintViolation.getKind() == ConstraintViolationException.ConstraintKind.UNIQUE;
     }
 
     /** Compares persisted discovery data, excluding generated IDs, audit fields and lookup timestamps. */

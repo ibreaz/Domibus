@@ -10,7 +10,12 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import java.util.function.Consumer;
 
-/** Opt-in recovery for local JMS commit failures after a committed business transaction. */
+/**
+ * Opt-in recovery for local JMS commit failures after a committed business transaction.
+ *
+ * @author Cosmin Baciu
+ * @since 5.2.2
+ */
 @Service
 public class JmsRecoveryService {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(JmsRecoveryService.class);

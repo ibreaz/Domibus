@@ -8,7 +8,12 @@ import org.springframework.stereotype.Component;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 
-/** Read for each scan/attempt so domain property changes take effect without restarting. */
+/**
+ * Read for each scan/attempt so domain property changes take effect without restarting.
+ *
+ * @author Cosmin Baciu
+ * @since 5.2.2
+ */
 @Component
 public class JmsRecoveryPolicy {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(JmsRecoveryPolicy.class);

@@ -17,7 +17,12 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.util.ArrayList;
 import java.util.List;
 
-/** The caller owns the scope until after the transactional proxy has returned or thrown. */
+/**
+ * The caller owns the scope until after the transactional proxy has returned or thrown.
+ *
+ * @author Cosmin Baciu
+ * @since 5.2.2
+ */
 @Component
 public class JmsRecoveryCapture {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(JmsRecoveryCapture.class);

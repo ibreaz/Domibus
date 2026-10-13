@@ -13,6 +13,9 @@ import java.util.Map;
  * destination preserves the original String destination argument, or the physical name of a captured Queue.
  * destinationBean takes precedence over destination when a configured Queue was captured.
  * An absent jmsOperationsBeanName selects the default sender, including for previously persisted snapshots.
+ *
+ * @author Cosmin Baciu
+ * @since 5.2.2
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record JmsMessageSnapshot(String destination, String destinationBean, String type, String correlationId,

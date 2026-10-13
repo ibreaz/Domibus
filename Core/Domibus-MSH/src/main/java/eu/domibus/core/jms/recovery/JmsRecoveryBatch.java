@@ -12,7 +12,12 @@ import jakarta.persistence.TemporalType;
 
 import java.util.Date;
 
-/** Stored in the current domain schema; snapshots allow replay independently of message retention. */
+/**
+ * Stored in the current domain schema; snapshots allow replay independently of message retention.
+ *
+ * @author Cosmin Baciu
+ * @since 5.2.2
+ */
 @Entity
 @Table(name = "TB_JMS_RECOVERY")
 @NamedQueries({

@@ -16,7 +16,12 @@ import java.util.Objects;
 
 import static eu.domibus.api.exceptions.DomibusCoreErrorCode.DOM_001;
 
-/** Persists recovery batches; batch-processing writes are called by the nontransactional Quartz processor. */
+/**
+ * Persists recovery batches; batch-processing writes are called by the nontransactional Quartz processor.
+ *
+ * @author Cosmin Baciu
+ * @since 5.2.2
+ */
 @Service
 public class JmsRecoveryPersistenceService {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(JmsRecoveryPersistenceService.class);

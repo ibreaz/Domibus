@@ -20,6 +20,10 @@ import java.util.UUID;
 import static eu.domibus.jms.spi.InternalJMSConstants.NOTIFY_BACKEND_QUEUE;
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * @author Cosmin Baciu
+ * @since 5.2.2
+ */
 class JmsRecoveryBeanResolverIT extends AbstractJmsRecoveryIT {
 
     @Autowired

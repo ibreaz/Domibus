@@ -10,8 +10,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 /**
- * Publishes JMS without database writes; successful proxy return includes all synchronized JMS commits.
- * Different connection factories commit separate sessions, so retrying a partially committed batch can deliver duplicates.
+ * Publishes JMS without database writes
+ *
+ * @author Cosmin Baciu
+ * @since 5.2.2
  */
 @Service
 public class JmsRecoveryPublisher {

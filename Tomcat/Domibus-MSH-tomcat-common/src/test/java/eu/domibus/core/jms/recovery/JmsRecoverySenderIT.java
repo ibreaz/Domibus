@@ -41,7 +41,12 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.AdditionalAnswers.delegatesTo;
 import static org.mockito.Mockito.*;
 
-/** Verifies queue routing and sender selection through capture, persisted snapshots and broker replay. */
+/**
+ * Verifies queue routing and sender selection through capture, persisted snapshots and broker replay.
+ *
+ * @author Cosmin Baciu
+ * @since 5.2.2
+ */
 class JmsRecoverySenderIT extends AbstractJmsRecoveryIT {
 
     @Autowired

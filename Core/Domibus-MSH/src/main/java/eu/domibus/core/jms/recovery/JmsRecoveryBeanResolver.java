@@ -21,7 +21,12 @@ import org.springframework.stereotype.Component;
 
 import java.util.Arrays;
 
-/** Resolves singleton Queue and sender bean references without persisting provider objects or changing the original sender. */
+/**
+ * Resolves singleton Queue and sender bean references without persisting provider objects or changing the original sender.
+ *
+ * @author Cosmin Baciu
+ * @since 5.2.2
+ */
 @Component
 public class JmsRecoveryBeanResolver {
 

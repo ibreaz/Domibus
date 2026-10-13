@@ -27,6 +27,10 @@ import static eu.domibus.logging.DomibusLogger.MDC_PROPERTY_PREFIX;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.*;
 
+/**
+ * @author Cosmin Baciu
+ * @since 5.2.2
+ */
 class MessageSenderErrorHandlerTest {
 
     @ParameterizedTest

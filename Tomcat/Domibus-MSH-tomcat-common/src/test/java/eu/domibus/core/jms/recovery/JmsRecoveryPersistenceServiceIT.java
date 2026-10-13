@@ -16,6 +16,10 @@ import static eu.domibus.test.common.DomibusMTDomains.DOMAIN_RED;
 import static eu.domibus.test.common.DomibusMTDomains.getDomain;
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * @author Cosmin Baciu
+ * @since 5.2.2
+ */
 public class JmsRecoveryPersistenceServiceIT extends AbstractJmsRecoveryIT {
 
     private List<JmsMessageSnapshot> snapshots() {

@@ -19,7 +19,12 @@ import java.util.function.Supplier;
 
 import static eu.domibus.test.common.DomibusMTDomains.ALL_DOMAINS;
 
-/** Uses the shared application context and domain schemas, with recovery data isolated between tests. */
+/**
+ * Uses the shared application context and domain schemas, with recovery data isolated between tests.
+ *
+ * @author Cosmin Baciu
+ * @since 5.2.2
+ */
 abstract class AbstractJmsRecoveryIT extends AbstractTomcatTestIT {
 
     @Autowired

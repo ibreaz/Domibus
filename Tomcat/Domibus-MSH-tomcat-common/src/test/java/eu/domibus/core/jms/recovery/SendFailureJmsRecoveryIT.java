@@ -60,7 +60,12 @@ import static eu.domibus.test.common.BackendConnectorMock.BACKEND_CONNECTOR_NAME
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-/** Exercises the dispatch error handler and its real retry transaction without an outer test transaction. */
+/**
+ * Exercises the dispatch error handler and its real retry transaction without an outer test transaction.
+ *
+ * @author Cosmin Baciu
+ * @since 5.2.2
+ */
 class SendFailureJmsRecoveryIT extends AbstractJmsRecoveryIT {
 
     private static final String DISPATCH_ERROR = "Injected dispatch failure";

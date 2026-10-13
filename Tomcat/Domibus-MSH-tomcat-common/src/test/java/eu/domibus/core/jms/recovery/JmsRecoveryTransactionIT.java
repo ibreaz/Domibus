@@ -38,6 +38,9 @@ import static org.junit.jupiter.api.Assertions.*;
  * Uses the shared application services, domain database and embedded broker. An exhausted recovery
  * row represents an independent business outcome; these tests do not simulate a full AS4 exchange.
  * TransactionTemplate drives the real application's transaction manager around that test action.
+ *
+ * @author Cosmin Baciu
+ * @since 5.2.2
  */
 class JmsRecoveryTransactionIT extends AbstractJmsRecoveryIT {
 

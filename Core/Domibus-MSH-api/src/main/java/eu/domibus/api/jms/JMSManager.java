@@ -12,14 +12,6 @@ import java.util.SortedMap;
 /**
  * Handle all JMS operations
  * <p>
- * Text and map queue sends can be recovered when called within an enabled JMS recovery scope.
- * String destinations retain the exact supplied name. Queue objects are recovered through registered singleton beans;
- * only the default Tomcat sender can fall back to a physical queue name when no bean matches.
- * Custom senders must be singleton Spring {@link org.springframework.jms.core.JmsTemplate} beans with transacted sessions.
- * Keep sender and Queue bean names available while recovery is pending.
- * Unsupported senders continue sending normally, but recovery is disabled for that capture scope and logged.
- * Recovery is at-least-once: when senders use different connection factories, one JMS session may commit
- * before another fails, so replaying the batch can duplicate already delivered messages.
  *
  * @author Cosmin Baciu
  * @see JmsMessage

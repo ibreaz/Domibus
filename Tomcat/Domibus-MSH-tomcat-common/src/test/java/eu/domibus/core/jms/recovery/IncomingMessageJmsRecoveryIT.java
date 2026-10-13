@@ -50,7 +50,12 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.when;
 
-/** Exercises the incoming MSH entry point, its real database transaction and asynchronous notification publication. */
+/**
+ * Exercises the incoming MSH entry point, its real database transaction and asynchronous notification publication.
+ *
+ * @author Cosmin Baciu
+ * @since 5.2.2
+ */
 class IncomingMessageJmsRecoveryIT extends AbstractJmsRecoveryIT {
 
     @Autowired

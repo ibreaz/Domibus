@@ -8,6 +8,10 @@ import org.springframework.stereotype.Service;
 import java.util.Date;
 import java.util.List;
 
+/**
+ * @author Cosmin Baciu
+ * @since 5.2.2
+ */
 @Service
 public class JmsRecoveryBatchProcessor {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(JmsRecoveryBatchProcessor.class);

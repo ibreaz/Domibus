@@ -12,7 +12,12 @@ import static org.mockito.AdditionalAnswers.delegatesTo;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-/** Delegates to the embedded broker while allowing faults only on the calling test thread. */
+/**
+ * Delegates to the embedded broker while allowing faults only on the calling test thread.
+ *
+ * @author Cosmin Baciu
+ * @since 5.2.2
+ */
 final class JmsRecoveryBrokerFaults implements AutoCloseable {
 
     private final JmsTemplate jmsTemplate;

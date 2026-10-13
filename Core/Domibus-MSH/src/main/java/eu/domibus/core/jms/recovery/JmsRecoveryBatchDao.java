@@ -8,7 +8,12 @@ import org.springframework.stereotype.Repository;
 import java.util.Date;
 import java.util.List;
 
-/** Database operations for recovery batches; transaction boundaries belong to the service. */
+/**
+ * Database operations for recovery batches; transaction boundaries belong to the service.
+ *
+ * @author Cosmin Baciu
+ * @since 5.2.2
+ */
 @Repository
 public class JmsRecoveryBatchDao extends BasicDao<JmsRecoveryBatch> {
 

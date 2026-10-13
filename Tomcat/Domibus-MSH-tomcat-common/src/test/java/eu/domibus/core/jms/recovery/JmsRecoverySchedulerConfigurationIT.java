@@ -15,6 +15,10 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
 import static eu.domibus.test.common.DomibusMTDomains.getDomain;
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * @author Cosmin Baciu
+ * @since 5.2.2
+ */
 class JmsRecoverySchedulerConfigurationIT extends AbstractJmsRecoveryIT {
 
     @Autowired

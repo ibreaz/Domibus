@@ -30,7 +30,12 @@ import java.util.function.Supplier;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Exercises the injected processor, transactional publisher and persistence against the shared database and broker. */
+/**
+ * Exercises the injected processor, transactional publisher and persistence against the shared database and broker.
+ *
+ * @author Cosmin Baciu
+ * @since 5.2.2
+ */
 class JmsRecoveryBatchProcessorIT extends AbstractJmsRecoveryIT {
 
     @Autowired

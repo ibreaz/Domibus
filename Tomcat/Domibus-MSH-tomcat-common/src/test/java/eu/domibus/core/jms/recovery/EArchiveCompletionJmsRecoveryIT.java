@@ -44,7 +44,12 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-/** Exercises the eArchive listener and completion transaction, with filesystem export isolated from broker failures. */
+/**
+ * Exercises the eArchive listener and completion transaction, with filesystem export isolated from broker failures.
+ *
+ * @author Cosmin Baciu
+ * @since 5.2.2
+ */
 class EArchiveCompletionJmsRecoveryIT extends AbstractJmsRecoveryIT {
 
     private static final String MANIFEST_CHECKSUM = "completed-archive-checksum";

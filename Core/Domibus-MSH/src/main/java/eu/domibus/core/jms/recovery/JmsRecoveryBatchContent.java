@@ -4,7 +4,12 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import java.util.List;
 
-/** Persisted recovery content; unknown fields allow compatible additions. */
+/**
+ * Persisted recovery content; unknown fields allow compatible additions.
+ *
+ * @author Cosmin Baciu
+ * @since 5.2.2
+ */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class JmsRecoveryBatchContent {
 

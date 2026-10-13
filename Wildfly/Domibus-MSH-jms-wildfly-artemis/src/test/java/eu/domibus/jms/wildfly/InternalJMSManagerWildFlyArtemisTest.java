@@ -21,6 +21,7 @@ import org.apache.activemq.artemis.api.core.management.ObjectNameBuilder;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.jms.core.JmsOperations;
+import org.springframework.jms.core.MessageCreator;
 
 import jakarta.jms.MapMessage;
 import javax.management.*;
@@ -70,6 +71,18 @@ public class InternalJMSManagerWildFlyArtemisTest {
 
     @Mock
     private ServerInfoService serverInfoService;
+
+    @Test
+    public void sendsToConfiguredDestinationWithoutManagementLookup() {
+        jakarta.jms.Queue queue = Mockito.mock(jakarta.jms.Queue.class);
+        InternalJmsMessage message = new InternalJmsMessage();
+        message.setContent("success notification");
+
+        jmsManager.sendMessage(message, queue, jmsOperations);
+
+        Mockito.verify(jmsOperations).send(Mockito.eq(queue), Mockito.any(MessageCreator.class));
+        Mockito.verifyNoInteractions(mBeanServer, activeMQServerControl, jmsDestinationHelper);
+    }
 
     @Test
     public void createFilterFromJMSSelector_null() {

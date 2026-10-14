@@ -51,6 +51,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.springframework.test.context.transaction.BeforeTransaction;
 import org.springframework.test.context.web.WebAppConfiguration;
 import org.springframework.test.util.TestSocketUtils;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -233,7 +234,10 @@ public abstract class AbstractIT {
     }
 
     @BeforeEach
+    @BeforeTransaction
     public void initInstance() {
+        // Transactional ITs must finish bootstrap and select the tenant before Spring
+        // opens their transaction; changing the domain afterwards cannot move its connection.
         setAuth();
         objectMapper.registerModule(new JavaTimeModule());
         objectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);

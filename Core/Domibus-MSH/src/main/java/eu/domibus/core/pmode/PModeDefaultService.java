@@ -142,27 +142,41 @@ public class PModeDefaultService implements PModeService {
         return legConfiguration.getErrorHandling().isBusinessErrorNotifyProducer() ? NotificationStatus.REQUIRED : NotificationStatus.NOT_REQUIRED;
     }
 
+    /**
+     * Implements source-specific PUSH routing without another party lookup. Uses the discovery URL
+     * for dynamic receivers and rejects a missing lookup instead of using an endpoint overwritten
+     * by another discovery context. Static PARTY_TO and DDC-disabled sends keep the configured URL.
+     * The real endpoint remains on the PMode party for direct consumers such as PULL.
+     *
+     * @see PModeService#getReceiverPartyEndpoint(String, String, boolean, UserMessage, DynamicDiscoveryValueSource)
+     */
     @Override
-    public String getReceiverPartyEndpoint(String partyName, String partyEndpoint, String finalRecipient, DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
+    public String getReceiverPartyEndpoint(String partyName, String partyEndpoint, boolean dynamicParty,
+                                          UserMessage userMessage, DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
         final boolean useDynamicDiscovery = BooleanUtils.isTrue(domibusPropertyProvider.getBooleanProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY));
-        if (useDynamicDiscovery) {
-            if (DynamicDiscoveryValueSource.PARTY_TO == dynamicDiscoveryValueSource) {
-                LOG.debug("Dynamic discovery is enabled and the dynamic discovery value source is PARTY_TO, using the party endpoint [{}]", partyEndpoint);
-                return partyEndpoint;
-            }
-
-            //try to get the party URL from the cached final participant URLs
-            String finalRecipientAPUrl = dynamicDiscoveryLookupService.getEndpointURL(finalRecipient);
-
-            if (StringUtils.isNotBlank(finalRecipientAPUrl)) {
-                LOG.debug("Determined from cache the endpoint URL [{}] for party [{}] and final recipient [{}]", finalRecipientAPUrl, partyName, finalRecipient);
-                return finalRecipientAPUrl;
-            }
+        if (!useDynamicDiscovery) {
+            LOG.debug("Discovery is disabled; using configured endpoint [{}] for receiver [{}]", partyEndpoint, partyName);
+            return partyEndpoint;
         }
-        //in case of dynamic discovery (if above the URL was not determined based on the final recipient), we default to the endpoint from the PMode which is added dynamically at runtime
-        final String receiverPartyEndpoint = partyEndpoint;
-        LOG.debug("Determined from PMode the endpoint URL [{}] for party [{}]", receiverPartyEndpoint, partyName);
-        return receiverPartyEndpoint;
+        final boolean staticPartyTo = !dynamicParty && dynamicDiscoveryValueSource != null
+                && dynamicDiscoveryValueSource.isPartyToLookup();
+        if (staticPartyTo) {
+            LOG.debug("Using configured endpoint [{}] for static PARTY_TO receiver [{}]", partyEndpoint, partyName);
+            return partyEndpoint;
+        }
+        final String discoveredUrl = dynamicDiscoveryLookupService.getEndpointURL(userMessage, partyName, dynamicDiscoveryValueSource);
+        if (StringUtils.isNotBlank(discoveredUrl)) {
+            LOG.debug("Using lookup endpoint [{}] for receiver [{}] and source [{}]", discoveredUrl, partyName, dynamicDiscoveryValueSource);
+            return discoveredUrl;
+        }
+        if (!dynamicParty) {
+            LOG.debug("No discovery lookup URL; using configured endpoint [{}] for receiver [{}]", partyEndpoint, partyName);
+            return partyEndpoint;
+        }
+        LOG.error("Rejecting missing lookup URL for dynamic receiver [{}], message [{}], source [{}]", partyName, userMessage.getMessageId(), dynamicDiscoveryValueSource);
+        throw new PModeException(DomibusCoreErrorCode.DOM_001,
+                "No discovery lookup URL for dynamic receiver [" + partyName + "] and message [" + userMessage.getMessageId()
+                        + "] using source [" + dynamicDiscoveryValueSource + "]");
     }
 
     @Override

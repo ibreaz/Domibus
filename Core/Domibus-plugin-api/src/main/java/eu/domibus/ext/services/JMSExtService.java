@@ -9,6 +9,14 @@ import java.util.Collection;
 
 /**
  * Responsible for JMS operations like sending messages to queues or topics
+ * <p>
+ * Queue sends participate in JMS recovery only inside an enabled core recovery scope.
+ * Recovery with a custom sender requires a singleton Spring {@link org.springframework.jms.core.JmsTemplate}
+ * bean with transacted sessions. Queue objects are recovered through registered singleton beans;
+ * only the default Tomcat sender can fall back to a physical queue name when no bean matches.
+ * Keep sender and Queue bean names available while recovery is pending. Unsupported senders still send normally,
+ * but disable recovery for that capture scope with a diagnostic log.
+ * Recovery is at-least-once, so consumers must tolerate duplicate notifications.
  *
  * @author Cosmin Baciu
  * @since 4.0

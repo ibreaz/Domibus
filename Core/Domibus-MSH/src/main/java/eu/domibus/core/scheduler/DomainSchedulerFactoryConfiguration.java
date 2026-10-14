@@ -12,6 +12,7 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.DbSchemaUtil;
 import eu.domibus.core.alerts.job.AlertCleanerJob;
 import eu.domibus.core.alerts.job.AlertRetryJob;
+import eu.domibus.core.jms.recovery.JmsRecoveryJob;
 import eu.domibus.core.alerts.job.multitenancy.AlertCleanerSuperJob;
 import eu.domibus.core.alerts.job.multitenancy.AlertRetrySuperJob;
 import eu.domibus.core.certificate.SaveCertificateAndLogRevocationJob;
@@ -237,6 +238,32 @@ public class DomainSchedulerFactoryConfiguration {
         LOG.debug("pullRequestTrigger configured with cronExpression [{}]", propertyValue);
         obj.setStartDelay(JOB_START_DELAY_IN_MS);
         return obj;
+    }
+
+    @Bean
+    public JobDetailFactoryBean jmsRecoveryJob() {
+        JobDetailFactoryBean job = new JobDetailFactoryBean();
+        job.setJobClass(JmsRecoveryJob.class);
+        job.setDurability(true);
+        return job;
+    }
+
+    @Bean
+    @Scope(BeanDefinition.SCOPE_PROTOTYPE)
+    public CronTriggerFactoryBean jmsRecoveryTrigger() {
+        Domain domain = domainContextProvider.getCurrentDomainSafely();
+        if (domain == null) {
+            LOG.debug("Skipping JMS recovery trigger creation: no domain context is available; recovery is scheduled per domain");
+            return null;
+        }
+        CronTriggerFactoryBean trigger = new CronTriggerFactoryBean();
+        trigger.setJobDetail(jmsRecoveryJob().getObject());
+        String cronExpression = domibusPropertyProvider.getProperty(DOMIBUS_JMS_RECOVERY_CRON);
+        trigger.setCronExpression(cronExpression);
+        trigger.setStartDelay(JOB_START_DELAY_IN_MS);
+        LOG.debug("Configured JMS recovery trigger for domain [{}] with cron expression [{}] and start delay [{}] ms",
+                domain.getCode(), cronExpression, JOB_START_DELAY_IN_MS);
+        return trigger;
     }
 
     @Bean

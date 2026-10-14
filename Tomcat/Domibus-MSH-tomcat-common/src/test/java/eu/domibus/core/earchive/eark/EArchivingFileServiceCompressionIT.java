@@ -59,8 +59,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Fixes the current behavior of the eArchive export of compressed and uncompressed payloads.
- * Written before rewriting the "is compressed" check of {@link EArchivingFileService} (EDELIVERY-9001).
+ * Tests the payload exported by {@link EArchivingFileService#getArchivingFiles} for sent and received payloads,
+ * compressed or not: file name, MIME type, size and content.
+ *
+ * @author maierga
+ * @since 6.0
  */
 public class EArchivingFileServiceCompressionIT extends AbstractTomcatTestIT {
 

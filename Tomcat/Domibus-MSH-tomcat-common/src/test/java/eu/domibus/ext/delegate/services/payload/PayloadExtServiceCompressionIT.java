@@ -55,9 +55,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Fixes the current contract of {@link PayloadExtService#getPayload} for compressed and uncompressed payloads,
- * on which the REST plugin relies: the datahandler is gzip only when the CompressionType property is present.
- * Written before rewriting the "is compressed" check of the datahandler (EDELIVERY-9001).
+ * Tests {@link PayloadExtService#getPayload} for sent and received payloads, compressed or not.
+ * The returned datahandler is gzip only when the CompressionType property is present.
+ *
+ * @author maierga
+ * @since 6.0
  */
 public class PayloadExtServiceCompressionIT extends AbstractTomcatTestIT {
 

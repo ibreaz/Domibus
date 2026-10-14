@@ -51,8 +51,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Fixes the current handling of compressed payloads on reception, done by {@link CompressionService#handleDecompression}.
- * Written before rewriting its "is compressed" check (EDELIVERY-9001).
+ * Tests the handling of received payloads, compressed or not, by {@link CompressionService#handleDecompression}.
+ *
+ * @author maierga
+ * @since 6.0
  */
 public class CompressionServiceDecompressionIT extends AbstractTomcatTestIT {
 

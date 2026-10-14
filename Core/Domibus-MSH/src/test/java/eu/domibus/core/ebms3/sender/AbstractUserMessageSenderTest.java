@@ -272,11 +272,11 @@ public class AbstractUserMessageSenderTest {
         when(pModeProvider.getPartyByName("blue_gw")).thenReturn(senderParty);
         when(pModeProvider.getPartyByName("red_gw")).thenReturn(receiverParty);
         when(receiverParty.getName()).thenReturn(receiverName);
-        when(securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(null)).thenReturn(profile);
+        when(securityProfileProvider.getSecurityProfileConfigurationForSending(legConfiguration, receiverParty)).thenReturn(profile);
         when(policyService.isNoSecurityPolicy(profile)).thenReturn(true);
         doReturn(request).when(sender).createSOAPMessage(userMessage, legConfiguration);
         when(userMessageSoapEnvelopeSpiDelegate.beforeSigningAndEncryption(request)).thenReturn(request);
-        when(pModeService.getReceiverPartyEndpoint(receiverName, null, null, null)).thenReturn("http://localhost");
+        when(pModeService.getReceiverPartyEndpoint(receiverParty.getName(), receiverParty.getEndpoint(), receiverParty.isDynamic(), userMessage, null)).thenReturn("http://localhost");
         when(mshDispatcher.dispatch(request, "http://localhost", false, profile, legConfiguration, pModeKey)).thenReturn(response);
         when(responseHandler.verifyResponse(response, messageId)).thenReturn(responseResult);
         when(reliabilityChecker.check(request, response, responseResult, legConfiguration.getReliability())).thenReturn(outcome);

@@ -21,6 +21,7 @@ import eu.domibus.core.property.PropertyProviderHelper;
 import eu.domibus.core.property.PropertyRetrieveManager;
 import eu.domibus.core.property.listeners.RateLimiterConfigurationChangeListener;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -41,7 +42,9 @@ import java.util.Properties;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DATABASE_GENERAL_SCHEMA;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_ENABLED;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_RULE;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
@@ -239,6 +242,131 @@ class RateLimiterConfigurationChangeIT {
         overrides.setProperty("blue." + DOMIBUS_RATE_LIMITER_ENABLED, "false");
         notifier.signalPropertyValueChanged("blue", DOMIBUS_RATE_LIMITER_ENABLED, "false", false);
         assertTrue(service.tryConsume(BLUE, RateLimitDirection.RECEIVING, Map.of(), 1).getDecisions().isEmpty());
+    }
+
+    /**
+     * The domain enforces a limit of 2 and has accepted one message. An administrator then sets the limit to 0,
+     * which is invalid. The limiter must keep its last valid configuration: the next message is still accepted
+     * and the one after it is refused by the limit of 2. Once the limit is corrected to 3, the new value applies
+     * and one more message is accepted.
+     */
+    @Test
+    @Disabled("Design doc 4.3.6: an invalid edit replaces the last valid configuration")
+    void invalidLimitEditKeepsEnforcingTheLastValidConfiguration() {
+        overrides.setProperty(RECEIVING_RULE + ".limit", "2");
+        assertTrue(service.tryConsume(BLUE, RateLimitDirection.RECEIVING, Map.of(), 1).isAccepted());
+
+        changeProperty(RECEIVING_RULE + ".limit", "0");
+
+        // Currently fails: the notification only drops the cached configuration, so this message rebuilds it from
+        // limit 0 and throws DomibusRateLimitException "limit must be greater than zero", as every later message does.
+        RateLimiterEvaluationResult second = assertDoesNotThrow(
+                () -> service.tryConsume(BLUE, RateLimitDirection.RECEIVING, Map.of(), 1),
+                "The invalid edit must not replace the working configuration");
+        assertTrue(second.isAccepted());
+        assertEquals(RateLimitOutcome.QUOTA_EXHAUSTED, service.tryConsume(BLUE, RateLimitDirection.RECEIVING, Map.of(), 1)
+                .getRejectedDecision().getOutcome(), "The last valid limit of 2 is still enforced");
+
+        changeProperty(RECEIVING_RULE + ".limit", "3");
+
+        assertTrue(service.tryConsume(BLUE, RateLimitDirection.RECEIVING, Map.of(), 1).isAccepted());
+    }
+
+    /**
+     * Only receivingGlobal is enabled, with a limit of 1, and it has accepted one message. Disabling it while the
+     * limiter stays enabled would leave no enabled rule, which is invalid. The edit must be rejected and the
+     * previous configuration kept, so the second message is still refused by receivingGlobal's limit of 1.
+     */
+    @Test
+    @Disabled("Design doc 4.3.8 with 4.3.6: an invalid edit replaces the last valid configuration")
+    void disablingTheLastEnabledRuleIsIgnoredAndTheRuleStaysEnforced() {
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_RULE + ".submissionGlobal.enabled", "false");
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_RULE + ".sendingGlobal.enabled", "false");
+        overrides.setProperty(RECEIVING_RULE + ".limit", "1");
+        assertTrue(service.tryConsume(BLUE, RateLimitDirection.RECEIVING, Map.of(), 1).isAccepted());
+
+        changeProperty(RECEIVING_RULE + ".enabled", "false");
+
+        // Currently fails: the notification only drops the cached configuration, so this message rebuilds it without
+        // the rule and throws DomibusRateLimitException "Rate limiter is enabled but no enabled rules were found".
+        RateLimiterEvaluationResult second = assertDoesNotThrow(
+                () -> service.tryConsume(BLUE, RateLimitDirection.RECEIVING, Map.of(), 1),
+                "The invalid edit must not replace the working configuration");
+        assertFalse(second.isAccepted());
+        assertEquals("receivingGlobal", second.getRejectedDecision().getRuleId());
+        assertEquals(RateLimitOutcome.QUOTA_EXHAUSTED, second.getRejectedDecision().getOutcome());
+    }
+
+    /**
+     * The rule allows 10 messages and takes units from storage 5 at a time. The first message reserves 5 units
+     * in storage, uses 1 and keeps 4 unused in the node's local lease. Disabling the rule must throw those 4 local
+     * units away, while the 5 reserved units stay in storage. After the rule is enabled again, only the 5 units
+     * still free in storage are available, so exactly 5 more messages are accepted.
+     */
+    @Test
+    @Disabled("Design doc 4.3.7: disabling a rule keeps its unused local units")
+    void reEnabledRuleKeepsItsReservationsButNotItsUnusedLocalUnits() {
+        useLeasesOfFiveUnitsUnderALimitOfTen();
+        RateLimitDecision first = receivingDecision();
+        assertEquals(5L, first.getGrantedUnits());
+        assertEquals(4L, first.getRemainingLocalUnits());
+
+        changeProperty(RECEIVING_RULE + ".enabled", "false");
+        assertTrue(service.tryConsume(BLUE, RateLimitDirection.RECEIVING, Map.of(), 1).getDecisions().isEmpty());
+        changeProperty(RECEIVING_RULE + ".enabled", "true");
+
+        // Currently fails with 9: the local lease is kept per storage key, which doesn't include the enabled flag,
+        // and nothing clears it when the rule is disabled, so its 4 old units are used before the 5 from storage.
+        assertEquals(5, acceptedMessagesUntilRejected(),
+                "The 5 reserved units still count, and the 4 discarded local units must not come back");
+    }
+
+    /**
+     * The rule allows 10 messages and takes units from storage 5 at a time, so the first message leaves 4 unused
+     * units in the local lease. The window is then changed from 5 to 10 minutes and back to 5. Going back to earlier
+     * settings is a new structural change, not a way back to the old lease: the next message must take new units
+     * from storage, which its decision reports as granted units, instead of using one of the 4 old ones.
+     */
+    @Test
+    @Disabled("Design doc 4.3.3: switching back to earlier settings reuses the old local units")
+    void switchingBackToAnEarlierWindowDoesNotReuseItsOldLocalUnits() {
+        useLeasesOfFiveUnitsUnderALimitOfTen();
+        RateLimitDecision original = receivingDecision();
+        assertEquals(4L, original.getRemainingLocalUnits());
+
+        changeProperty(RECEIVING_RULE + ".window.millis", "600000");
+        assertNotEquals(original.getStorageKey(), receivingDecision().getStorageKey());
+        changeProperty(RECEIVING_RULE + ".window.millis", "300000");
+
+        RateLimitDecision back = receivingDecision();
+        assertEquals(original.getStorageKey(), back.getStorageKey());
+        // Currently fails with 0 granted units: switching back gives the same storage key, whose local lease with
+        // the 4 old units was never cleared, so the message is served from it without asking storage.
+        assertNotEquals(0L, back.getGrantedUnits(), "The units left in the old local lease must not be used again");
+    }
+
+    private void useLeasesOfFiveUnitsUnderALimitOfTen() {
+        overrides.setProperty(RECEIVING_RULE + ".limit", "10");
+        overrides.setProperty(RECEIVING_RULE + ".max.lease.units", "5");
+        overrides.setProperty(RECEIVING_RULE + ".max.lease.percentage", "50");
+    }
+
+    private void changeProperty(String propertyName, String value) {
+        overrides.setProperty(propertyName, value);
+        notifier.signalPropertyValueChanged("blue", propertyName, value, false);
+    }
+
+    private RateLimitDecision receivingDecision() {
+        return service.tryConsume(BLUE, RateLimitDirection.RECEIVING, Map.of(), 1).getDecisions().get(0);
+    }
+
+    private int acceptedMessagesUntilRejected() {
+        for (int accepted = 0; accepted < 100; accepted++) {
+            if (!service.tryConsume(BLUE, RateLimitDirection.RECEIVING, Map.of(), 1).isAccepted()) {
+                return accepted;
+            }
+        }
+        throw new AssertionError("The limit was never reached");
     }
 
     private RateLimitConfiguration receivingConfiguration(Domain domain) {

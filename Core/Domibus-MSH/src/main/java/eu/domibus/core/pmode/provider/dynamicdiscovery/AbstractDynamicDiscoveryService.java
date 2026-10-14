@@ -81,6 +81,9 @@ public abstract class AbstractDynamicDiscoveryService implements DynamicDiscover
     protected DomainContextProvider domainProvider;
 
     @Autowired
+    private PartyToLookupKeyProvider partyToLookupKeyProvider;
+
+    @Autowired
     DateUtil dateUtil;
 
     @Autowired
@@ -543,12 +546,17 @@ public abstract class AbstractDynamicDiscoveryService implements DynamicDiscover
      */
     @Override
     public String getLookupKeyCacheKeyForDynamicDiscovery(UserMessage userMessage, DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
-        if (DynamicDiscoveryValueSource.FINAL_RECIPIENT == dynamicDiscoveryValueSource) {
+        if (dynamicDiscoveryValueSource == null) {
+            throw new ConfigurationException("Could not get lookup key for dynamic discovery. Unrecognized DynamicDiscoveryValueSource: " + dynamicDiscoveryValueSource);
+        }
+        if (dynamicDiscoveryValueSource.isFinalRecipientLookup()) {
             return getFinalRecipientLookupKeyForDynamicDiscovery(userMessage);
         }
-        if (DynamicDiscoveryValueSource.PARTY_TO == dynamicDiscoveryValueSource) {
-            return getPartyToLookupKeyForDynamicDiscovery(userMessage);
+        if (dynamicDiscoveryValueSource.isPartyToLookup()) {
+            return partyToLookupKeyProvider.getLookupKey(userMessage);
         }
+        // Both current enum values return above. Reject any future source that matches
+        // neither lookup mode, rather than silently using an unrelated lookup key.
         throw new ConfigurationException("Could not get lookup key for dynamic discovery. Unrecognized DynamicDiscoveryValueSource: " + dynamicDiscoveryValueSource);
     }
 
@@ -557,40 +565,19 @@ public abstract class AbstractDynamicDiscoveryService implements DynamicDiscover
      * Method returns cache key for dynamic discovery lookup when using final recipient.
      *
      * @param userMessage
-     * @return cache key string with format: #domain + #participantId + #participantIdScheme + #documentId + #processId + #processIdScheme";
+     * @return cache key in the legacy FINAL_RECIPIENT format
      */
     protected String getFinalRecipientLookupKeyForDynamicDiscovery(UserMessage userMessage) {
         final String finalRecipientValue = userMessageServiceHelper.getFinalRecipientValue(userMessage);
         final String finalRecipientType = userMessageServiceHelper.getFinalRecipientType(userMessage);
 
-        // create key
-        //"#domain + #participantId + #participantIdScheme + #documentId + #processId + #processIdScheme";
-        String cacheKey = domainProvider.getCurrentDomain().getCode() +
+        // Cache key: domain + participantId + participantIdScheme + documentId + processId + processIdScheme.
+        return domainProvider.getCurrentDomain().getCode() +
                 finalRecipientValue +
                 finalRecipientType +
                 userMessage.getActionValue() +
                 userMessage.getService().getValue() +
                 userMessage.getService().getType();
-        return cacheKey;
-    }
-
-    /**
-     * Method returns cache key for dynamic discovery lookup when using final recipient.
-     *
-     * @param userMessage
-     * @return cache key string with format: #domain + #partyTo + #documentId + #processId + #processIdScheme";
-     */
-    private String getPartyToLookupKeyForDynamicDiscovery(UserMessage userMessage) {
-        final String toParty = userMessage.getPartyInfo().getToParty();
-
-        // create key
-        //"#domain + #partyTo + #documentId + #processId + #processIdScheme";
-        String cacheKey = domainProvider.getCurrentDomain().getCode() +
-                toParty +
-                userMessage.getActionValue() +
-                userMessage.getService().getValue() +
-                userMessage.getService().getType();
-        return cacheKey;
     }
 
     protected List<DNSLookupType> getDnsLookupTypes() {

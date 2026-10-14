@@ -251,7 +251,8 @@ class RateLimiterConfigurationChangeIT {
      * and one more message is accepted.
      */
     @Test
-    @Disabled("Design doc 4.3.6: an invalid edit replaces the last valid configuration")
+    @Disabled("Design doc 4.3.6 requires keeping the last valid configuration after an invalid edit;"
+            + " currently the invalid edit replaces it")
     void invalidLimitEditKeepsEnforcingTheLastValidConfiguration() {
         overrides.setProperty(RECEIVING_RULE + ".limit", "2");
         assertTrue(service.tryConsume(BLUE, RateLimitDirection.RECEIVING, Map.of(), 1).isAccepted());
@@ -278,7 +279,8 @@ class RateLimiterConfigurationChangeIT {
      * previous configuration kept, so the second message is still refused by receivingGlobal's limit of 1.
      */
     @Test
-    @Disabled("Design doc 4.3.8 with 4.3.6: an invalid edit replaces the last valid configuration")
+    @Disabled("Design doc 4.3.8 with 4.3.6 requires keeping the last valid configuration when the last enabled rule"
+            + " is disabled; currently the invalid edit replaces it")
     void disablingTheLastEnabledRuleIsIgnoredAndTheRuleStaysEnforced() {
         overrides.setProperty(DOMIBUS_RATE_LIMITER_RULE + ".submissionGlobal.enabled", "false");
         overrides.setProperty(DOMIBUS_RATE_LIMITER_RULE + ".sendingGlobal.enabled", "false");
@@ -304,7 +306,8 @@ class RateLimiterConfigurationChangeIT {
      * still free in storage are available, so exactly 5 more messages are accepted.
      */
     @Test
-    @Disabled("Design doc 4.3.7: disabling a rule keeps its unused local units")
+    @Disabled("Design doc 4.3.7 requires discarding the unused local units of a disabled rule;"
+            + " currently they are kept and used again after re-enabling")
     void reEnabledRuleKeepsItsReservationsButNotItsUnusedLocalUnits() {
         useLeasesOfFiveUnitsUnderALimitOfTen();
         RateLimitDecision first = receivingDecision();
@@ -328,7 +331,8 @@ class RateLimiterConfigurationChangeIT {
      * from storage, which its decision reports as granted units, instead of using one of the 4 old ones.
      */
     @Test
-    @Disabled("Design doc 4.3.3: switching back to earlier settings reuses the old local units")
+    @Disabled("Design doc 4.3.3 forbids reusing old local units after switching back to earlier settings;"
+            + " currently they are reused")
     void switchingBackToAnEarlierWindowDoesNotReuseItsOldLocalUnits() {
         useLeasesOfFiveUnitsUnderALimitOfTen();
         RateLimitDecision original = receivingDecision();

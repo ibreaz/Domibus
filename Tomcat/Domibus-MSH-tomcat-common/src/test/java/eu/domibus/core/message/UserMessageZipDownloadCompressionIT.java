@@ -52,8 +52,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Fixes the current behavior of the message download as zip (admin UI) for compressed and uncompressed payloads.
- * Written before rewriting the "is compressed" check of {@code UserMessageDefaultService} (EDELIVERY-9001).
+ * Tests the message download as zip (admin UI) for sent and received payloads, compressed or not:
+ * the zip contains the message and the original payload.
+ *
+ * @author maierga
+ * @since 6.0
  */
 public class UserMessageZipDownloadCompressionIT extends AbstractTomcatTestIT {
 

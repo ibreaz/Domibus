@@ -61,8 +61,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Fixes the current content of {@link PartInfo#getPayloadDatahandler()}, built by {@link PartInfoServiceImpl#loadBinaryData},
- * and the current XML validation of uploaded payloads. Written before rewriting their "is compressed" check (EDELIVERY-9001).
+ * Tests the content of {@link PartInfo#getPayloadDatahandler()}, built by {@link PartInfoServiceImpl#loadBinaryData},
+ * for sent and received payloads, compressed or not, and the XML validation of uploaded payloads.
+ *
+ * @author maierga
+ * @since 6.0
  */
 public class PartInfoServiceDataHandlerIT extends AbstractTomcatTestIT {
 

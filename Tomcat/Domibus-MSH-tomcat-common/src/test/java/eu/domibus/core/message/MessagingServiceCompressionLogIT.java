@@ -33,8 +33,11 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * Fixes the current business logs written by {@link MessagingServiceImpl} when an outgoing payload is stored.
- * Written before rewriting its "is compressed" check (EDELIVERY-9001).
+ * Tests the business logs about payload compression written by {@link MessagingServiceImpl}
+ * when an outgoing payload is stored.
+ *
+ * @author maierga
+ * @since 6.0
  */
 public class MessagingServiceCompressionLogIT extends AbstractTomcatTestIT {
 

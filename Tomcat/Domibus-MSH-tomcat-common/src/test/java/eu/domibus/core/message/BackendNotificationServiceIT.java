@@ -24,7 +24,6 @@ import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.MessagingProcessingException;
 import eu.domibus.messaging.XmlProcessingException;
 import eu.domibus.plugin.notification.PluginAsyncNotificationConfiguration;
-import eu.domibus.test.BackendNotificationServiceSync;
 import org.junit.jupiter.api.*;
 import org.mockito.ArgumentMatchers;
 import org.mockito.Mockito;
@@ -54,9 +53,6 @@ public class BackendNotificationServiceIT extends DeleteMessageAbstractIT {
 
     @Autowired
     Queue notifyBackendWebServiceQueue;
-
-    @Autowired
-    BackendNotificationServiceSync backendNotificationServiceSync;
 
     @Autowired
     private UserMessageDao userMessageDao;
@@ -96,7 +92,6 @@ public class BackendNotificationServiceIT extends DeleteMessageAbstractIT {
     @AfterEach
     public void after() {
         backendConnectorMock.clear();
-        backendNotificationServiceSync.reset();
         Mockito.reset(pluginAsyncNotificationConfiguration);
         List<MessageLogInfo> list = userMessageLogDao.findAllInfoPaged(0, 100, "ID_PK", true, new HashMap<>(), Collections.emptyList());
         if (!list.isEmpty()) {
@@ -119,7 +114,9 @@ public class BackendNotificationServiceIT extends DeleteMessageAbstractIT {
 
     @Test
     public void testValidateAndNotifyAsync() throws SOAPException, IOException, ParserConfigurationException, SAXException, EbMS3Exception {
-        backendNotificationServiceSync.setAsyncNotification(true);
+        // SoapSampleUtil binds the received messages to the pushTestcase1tc4Action leg
+        uploadPMode(null, Map.of("<legConfiguration name=\"pushTestcase1tc4Action\"",
+                "<legConfiguration name=\"pushTestcase1tc4Action\" asyncNotification=\"true\""));
         Mockito.when(pluginAsyncNotificationConfiguration.getBackendConnector()).thenReturn(backendConnectorMock);
         Mockito.when(pluginAsyncNotificationConfiguration.getBackendNotificationQueue()).thenReturn(notifyBackendWebServiceQueue);
 

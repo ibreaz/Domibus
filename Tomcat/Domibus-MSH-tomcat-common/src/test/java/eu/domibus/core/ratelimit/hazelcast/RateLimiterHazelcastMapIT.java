@@ -8,6 +8,7 @@ import com.hazelcast.core.Hazelcast;
 import com.hazelcast.core.HazelcastInstance;
 import com.hazelcast.map.IMap;
 import com.hazelcast.map.listener.EntryExpiredListener;
+import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.ratelimit.DomibusRateLimitException;
 import eu.domibus.api.ratelimit.RateLimitConfiguration;
 import eu.domibus.api.ratelimit.RateLimitCostType;
@@ -42,7 +43,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Exercises the production map factory against embedded Hazelcast members.
  */
 @Timeout(120)
-class RateLimiterHazelcastMapIT {
+class RateLimiterHazelcastMapIT extends AbstractTomcatTestIT {
 
     private static HazelcastInstance member;
 

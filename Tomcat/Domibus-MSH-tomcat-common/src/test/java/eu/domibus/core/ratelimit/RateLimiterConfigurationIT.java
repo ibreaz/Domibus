@@ -1,5 +1,6 @@
 package eu.domibus.core.ratelimit;
 
+import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.ratelimit.DomibusRateLimitCancellationException;
@@ -78,7 +79,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class RateLimiterConfigurationIT {
+class RateLimiterConfigurationIT extends AbstractTomcatTestIT {
 
     private static final Domain BLUE = new Domain("blue", "Blue");
     private static final Domain RED = new Domain("red", "Red");

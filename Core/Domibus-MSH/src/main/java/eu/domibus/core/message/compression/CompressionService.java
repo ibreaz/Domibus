@@ -78,13 +78,13 @@ public class CompressionService {
         }
 
         if (partInfo.isInBody()) {
-            LOG.debug("Compression is not used for body payloads");
+            logCompressionSkipped(messageId, partInfo, "payloads in the SOAP body are not compressed");
             return false;
         }
 
         final boolean splitAndJoin = splitAndJoinConfigurationService.useSplitAndJoin(legConfigForMessage);
         if (splitAndJoin) {
-            LOG.debug("SplitAndJoin compression is only applied for the multipart message");
+            logCompressionSkipped(messageId, partInfo, "the leg uses split and join, which compresses the whole multipart message");
             return false;
         }
 
@@ -124,6 +124,7 @@ public class CompressionService {
 
         //if mimetype of payload is not considered to be compressed, skip
         if (this.blacklist.getEntries().contains(mimeType)) {
+            logCompressionSkipped(messageId, partInfo, "mime type [" + mimeType + "] is on the compression blacklist");
             return false;
         }
 
@@ -135,6 +136,14 @@ public class CompressionService {
         LOG.debug("Payload with cid: [{}] and mime type: [{}] will be compressed", partInfo.getHref(), mimeType);
 
         return true;
+    }
+
+    /**
+     * Logs why a payload is sent uncompressed although its leg requires compression.
+     * This is a normal case: on the wire the payload has no CompressionType property.
+     */
+    private void logCompressionSkipped(String messageId, PartInfo partInfo, String reason) {
+        LOG.info("Payload [{}] of message [{}] is not compressed although the leg requires compression: {}", partInfo.getHref(), messageId, reason);
     }
 
     /**

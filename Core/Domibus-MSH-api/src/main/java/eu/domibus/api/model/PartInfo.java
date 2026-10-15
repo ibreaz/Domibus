@@ -130,6 +130,11 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
                 && Strings.CI.equals(partProperty.getValue(), Ebms3Property.COMPRESSION_TYPE_GZIP);
     }
 
+    /**
+     * Returns the payload as stored, decrypted: gzip, as sent on the wire, if the CompressionType property is present,
+     * whatever the compressed flag; the original content for a payload received compressed.
+     * Use {@link PartInfoService#getClearPayloadInputStream(PartInfo)} to read the content in clear.
+     */
     @Transient
     public DataHandler getPayloadDatahandler() {
         return payloadDatahandler;
@@ -272,7 +277,10 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
         }
     }
 
-    @PostLoad
+    /**
+     * Builds the payload data handler from the stored content.
+     * Called after the part properties are loaded, because they decide if the stored content is decompressed.
+     */
     public void loadBinary() {
         final PartInfoService partInfoService = SpringContextProvider.getApplicationContext().getBean("partInfoServiceImpl", PartInfoService.class);
         partInfoService.loadBinaryData(this);

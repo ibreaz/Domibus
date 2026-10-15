@@ -17,7 +17,6 @@ import eu.domibus.api.util.FileServiceUtil;
 import eu.domibus.api.message.validation.UserMessageValidatorSpiService;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.LegConfiguration;
-import eu.domibus.messaging.MessageConstants;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.error.ErrorLogService;
@@ -346,7 +345,9 @@ public class PartInfoServiceImpl implements PartInfoService {
     }
 
     /**
-     * WARNING: for message sent, the compress flag is NOT set and the {@link eu.domibus.api.model.PartInfo#getPayloadDatahandler} will provide the zipped data
+     * Builds the payload data handler from the stored content, decrypted: gzip if the CompressionType property is present
+     * (sent compressed, whatever the compressed flag); the original content for a payload received compressed.
+     * The part properties must be loaded before, as they decide if the stored content is decompressed.
      */
     @Override
     public void loadBinaryData(PartInfo partInfo) {
@@ -389,7 +390,7 @@ public class PartInfoServiceImpl implements PartInfoService {
         return payloadType == PayloadType.REFERENCE || payloadType == PayloadType.MANUAL_UPLOAD;
     }
 
-    private void validateStoredXmlPayloadForSend(PartInfo partInfo, PayloadType payloadType, LegConfiguration legConfiguration) {
+    private void validateStoredXmlPayloadForSend(PartInfo partInfo, PayloadType payloadType) {
         if (!requiresEarlyXmlValidation(payloadType) || !fileServiceUtil.isXmlMimeType(partInfo.getMime())) {
             return;
         }
@@ -402,10 +403,7 @@ public class PartInfoServiceImpl implements PartInfoService {
                     partInfo.getHref(), partInfo.getMime()));
         }
 
-        try (InputStream rawPayloadStream = partInfo.getPayloadDatahandler().getInputStream();
-             InputStream payloadStream = shouldDecompressForXmlValidation(partInfo, legConfiguration)
-                     ? new GZIPInputStream(rawPayloadStream)
-                     : rawPayloadStream) {
+        try (InputStream payloadStream = getClearPayloadInputStream(partInfo)) {
             XMLStreamReader streamReader = xmlUtil.getXmlInputFactory().createXMLStreamReader(payloadStream);
             try {
                 while (streamReader.hasNext()) {
@@ -419,49 +417,6 @@ public class PartInfoServiceImpl implements PartInfoService {
                     "Payload [%s] is declared as [%s] but content is not well-formed XML",
                     partInfo.getHref(), partInfo.getMime()), e);
         }
-    }
-
-    private boolean shouldDecompressForXmlValidation(PartInfo partInfo, LegConfiguration legConfiguration) {
-        if (legConfiguration == null) {
-            LOG.debug("Skipping XML validation decompression for payload [{}]: legConfiguration is null", partInfo.getHref());
-            return false;
-        }
-        if (!legConfiguration.isCompressPayloads()) {
-            LOG.debug("Skipping XML validation decompression for payload [{}]: compressPayloads is disabled", partInfo.getHref());
-            return false;
-        }
-
-        boolean payloadStoredAsCompressed = isPayloadStoredAsCompressed(partInfo);
-        if (payloadStoredAsCompressed) {
-            LOG.debug("Skipping XML validation decompression for payload [{}]: stored payload is already exposed as compressed content", partInfo.getHref());
-            return false;
-        }
-
-        LOG.debug("XML validation will decompress payload [{}] before parsing", partInfo.getHref());
-        return true;
-    }
-
-    private boolean isPayloadStoredAsCompressed(PartInfo partInfo) {
-        if (BooleanUtils.isTrue(partInfo.getCompressed())) {
-            LOG.debug("Payload [{}] is marked as compressed via PartInfo.compressed flag", partInfo.getHref());
-            return true;
-        }
-
-        if (CollectionUtils.isEmpty(partInfo.getPartProperties())) {
-            LOG.debug("Payload [{}] is not marked as compressed: no part properties available", partInfo.getHref());
-            return false;
-        }
-
-        for (Property property : partInfo.getPartProperties()) {
-            if (MessageConstants.COMPRESSION_PROPERTY_KEY.equalsIgnoreCase(property.getName())
-                    && MessageConstants.COMPRESSION_PROPERTY_VALUE.equalsIgnoreCase(property.getValue())) {
-                LOG.debug("Payload [{}] is marked as compressed via part property [{}={}]", partInfo.getHref(), property.getName(), property.getValue());
-                return true;
-            }
-        }
-
-        LOG.debug("Payload [{}] is not marked as compressed after scanning part properties", partInfo.getHref());
-        return false;
     }
 
     @Override
@@ -517,14 +472,20 @@ public class PartInfoServiceImpl implements PartInfoService {
             fsDataSource = new DecryptDataSource(fsDataSource, decryptCipher);
         }
 
-        // This load path is shared by sender, receiver and download/read flows.
-        // Stored compressed payloads must always be exposed here as decompressed content.
-        if (isPayloadStoredAsCompressed(partInfo)) {
+        if (isReceivedCompressed(partInfo)) {
             LOG.debug("Setting the decompressing handler on the the payload [{}]", href);
             fsDataSource = new DecompressionDataSource(fsDataSource, partInfo.getMime());
         }
 
         partInfo.setPayloadDatahandler(new DataHandler(fsDataSource));
+    }
+
+    /**
+     * A payload received compressed is stored as gzip, with the compressed flag set and the CompressionType property removed.
+     * A payload sent compressed keeps the CompressionType property and stays gzip, as it is sent on the wire.
+     */
+    private boolean isReceivedCompressed(PartInfo partInfo) {
+        return BooleanUtils.isTrue(partInfo.getCompressed()) && !partInfo.hasCompressionTypeProperty();
     }
 
     private Cipher getDecryptCipher(PartInfo partInfo) {
@@ -675,8 +636,9 @@ public class PartInfoServiceImpl implements PartInfoService {
                     messageEntityId,
                     cid);
             payloadPersistence.storeOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, pluginPayloadType);
+            logPayloadCompression(partInfo);
             alignSenderTransportMime(partInfo, userMessageLog);
-            validateStoredXmlPayloadForSend(partInfo, payloadType, legConfiguration);
+            validateStoredXmlPayloadForSend(partInfo, payloadType);
 
             PayloadProcessingSupport.apply(partInfo, payloadType, PayloadProcessingState.COMPLETED);
 
@@ -710,6 +672,17 @@ public class PartInfoServiceImpl implements PartInfoService {
         } catch (RuntimeException e) {
             String businessErrorMessage = handleStorePayloadFailure(userMessage, partInfo, payloadType, userMessageLog, legConfiguration, messageEntityId, cid, e);
             throw new DomibusPayloadException(buildStorePayloadExceptionMessage(e, businessErrorMessage), e);
+        }
+    }
+
+    /**
+     * Same business log as for the payloads submitted inline, for the uploaded payloads.
+     */
+    private void logPayloadCompression(PartInfo partInfo) {
+        if (partInfo.hasCompressionTypeProperty()) {
+            LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_COMPRESSION, partInfo.getHref());
+        } else {
+            LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_NO_COMPRESSION, partInfo.getHref());
         }
     }
 

@@ -26,6 +26,7 @@ import eu.domibus.core.payload.persistence.PayloadStorageExceptionMapper;
 import eu.domibus.core.plugin.handler.BackendMessageValidator;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.core.pmode.provider.PModeProvider;
+import eu.domibus.core.spi.payload.DomibusPayloadManagerSpi;
 import eu.domibus.core.spi.util.DeleteFolderResult;
 import jakarta.activation.DataHandler;
 import jakarta.mail.util.ByteArrayDataSource;
@@ -477,6 +478,62 @@ class PartInfoServiceImplTest {
 
         // then
         Assertions.assertEquals("application/octet-stream", result);
+    }
+
+    @Test
+    void loadBinaryData_keepsGzipContent_whenPayloadIsSentCompressedWithoutCompressedFlag() throws IOException {
+        // given
+        PartInfo partInfo = partInfoStoredInDatabase(gzip(ORIGINAL_CONTENT));
+        partInfo.setCompressed(false);
+        partInfo.setPartProperties(propertiesOf(partProperty("CompressionType", "application/gzip")));
+
+        // when
+        partInfoService.loadBinaryData(partInfo);
+
+        // then
+        Assertions.assertArrayEquals(gzip(ORIGINAL_CONTENT), IOUtils.toByteArray(partInfo.getPayloadDatahandler().getInputStream()));
+    }
+
+    @Test
+    void loadBinaryData_keepsGzipContent_whenPayloadIsSentCompressedWithCompressedFlag() throws IOException {
+        // given
+        PartInfo partInfo = partInfoStoredInDatabase(gzip(ORIGINAL_CONTENT));
+        partInfo.setCompressed(true);
+        partInfo.setPartProperties(propertiesOf(partProperty("CompressionType", "application/gzip")));
+
+        // when
+        partInfoService.loadBinaryData(partInfo);
+
+        // then
+        Assertions.assertArrayEquals(gzip(ORIGINAL_CONTENT), IOUtils.toByteArray(partInfo.getPayloadDatahandler().getInputStream()));
+    }
+
+    @Test
+    void loadBinaryData_decompressesContent_whenPayloadIsReceivedCompressed() throws IOException {
+        // given
+        PartInfo partInfo = partInfoStoredInDatabase(gzip(ORIGINAL_CONTENT));
+        partInfo.setCompressed(true);
+        partInfo.setPartProperties(propertiesOf(partProperty("MimeType", "text/xml")));
+
+        // when
+        partInfoService.loadBinaryData(partInfo);
+
+        // then
+        Assertions.assertEquals(ORIGINAL_CONTENT, IOUtils.toString(partInfo.getPayloadDatahandler().getInputStream(), StandardCharsets.UTF_8));
+    }
+
+    private PartInfo partInfoStoredInDatabase(byte[] storedContent) {
+        DomibusPayloadManagerSpi databasePayloadManagerSpi = mock(DomibusPayloadManagerSpi.class);
+        when(databasePayloadManagerSpi.arePayloadsStoredInDomibusDatabase()).thenReturn(true);
+        when(domibusPayloadManagerSpiProvider.getDomibusPayloadManagerSpi("database")).thenReturn(databasePayloadManagerSpi);
+
+        PartInfo partInfo = new PartInfo();
+        partInfo.setHref("cid:message");
+        partInfo.setMime("text/xml");
+        partInfo.setEncrypted(false);
+        partInfo.setPayloadManagerSPI("database");
+        partInfo.setBinaryData(storedContent);
+        return partInfo;
     }
 
     private PartInfo partInfoWithStoredContent(byte[] storedContent) {

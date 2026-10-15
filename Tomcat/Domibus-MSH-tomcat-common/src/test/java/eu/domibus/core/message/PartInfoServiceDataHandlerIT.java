@@ -8,12 +8,12 @@ import eu.domibus.api.model.PayloadProcessingState;
 import eu.domibus.api.model.PayloadType;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.multitenancy.DomainService;
-import eu.domibus.api.payload.DomibusPayloadException;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.payload.encryption.PayloadEncryptionService;
 import eu.domibus.core.jms.JMSManagerImpl;
 import eu.domibus.core.message.compression.CompressionMimeTypeBlacklist;
 import eu.domibus.messaging.MessageConstants;
+import eu.domibus.messaging.MessagingProcessingException;
 import eu.domibus.plugin.Submission;
 import eu.domibus.plugin.handler.MessageSubmitter;
 import eu.domibus.test.common.BackendConnectorMock;
@@ -23,13 +23,14 @@ import jakarta.activation.DataHandler;
 import jakarta.jms.Queue;
 import jakarta.mail.util.ByteArrayDataSource;
 import org.apache.commons.io.IOUtils;
-import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentMatchers;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -73,8 +74,8 @@ public class PartInfoServiceDataHandlerIT extends AbstractTomcatTestIT {
     private static final String XML_MIME_TYPE = "text/xml";
     private static final String USER_MESSAGE_VALIDATOR_SPI_FIELD = "userMessageValidatorSpi";
     private static final String PAYLOAD_CID = "message";
-    private static final String NOT_WELL_FORMED_XML_MESSAGE = "is declared as [" + XML_MIME_TYPE + "] but content is not well-formed XML";
-    private static final String NOT_IN_GZIP_FORMAT_MESSAGE = "Not in GZIP format";
+    private static final String SPLIT_AND_JOIN_PMODE = "dataset/pmode/PModeTemplate_split_and_join_retention.xml";
+    private static final String SPLIT_AND_JOIN_NEEDS_FILE_SYSTEM_MESSAGE = "SplitAndJoin feature needs payload storage on the file system";
     private static final byte[] XML_PAYLOAD = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><hello>world, loaded compressed or not</hello>".getBytes(StandardCharsets.UTF_8);
 
     @Autowired
@@ -141,12 +142,11 @@ public class PartInfoServiceDataHandlerIT extends AbstractTomcatTestIT {
     }
 
     /**
-     * The content depends on the moment of the call: gzip after loading from the database,
-     * original after an explicit loadBinaryData with the part properties loaded.
+     * The content is gzip, as sent on the wire, whatever the moment of the call.
      */
     @ParameterizedTest(name = "storedOnDisk={0}, encrypted={1}")
     @MethodSource("storageAndEncryption")
-    public void getPayloadDatahandler_whenSentPayloadIsCompressed_isGzipAfterLoadingAndOriginalAfterExplicitLoad(boolean storedOnDisk, boolean encrypted) throws Exception {
+    public void getPayloadDatahandler_whenSentPayloadIsCompressed_isGzipAfterLoadingAndAfterExplicitLoad(boolean storedOnDisk, boolean encrypted) throws Exception {
         // given
         configurePayloadStorage(storedOnDisk, encrypted);
         uploadPModeWithCompression();
@@ -162,7 +162,7 @@ public class PartInfoServiceDataHandlerIT extends AbstractTomcatTestIT {
 
         // then
         assertArrayEquals(XML_PAYLOAD, decompress(contentAfterLoading));
-        assertArrayEquals(XML_PAYLOAD, contentAfterExplicitLoad);
+        assertArrayEquals(XML_PAYLOAD, decompress(contentAfterExplicitLoad));
     }
 
     @ParameterizedTest(name = "storedOnDisk={0}, encrypted={1}")
@@ -250,12 +250,12 @@ public class PartInfoServiceDataHandlerIT extends AbstractTomcatTestIT {
     }
 
     /**
-     * The valid XML is decompressed for validation although it is not compressed, so the upload fails.
+     * The XML on the compression blacklist is not compressed on a compressing leg, and it is validated as it is stored.
      * The validator SPI mock of the IT context is deactivated, because it reads the uploaded stream and the payload would be stored empty.
      */
     @ParameterizedTest(name = "storedOnDisk={0}, encrypted={1}")
     @MethodSource("storageAndEncryption")
-    public void storePayloadContent_whenUploadedXmlIsNotCompressedOnCompressingLeg_failsWithNotInGzipFormat(boolean storedOnDisk, boolean encrypted) throws Exception {
+    public void storePayloadContent_whenUploadedXmlIsNotCompressedOnCompressingLeg_storesPayload(boolean storedOnDisk, boolean encrypted) throws Exception {
         // given
         configurePayloadStorage(storedOnDisk, encrypted);
         uploadPModeWithCompression();
@@ -264,14 +264,74 @@ public class PartInfoServiceDataHandlerIT extends AbstractTomcatTestIT {
         submitMessageWithPayloadToUpload();
 
         // when
-        DomibusPayloadException exception = assertThrows(DomibusPayloadException.class, () -> uploadPayload(XML_PAYLOAD));
+        uploadPayload(XML_PAYLOAD);
 
         // then
-        assertTrue(exception.getMessage().contains(NOT_WELL_FORMED_XML_MESSAGE), exception.getMessage());
-        assertTrue(ExceptionUtils.getStackTrace(exception).contains(NOT_IN_GZIP_FORMAT_MESSAGE));
-        PartInfo partInfo = findPartInfo();
-        assertEquals(PayloadProcessingState.FAILED, partInfo.getProcessingState());
+        PartInfo partInfo = findStoredPartInfo(storedOnDisk, encrypted);
+        assertEquals(PayloadProcessingState.COMPLETED, partInfo.getProcessingState());
         assertFalse(hasCompressionTypeProperty(partInfo));
+        assertArrayEquals(XML_PAYLOAD, readContent(partInfo));
+    }
+
+    /**
+     * Split and join compresses the whole multipart message, so the payload itself is not compressed.
+     * Split and join needs the payloads stored on disk and does not encrypt them, even if payload encryption is active.
+     * The validator SPI mock of the IT context is deactivated, because it reads the uploaded stream and the payload would be stored empty.
+     */
+    @ParameterizedTest(name = "encryptionActive={0}")
+    @ValueSource(booleans = {false, true})
+    public void storePayloadContent_whenUploadedXmlIsOnCompressingLegWithSplitAndJoin_storesPayload(boolean encryptionActive) throws Exception {
+        // given
+        configurePayloadStorage(true, encryptionActive);
+        uploadPModeWithCompressionAndSplitAndJoin();
+        deactivateUserMessageValidatorSpi();
+        submitMessageWithPayloadToUpload();
+
+        // when
+        uploadPayload(XML_PAYLOAD);
+
+        // then
+        PartInfo partInfo = findStoredPartInfo(true, false);
+        assertEquals(PayloadProcessingState.COMPLETED, partInfo.getProcessingState());
+        assertFalse(hasCompressionTypeProperty(partInfo));
+        assertArrayEquals(XML_PAYLOAD, readContent(partInfo));
+    }
+
+    @Test
+    public void submitMessage_whenLegUsesSplitAndJoinAndPayloadsAreStoredInDatabase_isRejected() throws Exception {
+        // given
+        configurePayloadStorage(false, false);
+        uploadPModeWithCompressionAndSplitAndJoin();
+
+        // when
+        MessagingProcessingException exception = assertThrows(MessagingProcessingException.class, this::submitMessageWithPayloadToUpload);
+
+        // then
+        assertTrue(exception.getMessage().contains(SPLIT_AND_JOIN_NEEDS_FILE_SYSTEM_MESSAGE), exception.getMessage());
+    }
+
+    /**
+     * A payload in the SOAP body is not compressed.
+     * The validator SPI mock of the IT context is deactivated, because it reads the uploaded stream and the payload would be stored empty.
+     */
+    @ParameterizedTest(name = "storedOnDisk={0}, encrypted={1}")
+    @MethodSource("storageAndEncryption")
+    public void storePayloadContent_whenUploadedXmlIsInBodyOnCompressingLeg_storesPayload(boolean storedOnDisk, boolean encrypted) throws Exception {
+        // given
+        configurePayloadStorage(storedOnDisk, encrypted);
+        uploadPModeWithCompression();
+        deactivateUserMessageValidatorSpi();
+        submitMessageWithPayloadInBodyToUpload();
+
+        // when
+        uploadPayload(XML_PAYLOAD);
+
+        // then
+        PartInfo partInfo = findStoredPartInfo(storedOnDisk, encrypted);
+        assertTrue(partInfo.isInBody(), "precondition: the payload is in the SOAP body");
+        assertEquals(PayloadProcessingState.COMPLETED, partInfo.getProcessingState());
+        assertFalse(hasCompressionTypeProperty(partInfo));
+        assertArrayEquals(XML_PAYLOAD, readContent(partInfo));
     }
 
     private void configurePayloadStorage(boolean storedOnDisk, boolean encrypted) {
@@ -323,8 +383,22 @@ public class PartInfoServiceDataHandlerIT extends AbstractTomcatTestIT {
         submitMessage(payload);
     }
 
+    private void uploadPModeWithCompressionAndSplitAndJoin() throws Exception {
+        Map<String, String> toReplace = new HashMap<>();
+        toReplace.put("compressPayloads=\"false\"", "compressPayloads=\"true\"");
+        uploadPMode(null, SPLIT_AND_JOIN_PMODE, toReplace);
+    }
+
     private void submitMessageWithPayloadToUpload() throws Exception {
-        Submission.Payload payload = new Submission.Payload(SubmissionUtil.PAYLOAD_ID, null, new ArrayList<>(), false, null, null);
+        submitPayloadToUpload(false);
+    }
+
+    private void submitMessageWithPayloadInBodyToUpload() throws Exception {
+        submitPayloadToUpload(true);
+    }
+
+    private void submitPayloadToUpload(boolean inBody) throws Exception {
+        Submission.Payload payload = new Submission.Payload(SubmissionUtil.PAYLOAD_ID, null, new ArrayList<>(), inBody, null, null);
         payload.setPayloadSize(-1);
         submitMessage(payload);
     }

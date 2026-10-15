@@ -261,8 +261,7 @@ public class OutgoingPayloadWireFormatIT extends AbstractTomcatTestIT {
     }
 
     /**
-     * Update 1.A of the EDELIVERY-9001 spec: the stored and sent MIME type is the type of the submitted datahandler,
-     * not the MimeType property. The plan has no fixing step yet; this test is updated by it.
+     * The stored and sent MIME type is the type of the submitted datahandler, not the MimeType property.
      */
     @ParameterizedTest(name = "storedOnDisk={0}, encrypted={1}")
     @MethodSource("storageAndEncryption")
@@ -283,7 +282,7 @@ public class OutgoingPayloadWireFormatIT extends AbstractTomcatTestIT {
     }
 
     /**
-     * The validator SPI mock of the IT context is deactivated because it consumes the uploaded stream (bug P6).
+     * The validator SPI mock of the IT context is deactivated, because it reads the uploaded stream and the payload would be stored empty.
      */
     @ParameterizedTest(name = "storedOnDisk={0}, encrypted={1}")
     @MethodSource("storageAndEncryption")
@@ -310,9 +309,8 @@ public class OutgoingPayloadWireFormatIT extends AbstractTomcatTestIT {
     }
 
     /**
-     * Known bug P2: the uploaded payload is compressed without the MimeType property, so the message is never scheduled
-     * for sending; this test is updated by the step 4 of the EDELIVERY-9001 plan.
-     * The validator SPI mock of the IT context is deactivated because it consumes the uploaded stream (bug P6).
+     * The uploaded payload is compressed without the MimeType property, so the message is never scheduled for sending.
+     * The validator SPI mock of the IT context is deactivated, because it reads the uploaded stream and the payload would be stored empty.
      */
     @ParameterizedTest(name = "storedOnDisk={0}, encrypted={1}")
     @MethodSource("storageAndEncryption")

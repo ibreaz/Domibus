@@ -292,8 +292,7 @@ public class UserMessagePayloadExtResourceIT extends AbstractTomcatTestIT {
     }
 
     /**
-     * Known bug P8: the body is decompressed, but the Content-Type is the gzip one.
-     * This test is updated by the step 5.4 of the EDELIVERY-9001 plan.
+     * The body is decompressed, but the Content-Type is the gzip one.
      */
     @ParameterizedTest(name = "storedOnDisk={0}, encrypted={1}")
     @MethodSource("storageAndEncryption")
@@ -351,7 +350,7 @@ public class UserMessagePayloadExtResourceIT extends AbstractTomcatTestIT {
     }
 
     /**
-     * Known bug P9: with payload encryption, the Content-Type is application/octet-stream,
+     * With payload encryption, the Content-Type is application/octet-stream,
      * because the decrypting data source reports this type on reception.
      */
     @ParameterizedTest(name = "storedOnDisk={0}, encrypted={1}")

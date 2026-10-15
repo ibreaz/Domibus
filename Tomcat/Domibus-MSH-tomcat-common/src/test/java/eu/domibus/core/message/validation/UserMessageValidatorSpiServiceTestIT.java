@@ -279,7 +279,7 @@ public class UserMessageValidatorSpiServiceTestIT extends AbstractTomcatTestIT {
 
     /**
      * The upload and the scheduling are the two steps of {@code PayloadUploadOrchestratorService#storePayloadAndScheduleIfReady}.
-     * The uploaded content is not read on upload, because reading it empties the stored payload (bug P6).
+     * The uploaded content is not read on upload, because reading it would leave the stored payload empty.
      */
     @ParameterizedTest(name = "storedOnDisk={0}, encrypted={1}")
     @MethodSource("storageAndEncryption")

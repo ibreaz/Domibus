@@ -98,16 +98,8 @@ public class CompressionService {
                     .build();
         }
 
-        String mimeType = null;
-        if (partInfo.getPartProperties() != null) {
-            for (final Property property : partInfo.getPartProperties()) {
-                if (Property.MIME_TYPE.equalsIgnoreCase(property.getName())) {
-                    mimeType = property.getValue();
-                    break;
-                }
-            }
-        }
-
+        final String mimeTypeProperty = findMimeTypeProperty(partInfo);
+        String mimeType = mimeTypeProperty;
         if (StringUtils.isBlank(mimeType)) {
             mimeType = partInfo.getMime();
         }
@@ -130,12 +122,38 @@ public class CompressionService {
 
         final PartProperty compressionProperty = partPropertyDictionaryService.findOrCreatePartProperty(MessageConstants.COMPRESSION_PROPERTY_KEY, MessageConstants.COMPRESSION_PROPERTY_VALUE, null);
         partInfo.addProperty(compressionProperty);
+        addMimeTypePropertyIfMissing(partInfo, mimeTypeProperty, mimeType);
         final CompressedDataSource compressedDataSource = new CompressedDataSource(partInfo.getPayloadDatahandler().getDataSource());
         DataHandler gZipDataHandler = new DataHandler(compressedDataSource);
         partInfo.setPayloadDatahandler(gZipDataHandler);
         LOG.debug("Payload with cid: [{}] and mime type: [{}] will be compressed", partInfo.getHref(), mimeType);
 
         return true;
+    }
+
+    private String findMimeTypeProperty(PartInfo partInfo) {
+        if (partInfo.getPartProperties() == null) {
+            return null;
+        }
+        for (final Property property : partInfo.getPartProperties()) {
+            if (Property.MIME_TYPE.equalsIgnoreCase(property.getName())) {
+                return property.getValue();
+            }
+        }
+        return null;
+    }
+
+    /**
+     * A compressed payload must have the MimeType property, so that the original type is known after decompression.
+     * When the property is missing, it is added with the mime type of the payload.
+     */
+    private void addMimeTypePropertyIfMissing(PartInfo partInfo, String mimeTypeProperty, String mimeType) {
+        if (mimeTypeProperty != null) {
+            return;
+        }
+        LOG.debug("Adding the MimeType property [{}] to the compressed payload [{}]", mimeType, partInfo.getHref());
+        final PartProperty mimeTypePartProperty = partPropertyDictionaryService.findOrCreatePartProperty(Property.MIME_TYPE, mimeType, null);
+        partInfo.addProperty(mimeTypePartProperty);
     }
 
     /**

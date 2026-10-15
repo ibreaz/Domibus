@@ -158,13 +158,12 @@ public class EArchivingFileServiceCompressionIT extends AbstractTomcatTestIT {
     }
 
     /**
-     * Without MimeType property, the original payload is exported with the application/octet-stream MIME type
-     * and the .bin extension.
+     * The MimeType property is added at compression with the type of the uploaded payload, so the original type is exported.
      * The validator SPI mock of the IT context is deactivated, because it reads the uploaded stream and the payload would be stored empty.
      */
     @ParameterizedTest(name = "storedOnDisk={0}, encrypted={1}")
     @MethodSource("storageAndEncryption")
-    public void getArchivingFiles_whenSentPayloadIsCompressedWithoutMimeType_exportsOriginalPayloadAsOctetStream(boolean storedOnDisk, boolean encrypted) throws Exception {
+    public void getArchivingFiles_whenUploadedPayloadIsCompressedWithoutMimeType_exportsOriginalPayloadWithUploadedType(boolean storedOnDisk, boolean encrypted) throws Exception {
         // given
         configurePayloadStorage(storedOnDisk, encrypted);
         uploadPModeWithCompression();
@@ -173,14 +172,14 @@ public class EArchivingFileServiceCompressionIT extends AbstractTomcatTestIT {
         uploadPayload(XML_MIME_TYPE, XML_PAYLOAD);
         PartInfo partInfo = findStoredPartInfo(storedOnDisk, encrypted);
         assertTrue(hasCompressionTypeProperty(partInfo), "precondition: the payload is compressed on the wire");
-        assertNull(getMimeTypeProperty(partInfo), "precondition: the payload has no MimeType property");
+        assertEquals(XML_MIME_TYPE, getMimeTypeProperty(partInfo), "precondition: the MimeType property is added at compression");
 
         // when
         Map<String, ArchivingFileDTO> archivingFiles = eArchivingFileService.getArchivingFiles(findMessageEntityId());
 
         // then
-        ArchivingFileDTO attachment = getSingleAttachment(archivingFiles, BIN_ATTACHMENT_FILE);
-        assertEquals(OCTET_STREAM_MIME_TYPE, attachment.getMimeType());
+        ArchivingFileDTO attachment = getSingleAttachment(archivingFiles, XML_ATTACHMENT_FILE);
+        assertEquals(XML_MIME_TYPE, attachment.getMimeType());
         assertEquals(XML_PAYLOAD.length, attachment.getSize());
         assertArrayEquals(XML_PAYLOAD, readContent(attachment));
     }

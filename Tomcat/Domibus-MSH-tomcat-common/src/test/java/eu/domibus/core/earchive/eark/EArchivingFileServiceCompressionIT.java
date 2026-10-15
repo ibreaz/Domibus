@@ -47,7 +47,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import java.util.zip.GZIPInputStream;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_ATTACHMENT_STORAGE_LOCATION;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PAYLOAD_ENCRYPTION_ACTIVE;
@@ -69,13 +68,11 @@ public class EArchivingFileServiceCompressionIT extends AbstractTomcatTestIT {
 
     private static final String MIME_TYPE_PROPERTY = "MimeType";
     private static final String XML_MIME_TYPE = "text/xml";
-    private static final String GZIP_MIME_TYPE = "application/gzip";
     private static final String OCTET_STREAM_MIME_TYPE = "application/octet-stream";
     private static final String USER_MESSAGE_VALIDATOR_SPI_FIELD = "userMessageValidatorSpi";
     private static final String PAYLOAD_CID = "message";
     private static final String ATTACHMENT_FILE_MARKER = ".attachment";
     private static final String XML_ATTACHMENT_FILE = "message.attachment.xml";
-    private static final String GZIP_ATTACHMENT_FILE = "message.attachment.gz";
     private static final String BIN_ATTACHMENT_FILE = "message.attachment.bin";
     private static final byte[] XML_PAYLOAD = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><hello>world, archived compressed or not</hello>".getBytes(StandardCharsets.UTF_8);
 
@@ -161,13 +158,13 @@ public class EArchivingFileServiceCompressionIT extends AbstractTomcatTestIT {
     }
 
     /**
-     * Known bug P2: the payload is exported as gzip, with the gzip MIME type and extension.
-     * This test is updated by the steps 2.6 and 4.3 of the EDELIVERY-9001 plan.
+     * Bug P2, old data: without MimeType property the original payload is exported as application/octet-stream.
+     * This test is updated by the step 4.3 of the EDELIVERY-9001 plan, when MimeType is added at compression.
      * The validator SPI mock of the IT context is deactivated because it consumes the uploaded stream (bug P6).
      */
     @ParameterizedTest(name = "storedOnDisk={0}, encrypted={1}")
     @MethodSource("storageAndEncryption")
-    public void getArchivingFiles_whenSentPayloadIsCompressedWithoutMimeType_exportsGzipPayload(boolean storedOnDisk, boolean encrypted) throws Exception {
+    public void getArchivingFiles_whenSentPayloadIsCompressedWithoutMimeType_exportsOriginalPayloadAsOctetStream(boolean storedOnDisk, boolean encrypted) throws Exception {
         // given
         configurePayloadStorage(storedOnDisk, encrypted);
         uploadPModeWithCompression();
@@ -182,10 +179,10 @@ public class EArchivingFileServiceCompressionIT extends AbstractTomcatTestIT {
         Map<String, ArchivingFileDTO> archivingFiles = eArchivingFileService.getArchivingFiles(findMessageEntityId());
 
         // then
-        ArchivingFileDTO attachment = getSingleAttachment(archivingFiles, GZIP_ATTACHMENT_FILE);
-        assertEquals(GZIP_MIME_TYPE, attachment.getMimeType());
+        ArchivingFileDTO attachment = getSingleAttachment(archivingFiles, BIN_ATTACHMENT_FILE);
+        assertEquals(OCTET_STREAM_MIME_TYPE, attachment.getMimeType());
         assertEquals(XML_PAYLOAD.length, attachment.getSize());
-        assertArrayEquals(XML_PAYLOAD, decompress(readContent(attachment)));
+        assertArrayEquals(XML_PAYLOAD, readContent(attachment));
     }
 
     @ParameterizedTest(name = "storedOnDisk={0}, encrypted={1}")
@@ -386,12 +383,6 @@ public class EArchivingFileServiceCompressionIT extends AbstractTomcatTestIT {
 
     private byte[] readContent(ArchivingFileDTO archivingFile) throws IOException {
         try (InputStream inputStream = archivingFile.getInputStream()) {
-            return IOUtils.toByteArray(inputStream);
-        }
-    }
-
-    private byte[] decompress(byte[] gzipContent) throws IOException {
-        try (InputStream inputStream = new GZIPInputStream(new ByteArrayInputStream(gzipContent))) {
             return IOUtils.toByteArray(inputStream);
         }
     }

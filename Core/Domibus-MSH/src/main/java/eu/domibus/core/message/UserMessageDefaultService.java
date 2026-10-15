@@ -8,6 +8,7 @@ import eu.domibus.api.message.UserMessageException;
 import eu.domibus.api.messaging.MessageNotFoundException;
 import eu.domibus.api.messaging.MessagingException;
 import eu.domibus.api.model.*;
+import eu.domibus.api.payload.DomibusPayloadException;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.pmode.PModeConstants;
 import eu.domibus.api.property.DomibusPropertyProvider;
@@ -48,7 +49,6 @@ import java.io.*;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.*;
-import java.util.zip.GZIPInputStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -784,17 +784,8 @@ public class UserMessageDefaultService implements UserMessageService {
                 }
                 throw new MessagingException("Could not find attachment for [" + pInfo.getHref() + "]", null);
             }
-            try {
-                String fileName = domibusStringUtil.sanitizeFileName(getPayloadName(pInfo));
-                InputStream inputStream = pInfo.getPayloadDatahandler().getInputStream();
-                if (pInfo.hasCompressionTypeProperty()) {
-                    LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_DECOMPRESSION, pInfo.getHref());
-                    inputStream = new GZIPInputStream(inputStream);
-                }
-                result.put(fileName, inputStream);
-            } catch (IOException e) {
-                throw new MessagingException("Error getting input stream for attachment [" + pInfo.getHref() + "]", e);
-            }
+            String fileName = domibusStringUtil.sanitizeFileName(getPayloadName(pInfo));
+            result.put(fileName, getClearPayloadInputStream(pInfo));
         }
 
         auditService.addMessageDownloadedAudit(messageId, mshRole);
@@ -817,6 +808,21 @@ public class UserMessageDefaultService implements UserMessageService {
 
     protected byte[] messageToBytes(UserMessage userMessage, List<PartInfo> partInfoList) {
         return messageConverterService.getAsByteArray(userMessage, partInfoList);
+    }
+
+    private InputStream getClearPayloadInputStream(PartInfo partInfo) {
+        logDecompressionIfSentCompressed(partInfo);
+        try {
+            return partInfoService.getClearPayloadInputStream(partInfo);
+        } catch (DomibusPayloadException e) {
+            throw new MessagingException("Error getting input stream for attachment [" + partInfo.getHref() + "]", e);
+        }
+    }
+
+    private void logDecompressionIfSentCompressed(PartInfo partInfo) {
+        if (partInfo.hasCompressionTypeProperty()) {
+            LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_DECOMPRESSION, partInfo.getHref());
+        }
     }
 
     protected String getPayloadName(PartInfo info) {

@@ -6,6 +6,7 @@ import eu.domibus.api.message.UserMessageException;
 import eu.domibus.api.messaging.MessageNotFoundException;
 import eu.domibus.api.messaging.MessagingException;
 import eu.domibus.api.model.*;
+import eu.domibus.api.payload.DomibusPayloadException;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.DateUtil;
@@ -38,7 +39,11 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.PlatformTransactionManager;
 
+import jakarta.activation.DataHandler;
 import jakarta.jms.Queue;
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.*;
@@ -675,5 +680,57 @@ public class UserMessageDefaultServiceTest {
         partyId.setType(type);
         partyId.setValue(value);
         return partyId;
+    }
+
+    @Test
+    void getMessageContentWithAttachments_returnsClearPayloadStream_whenPayloadIsAvailable() throws MessageNotFoundException {
+        // given
+        UserMessage userMessage = Mockito.mock(UserMessage.class);
+        PartInfo partInfo = partInfoWithDataHandler();
+        InputStream clearInputStream = new ByteArrayInputStream("<payload/>".getBytes(StandardCharsets.UTF_8));
+        givenMessageWithPayload(userMessage, partInfo);
+        Mockito.when(partInfoService.getClearPayloadInputStream(partInfo)).thenReturn(clearInputStream);
+
+        // when
+        Map<String, InputStream> result = userMessageDefaultService.getMessageContentWithAttachments(MESSAGE_ID, MSHRole.SENDING);
+
+        // then
+        Assertions.assertEquals(2, result.size());
+        Assertions.assertTrue(result.containsKey("message.xml"));
+        Assertions.assertSame(clearInputStream, result.get("messagePayload"));
+        Mockito.verify(auditService).addMessageDownloadedAudit(MESSAGE_ID, MSHRole.SENDING);
+    }
+
+    @Test
+    void getMessageContentWithAttachments_throwsMessagingException_whenClearPayloadCannotBeRead() {
+        // given
+        UserMessage userMessage = Mockito.mock(UserMessage.class);
+        PartInfo partInfo = partInfoWithDataHandler();
+        DomibusPayloadException readFailure = new DomibusPayloadException("read failure");
+        givenMessageWithPayload(userMessage, partInfo);
+        Mockito.when(partInfoService.getClearPayloadInputStream(partInfo)).thenThrow(readFailure);
+
+        // when
+        MessagingException exception = Assertions.assertThrows(MessagingException.class,
+                () -> userMessageDefaultService.getMessageContentWithAttachments(MESSAGE_ID, MSHRole.SENDING));
+
+        // then
+        Assertions.assertSame(readFailure, exception.getCause());
+        Mockito.verify(auditService, Mockito.never()).addMessageDownloadedAudit(MESSAGE_ID, MSHRole.SENDING);
+    }
+
+    private PartInfo partInfoWithDataHandler() {
+        PartInfo partInfo = new PartInfo();
+        partInfo.setHref("cid:message");
+        partInfo.setPayloadDatahandler(Mockito.mock(DataHandler.class));
+        return partInfo;
+    }
+
+    private void givenMessageWithPayload(UserMessage userMessage, PartInfo partInfo) {
+        List<PartInfo> partInfos = Collections.singletonList(partInfo);
+        Mockito.when(userMessageDao.findByMessageId(MESSAGE_ID, MSHRole.SENDING)).thenReturn(userMessage);
+        Mockito.when(partInfoService.findPartInfo(userMessage)).thenReturn(partInfos);
+        Mockito.when(messageConverterService.getAsByteArray(userMessage, partInfos)).thenReturn(new byte[0]);
+        Mockito.when(domibusStringUtil.sanitizeFileName(Mockito.anyString())).thenAnswer(invocation -> invocation.getArgument(0));
     }
 }

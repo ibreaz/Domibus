@@ -8,6 +8,7 @@ import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.apache.commons.lang3.builder.EqualsBuilder;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
 import org.apache.commons.lang3.builder.ToStringBuilder;
@@ -108,6 +109,25 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
                 .findFirst()
                 .map(Property::getValue)
                 .orElse(null);
+    }
+
+    /**
+     * Returns true if the payload is sent compressed (gzip) on the wire, i.e. it has the CompressionType property.
+     * For payloads saved before the compressed flag was set on sent messages, this property is the only information.
+     */
+    @Transient
+    public boolean hasCompressionTypeProperty() {
+        if (CollectionUtils.isEmpty(partProperties)) {
+            return false;
+        }
+        return partProperties.stream()
+                .filter(Objects::nonNull)
+                .anyMatch(this::isGzipCompressionTypeProperty);
+    }
+
+    private boolean isGzipCompressionTypeProperty(Property partProperty) {
+        return Strings.CI.equals(partProperty.getName(), Ebms3Property.COMPRESSION_TYPE)
+                && Strings.CI.equals(partProperty.getValue(), Ebms3Property.COMPRESSION_TYPE_GZIP);
     }
 
     @Transient

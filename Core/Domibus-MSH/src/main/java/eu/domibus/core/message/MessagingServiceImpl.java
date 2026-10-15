@@ -20,7 +20,6 @@ import eu.domibus.core.plugin.transformer.SubmissionAS4Transformer;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
-import eu.domibus.messaging.MessageConstants;
 import eu.domibus.plugin.Submission;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -233,8 +232,7 @@ public class MessagingServiceImpl implements MessagingService {
 
         LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_SENDING_PAYLOAD_SIZE, partInfo.getHref(), userMessage.getMessageId(), partInfo.getLength());
 
-        final boolean hasCompressionProperty = hasCompressionProperty(partInfo);
-        if (hasCompressionProperty) {
+        if (partInfo.hasCompressionTypeProperty()) {
             LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_COMPRESSION, partInfo.getHref());
         } else {
             LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_NO_COMPRESSION, partInfo.getHref());
@@ -287,21 +285,6 @@ public class MessagingServiceImpl implements MessagingService {
             }
         }
         return MIME_TYPE_APPLICATION_UNKNOWN;
-    }
-
-    protected boolean hasCompressionProperty(PartInfo partInfo) {
-        if (partInfo.getPartProperties() == null) {
-            return false;
-        }
-
-        for (final Property property : partInfo.getPartProperties()) {
-            if (property.getName().equalsIgnoreCase(MessageConstants.COMPRESSION_PROPERTY_KEY)
-                    && property.getValue().equalsIgnoreCase(MessageConstants.COMPRESSION_PROPERTY_VALUE)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**

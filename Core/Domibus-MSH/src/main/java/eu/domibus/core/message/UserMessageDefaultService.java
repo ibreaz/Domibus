@@ -786,7 +786,7 @@ public class UserMessageDefaultService implements UserMessageService {
             try {
                 String fileName = domibusStringUtil.sanitizeFileName(getPayloadName(pInfo));
                 InputStream inputStream = pInfo.getPayloadDatahandler().getInputStream();
-                if (isCompressedFile(pInfo)) {
+                if (pInfo.hasCompressionTypeProperty()) {
                     LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_DECOMPRESSION, pInfo.getHref());
                     inputStream = new GZIPInputStream(inputStream);
                 }
@@ -857,16 +857,6 @@ public class UserMessageDefaultService implements UserMessageService {
         }
         LOG.debug("Payload extension for cid [{}] is [{}]", info.getHref(), extension);
         return extension;
-    }
-
-    private boolean isCompressedFile(PartInfo info) {
-        if (CollectionUtils.isEmpty(info.getPartProperties())) {
-            LOG.debug("No PartProperties: default -> no compression");
-            return false;
-        }
-        return info.getPartProperties().stream()
-                .anyMatch(partProperty -> MessageConstants.COMPRESSION_PROPERTY_KEY.equalsIgnoreCase(partProperty.getName())
-                        && MessageConstants.COMPRESSION_PROPERTY_VALUE.equalsIgnoreCase(partProperty.getValue()));
     }
 
     private byte[] zipFiles(Map<String, InputStream> message) throws IOException {

@@ -19,6 +19,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
 
+import jakarta.activation.DataHandler;
+import jakarta.mail.util.ByteArrayDataSource;
+import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -26,11 +29,16 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Unit tests for the log written by {@link CompressionService#handleCompression} when a payload is not compressed
- * although its leg requires compression.
+ * Unit tests for {@link CompressionService#handleCompression}: the part properties of a compressed payload and the log
+ * written when a payload is not compressed although its leg requires compression.
  *
  * @author maierga
  * @since 6.0
@@ -128,6 +136,64 @@ class CompressionServiceTest {
         // then
         assertFalse(compressed);
         assertEquals(0, countCompressionSkippedLogs());
+    }
+
+    @Test
+    void handleCompression_addsMimeTypeProperty_whenCompressedPayloadHasNoMimeTypeProperty() throws EbMS3Exception {
+        // given
+        givenLegCompressesPayloads();
+        PartInfo partInfo = partInfoWithContent("text/xml");
+        when(partPropertyDictionaryService.findOrCreatePartProperty("CompressionType", "application/gzip", null)).thenReturn(partProperty(1L, "CompressionType", "application/gzip"));
+        when(partPropertyDictionaryService.findOrCreatePartProperty("MimeType", "text/xml", null)).thenReturn(partProperty(2L, "MimeType", "text/xml"));
+
+        // when
+        boolean compressed = compressionService.handleCompression(MESSAGE_ID, partInfo, legConfiguration);
+
+        // then
+        assertTrue(compressed);
+        assertTrue(partInfo.hasCompressionTypeProperty());
+        assertEquals("text/xml", partInfo.getMimeProperty());
+        assertEquals(2, partInfo.getPartPropertyRefs().size());
+    }
+
+    @Test
+    void handleCompression_keepsMimeTypeProperty_whenCompressedPayloadHasMimeTypeProperty() throws EbMS3Exception {
+        // given
+        givenLegCompressesPayloads();
+        PartInfo partInfo = partInfoWithContent("application/octet-stream");
+        partInfo.addProperty(partProperty(2L, "MimeType", "text/xml"));
+        when(partPropertyDictionaryService.findOrCreatePartProperty("CompressionType", "application/gzip", null)).thenReturn(partProperty(1L, "CompressionType", "application/gzip"));
+
+        // when
+        boolean compressed = compressionService.handleCompression(MESSAGE_ID, partInfo, legConfiguration);
+
+        // then
+        assertTrue(compressed);
+        assertTrue(partInfo.hasCompressionTypeProperty());
+        assertEquals("text/xml", partInfo.getMimeProperty());
+        verify(partPropertyDictionaryService, never()).findOrCreatePartProperty(eq("MimeType"), anyString(), isNull());
+    }
+
+    private void givenLegCompressesPayloads() {
+        when(legConfiguration.isCompressPayloads()).thenReturn(true);
+        when(splitAndJoinConfigurationService.useSplitAndJoin(legConfiguration)).thenReturn(false);
+        when(blacklist.getEntries()).thenReturn(List.of("image/jpeg"));
+    }
+
+    private PartInfo partInfoWithContent(String mime) {
+        PartInfo partInfo = new PartInfo();
+        partInfo.setHref(HREF);
+        partInfo.setMime(mime);
+        partInfo.setPayloadDatahandler(new DataHandler(new ByteArrayDataSource("<hello/>".getBytes(StandardCharsets.UTF_8), mime)));
+        return partInfo;
+    }
+
+    private PartProperty partProperty(long entityId, String name, String value) {
+        PartProperty partProperty = new PartProperty();
+        partProperty.setEntityId(entityId);
+        partProperty.setName(name);
+        partProperty.setValue(value);
+        return partProperty;
     }
 
     private void startCollectingCompressionServiceLogs() {

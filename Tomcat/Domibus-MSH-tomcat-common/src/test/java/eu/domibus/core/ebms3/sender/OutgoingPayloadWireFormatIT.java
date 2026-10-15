@@ -7,8 +7,6 @@ import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.message.MessageSchedulingService;
 import eu.domibus.api.jms.JmsMessage;
 import eu.domibus.api.message.validation.UserMessageValidatorServiceDelegate;
-import eu.domibus.api.model.MSHRole;
-import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.model.PayloadType;
 import eu.domibus.api.model.UserMessage;
@@ -101,6 +99,7 @@ public class OutgoingPayloadWireFormatIT extends AbstractTomcatTestIT {
     private static final String GZIP_MIME_TYPE = "application/gzip";
     private static final String OCTET_STREAM_MIME_TYPE = "application/octet-stream";
     private static final String USER_MESSAGE_VALIDATOR_SPI_FIELD = "userMessageValidatorSpi";
+    private static final String EBMS_NAMESPACE = "http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/";
     private static final String XML_ENCRYPTION_NAMESPACE = "http://www.w3.org/2001/04/xmlenc#";
     private static final String ATTACHMENT_CONTENT_ONLY_TYPE = "http://docs.oasis-open.org/wss/oasis-wss-SwAProfile-1.1#Attachment-Content-Only";
     private static final byte[] XML_PAYLOAD = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><hello>world, sent on the wire</hello>".getBytes(StandardCharsets.UTF_8);
@@ -309,29 +308,33 @@ public class OutgoingPayloadWireFormatIT extends AbstractTomcatTestIT {
     }
 
     /**
-     * The uploaded payload is compressed without the MimeType property, so the message is never scheduled for sending.
+     * The uploaded payload is compressed without the MimeType property, so the property is added with the type of the uploaded payload.
      * The validator SPI mock of the IT context is deactivated, because it reads the uploaded stream and the payload would be stored empty.
      */
     @ParameterizedTest(name = "storedOnDisk={0}, encrypted={1}")
     @MethodSource("storageAndEncryption")
-    public void scheduleIfAutoSendEnabled_whenUploadedPayloadIsCompressedWithoutMimeTypeProperty_doesNotSendMessage(boolean storedOnDisk, boolean encrypted) throws Exception {
+    public void sendMessage_whenUploadedPayloadIsCompressedWithoutMimeTypeProperty_sendsMimeTypePropertyOfUploadedPayload(boolean storedOnDisk, boolean encrypted) throws Exception {
         // given
         configurePayloadStorage(storedOnDisk, encrypted);
         uploadPModeWithCompression();
         deactivateUserMessageValidatorSpi();
         submitMessageWithPayloadToUpload(new ArrayList<>());
         uploadPayload();
+        messageSchedulingService.scheduleIfAutoSendEnabled(userMessageDao.findByMessageId(messageId));
 
         // when
-        messageSchedulingService.scheduleIfAutoSendEnabled(userMessageDao.findByMessageId(messageId));
+        sendQueuedMessage();
 
         // then
         PartInfo partInfo = findStoredPartInfo(storedOnDisk, encrypted);
-        assertStoredMetadata(partInfo, GZIP_MIME_TYPE, true, null);
-        assertTrue(queuedMessages.isEmpty());
-        assertEquals(MessageStatus.CREATED, itTestsService.findByMessageId(messageId, MSHRole.SENDING).getMessageStatus());
-        assertTrue(dispatchedAttachments.isEmpty());
-        assertTrue(findAll(postRequestedFor(urlEqualTo(MSH_PATH))).isEmpty());
+        assertStoredMetadata(partInfo, GZIP_MIME_TYPE, true, XML_MIME_TYPE);
+        DispatchedAttachment dispatchedAttachment = findDispatchedAttachment();
+        assertEquals(GZIP_MIME_TYPE, dispatchedAttachment.contentType());
+        assertArrayEquals(XML_PAYLOAD, decompress(dispatchedAttachment.content()));
+        assertWireAttachment(GZIP_MIME_TYPE);
+        Map<String, String> wirePartProperties = findWirePartProperties();
+        assertEquals(GZIP_MIME_TYPE, wirePartProperties.get(MessageConstants.COMPRESSION_PROPERTY_KEY));
+        assertEquals(XML_MIME_TYPE, wirePartProperties.get(MIME_TYPE_PROPERTY));
     }
 
     private JMSManagerImpl createJmsManagerThatRecordsQueuedMessages() {
@@ -507,13 +510,33 @@ public class OutgoingPayloadWireFormatIT extends AbstractTomcatTestIT {
         return new WireAttachment(multipart.getBodyPart(1).getHeader("Content-Type")[0], encryptedDataMimeType);
     }
 
-    private String findAttachmentEncryptedDataMimeType(BodyPart envelopePart) throws Exception {
+    private Map<String, String> findWirePartProperties() throws Exception {
+        List<LoggedRequest> requests = findAll(postRequestedFor(urlEqualTo(MSH_PATH)));
+        assertEquals(1, requests.size(), "precondition: the other access point receives the message once");
+        LoggedRequest request = requests.get(0);
+        MimeMultipart multipart = new MimeMultipart(new ByteArrayDataSource(request.getBody(), request.getHeader("Content-Type")));
+        Document envelope = parseEnvelope(multipart.getBodyPart(0));
+        Map<String, String> partProperties = new HashMap<>();
+        NodeList propertyElements = envelope.getElementsByTagNameNS(EBMS_NAMESPACE, "Property");
+        for (int i = 0; i < propertyElements.getLength(); i++) {
+            Element property = (Element) propertyElements.item(i);
+            if ("PartProperties".equals(property.getParentNode().getLocalName())) {
+                partProperties.put(property.getAttribute("name"), property.getTextContent());
+            }
+        }
+        return partProperties;
+    }
+
+    private Document parseEnvelope(BodyPart envelopePart) throws Exception {
         DocumentBuilderFactory documentBuilderFactory = DocumentBuilderFactory.newInstance();
         documentBuilderFactory.setNamespaceAware(true);
-        Document envelope;
         try (InputStream inputStream = envelopePart.getInputStream()) {
-            envelope = documentBuilderFactory.newDocumentBuilder().parse(inputStream);
+            return documentBuilderFactory.newDocumentBuilder().parse(inputStream);
         }
+    }
+
+    private String findAttachmentEncryptedDataMimeType(BodyPart envelopePart) throws Exception {
+        Document envelope = parseEnvelope(envelopePart);
         List<String> mimeTypes = new ArrayList<>();
         NodeList encryptedDataElements = envelope.getElementsByTagNameNS(XML_ENCRYPTION_NAMESPACE, "EncryptedData");
         for (int i = 0; i < encryptedDataElements.getLength(); i++) {

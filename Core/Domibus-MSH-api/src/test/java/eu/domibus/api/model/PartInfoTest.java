@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Unit tests for {@link PartInfo#hasCompressionTypeProperty()}.
  *
  * @author maierga
- * @since 5.2.2
+ * @since 6.0
  */
 class PartInfoTest {
 

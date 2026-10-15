@@ -5,6 +5,7 @@ import com.hazelcast.cluster.MembershipListener;
 import com.hazelcast.config.Config;
 import com.hazelcast.core.Hazelcast;
 import com.hazelcast.core.HazelcastInstance;
+import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.ratelimit.DomibusRateLimitException;
 import eu.domibus.api.ratelimit.RateLimitConfiguration;
 import eu.domibus.api.ratelimit.RateLimitCostType;
@@ -47,7 +48,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Time is controlled, and a delegating counter observes storage acquisitions without stubbing them.
  */
 @Timeout(60)
-class RateLimiterServiceIT {
+class RateLimiterServiceIT extends AbstractTomcatTestIT {
 
     private static HazelcastInstance firstMember;
     private static HazelcastInstance secondMember;

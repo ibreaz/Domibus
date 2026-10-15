@@ -12,6 +12,7 @@ import com.hazelcast.core.RuntimeInterruptedException;
 import com.hazelcast.map.IMap;
 import com.hazelcast.nio.serialization.HazelcastSerializationException;
 import com.hazelcast.spi.exception.TargetDisconnectedException;
+import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.ratelimit.DomibusRateLimitCancellationException;
 import eu.domibus.api.ratelimit.DomibusRateLimitException;
 import eu.domibus.api.ratelimit.DomibusRateLimitStorageException;
@@ -63,7 +64,7 @@ import static org.mockito.Mockito.when;
  * Failure classification observed through the public core API and the production Hazelcast adapter.
  */
 @Timeout(60)
-class RateLimiterStorageFailureIT {
+class RateLimiterStorageFailureIT extends AbstractTomcatTestIT {
 
     private final RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
     private final RateLimitConfiguration configuration = RateLimitConfiguration.builder()

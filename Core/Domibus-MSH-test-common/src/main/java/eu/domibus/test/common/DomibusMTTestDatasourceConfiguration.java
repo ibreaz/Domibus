@@ -27,6 +27,8 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.TimeZone;
@@ -73,10 +75,20 @@ public class DomibusMTTestDatasourceConfiguration {
 
     private HikariDataSource createDataSource() {
         JdbcDataSource h2DataSource = createH2Datasource();
+        // INIT contains DROP ALL OBJECTS and must run once, before pooled connections are opened.
+        // DB_CLOSE_DELAY=-1 keeps the initialized database alive after this connection closes.
+        try (Connection ignored = h2DataSource.getConnection()) {
+            // Opening the connection executes the initialization scripts from the JDBC URL.
+        } catch (SQLException e) {
+            throw new IllegalStateException("Could not initialize the Domibus multi-tenant test database", e);
+        }
+        String databaseUrl = h2DataSource.getUrl();
+        int initClauseIndex = databaseUrl.indexOf(";INIT=");
+        String pooledDatabaseUrl = initClauseIndex >= 0 ? databaseUrl.substring(0, initClauseIndex) : databaseUrl;
 
         HikariDataSource dataSource = new HikariDataSource();
         dataSource.setDriverClassName("org.h2.Driver");
-        dataSource.setJdbcUrl(h2DataSource.getUrl());
+        dataSource.setJdbcUrl(pooledDatabaseUrl);
         dataSource.setUsername(h2DataSource.getUser());
         dataSource.setPassword(h2DataSource.getPassword());
         dataSource.setAutoCommit(false);

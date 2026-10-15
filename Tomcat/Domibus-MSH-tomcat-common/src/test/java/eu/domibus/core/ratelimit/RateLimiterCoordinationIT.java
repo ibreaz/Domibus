@@ -4,6 +4,7 @@ import com.hazelcast.config.Config;
 import com.hazelcast.core.HazelcastInstance;
 import com.hazelcast.map.EntryProcessor;
 import com.hazelcast.map.IMap;
+import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.ratelimit.RateLimitConfiguration;
 import eu.domibus.api.ratelimit.DomibusRateLimitAcquisitionTimeoutException;
 import eu.domibus.api.ratelimit.DomibusRateLimitCancellationException;
@@ -44,7 +45,7 @@ import static org.mockito.Mockito.when;
  * Tests the public service using real limiter code, while controlling when the mocked Hazelcast API delivers results.
  */
 @Timeout(30)
-class RateLimiterCoordinationIT {
+class RateLimiterCoordinationIT extends AbstractTomcatTestIT {
     private final RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
     private final RateLimitConfiguration configuration = configuration(20);
 

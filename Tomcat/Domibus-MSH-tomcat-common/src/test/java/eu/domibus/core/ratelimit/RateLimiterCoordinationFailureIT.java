@@ -145,6 +145,8 @@ class RateLimiterCoordinationFailureIT extends AbstractRateLimiterIT {
         changeProperty(DOMIBUS_RATE_LIMITER_ACQUIRE_TIMEOUT_MILLIS, "5000");
         ControlledStorage storage = new ControlledStorage();
         ConfiguredRateLimiterService service = configuredService(service(storage));
+        // Loaded here, so the callers don't wait on property reads, which awaitWaiting would mistake for the reply.
+        rateLimiterConfigurationProvider.getConfiguration(DEFAULT_DOMAIN);
         Attempt first = new Attempt(() -> service.tryConsume(DEFAULT_DOMAIN, RateLimitDirection.RECEIVING, Map.of(), 1)
                 .getDecisions().get(0));
         Attempt second = new Attempt(() -> service.tryConsume(DEFAULT_DOMAIN, RateLimitDirection.RECEIVING, Map.of(), 1)
@@ -152,6 +154,7 @@ class RateLimiterCoordinationFailureIT extends AbstractRateLimiterIT {
         try {
             first.awaitWaiting();
             second.awaitWaiting();
+            assertEquals(1, storage.acquireCount, "The second caller must join the pending acquisition");
 
             storage.fail(new DomibusRateLimitStorageException("Storage unavailable", new IOException("Connection lost")));
 
@@ -160,7 +163,7 @@ class RateLimiterCoordinationFailureIT extends AbstractRateLimiterIT {
                 assertEquals(RateLimitOutcome.ALLOWED_UNVERIFIED, decision.getOutcome());
                 assertEquals("receivingGlobal", decision.getRuleId());
             }
-            assertEquals(1, storage.acquireCount);
+            assertEquals(1, storage.acquireCount, "The failure must not be retried");
         } finally {
             first.close();
             second.close();

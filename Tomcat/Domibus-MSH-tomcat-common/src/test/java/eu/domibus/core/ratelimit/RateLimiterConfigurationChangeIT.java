@@ -243,21 +243,22 @@ class RateLimiterConfigurationChangeIT extends AbstractRateLimiterIT {
 
     /**
      * The rule allows 10 messages and takes units from storage 5 at a time, so the first message leaves 4 unused
-     * units in the local lease. The window is then changed from 5 to 10 minutes and back to 5. Going back to earlier
-     * settings is a new structural change, not a way back to the old lease: the next message must take new units
-     * from storage, which its decision reports as granted units, instead of using one of the 4 old ones.
+     * units in the local lease. The window is then doubled and changed back. Going back to earlier settings is a new
+     * structural change, not a way back to the old lease: the next message must take new units from storage,
+     * which its decision reports as granted units, instead of using one of the 4 old ones.
      */
     @Test
     @Disabled("Design doc 4.3.3 forbids reusing old local units after switching back to earlier settings;"
             + " currently they are reused")
     void switchingBackToAnEarlierWindowDoesNotReuseItsOldLocalUnits() {
         useLeasesOfFiveUnitsUnderALimitOfTen();
+        String window = domibusPropertyProvider.getProperty(DEFAULT_DOMAIN, RECEIVING_RULE + ".window.millis");
         RateLimitDecision original = receivingDecision();
         assertEquals(4L, original.getRemainingLocalUnits());
 
-        changeProperty(RECEIVING_RULE + ".window.millis", "600000");
+        changeProperty(RECEIVING_RULE + ".window.millis", Long.toString(2 * Long.parseLong(window)));
         assertNotEquals(original.getStorageKey(), receivingDecision().getStorageKey());
-        changeProperty(RECEIVING_RULE + ".window.millis", "300000");
+        changeProperty(RECEIVING_RULE + ".window.millis", window);
 
         RateLimitDecision back = receivingDecision();
         assertEquals(original.getStorageKey(), back.getStorageKey());

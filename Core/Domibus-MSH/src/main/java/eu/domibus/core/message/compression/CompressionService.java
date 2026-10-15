@@ -14,6 +14,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
 import eu.domibus.messaging.MessageConstants;
+import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
@@ -155,29 +156,13 @@ public class CompressionService {
             return;
         }
 
-        String mimeType = null;
-        boolean payloadCompressed = false;
-
-        if (partInfo.getPartProperties() != null) {
-            for (final Property property : partInfo.getPartProperties()) {
-                if (Property.MIME_TYPE.equalsIgnoreCase(property.getName())) {
-                    mimeType = property.getValue();
-                }
-                if (MessageConstants.COMPRESSION_PROPERTY_KEY.equalsIgnoreCase(property.getName()) && MessageConstants.COMPRESSION_PROPERTY_VALUE.equalsIgnoreCase(property.getValue())) {
-                    payloadCompressed = true;
-                }
-            }
-        }
-
-        if (StringUtils.isBlank(mimeType)) {
-            mimeType = partInfo.getMime();
-        }
-
-        if (!payloadCompressed) {
+        if (!partInfo.hasCompressionTypeProperty()) {
             LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_DECOMPRESSION_NOT_ENABLED, partInfo.getHref());
             LOG.debug("Decompression is not needed: payload is not compressed");
             return;
         }
+
+        String mimeType = findMimeType(partInfo);
 
         final PartProperty compressionProperty = new PartProperty();
         compressionProperty.setName(MessageConstants.COMPRESSION_PROPERTY_KEY);
@@ -201,6 +186,17 @@ public class CompressionService {
         }
 
         validateDecompression(messageId, partInfo, mimeType);
+    }
+
+    private String findMimeType(PartInfo partInfo) {
+        if (CollectionUtils.isEmpty(partInfo.getPartProperties())) {
+            return partInfo.getMime();
+        }
+        String mimeType = partInfo.getMimeProperty();
+        if (StringUtils.isBlank(mimeType)) {
+            return partInfo.getMime();
+        }
+        return mimeType;
     }
 
     /**

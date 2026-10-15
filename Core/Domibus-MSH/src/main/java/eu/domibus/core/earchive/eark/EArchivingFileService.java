@@ -7,8 +7,6 @@ import eu.domibus.api.earchive.DomibusEArchiveExportException;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.message.compression.DecompressionDataSource;
 import eu.domibus.api.model.PartInfo;
-import eu.domibus.api.model.PartProperty;
-import eu.domibus.api.model.Property;
 import eu.domibus.api.model.RawEnvelopeDto;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.util.FileServiceUtil;
@@ -18,7 +16,6 @@ import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.tika.mime.MimeTypeException;
@@ -36,8 +33,6 @@ import java.util.List;
 import java.util.Map;
 
 import static eu.domibus.api.property.DomibusGeneralConstants.JSON_MAPPER_BEAN;
-import static eu.domibus.messaging.MessageConstants.COMPRESSION_PROPERTY_KEY;
-import static eu.domibus.messaging.MessageConstants.COMPRESSION_PROPERTY_VALUE;
 
 /**
  * @author François Gautier
@@ -87,10 +82,9 @@ public class EArchivingFileService {
         final List<PartInfo> partInfos = partInfoService.findPartInfo(entityId);
         //getMimetype in properties
         for (PartInfo partInfo : partInfos) {
-            Map<String, String> props = getProps(partInfo);
-            String mimeType = props.get(Property.MIME_TYPE);
+            String mimeType = findMimeTypeIfCompressedOnWire(partInfo);
             // TODO: François Gautier 22-02-22  [EDELIVERY-9001] Unify Compressed flag on PartInfo
-            if (BooleanUtils.isNotTrue(partInfo.getCompressed()) && messageIsCompressed(props, mimeType)) {
+            if (StringUtils.isNotBlank(mimeType)) {
                 files.put(
                         getFileName(partInfo, getExtension(mimeType)),
                         getDecompressedInputStream(entityId, partInfo, mimeType));
@@ -118,18 +112,11 @@ public class EArchivingFileService {
         }
     }
 
-    private boolean messageIsCompressed(Map<String, String> props, String mimeType) {
-        return StringUtils.isNotBlank(mimeType) && StringUtils.equalsIgnoreCase(props.get(COMPRESSION_PROPERTY_KEY), COMPRESSION_PROPERTY_VALUE);
-    }
-
-    private Map<String, String> getProps(PartInfo partInfo) {
-        Map<String, String> props = new HashMap<>();
-        if (partInfo != null && CollectionUtils.isNotEmpty(partInfo.getPartProperties())) {
-            for (PartProperty partProperty : partInfo.getPartProperties()) {
-                props.put(partProperty.getName(), partProperty.getValue());
-            }
+    private String findMimeTypeIfCompressedOnWire(PartInfo partInfo) {
+        if (BooleanUtils.isTrue(partInfo.getCompressed()) || !partInfo.hasCompressionTypeProperty()) {
+            return null;
         }
-        return props;
+        return partInfo.getMimeProperty();
     }
 
     protected ArchivingFileDTO getArchivingFileDTO(Long entityId, PartInfo partInfo) {

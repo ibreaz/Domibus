@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * @author Ionut Breaz
  */
-class RateLimiterConfigurationChangeSpringIT extends AbstractRateLimiterIT {
+class RateLimiterConfigurationChangeIT extends AbstractRateLimiterIT {
 
     private static final Domain RED = DomibusMTDomains.getDomain(DomibusMTDomains.DOMAIN_RED);
     private static final String RECEIVING_RULE = DOMIBUS_RATE_LIMITER_RULE + ".receivingGlobal";

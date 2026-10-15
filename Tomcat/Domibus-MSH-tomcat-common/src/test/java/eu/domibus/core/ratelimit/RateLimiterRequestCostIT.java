@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * @author Ionut Breaz
  */
-class RateLimiterRequestCostSpringIT extends AbstractRateLimiterIT {
+class RateLimiterRequestCostIT extends AbstractRateLimiterIT {
 
     private static final String RECEIVING_RULE = DOMIBUS_RATE_LIMITER_RULE + ".receivingGlobal";
     private static final String PAYLOAD_RULE = DOMIBUS_RATE_LIMITER_RULE + ".receivingPayload";

@@ -1,5 +1,6 @@
 package eu.domibus.core.ratelimit;
 
+import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.ratelimit.DomibusRateLimitException;
 import eu.domibus.api.ratelimit.RateLimitDecision;
 import eu.domibus.api.ratelimit.RateLimitDirection;
@@ -17,6 +18,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.AdditionalAnswers.delegatesTo;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
 
 /**
  * Sets invalid rate limiter properties through the Domibus property provider and checks that the configuration
@@ -25,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * @author Ionut Breaz
  */
-class RateLimiterConfigurationValidationSpringIT extends AbstractRateLimiterIT {
+class RateLimiterConfigurationValidationIT extends AbstractRateLimiterIT {
 
     private static final String SPECIFIC_RULE = DOMIBUS_RATE_LIMITER_RULE + ".specific";
 
@@ -92,6 +96,22 @@ class RateLimiterConfigurationValidationSpringIT extends AbstractRateLimiterIT {
 
         DomibusRateLimitException exception = assertThrows(DomibusRateLimitException.class,
                 () -> rateLimiterConfigurationProvider.getConfiguration(DEFAULT_DOMAIN));
+
+        assertTrue(exception.getMessage().contains("Rate limiter is enabled but no enabled rules were found for domain"));
+    }
+
+    /**
+     * An enabled limiter with no rule defined at all fails the load in the same way. The shipped rules can't be
+     * removed from the shared context, so they are hidden instead: the property provider forwards every call to the
+     * real one, except the lookup of the rule names, which finds none.
+     */
+    @Test
+    void enabledLimiterRequiresADefinedRule() {
+        DomibusPropertyProvider withoutRules = mock(DomibusPropertyProvider.class, delegatesTo(domibusPropertyProvider));
+        doReturn(List.of()).when(withoutRules).getNestedProperties(DEFAULT_DOMAIN, DOMIBUS_RATE_LIMITER_RULE);
+
+        DomibusRateLimitException exception = assertThrows(DomibusRateLimitException.class,
+                () -> new DomainRateLimiterConfigurationProvider(DEFAULT_DOMAIN, withoutRules).getConfiguration());
 
         assertTrue(exception.getMessage().contains("Rate limiter is enabled but no enabled rules were found for domain"));
     }

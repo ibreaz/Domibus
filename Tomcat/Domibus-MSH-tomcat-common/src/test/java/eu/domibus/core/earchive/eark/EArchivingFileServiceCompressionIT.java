@@ -158,9 +158,9 @@ public class EArchivingFileServiceCompressionIT extends AbstractTomcatTestIT {
     }
 
     /**
-     * Bug P2, old data: without MimeType property the original payload is exported as application/octet-stream.
-     * This test is updated by the step 4.3 of the EDELIVERY-9001 plan, when MimeType is added at compression.
-     * The validator SPI mock of the IT context is deactivated because it consumes the uploaded stream (bug P6).
+     * Without MimeType property, the original payload is exported with the application/octet-stream MIME type
+     * and the .bin extension.
+     * The validator SPI mock of the IT context is deactivated, because it reads the uploaded stream and the payload would be stored empty.
      */
     @ParameterizedTest(name = "storedOnDisk={0}, encrypted={1}")
     @MethodSource("storageAndEncryption")
@@ -227,7 +227,7 @@ public class EArchivingFileServiceCompressionIT extends AbstractTomcatTestIT {
     }
 
     /**
-     * Known bug P9: with payload encryption, the payload is exported with the application/octet-stream MIME type
+     * With payload encryption, the payload is exported with the application/octet-stream MIME type
      * and the .bin extension, because the decrypting data source reports this type on reception.
      */
     @ParameterizedTest(name = "storedOnDisk={0}, encrypted={1}")

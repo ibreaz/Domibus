@@ -179,7 +179,7 @@ public class PayloadExtServiceCompressionIT extends AbstractTomcatTestIT {
     }
 
     /**
-     * Known bug P9: with payload encryption, the MIME type is application/octet-stream,
+     * With payload encryption, the MIME type is application/octet-stream,
      * because the decrypting data source reports this type on reception.
      */
     @ParameterizedTest(name = "storedOnDisk={0}, encrypted={1}")

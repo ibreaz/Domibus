@@ -141,8 +141,8 @@ public class PartInfoServiceDataHandlerIT extends AbstractTomcatTestIT {
     }
 
     /**
-     * Known bug P3: the content depends on the moment of the call.
-     * This test is updated by the step 3.5 of the EDELIVERY-9001 plan.
+     * The content depends on the moment of the call: gzip after loading from the database,
+     * original after an explicit loadBinaryData with the part properties loaded.
      */
     @ParameterizedTest(name = "storedOnDisk={0}, encrypted={1}")
     @MethodSource("storageAndEncryption")
@@ -228,7 +228,7 @@ public class PartInfoServiceDataHandlerIT extends AbstractTomcatTestIT {
     }
 
     /**
-     * The validator SPI mock of the IT context is deactivated because it consumes the uploaded stream (bug P6).
+     * The validator SPI mock of the IT context is deactivated, because it reads the uploaded stream and the payload would be stored empty.
      */
     @ParameterizedTest(name = "storedOnDisk={0}, encrypted={1}")
     @MethodSource("storageAndEncryption")
@@ -250,9 +250,8 @@ public class PartInfoServiceDataHandlerIT extends AbstractTomcatTestIT {
     }
 
     /**
-     * Known bug P1: the valid XML is decompressed for validation although it is not compressed, so the upload fails.
-     * This test is updated by the step 3.5 of the EDELIVERY-9001 plan.
-     * The validator SPI mock of the IT context is deactivated because it consumes the uploaded stream (bug P6).
+     * The valid XML is decompressed for validation although it is not compressed, so the upload fails.
+     * The validator SPI mock of the IT context is deactivated, because it reads the uploaded stream and the payload would be stored empty.
      */
     @ParameterizedTest(name = "storedOnDisk={0}, encrypted={1}")
     @MethodSource("storageAndEncryption")

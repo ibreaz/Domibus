@@ -39,8 +39,10 @@ import jakarta.activation.DataHandler;
 import jakarta.activation.DataSource;
 import jakarta.mail.util.ByteArrayDataSource;
 import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -853,6 +855,45 @@ public class PartInfoServiceImpl implements PartInfoService {
             return false;
         }
         return partInfo.getProcessingState() != PayloadProcessingState.COMPLETED;
+    }
+
+    @Override
+    public InputStream getClearPayloadInputStream(PartInfo partInfo) {
+        final DataHandler payloadDatahandler = partInfo.getPayloadDatahandler();
+        if (payloadDatahandler == null) {
+            throw new DomibusPayloadException("Payload content is not available for payload [" + partInfo.getHref() + "]");
+        }
+        try {
+            return toClearInputStream(partInfo, payloadDatahandler.getInputStream());
+        } catch (IOException e) {
+            throw new DomibusPayloadException("Could not read the content of payload [" + partInfo.getHref() + "]", e);
+        }
+    }
+
+    @Override
+    public String getClearMimeType(PartInfo partInfo) {
+        if (!partInfo.hasCompressionTypeProperty()) {
+            return partInfo.getMime();
+        }
+        final String mimeTypeProperty = partInfo.getMimeProperty();
+        if (StringUtils.isBlank(mimeTypeProperty)) {
+            LOG.debug("Payload [{}] is sent compressed without MimeType property, using [{}]", partInfo.getHref(), MediaType.APPLICATION_OCTET_STREAM_VALUE);
+            return MediaType.APPLICATION_OCTET_STREAM_VALUE;
+        }
+        return mimeTypeProperty;
+    }
+
+    private InputStream toClearInputStream(PartInfo partInfo, InputStream storedInputStream) throws IOException {
+        if (!partInfo.hasCompressionTypeProperty()) {
+            return storedInputStream;
+        }
+        LOG.debug("Decompressing payload [{}], sent compressed on the wire", partInfo.getHref());
+        try {
+            return new GZIPInputStream(storedInputStream);
+        } catch (IOException e) {
+            IOUtils.closeQuietly(storedInputStream);
+            throw e;
+        }
     }
 
     /**

@@ -97,6 +97,18 @@ public interface PartInfoService {
      */
     boolean hasMissingContent(PartInfo partInfo);
 
+    /**
+     * Returns the payload content in clear, as sent by the user: gzip is removed if the payload is sent compressed on the wire.
+     * Throws {@link DomibusPayloadException} if the payload content is not available or cannot be read.
+     */
+    InputStream getClearPayloadInputStream(PartInfo partInfo);
+
+    /**
+     * Returns the MIME type of the payload in clear: the MimeType property if the payload is sent compressed on the wire,
+     * otherwise the PartInfo mime. A payload sent compressed without MimeType property gets application/octet-stream.
+     */
+    String getClearMimeType(PartInfo partInfo);
+
 
     /**
      * Check if all payloads for a message have content uploaded.

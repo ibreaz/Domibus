@@ -10,6 +10,7 @@ import eu.domibus.api.model.PayloadProcessingSupport;
 import eu.domibus.api.model.PayloadType;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.multitenancy.DomainContextProvider;
+import eu.domibus.api.payload.DomibusPayloadException;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.FileServiceUtil;
 import eu.domibus.api.util.xml.XMLUtil;
@@ -26,6 +27,9 @@ import eu.domibus.core.plugin.handler.BackendMessageValidator;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.spi.util.DeleteFolderResult;
+import jakarta.activation.DataHandler;
+import jakarta.mail.util.ByteArrayDataSource;
+import org.apache.commons.io.IOUtils;
 import org.hamcrest.CoreMatchers;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,11 +38,17 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.zip.GZIPOutputStream;
 
 import static eu.domibus.api.multitenancy.DomainService.DEFAULT_DOMAIN;
 import static java.util.Arrays.asList;
@@ -93,6 +103,8 @@ class PartInfoServiceImplTest {
     private PayloadStorageExceptionMapper payloadStorageExceptionMapper;
 
     private PartInfoServiceImpl partInfoService;
+
+    private static final String ORIGINAL_CONTENT = "<payload>original</payload>";
 
     @BeforeEach
     void setup() {
@@ -333,6 +345,164 @@ class PartInfoServiceImplTest {
         Assertions.assertEquals(PayloadProcessingState.FAILED, partInfo.getProcessingState());
         Assertions.assertEquals("Manual upload failed", partInfo.getProcessingDetail());
         Assertions.assertTrue(partInfoService.hasMissingContent(partInfo));
+    }
+
+    @Test
+    void getClearPayloadInputStream_returnsStoredContent_whenPayloadIsNotSentCompressed() throws IOException {
+        // given
+        PartInfo partInfo = partInfoWithStoredContent(ORIGINAL_CONTENT.getBytes(StandardCharsets.UTF_8));
+
+        // when
+        InputStream result = partInfoService.getClearPayloadInputStream(partInfo);
+
+        // then
+        Assertions.assertEquals(ORIGINAL_CONTENT, IOUtils.toString(result, StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void getClearPayloadInputStream_returnsDecompressedContent_whenPayloadIsSentCompressed() throws IOException {
+        // given
+        PartInfo partInfo = partInfoWithStoredContent(gzip(ORIGINAL_CONTENT));
+        partInfo.setPartProperties(propertiesOf(partProperty("CompressionType", "application/gzip")));
+
+        // when
+        InputStream result = partInfoService.getClearPayloadInputStream(partInfo);
+
+        // then
+        Assertions.assertEquals(ORIGINAL_CONTENT, IOUtils.toString(result, StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void getClearPayloadInputStream_throwsDomibusPayloadException_whenDataHandlerIsMissing() {
+        // given
+        PartInfo partInfo = new PartInfo();
+        partInfo.setHref("cid:message");
+
+        // when
+        DomibusPayloadException exception = assertThrows(DomibusPayloadException.class, () -> partInfoService.getClearPayloadInputStream(partInfo));
+
+        // then
+        assertThat(exception.getMessage(), CoreMatchers.containsString("cid:message"));
+    }
+
+    @Test
+    void getClearPayloadInputStream_throwsDomibusPayloadException_whenStoredContentCannotBeRead() throws IOException {
+        // given
+        DataHandler dataHandler = mock(DataHandler.class);
+        when(dataHandler.getInputStream()).thenThrow(new IOException("read failure"));
+        PartInfo partInfo = new PartInfo();
+        partInfo.setHref("cid:message");
+        partInfo.setPayloadDatahandler(dataHandler);
+
+        // when
+        DomibusPayloadException exception = assertThrows(DomibusPayloadException.class, () -> partInfoService.getClearPayloadInputStream(partInfo));
+
+        // then
+        assertThat(exception.getMessage(), CoreMatchers.containsString("cid:message"));
+        Assertions.assertInstanceOf(IOException.class, exception.getCause());
+    }
+
+    @Test
+    void getClearPayloadInputStream_throwsDomibusPayloadExceptionAndClosesStoredStream_whenSentCompressedContentIsNotGzip() throws IOException {
+        // given
+        InputStream storedInputStream = spy(new ByteArrayInputStream(ORIGINAL_CONTENT.getBytes(StandardCharsets.UTF_8)));
+        DataHandler dataHandler = mock(DataHandler.class);
+        when(dataHandler.getInputStream()).thenReturn(storedInputStream);
+        PartInfo partInfo = new PartInfo();
+        partInfo.setPayloadDatahandler(dataHandler);
+        partInfo.setPartProperties(propertiesOf(partProperty("CompressionType", "application/gzip")));
+
+        // when
+        assertThrows(DomibusPayloadException.class, () -> partInfoService.getClearPayloadInputStream(partInfo));
+
+        // then
+        verify(storedInputStream).close();
+    }
+
+    @Test
+    void getClearMimeType_returnsPartInfoMime_whenPayloadIsNotSentCompressed() {
+        // given
+        PartInfo partInfo = new PartInfo();
+        partInfo.setMime("text/xml");
+        partInfo.setPartProperties(propertiesOf(partProperty("MimeType", "text/plain")));
+
+        // when
+        String result = partInfoService.getClearMimeType(partInfo);
+
+        // then
+        Assertions.assertEquals("text/xml", result);
+    }
+
+    @Test
+    void getClearMimeType_returnsMimeTypeProperty_whenPayloadIsSentCompressed() {
+        // given
+        PartInfo partInfo = new PartInfo();
+        partInfo.setMime("application/gzip");
+        partInfo.setPartProperties(propertiesOf(
+                partProperty("CompressionType", "application/gzip"),
+                partProperty("MimeType", "text/xml")));
+
+        // when
+        String result = partInfoService.getClearMimeType(partInfo);
+
+        // then
+        Assertions.assertEquals("text/xml", result);
+    }
+
+    @Test
+    void getClearMimeType_returnsOctetStream_whenSentCompressedWithoutMimeTypeProperty() {
+        // given
+        PartInfo partInfo = new PartInfo();
+        partInfo.setMime("application/gzip");
+        partInfo.setPartProperties(propertiesOf(partProperty("CompressionType", "application/gzip")));
+
+        // when
+        String result = partInfoService.getClearMimeType(partInfo);
+
+        // then
+        Assertions.assertEquals("application/octet-stream", result);
+    }
+
+    @Test
+    void getClearMimeType_returnsOctetStream_whenSentCompressedWithBlankMimeTypeProperty() {
+        // given
+        PartInfo partInfo = new PartInfo();
+        partInfo.setMime("application/gzip");
+        partInfo.setPartProperties(propertiesOf(
+                partProperty("CompressionType", "application/gzip"),
+                partProperty("MimeType", " ")));
+
+        // when
+        String result = partInfoService.getClearMimeType(partInfo);
+
+        // then
+        Assertions.assertEquals("application/octet-stream", result);
+    }
+
+    private PartInfo partInfoWithStoredContent(byte[] storedContent) {
+        PartInfo partInfo = new PartInfo();
+        partInfo.setHref("cid:message");
+        partInfo.setPayloadDatahandler(new DataHandler(new ByteArrayDataSource(storedContent, "application/octet-stream")));
+        return partInfo;
+    }
+
+    private Set<PartProperty> propertiesOf(PartProperty... partProperties) {
+        return new HashSet<>(asList(partProperties));
+    }
+
+    private PartProperty partProperty(String name, String value) {
+        PartProperty partProperty = new PartProperty();
+        partProperty.setName(name);
+        partProperty.setValue(value);
+        return partProperty;
+    }
+
+    private byte[] gzip(String content) throws IOException {
+        ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
+        try (GZIPOutputStream gzipOutputStream = new GZIPOutputStream(byteArrayOutputStream)) {
+            gzipOutputStream.write(content.getBytes(StandardCharsets.UTF_8));
+        }
+        return byteArrayOutputStream.toByteArray();
     }
 
     private PartInfo getPartInfo(String name, String value) {

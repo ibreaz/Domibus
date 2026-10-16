@@ -181,6 +181,13 @@ class SendFailureJmsRecoveryIT extends AbstractJmsRecoveryIT {
         try {
             if (jmsRecoveryBrokerFaults != null) {
                 jmsRecoveryBrokerFaults.close();
+            }
+            // Delete before restoring the async configuration: the message log keeps asyncNotificationOverride=true,
+            // which the primary BackendNotificationServiceTest honours, so the DELETED notification needs the test queue.
+            if (messageId != null) {
+                itTestsService.deleteAllMessages(messageId);
+            }
+            if (jmsRecoveryBrokerFaults != null) {
                 while (jmsRecoveryBrokerFaults.receive(queueName) != null) {
                     // No application listener consumes the isolated test queue.
                 }
@@ -198,17 +205,11 @@ class SendFailureJmsRecoveryIT extends AbstractJmsRecoveryIT {
             if (backendConnectorOverridden) {
                 doReturn(originalBackendConnector).when(backendConnectorProvider).getBackendConnector(BACKEND_CONNECTOR_NAME);
             }
-            try {
-                if (messageId != null) {
-                    itTestsService.deleteAllMessages(messageId);
-                }
-            } finally {
-                backendConnectorMock.clear();
-                if (originalMdcContext == null) {
-                    MDC.clear();
-                } else {
-                    MDC.setContextMap(originalMdcContext);
-                }
+            backendConnectorMock.clear();
+            if (originalMdcContext == null) {
+                MDC.clear();
+            } else {
+                MDC.setContextMap(originalMdcContext);
             }
         }
     }

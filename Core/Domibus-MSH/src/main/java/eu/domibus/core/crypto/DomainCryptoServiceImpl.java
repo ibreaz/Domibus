@@ -154,32 +154,16 @@ public class DomainCryptoServiceImpl implements DomainCryptoService {
             LOG.debug("Trust verification is disabled, certificates will not be validated at this stage");
             return;
         }
-        Ebms3Messaging ebms3Messaging = null;
-        SecurityProfileDTO securityProfileDTO = null;
-        UserMessagePmodeData userMessagePmodeData = null;
-
-        if (PhaseInterceptorChain.getCurrentMessage() != null && PhaseInterceptorChain.getCurrentMessage().getExchange() != null) {
-            Exchange exchange = PhaseInterceptorChain.getCurrentMessage().getExchange();
-            ebms3Messaging = (Ebms3Messaging) exchange.get(EMBS3_MESSAGING_OBJECT);
-
-            SecurityProfileConfiguration securityProfileConfiguration = (SecurityProfileConfiguration) exchange.get(SECURITY_PROFILE_CONFIGURATION);
-            if (securityProfileConfiguration != null) {
-                final SecurityProfile securityProfile = securityProfileConfiguration.getSecurityProfile();
-                securityProfileDTO = coreMapper.securityProfileApiToDTO(securityProfile);
-            }
-
-            userMessagePmodeData = (UserMessagePmodeData) exchange.get(USER_MESSAGE_PMODE_DATA);
-            if (userMessagePmodeData == null) {
-                String pModeKey = (String) exchange.get(PMODE_KEY_CONTEXT_PROPERTY);
-                if (StringUtils.isNotBlank(pModeKey)) {
-                    MessageExchangeConfiguration config = MessageExchangeConfiguration.fromPmodeKey(pModeKey);
-                    if (config != null) {
-                        userMessagePmodeData = new UserMessagePmodeData(config.getService(), config.getAction(), config.getSenderParty());
-                    }
-                }
-            }
-        }
+        Ebms3Messaging ebms3Messaging = (Ebms3Messaging) PhaseInterceptorChain.getCurrentMessage().getExchange().get(EMBS3_MESSAGING_OBJECT);
         UserMessageDTO userMessageDTO = ebms3MessagingUserMessageDtoMapper.convertFromEbms3MessagingToUserMessageDto(ebms3Messaging);
+
+        SecurityProfileConfiguration securityProfileConfiguration = (SecurityProfileConfiguration) PhaseInterceptorChain.getCurrentMessage().getExchange().get(SECURITY_PROFILE_CONFIGURATION);
+
+        SecurityProfileDTO securityProfileDTO = null;
+        if (securityProfileConfiguration != null) {
+            final SecurityProfile securityProfile = securityProfileConfiguration.getSecurityProfile();
+            securityProfileDTO = coreMapper.securityProfileApiToDTO(securityProfile);
+        }
 
         try {
             //we need to call all methods below because we don't know which one is implemented by the custom implementation
@@ -195,6 +179,7 @@ public class DomainCryptoServiceImpl implements DomainCryptoService {
             //we need to call this method which was added with TrustContext parameter
             LOG.debug("Verifying trust using TrustContext parameter");
             TrustVerificationData trustVerificationData = new TrustVerificationData(certs, enableRevocation, subjectCertConstraints, issuerCertConstraints);
+            UserMessagePmodeData userMessagePmodeData = getUserMessagePmodeData(PhaseInterceptorChain.getCurrentMessage().getExchange());
             UserMessageContext userMessageContext = new UserMessageContext(userMessageDTO, securityProfileDTO, userMessagePmodeData);
             TrustContext trustContext = new TrustContext(trustVerificationData, userMessageContext);
             iamProvider.verifyTrust(trustContext);
@@ -222,6 +207,26 @@ public class DomainCryptoServiceImpl implements DomainCryptoService {
                             .build());
             }
         }
+    }
+
+    /**
+     * Returns the PMode service, action and sender party of the message being received. They are set on the exchange
+     * when the leg of a received message is resolved; where only the PMode key is on the exchange (e.g. a response received by the sender), they are derived from it.
+     */
+    protected UserMessagePmodeData getUserMessagePmodeData(Exchange exchange) {
+        UserMessagePmodeData userMessagePmodeData = (UserMessagePmodeData) exchange.get(USER_MESSAGE_PMODE_DATA);
+        if (userMessagePmodeData != null) {
+            return userMessagePmodeData;
+        }
+        String pModeKey = (String) exchange.get(PMODE_KEY_CONTEXT_PROPERTY);
+        if (StringUtils.isBlank(pModeKey)) {
+            return null;
+        }
+        MessageExchangeConfiguration config = MessageExchangeConfiguration.fromPmodeKey(pModeKey);
+        if (config == null) {
+            return null;
+        }
+        return new UserMessagePmodeData(config.getService(), config.getAction(), config.getSenderParty());
     }
 
     @Override

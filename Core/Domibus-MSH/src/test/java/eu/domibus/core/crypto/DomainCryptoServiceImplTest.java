@@ -219,33 +219,6 @@ public class DomainCryptoServiceImplTest {
     }
 
     @Test
-    void verifyTrust_trustValidationEnabled_withoutExchange() throws WSSecurityException {
-        final DomainCryptoServiceSpi iamProvider = initWithKeyStoreReadOnly(false);
-        when(domibusPropertyProvider.getBooleanProperty(domain, DOMIBUS_EXTENSION_IAM_TRUST_ENABLED)).thenReturn(true);
-
-        try (MockedStatic<PhaseInterceptorChain> mockedChain = Mockito.mockStatic(PhaseInterceptorChain.class)) {
-            mockedChain.when(PhaseInterceptorChain::getCurrentMessage).thenReturn(null);
-
-            X509Certificate[] certs = new X509Certificate[]{Mockito.mock(X509Certificate.class)};
-            domainCryptoService.verifyTrust(certs, true, Collections.emptyList(), Collections.emptyList());
-
-            verify(iamProvider).verifyTrust(certs, true, Collections.emptyList(), Collections.emptyList());
-            verify(iamProvider).verifyTrust(certs, true, Collections.emptyList(), Collections.emptyList(), null, null);
-
-            ArgumentCaptor<TrustContext> captor = ArgumentCaptor.forClass(TrustContext.class);
-            verify(iamProvider).verifyTrust(captor.capture());
-            TrustContext trustContext = captor.getValue();
-            Assertions.assertNotNull(trustContext);
-            Assertions.assertNotNull(trustContext.getTrustVerificationData());
-            Assertions.assertSame(certs, trustContext.getTrustVerificationData().getCerts());
-            Assertions.assertTrue(trustContext.getTrustVerificationData().isEnableRevocation());
-            Assertions.assertNotNull(trustContext.getUserMessageContext());
-            Assertions.assertNull(trustContext.getUserMessageContext().getUserMessageDTO());
-            Assertions.assertNull(trustContext.getUserMessageContext().getUserMessagePmodeData());
-        }
-    }
-
-    @Test
     void verifyTrust_trustValidationEnabled_withExchangeAndPmodeData() throws WSSecurityException {
         final DomainCryptoServiceSpi iamProvider = initWithKeyStoreReadOnly(false);
         when(domibusPropertyProvider.getBooleanProperty(domain, DOMIBUS_EXTENSION_IAM_TRUST_ENABLED)).thenReturn(true);

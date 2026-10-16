@@ -147,6 +147,8 @@ public class MessagingServiceImpl implements MessagingService {
         for (PartInfo partInfo : partInfoList) {
             if (isMissingAttachment(partInfo, mshRole)) {
                 setMimeForMissingAttachment(partInfo);
+            } else if (mshRole == MSHRole.SENDING) {
+                setSendingContentType(partInfo);
             } else {
                 setContentType(partInfo);
             }
@@ -241,8 +243,22 @@ public class MessagingServiceImpl implements MessagingService {
 
 
     /**
+     * Sets the original MIME type of a sent payload: the MimeType property, otherwise the type of the data handler.
+     * The type sent on the wire (application/gzip for a compressed payload) is computed when the message is sent.
+     */
+    protected void setSendingContentType(PartInfo partInfo) {
+        String mimeFromProperty = partInfo.getMimeProperty();
+        if (StringUtils.isBlank(mimeFromProperty)) {
+            setContentType(partInfo);
+            return;
+        }
+        LOG.debug("Setting the sent payload [{}] content type to the MimeType property [{}]", partInfo.getHref(), mimeFromProperty);
+        partInfo.setMime(mimeFromProperty);
+    }
+
+    /**
      * Set content type from DataHandler or fallback to properties/default.
-     * In the case of sent message, the Datahandler ContentType is "application/gzip" if compression is activated in PMode.
+     * Used for received payloads and for sent payloads without MimeType property.
      */
     protected void setContentType(PartInfo partInfo) {
         if (partInfo.getPayloadDatahandler() == null) {

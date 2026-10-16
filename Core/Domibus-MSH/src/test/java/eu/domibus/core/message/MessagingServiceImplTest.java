@@ -1,6 +1,7 @@
 package eu.domibus.core.message;
 
 import jakarta.activation.DataHandler;
+import jakarta.mail.util.ByteArrayDataSource;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.model.PartProperty;
@@ -24,10 +25,13 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 
 import static eu.domibus.common.model.configuration.Payload_.MIME_TYPE;
 import static eu.domibus.core.message.MessagingServiceImpl.MIME_TYPE_APPLICATION_UNKNOWN;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -122,5 +126,80 @@ class MessagingServiceImplTest {
 
         messagingService.setContentType(partInfo);
         verify(partInfo).setMime("application/json");
+    }
+
+    @Test
+    void setPayloadsContentType_setsMimeTypeProperty_whenSentPayloadIsCompressed() {
+        // given
+        PartInfo partInfo = partInfoWith("application/gzip", partProperty("CompressionType", "application/gzip"), partProperty("MimeType", "text/xml"));
+
+        // when
+        messagingService.setPayloadsContentType(Collections.singletonList(partInfo), MSHRole.SENDING);
+
+        // then
+        assertEquals("text/xml", partInfo.getMime());
+    }
+
+    @Test
+    void setPayloadsContentType_setsMimeTypeProperty_whenSentDataHandlerHasOtherType() {
+        // given
+        PartInfo partInfo = partInfoWith("application/octet-stream", partProperty("MimeType", "text/xml"));
+
+        // when
+        messagingService.setPayloadsContentType(Collections.singletonList(partInfo), MSHRole.SENDING);
+
+        // then
+        assertEquals("text/xml", partInfo.getMime());
+    }
+
+    @Test
+    void setPayloadsContentType_setsDataHandlerType_whenSentPayloadHasBlankMimeTypeProperty() {
+        // given
+        PartInfo partInfo = partInfoWith("application/pdf", partProperty("MimeType", " "));
+
+        // when
+        messagingService.setPayloadsContentType(Collections.singletonList(partInfo), MSHRole.SENDING);
+
+        // then
+        assertEquals("application/pdf", partInfo.getMime());
+    }
+
+    @Test
+    void setPayloadsContentType_setsDataHandlerType_whenSentPayloadHasNoMimeTypeProperty() {
+        // given
+        PartInfo partInfo = partInfoWith("application/pdf");
+
+        // when
+        messagingService.setPayloadsContentType(Collections.singletonList(partInfo), MSHRole.SENDING);
+
+        // then
+        assertEquals("application/pdf", partInfo.getMime());
+    }
+
+    @Test
+    void setPayloadsContentType_setsDataHandlerType_whenPayloadIsReceived() {
+        // given
+        PartInfo partInfo = partInfoWith("application/octet-stream", partProperty("MimeType", "text/xml"));
+
+        // when
+        messagingService.setPayloadsContentType(Collections.singletonList(partInfo), MSHRole.RECEIVING);
+
+        // then
+        assertEquals("application/octet-stream", partInfo.getMime());
+    }
+
+    private PartInfo partInfoWith(String dataHandlerType, PartProperty... partProperties) {
+        PartInfo partInfo = new PartInfo();
+        partInfo.setHref("cid:message");
+        partInfo.setPayloadDatahandler(new DataHandler(new ByteArrayDataSource(new byte[0], dataHandlerType)));
+        partInfo.setPartProperties(new HashSet<>(Arrays.asList(partProperties)));
+        return partInfo;
+    }
+
+    private PartProperty partProperty(String name, String value) {
+        PartProperty partProperty = new PartProperty();
+        partProperty.setName(name);
+        partProperty.setValue(value);
+        return partProperty;
     }
 }

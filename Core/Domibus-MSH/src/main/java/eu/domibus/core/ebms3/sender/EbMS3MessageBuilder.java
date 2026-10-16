@@ -264,7 +264,7 @@ public class EbMS3MessageBuilder {
             }
         }
         attachmentPart.setContentId(href);
-        attachmentPart.setContentType(partInfo.getMime());
+        attachmentPart.setContentType(partInfo.resolveWireMimeType());
         message.addAttachmentPart(attachmentPart);
     }
 

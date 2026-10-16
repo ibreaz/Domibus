@@ -149,6 +149,18 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
         return mimeTypeProperty;
     }
 
+    /**
+     * Returns the MIME type of the payload as sent on the wire: application/gzip if the payload is gzip on the wire,
+     * otherwise the mime field. It is the type of the payload data handler and of the attachment.
+     */
+    @Transient
+    public String resolveWireMimeType() {
+        if (hasCompressionTypeProperty()) {
+            return COMPRESSION_TYPE_GZIP;
+        }
+        return mime;
+    }
+
     private boolean isGzipCompressionTypeProperty(Property partProperty) {
         return Strings.CI.equals(partProperty.getName(), COMPRESSION_TYPE)
                 && Strings.CI.equals(partProperty.getValue(), COMPRESSION_TYPE_GZIP);

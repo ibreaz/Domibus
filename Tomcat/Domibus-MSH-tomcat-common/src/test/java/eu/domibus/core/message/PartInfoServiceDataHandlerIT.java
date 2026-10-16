@@ -8,6 +8,7 @@ import eu.domibus.api.model.PayloadProcessingState;
 import eu.domibus.api.model.PayloadType;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.multitenancy.DomainService;
+import eu.domibus.api.payload.DomibusPayloadException;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.payload.encryption.PayloadEncryptionService;
 import eu.domibus.core.jms.JMSManagerImpl;
@@ -76,6 +77,8 @@ public class PartInfoServiceDataHandlerIT extends AbstractTomcatTestIT {
     private static final String PAYLOAD_CID = "message";
     private static final String SPLIT_AND_JOIN_PMODE = "dataset/pmode/PModeTemplate_split_and_join_retention.xml";
     private static final String SPLIT_AND_JOIN_NEEDS_FILE_SYSTEM_MESSAGE = "SplitAndJoin feature needs payload storage on the file system";
+    private static final String NOT_WELL_FORMED_XML_MESSAGE = "is declared as [" + XML_MIME_TYPE + "] but content is not well-formed XML";
+    private static final byte[] NOT_WELL_FORMED_XML_PAYLOAD = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><hello>world".getBytes(StandardCharsets.UTF_8);
     private static final byte[] XML_PAYLOAD = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><hello>world, loaded compressed or not</hello>".getBytes(StandardCharsets.UTF_8);
 
     @Autowired
@@ -153,7 +156,7 @@ public class PartInfoServiceDataHandlerIT extends AbstractTomcatTestIT {
         submitMessageWithPayload(XML_PAYLOAD);
         PartInfo partInfo = findStoredPartInfo(storedOnDisk, encrypted);
         assertTrue(hasCompressionTypeProperty(partInfo), "precondition: the payload is compressed on the wire");
-        assertFalse(partInfo.getCompressed(), "precondition: the sent payload is not marked as compressed");
+        assertTrue(partInfo.getCompressed(), "precondition: the sent payload is marked as compressed");
 
         // when
         byte[] contentAfterLoading = readContent(partInfo);
@@ -247,6 +250,27 @@ public class PartInfoServiceDataHandlerIT extends AbstractTomcatTestIT {
         assertEquals(PayloadProcessingState.COMPLETED, partInfo.getProcessingState());
         assertTrue(hasCompressionTypeProperty(partInfo));
         assertArrayEquals(XML_PAYLOAD, decompress(readContent(partInfo)));
+    }
+
+    /**
+     * The compressed XML is validated on the decompressed content, like an XML that is not compressed.
+     * The validator SPI mock of the IT context is deactivated, because it reads the uploaded stream and the payload would be stored empty.
+     */
+    @ParameterizedTest(name = "storedOnDisk={0}, encrypted={1}")
+    @MethodSource("storageAndEncryption")
+    public void storePayloadContent_whenUploadedXmlIsCompressedOnLegAndNotWellFormed_failsPayload(boolean storedOnDisk, boolean encrypted) throws Exception {
+        // given
+        configurePayloadStorage(storedOnDisk, encrypted);
+        uploadPModeWithCompression();
+        deactivateUserMessageValidatorSpi();
+        submitMessageWithPayloadToUpload();
+
+        // when
+        DomibusPayloadException exception = assertThrows(DomibusPayloadException.class, () -> uploadPayload(NOT_WELL_FORMED_XML_PAYLOAD));
+
+        // then
+        assertTrue(exception.getMessage().contains(NOT_WELL_FORMED_XML_MESSAGE), exception.getMessage());
+        assertEquals(PayloadProcessingState.FAILED, findPartInfo().getProcessingState());
     }
 
     /**

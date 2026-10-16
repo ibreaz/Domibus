@@ -346,7 +346,8 @@ public class PartInfoServiceImpl implements PartInfoService {
     /**
      * Builds the payload data handler from the stored content, decrypted: gzip if the CompressionType property is present
      * (sent compressed, whatever the compressed flag); the original content for a payload received compressed.
-     * The part properties must be loaded before, as they decide if the stored content is decompressed.
+     * The data handler has the MIME type as sent on the wire.
+     * The part properties must be loaded before, as they decide both the content and the type.
      */
     @Override
     public void loadBinaryData(PartInfo partInfo) {
@@ -371,7 +372,7 @@ public class PartInfoServiceImpl implements PartInfoService {
                     partInfo.setPayloadDatahandler(null);
                 }
             } else {
-                DataSource dataSource = new ByteArrayDataSource(binaryData, partInfo.getMime());
+                DataSource dataSource = new ByteArrayDataSource(binaryData, partInfo.resolveWireMimeType());
                 createPayloadDataHandler(partInfo, dataSource);
             }
             return;
@@ -381,7 +382,7 @@ public class PartInfoServiceImpl implements PartInfoService {
         String fileName = partInfo.getFileName();
         LOG.debug("Loading payload [{}] using payload SPI manager [{}]", fileName, payloadManagerSPI);
 
-        DataSource dataSource = new AutoCloseFileDataSource(currentDomain.getCode(), partInfo.getFileName(), partInfo.getMime(), domibusPayloadManagerSpi::readPayload);
+        DataSource dataSource = new AutoCloseFileDataSource(currentDomain.getCode(), partInfo.getFileName(), partInfo.resolveWireMimeType(), domibusPayloadManagerSpi::readPayload);
         createPayloadDataHandler(partInfo, dataSource);
     }
 
@@ -390,7 +391,7 @@ public class PartInfoServiceImpl implements PartInfoService {
     }
 
     private void validateStoredXmlPayloadForSend(PartInfo partInfo, PayloadType payloadType) {
-        if (!requiresEarlyXmlValidation(payloadType) || !fileServiceUtil.isXmlMimeType(partInfo.getMime())) {
+        if (!requiresEarlyXmlValidation(payloadType) || !fileServiceUtil.isXmlMimeType(partInfo.resolveClearMimeType())) {
             return;
         }
 
@@ -636,7 +637,7 @@ public class PartInfoServiceImpl implements PartInfoService {
                     cid);
             payloadPersistence.storeOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, pluginPayloadType);
             logPayloadCompression(partInfo);
-            alignSenderTransportMime(partInfo, userMessageLog);
+            alignSenderOriginalMime(partInfo, userMessageLog);
             validateStoredXmlPayloadForSend(partInfo, payloadType);
 
             PayloadProcessingSupport.apply(partInfo, payloadType, PayloadProcessingState.COMPLETED);
@@ -685,22 +686,24 @@ public class PartInfoServiceImpl implements PartInfoService {
         }
     }
 
-    private void alignSenderTransportMime(PartInfo partInfo, UserMessageLog userMessageLog) {
-        // Only sender-side store flows need the outbound transport MIME.
-        // The shared read path stays role-agnostic and continues to expose business content semantics.
+    /**
+     * Sets the original MIME type of a sent payload, as for the payloads submitted inline.
+     * The type sent on the wire (application/gzip for a compressed payload) is computed when the message is sent.
+     */
+    private void alignSenderOriginalMime(PartInfo partInfo, UserMessageLog userMessageLog) {
         if (!isSending(userMessageLog)) {
-            LOG.debug("Skipping sender transport MIME alignment for payload [{}]: message role is not SENDING", partInfo.getHref());
+            LOG.debug("Skipping sender original MIME alignment for payload [{}]: message role is not SENDING", partInfo.getHref());
             return;
         }
 
-        String outboundTransportMime = resolveOutboundTransportMime(partInfo);
-        if (StringUtils.isNotBlank(outboundTransportMime)) {
-            LOG.debug("Aligning sender transport MIME for payload [{}] to [{}]", partInfo.getHref(), outboundTransportMime);
-            partInfo.setMime(outboundTransportMime);
+        String originalMime = resolveSenderOriginalMime(partInfo);
+        if (StringUtils.isNotBlank(originalMime)) {
+            LOG.debug("Aligning sender original MIME for payload [{}] to [{}]", partInfo.getHref(), originalMime);
+            partInfo.setMime(originalMime);
             return;
         }
 
-        LOG.debug("Skipping sender transport MIME alignment for payload [{}]: no outbound transport MIME could be resolved", partInfo.getHref());
+        LOG.debug("Skipping sender original MIME alignment for payload [{}]: no original MIME could be resolved", partInfo.getHref());
     }
 
     private boolean isSending(UserMessageLog userMessageLog) {
@@ -709,28 +712,33 @@ public class PartInfoServiceImpl implements PartInfoService {
                 && userMessageLog.getMshRole().getRole() == MSHRole.SENDING;
     }
 
-    private String resolveOutboundTransportMime(PartInfo partInfo) {
-        if (partInfo == null || partInfo.getPayloadDatahandler() == null) {
-            LOG.debug("Resolving outbound transport MIME from existing PartInfo state for payload [{}]: payloadDatahandler is missing",
-                    partInfo != null ? partInfo.getHref() : null);
-            return partInfo != null ? partInfo.getMime() : null;
+    /**
+     * Returns the MimeType property; without it, the type of the data handler or the current mime field.
+     */
+    private String resolveSenderOriginalMime(PartInfo partInfo) {
+        String mimeProperty = partInfo.getMimeProperty();
+        if (StringUtils.isNotBlank(mimeProperty)) {
+            LOG.debug("Resolved sender original MIME for payload [{}] from MimeType property [{}]", partInfo.getHref(), mimeProperty);
+            return mimeProperty;
+        }
+        return resolveDataHandlerMime(partInfo);
+    }
+
+    private String resolveDataHandlerMime(PartInfo partInfo) {
+        if (partInfo.getPayloadDatahandler() == null) {
+            LOG.debug("Keeping current MIME [{}] for payload [{}]: payloadDatahandler is missing", partInfo.getMime(), partInfo.getHref());
+            return partInfo.getMime();
         }
 
         try {
             String contentType = partInfo.getPayloadDatahandler().getContentType();
             if (StringUtils.isNotBlank(contentType)) {
-                LOG.debug("Resolved outbound transport MIME for payload [{}] from DataHandler content type [{}]", partInfo.getHref(), contentType);
+                LOG.debug("Resolved sender original MIME for payload [{}] from DataHandler content type [{}]", partInfo.getHref(), contentType);
                 return contentType;
             }
-            LOG.debug("DataHandler content type is blank for payload [{}]; falling back to payload metadata", partInfo.getHref());
+            LOG.debug("DataHandler content type is blank for payload [{}]; keeping current MIME", partInfo.getHref());
         } catch (RuntimeException exception) {
-            LOG.debug("Could not resolve outbound transport MIME from stored payload for href=[{}]", partInfo.getHref(), exception);
-        }
-
-        String mimeProperty = partInfo.getMimeProperty();
-        if (StringUtils.isNotBlank(mimeProperty)) {
-            LOG.debug("Resolved outbound transport MIME for payload [{}] from MimeType property [{}]", partInfo.getHref(), mimeProperty);
-            return mimeProperty;
+            LOG.debug("Could not resolve the MIME type from the data handler of payload [{}]", partInfo.getHref(), exception);
         }
 
         LOG.debug("Falling back to current PartInfo MIME [{}] for payload [{}]", partInfo.getMime(), partInfo.getHref());

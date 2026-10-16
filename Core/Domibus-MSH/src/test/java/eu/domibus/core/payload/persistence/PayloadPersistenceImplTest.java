@@ -38,6 +38,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -280,5 +281,59 @@ class PayloadPersistenceImplTest {
         // Assert - for MANUAL_UPLOAD, notifyPayloadSubmitted is called, but notifyPayloadProcessed is deferred
         verify(backendNotificationService).notifyPayloadSubmitted(eq(userMessage), isNull(), eq(partInfo), eq("defaultBackend"), isNull(), eq(eu.domibus.api.model.PayloadType.MANUAL_UPLOAD));
         verify(backendNotificationService, never()).notifyPayloadProcessed(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void storeOutgoingPayload_setsCompressedFlagToTrue_whenPayloadIsCompressed() throws IOException, EbMS3Exception {
+        // given
+        UserMessage userMessage = userMessage("msg-compressed-flag");
+        PartInfo partInfo = spy(partInfoWithContent());
+        LegConfiguration legConfiguration = new LegConfiguration();
+        givenPayloadsStoredInDatabase(userMessage);
+        when(compressionService.handleCompression("msg-compressed-flag", partInfo, legConfiguration)).thenReturn(true);
+
+        // when
+        payloadPersistence.storeOutgoingPayload(partInfo, userMessage, legConfiguration, "defaultBackend", PayloadType.INLINE);
+
+        // then
+        verify(partInfo).setCompressed(true);
+        Assertions.assertTrue(partInfo.getCompressed());
+    }
+
+    @Test
+    void storeOutgoingPayload_setsCompressedFlagToFalse_whenPayloadIsNotCompressed() throws IOException, EbMS3Exception {
+        // given
+        UserMessage userMessage = userMessage("msg-not-compressed-flag");
+        PartInfo partInfo = spy(partInfoWithContent());
+        LegConfiguration legConfiguration = new LegConfiguration();
+        givenPayloadsStoredInDatabase(userMessage);
+        when(compressionService.handleCompression("msg-not-compressed-flag", partInfo, legConfiguration)).thenReturn(false);
+
+        // when
+        payloadPersistence.storeOutgoingPayload(partInfo, userMessage, legConfiguration, "defaultBackend", PayloadType.INLINE);
+
+        // then
+        verify(partInfo).setCompressed(false);
+        verify(partInfo, never()).setCompressed(true);
+    }
+
+    private UserMessage userMessage(String messageId) {
+        UserMessage userMessage = new UserMessage();
+        userMessage.setMessageId(messageId);
+        return userMessage;
+    }
+
+    private PartInfo partInfoWithContent() {
+        PartInfo partInfo = new PartInfo();
+        partInfo.setHref("cid:message");
+        partInfo.setPayloadDatahandler(new DataHandler(new ByteArrayDataSource("payload".getBytes(StandardCharsets.UTF_8), "text/xml")));
+        return partInfo;
+    }
+
+    private void givenPayloadsStoredInDatabase(UserMessage userMessage) {
+        when(domibusPayloadManagerSpi.getIdentifier()).thenReturn("domibusDatabasePayloadManager");
+        when(domibusPayloadManagerSpi.arePayloadsStoredInDomibusDatabase()).thenReturn(true);
+        when(domibusPayloadManagerSpi.getStreamForStoringPayload(eq("default"), anyString())).thenReturn(new ByteArrayOutputStream());
+        when(payloadEncryptionActive.isPayloadEncryptionActive(userMessage)).thenReturn(false);
     }
 }

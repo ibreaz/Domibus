@@ -2,6 +2,8 @@ package eu.domibus.core.message;
 
 import eu.domibus.api.message.validation.UserMessageValidatorSpiService;
 import eu.domibus.api.model.DatabasePartition;
+import eu.domibus.api.model.MSHRole;
+import eu.domibus.api.model.MSHRoleEntity;
 import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.model.PartInfoDto;
 import eu.domibus.api.model.PartProperty;
@@ -9,12 +11,14 @@ import eu.domibus.api.model.PayloadProcessingState;
 import eu.domibus.api.model.PayloadProcessingSupport;
 import eu.domibus.api.model.PayloadType;
 import eu.domibus.api.model.UserMessage;
+import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.payload.DomibusPayloadException;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.FileServiceUtil;
 import eu.domibus.api.util.xml.XMLUtil;
 import eu.domibus.common.ErrorCode;
+import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.error.ErrorLogService;
 import eu.domibus.core.payload.PayloadFailureMessageResolver;
@@ -50,13 +54,17 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.zip.GZIPOutputStream;
+import javax.xml.stream.XMLInputFactory;
 
 import static eu.domibus.api.multitenancy.DomainService.DEFAULT_DOMAIN;
 import static java.util.Arrays.asList;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -106,6 +114,8 @@ class PartInfoServiceImplTest {
     private PartInfoServiceImpl partInfoService;
 
     private static final String ORIGINAL_CONTENT = "<payload>original</payload>";
+
+    private static final long MESSAGE_ENTITY_ID = 1L;
 
     @BeforeEach
     void setup() {
@@ -520,6 +530,234 @@ class PartInfoServiceImplTest {
 
         // then
         Assertions.assertEquals(ORIGINAL_CONTENT, IOUtils.toString(partInfo.getPayloadDatahandler().getInputStream(), StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void loadBinaryData_hasGzipContentType_whenPayloadIsSentCompressedWithOriginalMime() throws IOException {
+        // given
+        PartInfo partInfo = partInfoStoredInDatabase(gzip(ORIGINAL_CONTENT));
+        partInfo.setCompressed(true);
+        partInfo.setPartProperties(propertiesOf(partProperty("CompressionType", "application/gzip"), partProperty("MimeType", "text/xml")));
+
+        // when
+        partInfoService.loadBinaryData(partInfo);
+
+        // then
+        Assertions.assertEquals("application/gzip", partInfo.getPayloadDatahandler().getContentType());
+    }
+
+    @Test
+    void loadBinaryData_hasGzipContentType_whenSentCompressedPayloadIsStoredOnDisk() {
+        // given
+        PartInfo partInfo = partInfoStoredOnDisk();
+        partInfo.setCompressed(true);
+        partInfo.setPartProperties(propertiesOf(partProperty("CompressionType", "application/gzip"), partProperty("MimeType", "text/xml")));
+
+        // when
+        partInfoService.loadBinaryData(partInfo);
+
+        // then
+        Assertions.assertEquals("application/gzip", partInfo.getPayloadDatahandler().getContentType());
+    }
+
+    @Test
+    void loadBinaryData_hasMimeContentType_whenPayloadIsSentNotCompressed() {
+        // given
+        PartInfo partInfo = partInfoStoredInDatabase(ORIGINAL_CONTENT.getBytes(StandardCharsets.UTF_8));
+        partInfo.setCompressed(false);
+        partInfo.setPartProperties(propertiesOf(partProperty("MimeType", "text/xml")));
+
+        // when
+        partInfoService.loadBinaryData(partInfo);
+
+        // then
+        Assertions.assertEquals("text/xml", partInfo.getPayloadDatahandler().getContentType());
+    }
+
+    @Test
+    void loadBinaryData_hasMimeContentType_whenPayloadIsReceivedCompressed() throws IOException {
+        // given
+        PartInfo partInfo = partInfoStoredInDatabase(gzip(ORIGINAL_CONTENT));
+        partInfo.setCompressed(true);
+        partInfo.setPartProperties(propertiesOf(partProperty("MimeType", "text/xml")));
+
+        // when
+        partInfoService.loadBinaryData(partInfo);
+
+        // then
+        Assertions.assertEquals("text/xml", partInfo.getPayloadDatahandler().getContentType());
+    }
+
+    @Test
+    void storePayloadContent_setsMimeTypeProperty_whenUploadedPayloadIsCompressed() throws Exception {
+        // given
+        PartInfo partInfo = uploadedPartInfo(propertiesOf(partProperty("MimeType", "application/pdf")));
+        givenUploadFlow(partInfo);
+        givenUploadedPayloadIsCompressed(partInfo, false);
+        when(partInfoDao.updatePayloadStorageFields(partInfo)).thenReturn(true);
+
+        // when
+        partInfoService.storePayloadContent(userMessage(), "message", contentOf("pdf"), "application/pdf", PayloadType.MANUAL_UPLOAD);
+
+        // then
+        Assertions.assertEquals("application/pdf", partInfo.getMime());
+        Assertions.assertEquals(PayloadProcessingState.COMPLETED, partInfo.getProcessingState());
+    }
+
+    @Test
+    void storePayloadContent_setsMimeTypeProperty_whenItDiffersFromUploadedType() throws Exception {
+        // given
+        PartInfo partInfo = uploadedPartInfo(propertiesOf(partProperty("MimeType", "application/pdf")));
+        givenUploadFlow(partInfo);
+        when(partInfoDao.updatePayloadStorageFields(partInfo)).thenReturn(true);
+
+        // when
+        partInfoService.storePayloadContent(userMessage(), "message", contentOf("pdf"), "application/octet-stream", PayloadType.MANUAL_UPLOAD);
+
+        // then
+        Assertions.assertEquals("application/pdf", partInfo.getMime());
+    }
+
+    @Test
+    void storePayloadContent_setsUploadedType_whenMimeTypePropertyIsMissing() throws Exception {
+        // given
+        PartInfo partInfo = uploadedPartInfo(new HashSet<>());
+        givenUploadFlow(partInfo);
+        when(partInfoDao.updatePayloadStorageFields(partInfo)).thenReturn(true);
+
+        // when
+        partInfoService.storePayloadContent(userMessage(), "message", contentOf("pdf"), "application/pdf", PayloadType.MANUAL_UPLOAD);
+
+        // then
+        Assertions.assertEquals("application/pdf", partInfo.getMime());
+    }
+
+    @Test
+    void storePayloadContent_validatesDecompressedXml_whenUploadedXmlIsCompressed() throws Exception {
+        // given
+        PartInfo partInfo = uploadedPartInfo(propertiesOf(partProperty("MimeType", "text/xml")));
+        givenUploadFlow(partInfo);
+        givenUploadedPayloadIsCompressed(partInfo, true);
+        givenXmlValidation();
+        when(partInfoDao.updatePayloadStorageFields(partInfo)).thenReturn(true);
+
+        // when
+        partInfoService.storePayloadContent(userMessage(), "message", contentOf(ORIGINAL_CONTENT), "text/xml", PayloadType.MANUAL_UPLOAD);
+
+        // then
+        Assertions.assertEquals("text/xml", partInfo.getMime());
+        Assertions.assertEquals(PayloadProcessingState.COMPLETED, partInfo.getProcessingState());
+    }
+
+    @Test
+    void storePayloadContent_failsPayload_whenUploadedCompressedXmlIsNotWellFormed() throws Exception {
+        // given
+        PartInfo partInfo = uploadedPartInfo(propertiesOf(partProperty("MimeType", "text/xml")));
+        givenUploadFlow(partInfo);
+        givenUploadedPayloadIsCompressed(partInfo, true);
+        givenXmlValidation();
+
+        // when
+        DomibusPayloadException exception = assertThrows(DomibusPayloadException.class,
+                () -> partInfoService.storePayloadContent(userMessage(), "message", contentOf("<payload>"), "text/xml", PayloadType.MANUAL_UPLOAD));
+
+        // then
+        assertThat(exception.getMessage(), CoreMatchers.containsString("not well-formed XML"));
+        Assertions.assertEquals(PayloadProcessingState.FAILED, partInfo.getProcessingState());
+    }
+
+    @Test
+    void storePayloadContent_doesNotValidateXml_whenUploadedPayloadIsNotXml() throws Exception {
+        // given
+        PartInfo partInfo = uploadedPartInfo(propertiesOf(partProperty("MimeType", "application/pdf")));
+        givenUploadFlow(partInfo);
+        givenUploadedPayloadIsCompressed(partInfo, false);
+        when(partInfoDao.updatePayloadStorageFields(partInfo)).thenReturn(true);
+
+        // when
+        partInfoService.storePayloadContent(userMessage(), "message", contentOf("<payload>"), "application/pdf", PayloadType.MANUAL_UPLOAD);
+
+        // then
+        verify(xmlUtil, never()).getXmlInputFactory();
+        Assertions.assertEquals(PayloadProcessingState.COMPLETED, partInfo.getProcessingState());
+    }
+
+    private UserMessage userMessage() {
+        UserMessage userMessage = new UserMessage();
+        userMessage.setEntityId(MESSAGE_ENTITY_ID);
+        userMessage.setMessageId("messageId");
+        return userMessage;
+    }
+
+    private PartInfo uploadedPartInfo(Set<PartProperty> partProperties) {
+        PartInfo partInfo = new PartInfo();
+        partInfo.setHref("cid:message");
+        partInfo.setPartProperties(partProperties);
+        PayloadProcessingSupport.apply(partInfo, PayloadType.MANUAL_UPLOAD, PayloadProcessingState.NOT_STARTED);
+        return partInfo;
+    }
+
+    private void givenUploadFlow(PartInfo partInfo) throws EbMS3Exception {
+        UserMessageLog userMessageLog = new UserMessageLog();
+        MSHRoleEntity mshRole = new MSHRoleEntity();
+        mshRole.setRole(MSHRole.SENDING);
+        userMessageLog.setMshRole(mshRole);
+
+        when(partInfoDao.findPartInfoByUserMessageEntityIdAndCid(MESSAGE_ENTITY_ID, "cid:message")).thenReturn(partInfo);
+        when(partInfoDao.findPartInfoByUserMessageEntityId(MESSAGE_ENTITY_ID)).thenReturn(Collections.singletonList(partInfo));
+        when(userMessageLogDao.findByEntityId(MESSAGE_ENTITY_ID)).thenReturn(userMessageLog);
+        when(pModeProvider.findUserMessageExchangeContext(any(UserMessage.class), eq(MSHRole.SENDING), any()))
+                .thenReturn(new MessageExchangeConfiguration("agreement", "sender", "receiver", "service", "action", "leg", "mpc"));
+        when(pModeProvider.getLegConfigurationByName("leg")).thenReturn(new LegConfiguration());
+    }
+
+    /**
+     * Simulates the compression done when the payload is stored, as on a leg with compression.
+     */
+    private void givenUploadedPayloadIsCompressed(PartInfo partInfo, boolean storedContentIsRead) throws Exception {
+        if (storedContentIsRead) {
+            givenPayloadsStoredInDatabase();
+        }
+        doAnswer(invocation -> {
+            String content = IOUtils.toString(partInfo.getPayloadDatahandler().getInputStream(), StandardCharsets.UTF_8);
+            partInfo.addProperty(partProperty("CompressionType", "application/gzip"));
+            partInfo.setPayloadDatahandler(new DataHandler(new ByteArrayDataSource(gzip(content), "application/gzip")));
+            partInfo.setCompressed(true);
+            partInfo.setEncrypted(false);
+            partInfo.setPayloadManagerSPI("database");
+            partInfo.setBinaryData(gzip(content));
+            return null;
+        }).when(payloadPersistence).storeOutgoingPayload(eq(partInfo), any(UserMessage.class), any(LegConfiguration.class), any(), any(eu.domibus.common.PayloadType.class));
+    }
+
+    private void givenXmlValidation() {
+        when(fileServiceUtil.isXmlMimeType("text/xml")).thenReturn(true);
+        when(xmlUtil.getXmlInputFactory()).thenReturn(XMLInputFactory.newFactory());
+    }
+
+    private InputStream contentOf(String content) {
+        return new ByteArrayInputStream(content.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private void givenPayloadsStoredInDatabase() {
+        DomibusPayloadManagerSpi databasePayloadManagerSpi = mock(DomibusPayloadManagerSpi.class);
+        when(databasePayloadManagerSpi.arePayloadsStoredInDomibusDatabase()).thenReturn(true);
+        when(domibusPayloadManagerSpiProvider.getDomibusPayloadManagerSpi("database")).thenReturn(databasePayloadManagerSpi);
+    }
+
+    private PartInfo partInfoStoredOnDisk() {
+        DomibusPayloadManagerSpi fileSystemPayloadManagerSpi = mock(DomibusPayloadManagerSpi.class);
+        when(fileSystemPayloadManagerSpi.arePayloadsStoredInDomibusDatabase()).thenReturn(false);
+        when(domibusPayloadManagerSpiProvider.getDomibusPayloadManagerSpi("fileSystem")).thenReturn(fileSystemPayloadManagerSpi);
+        when(domainContextProvider.getCurrentDomain()).thenReturn(DEFAULT_DOMAIN);
+
+        PartInfo partInfo = new PartInfo();
+        partInfo.setHref("cid:message");
+        partInfo.setMime("text/xml");
+        partInfo.setEncrypted(false);
+        partInfo.setPayloadManagerSPI("fileSystem");
+        partInfo.setFileName("/payloads/message.payload");
+        return partInfo;
     }
 
     private PartInfo partInfoStoredInDatabase(byte[] storedContent) {

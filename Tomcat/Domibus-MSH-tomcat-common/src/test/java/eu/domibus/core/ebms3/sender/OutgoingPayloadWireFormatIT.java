@@ -15,6 +15,7 @@ import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.payload.encryption.PayloadEncryptionService;
 import eu.domibus.api.pki.SecurityProfileService;
+import eu.domibus.common.JPAConstants;
 import eu.domibus.core.ebms3.sender.client.DispatchClientProvider;
 import eu.domibus.core.ebms3.sender.client.MSHDispatcher;
 import eu.domibus.core.jms.JMSManagerImpl;
@@ -31,6 +32,8 @@ import jakarta.jms.Queue;
 import jakarta.mail.BodyPart;
 import jakarta.mail.internet.MimeMultipart;
 import jakarta.mail.util.ByteArrayDataSource;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import jakarta.xml.soap.AttachmentPart;
 import jakarta.xml.soap.SOAPMessage;
 import org.apache.commons.io.IOUtils;
@@ -147,6 +150,9 @@ public class OutgoingPayloadWireFormatIT extends AbstractTomcatTestIT {
     @Autowired
     private SecurityProfileService securityProfileService;
 
+    @PersistenceContext(unitName = JPAConstants.PERSISTENCE_UNIT_NAME)
+    private EntityManager em;
+
     @TempDir
     private Path payloadStorageDirectory;
 
@@ -204,7 +210,7 @@ public class OutgoingPayloadWireFormatIT extends AbstractTomcatTestIT {
 
     @ParameterizedTest(name = "storedOnDisk={0}, encrypted={1}")
     @MethodSource("storageAndEncryption")
-    public void sendMessage_whenPayloadIsCompressed_sendsGzipAttachmentWithGzipMimeType(boolean storedOnDisk, boolean encrypted) throws Exception {
+    public void sendMessage_whenPayloadIsCompressed_storesOriginalMimeAndSendsGzipAttachmentWithGzipMimeType(boolean storedOnDisk, boolean encrypted) throws Exception {
         // given
         configurePayloadStorage(storedOnDisk, encrypted);
         uploadPModeWithCompression();
@@ -215,7 +221,7 @@ public class OutgoingPayloadWireFormatIT extends AbstractTomcatTestIT {
 
         // then
         PartInfo partInfo = findStoredPartInfo(storedOnDisk, encrypted);
-        assertStoredMetadata(partInfo, GZIP_MIME_TYPE, true, XML_MIME_TYPE);
+        assertStoredMetadata(partInfo, XML_MIME_TYPE, true, XML_MIME_TYPE);
         DispatchedAttachment dispatchedAttachment = findDispatchedAttachment();
         assertEquals(GZIP_MIME_TYPE, dispatchedAttachment.contentType());
         assertEquals(GZIP_MIME_TYPE, dispatchedAttachment.dataHandlerContentType());
@@ -260,11 +266,11 @@ public class OutgoingPayloadWireFormatIT extends AbstractTomcatTestIT {
     }
 
     /**
-     * The stored and sent MIME type is the type of the submitted datahandler, not the MimeType property.
+     * The stored and sent MIME type is the MimeType property, not the type of the submitted datahandler.
      */
     @ParameterizedTest(name = "storedOnDisk={0}, encrypted={1}")
     @MethodSource("storageAndEncryption")
-    public void sendMessage_whenDataHandlerHasOctetStreamTypeOnLegWithoutCompression_sendsOctetStreamMimeType(boolean storedOnDisk, boolean encrypted) throws Exception {
+    public void sendMessage_whenDataHandlerHasOctetStreamTypeOnLegWithoutCompression_sendsMimeTypeProperty(boolean storedOnDisk, boolean encrypted) throws Exception {
         // given
         configurePayloadStorage(storedOnDisk, encrypted);
         uploadPModeWithoutCompression();
@@ -275,9 +281,9 @@ public class OutgoingPayloadWireFormatIT extends AbstractTomcatTestIT {
 
         // then
         PartInfo partInfo = findStoredPartInfo(storedOnDisk, encrypted);
-        assertStoredMetadata(partInfo, OCTET_STREAM_MIME_TYPE, false, XML_MIME_TYPE);
-        assertDispatchedOriginalAttachment(OCTET_STREAM_MIME_TYPE, XML_PAYLOAD);
-        assertWireAttachment(OCTET_STREAM_MIME_TYPE);
+        assertStoredMetadata(partInfo, XML_MIME_TYPE, false, XML_MIME_TYPE);
+        assertDispatchedOriginalAttachment(XML_MIME_TYPE, XML_PAYLOAD);
+        assertWireAttachment(XML_MIME_TYPE);
     }
 
     /**
@@ -285,7 +291,7 @@ public class OutgoingPayloadWireFormatIT extends AbstractTomcatTestIT {
      */
     @ParameterizedTest(name = "storedOnDisk={0}, encrypted={1}")
     @MethodSource("storageAndEncryption")
-    public void sendMessage_whenUploadedPayloadIsCompressed_sendsGzipAttachmentWithGzipMimeType(boolean storedOnDisk, boolean encrypted) throws Exception {
+    public void sendMessage_whenUploadedPayloadIsCompressed_storesOriginalMimeAndSendsGzipAttachmentWithGzipMimeType(boolean storedOnDisk, boolean encrypted) throws Exception {
         // given
         configurePayloadStorage(storedOnDisk, encrypted);
         uploadPModeWithCompression();
@@ -299,7 +305,7 @@ public class OutgoingPayloadWireFormatIT extends AbstractTomcatTestIT {
 
         // then
         PartInfo partInfo = findStoredPartInfo(storedOnDisk, encrypted);
-        assertStoredMetadata(partInfo, GZIP_MIME_TYPE, true, XML_MIME_TYPE);
+        assertStoredMetadata(partInfo, XML_MIME_TYPE, true, XML_MIME_TYPE);
         DispatchedAttachment dispatchedAttachment = findDispatchedAttachment();
         assertEquals(GZIP_MIME_TYPE, dispatchedAttachment.contentType());
         assertEquals(GZIP_MIME_TYPE, dispatchedAttachment.dataHandlerContentType());
@@ -327,7 +333,7 @@ public class OutgoingPayloadWireFormatIT extends AbstractTomcatTestIT {
 
         // then
         PartInfo partInfo = findStoredPartInfo(storedOnDisk, encrypted);
-        assertStoredMetadata(partInfo, GZIP_MIME_TYPE, true, XML_MIME_TYPE);
+        assertStoredMetadata(partInfo, XML_MIME_TYPE, true, XML_MIME_TYPE);
         DispatchedAttachment dispatchedAttachment = findDispatchedAttachment();
         assertEquals(GZIP_MIME_TYPE, dispatchedAttachment.contentType());
         assertArrayEquals(XML_PAYLOAD, decompress(dispatchedAttachment.content()));
@@ -475,11 +481,20 @@ public class OutgoingPayloadWireFormatIT extends AbstractTomcatTestIT {
         }
     }
 
-    private void assertStoredMetadata(PartInfo partInfo, String expectedMime, boolean expectedCompressionType, String expectedMimeTypeProperty) {
+    /**
+     * The compressed flag is read from the database, because the entity getter returns false also when the flag is not set.
+     */
+    private void assertStoredMetadata(PartInfo partInfo, String expectedMime, boolean expectedCompressed, String expectedMimeTypeProperty) {
         assertEquals(expectedMime, partInfo.getMime());
-        assertEquals(Boolean.FALSE, partInfo.getCompressed());
-        assertEquals(expectedCompressionType, hasCompressionTypeProperty(partInfo));
+        assertEquals(expectedCompressed, findStoredCompressedFlag(partInfo));
+        assertEquals(expectedCompressed, hasCompressionTypeProperty(partInfo));
         assertEquals(expectedMimeTypeProperty, partInfo.getMimeProperty());
+    }
+
+    private Boolean findStoredCompressedFlag(PartInfo partInfo) {
+        return em.createQuery("select pi.compressed from PartInfo pi where pi.entityId = :ENTITY_ID", Boolean.class)
+                .setParameter("ENTITY_ID", partInfo.getEntityId())
+                .getSingleResult();
     }
 
     private void assertDispatchedOriginalAttachment(String expectedMimeType, byte[] expectedContent) {

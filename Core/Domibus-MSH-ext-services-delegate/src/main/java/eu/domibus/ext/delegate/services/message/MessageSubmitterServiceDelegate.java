@@ -19,6 +19,7 @@ public class MessageSubmitterServiceDelegate implements MessageSubmitterExtServi
     }
 
     @Override
+    @Deprecated(since = "5.2")
     public String submit(Submission messageData, String submitterName) throws MessagingProcessingException {
         try {
             return messageSubmitter.submit(messageData, submitterName);

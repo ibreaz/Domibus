@@ -12,7 +12,9 @@ public interface MessageSubmitterExtService {
      * @param submitterName the name of the submitter
      * @return the messageId of the submitted message
      * @throws MessagingProcessingException if the message was rejected by the Domibus MSH
+     * @deprecated since 5.2 Use instead {@link #submitMessage(Submission messageData, String submitterName)}
      */
+    @Deprecated(since = "5.2")
     String submit(Submission messageData, String submitterName) throws MessagingProcessingException;
 
     /**

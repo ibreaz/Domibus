@@ -26,7 +26,7 @@ import eu.domibus.core.jms.recovery.JmsPostCommitException;
 import eu.domibus.core.jms.recovery.JmsRecoveryService;
 import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.message.MessageExchangeService;
-import eu.domibus.core.message.PartInfoDao;
+import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.core.message.UserMessageServiceHelper;
 import eu.domibus.core.message.reliability.ReliabilityChecker;
 import eu.domibus.core.message.reliability.ReliabilityDTO;
@@ -90,7 +90,7 @@ public class AbstractUserMessageSenderTest {
     protected PModeService pModeService;
 
     @Mock
-    protected PartInfoDao partInfoDao;
+    protected PartInfoService partInfoService;
 
     @Mock
     protected MSHDispatcher mshDispatcher;
@@ -135,9 +135,6 @@ public class AbstractUserMessageSenderTest {
     SmartRetryService smartRetryService;
 
     @Mock
-    eu.domibus.api.payload.PartInfoService partInfoService;
-
-    @Mock
     protected SignalMessageSoapEnvelopeSpiDelegate signalMessageSoapEnvelopeSpiDelegate;
 
     private final String messageId = UUID.randomUUID().toString();
@@ -152,10 +149,10 @@ public class AbstractUserMessageSenderTest {
 
     @BeforeEach
     public void setUp() {
-        // UserMessageSender has a mandatory constructor argument (PartInfoDao); when Mockito
+        // UserMessageSender has a mandatory constructor argument (PartInfoService); when Mockito
         // performs constructor injection it skips field injection entirely, leaving all the
         // parent's @Autowired collaborators null. Wire them explicitly instead.
-        abstractUserMessageSender = new UserMessageSender(partInfoDao);
+        abstractUserMessageSender = new UserMessageSender(partInfoService);
         ReflectionTestUtils.setField(abstractUserMessageSender, "userMessageSoapEnvelopeSpiDelegate", userMessageSoapEnvelopeSpiDelegate);
         ReflectionTestUtils.setField(abstractUserMessageSender, "pModeProvider", pModeProvider);
         ReflectionTestUtils.setField(abstractUserMessageSender, "pModeService", pModeService);

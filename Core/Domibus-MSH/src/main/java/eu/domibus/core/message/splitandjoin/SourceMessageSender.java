@@ -21,7 +21,7 @@ import eu.domibus.core.ebms3.sender.MessageSender;
 import eu.domibus.core.ebms3.sender.client.MSHDispatcher;
 import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.message.MessageExchangeService;
-import eu.domibus.core.message.PartInfoDao;
+import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.core.message.reliability.ReliabilityChecker;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.logging.DomibusLogger;
@@ -79,7 +79,7 @@ public class SourceMessageSender implements MessageSender {
     SecurityProfileProviderImpl securityProfileProvider;
 
     @Autowired
-    protected PartInfoDao partInfoDao;
+    protected PartInfoService partInfoService;
 
     @Override
     public void sendMessage(final UserMessage userMessage, final UserMessageLog userMessageLog) {
@@ -140,7 +140,7 @@ public class SourceMessageSender implements MessageSender {
                 return;
             }
 
-            final List<PartInfo> partInfoList = partInfoDao.findPartInfoByUserMessageEntityId(userMessage.getEntityId());
+            final List<PartInfo> partInfoList = partInfoService.findPartInfo(userMessage);
             final SOAPMessage soapMessage = messageBuilder.buildSOAPMessage(userMessage, partInfoList, legConfiguration);
             mshDispatcher.dispatchLocal(userMessage, soapMessage, legConfiguration);
             reliabilityCheck = ReliabilityChecker.CheckResult.OK;

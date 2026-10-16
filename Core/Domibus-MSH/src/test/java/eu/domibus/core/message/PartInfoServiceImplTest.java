@@ -14,6 +14,7 @@ import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.payload.DomibusPayloadException;
+import eu.domibus.api.payload.encryption.PayloadEncryptionService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.FileServiceUtil;
 import eu.domibus.api.util.xml.XMLUtil;
@@ -54,6 +55,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.zip.GZIPOutputStream;
+import javax.crypto.Cipher;
 import javax.xml.stream.XMLInputFactory;
 
 import static eu.domibus.api.multitenancy.DomainService.DEFAULT_DOMAIN;
@@ -110,6 +112,8 @@ class PartInfoServiceImplTest {
     private FileServiceUtil fileServiceUtil;
     @Mock
     private PayloadStorageExceptionMapper payloadStorageExceptionMapper;
+    @Mock
+    private PayloadEncryptionService payloadEncryptionService;
 
     private PartInfoServiceImpl partInfoService;
 
@@ -137,7 +141,8 @@ class PartInfoServiceImplTest {
                 xmlUtil,
                 fileServiceUtil,
                 new PayloadFailureMessageResolver(),
-                payloadStorageExceptionMapper));
+                payloadStorageExceptionMapper,
+                payloadEncryptionService));
     }
 
     @Test
@@ -586,6 +591,51 @@ class PartInfoServiceImplTest {
 
         // then
         Assertions.assertEquals("text/xml", partInfo.getPayloadDatahandler().getContentType());
+    }
+
+    @Test
+    void loadBinaryData_usesInjectedEncryptionService_whenPayloadIsEncrypted() {
+        // given
+        PartInfo partInfo = partInfoStoredInDatabase(ORIGINAL_CONTENT.getBytes(StandardCharsets.UTF_8));
+        partInfo.setEncrypted(true);
+        partInfo.setPartProperties(propertiesOf(partProperty("MimeType", "text/xml")));
+        when(payloadEncryptionService.getDecryptCipherForPayload()).thenReturn(mock(Cipher.class));
+
+        // when
+        partInfoService.loadBinaryData(partInfo);
+
+        // then
+        verify(payloadEncryptionService).getDecryptCipherForPayload();
+        Assertions.assertNotNull(partInfo.getPayloadDatahandler());
+    }
+
+    @Test
+    void findPartInfo_buildsDataHandlerFromStoredContent_whenDataHandlerIsMissing() throws IOException {
+        // given
+        PartInfo partInfo = partInfoStoredInDatabase(ORIGINAL_CONTENT.getBytes(StandardCharsets.UTF_8));
+        partInfo.setPartProperties(propertiesOf(partProperty("MimeType", "text/xml")));
+        when(partInfoDao.findPartInfoByUserMessageEntityId(MESSAGE_ENTITY_ID)).thenReturn(List.of(partInfo));
+
+        // when
+        List<PartInfo> result = partInfoService.findPartInfo(userMessage());
+
+        // then
+        Assertions.assertEquals(ORIGINAL_CONTENT, IOUtils.toString(result.get(0).getPayloadDatahandler().getInputStream(), StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void findPartInfo_keepsDataHandler_whenDataHandlerIsAlreadySet() {
+        // given
+        PartInfo partInfo = partInfoWithStoredContent(ORIGINAL_CONTENT.getBytes(StandardCharsets.UTF_8));
+        DataHandler dataHandler = partInfo.getPayloadDatahandler();
+        when(partInfoDao.findPartInfoByUserMessageEntityIdAndCid(MESSAGE_ENTITY_ID, "cid:message")).thenReturn(partInfo);
+
+        // when
+        PartInfo result = partInfoService.findPartInfo(MESSAGE_ENTITY_ID, "message");
+
+        // then
+        Assertions.assertSame(dataHandler, result.getPayloadDatahandler());
+        verify(partInfoService, never()).loadBinaryData(any());
     }
 
     @Test

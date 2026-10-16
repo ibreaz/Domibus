@@ -31,6 +31,7 @@ import static eu.domibus.messaging.MessageConstants.COMPRESSION_PROPERTY_KEY;
 import static eu.domibus.messaging.MessageConstants.COMPRESSION_PROPERTY_VALUE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -133,6 +134,23 @@ public class PartInfoDaoIT extends AbstractTomcatTestIT {
         assertEquals(MIME_TYPE, partProperty2.getName());
 
         messageDaoTestUtil.deleteMessages(Longs.asList(userMessageLog.getEntityId()));
+    }
+
+    @Test
+    void findPartInfoByUserMessageEntityId_doesNotBuildPayloadDataHandler() {
+        // given
+        userMessageLog = messageDaoTestUtil.createUserMessageWithAttachments(
+                "msg-no-datahandler-" + System.currentTimeMillis(),
+                new Date(),
+                MSHRole.SENDING,
+                MessageStatus.CREATED,
+                List.of("message"));
+
+        // when
+        PartInfo partInfo = partInfoDao.findPartInfoByUserMessageEntityId(userMessageLog.getEntityId()).get(0);
+
+        // then
+        assertNull(partInfo.getPayloadDatahandler());
     }
 
     @Test

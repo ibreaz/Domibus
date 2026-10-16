@@ -10,6 +10,7 @@ import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.model.splitandjoin.MessageGroupEntity;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomainService;
+import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.pmode.PModeConstants;
 import eu.domibus.common.model.configuration.Reliability;
 import eu.domibus.core.ebms3.receiver.MSHWebservice;
@@ -17,7 +18,6 @@ import eu.domibus.core.ebms3.sender.MessageSenderListener;
 import eu.domibus.core.ebms3.sender.ResponseResult;
 import eu.domibus.core.ebms3.sender.client.MSHDispatcher;
 import eu.domibus.core.jms.JMSManagerImpl;
-import eu.domibus.core.message.PartInfoDao;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.message.reliability.ReliabilityChecker;
@@ -129,7 +129,7 @@ public class SplitAndJoinCompressionIT extends AbstractTomcatTestIT {
     private UserMessageLogDao userMessageLogDao;
 
     @Autowired
-    private PartInfoDao partInfoDao;
+    private PartInfoService partInfoService;
 
     @Autowired
     private PlatformTransactionManager transactionManager;
@@ -374,7 +374,7 @@ public class SplitAndJoinCompressionIT extends AbstractTomcatTestIT {
     private PartInfo findSinglePartInfo(MSHRole mshRole) {
         UserMessage userMessage = userMessageDao.findByMessageId(sourceMessageId, mshRole);
         assertNotNull(userMessage, "precondition: the source message is stored");
-        List<PartInfo> partInfos = partInfoDao.findPartInfoByUserMessageEntityId(userMessage.getEntityId());
+        List<PartInfo> partInfos = partInfoService.findPartInfo(userMessage);
         assertEquals(1, partInfos.size(), "precondition: the source message has one payload");
         return partInfos.get(0);
     }

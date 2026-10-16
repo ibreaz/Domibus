@@ -11,7 +11,6 @@ import eu.domibus.api.payload.DomibusPayloadException;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.payload.encryption.PayloadEncryptionService;
 import eu.domibus.api.property.DomibusPropertyProvider;
-import eu.domibus.api.spring.SpringContextProvider;
 import eu.domibus.api.util.xml.XMLUtil;
 import eu.domibus.api.util.FileServiceUtil;
 import eu.domibus.api.message.validation.UserMessageValidatorSpiService;
@@ -99,6 +98,7 @@ public class PartInfoServiceImpl implements PartInfoService {
     private final FileServiceUtil fileServiceUtil;
     private final PayloadFailureMessageResolver payloadFailureMessageResolver;
     private final PayloadStorageExceptionMapper payloadStorageExceptionMapper;
+    private final PayloadEncryptionService payloadEncryptionService;
 
     public PartInfoServiceImpl(
             PartInfoDao partInfoDao,
@@ -118,7 +118,8 @@ public class PartInfoServiceImpl implements PartInfoService {
             XMLUtil xmlUtil,
             FileServiceUtil fileServiceUtil,
             PayloadFailureMessageResolver payloadFailureMessageResolver,
-            PayloadStorageExceptionMapper payloadStorageExceptionMapper) {
+            PayloadStorageExceptionMapper payloadStorageExceptionMapper,
+            PayloadEncryptionService payloadEncryptionService) {
         this.partInfoDao = partInfoDao;
         this.domainContextProvider = domainContextProvider;
         this.domibusPropertyProvider = domibusPropertyProvider;
@@ -137,6 +138,7 @@ public class PartInfoServiceImpl implements PartInfoService {
         this.fileServiceUtil = fileServiceUtil;
         this.payloadFailureMessageResolver = payloadFailureMessageResolver;
         this.payloadStorageExceptionMapper = payloadStorageExceptionMapper;
+        this.payloadEncryptionService = payloadEncryptionService;
     }
 
     @Override
@@ -148,13 +150,17 @@ public class PartInfoServiceImpl implements PartInfoService {
     @Override
     @Transactional
     public List<PartInfo> findPartInfo(UserMessage userMessage) {
-        return partInfoDao.findPartInfoByUserMessageEntityId(userMessage.getEntityId());
+        List<PartInfo> partInfos = partInfoDao.findPartInfoByUserMessageEntityId(userMessage.getEntityId());
+        partInfos.forEach(this::loadBinaryIfMissing);
+        return partInfos;
     }
 
     @Override
     @Transactional(readOnly = true)
     public PartInfo findPartInfo(Long messageEntityId, String cid) {
-        return partInfoDao.findPartInfoByUserMessageEntityIdAndCid(messageEntityId, getCid(cid));
+        PartInfo partInfo = partInfoDao.findPartInfoByUserMessageEntityIdAndCid(messageEntityId, getCid(cid));
+        loadBinaryIfMissing(partInfo);
+        return partInfo;
     }
 
     protected String getCid(String cid) {
@@ -167,7 +173,9 @@ public class PartInfoServiceImpl implements PartInfoService {
     @Override
     @Transactional
     public List<PartInfo> findPartInfo(long entityId) {
-        return partInfoDao.findPartInfoByUserMessageEntityId(entityId);
+        List<PartInfo> partInfos = partInfoDao.findPartInfoByUserMessageEntityId(entityId);
+        partInfos.forEach(this::loadBinaryIfMissing);
+        return partInfos;
     }
 
     @Override
@@ -179,6 +187,7 @@ public class PartInfoServiceImpl implements PartInfoService {
 
         // Fetch all PartInfos in a single query
         List<PartInfo> allPartInfos = partInfoDao.findPartInfoByUserMessageEntityIds(messageEntityIds);
+        allPartInfos.forEach(this::loadBinaryIfMissing);
 
         // Group by message entity ID
         return allPartInfos.stream()
@@ -344,6 +353,22 @@ public class PartInfoServiceImpl implements PartInfoService {
     }
 
     /**
+     * Keeps a data handler already set, e.g. the one received from the plugin when the entity is still in the persistence context.
+     * The part properties must be loaded before, as they decide if the stored content is decompressed.
+     */
+    private void loadBinaryIfMissing(PartInfo partInfo) {
+        if (partInfo == null) {
+            LOG.debug("partInfo is null");
+            return;
+        }
+        if (partInfo.getPayloadDatahandler() != null) {
+            LOG.debug("Payload data handler already set for payload [{}]", partInfo.getHref());
+            return;
+        }
+        loadBinaryData(partInfo);
+    }
+
+    /**
      * Builds the payload data handler from the stored content, decrypted: gzip if the CompressionType property is present
      * (sent compressed, whatever the compressed flag); the original content for a payload received compressed.
      * The data handler has the MIME type as sent on the wire.
@@ -490,8 +515,7 @@ public class PartInfoServiceImpl implements PartInfoService {
 
     private Cipher getDecryptCipher(PartInfo partInfo) {
         LOG.debug("Getting decrypt cipher for payload [{}]", partInfo.getHref());
-        final PayloadEncryptionService encryptionService = SpringContextProvider.getApplicationContext().getBean("EncryptionServiceImpl", PayloadEncryptionService.class);
-        return encryptionService.getDecryptCipherForPayload();
+        return payloadEncryptionService.getDecryptCipherForPayload();
     }
 
     public void validatePayloadSize(LegConfiguration legConfiguration, List<PartInfo> partInfos, boolean async) {

@@ -15,7 +15,7 @@ import eu.domibus.core.ebms3.sender.EbMS3MessageBuilder;
 import eu.domibus.core.ebms3.sender.ResponseHandler;
 import eu.domibus.core.ebms3.sender.ResponseResult;
 import eu.domibus.core.message.MessageExchangeConfiguration;
-import eu.domibus.core.message.PartInfoDao;
+import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.reliability.ReliabilityChecker;
 import eu.domibus.core.message.reliability.ReliabilityMatcher;
@@ -58,7 +58,7 @@ public class IncomingPullReceiptHandler {
     private final PModeProvider pModeProvider;
     protected final UserMessageDao userMessageDao;
     protected final SoapUtil soapUtil;
-    protected final PartInfoDao partInfoDao;
+    protected final PartInfoService partInfoService;
     protected final DomibusPropertyProvider domibusPropertyProvider;
 
     public IncomingPullReceiptHandler(
@@ -70,7 +70,7 @@ public class IncomingPullReceiptHandler {
             PModeProvider pModeProvider,
             UserMessageDao userMessageDao,
             SoapUtil soapUtil,
-            PartInfoDao partInfoDao,
+            PartInfoService partInfoService,
             DomibusPropertyProvider domibusPropertyProvider) {
         this.reliabilityChecker = reliabilityChecker;
         this.pullReceiptMatcher = pullReceiptMatcher;
@@ -80,7 +80,7 @@ public class IncomingPullReceiptHandler {
         this.pModeProvider = pModeProvider;
         this.userMessageDao = userMessageDao;
         this.soapUtil = soapUtil;
-        this.partInfoDao = partInfoDao;
+        this.partInfoService = partInfoService;
         this.domibusPropertyProvider = domibusPropertyProvider;
     }
 
@@ -208,7 +208,7 @@ public class IncomingPullReceiptHandler {
                 throw new ReliabilityException(DomibusCoreErrorCode.DOM_004, "Raw message found in db but impossible to restore it");
             }
         } else {
-            final List<PartInfo> partInfoList = partInfoDao.findPartInfoByUserMessageEntityId(userMessage.getEntityId());
+            final List<PartInfo> partInfoList = partInfoService.findPartInfo(userMessage);
             soapMessage = messageBuilder.buildSOAPMessage(userMessage, partInfoList, legConfiguration);
         }
         return soapMessage;

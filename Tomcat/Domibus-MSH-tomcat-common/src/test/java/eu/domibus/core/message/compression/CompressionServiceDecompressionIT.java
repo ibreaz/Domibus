@@ -3,10 +3,10 @@ package eu.domibus.core.message.compression;
 import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.multitenancy.DomainService;
+import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.payload.encryption.PayloadEncryptionService;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.receiver.MSHWebservice;
-import eu.domibus.core.message.PartInfoDao;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.messaging.MessageConstants;
 import eu.domibus.test.SoapMessageSecurityUtil;
@@ -86,7 +86,7 @@ public class CompressionServiceDecompressionIT extends AbstractTomcatTestIT {
     private UserMessageDao userMessageDao;
 
     @Autowired
-    private PartInfoDao partInfoDao;
+    private PartInfoService partInfoService;
 
     @Autowired
     private PayloadEncryptionService payloadEncryptionService;
@@ -247,7 +247,7 @@ public class CompressionServiceDecompressionIT extends AbstractTomcatTestIT {
 
     private PartInfo findStoredPartInfo(boolean storedOnDisk, boolean encrypted) {
         Long messageEntityId = userMessageDao.findByMessageId(messageId).getEntityId();
-        PartInfo partInfo = partInfoDao.findPartInfoByUserMessageEntityId(messageEntityId).get(0);
+        PartInfo partInfo = partInfoService.findPartInfo(messageEntityId).get(0);
         assertStoredAs(partInfo, storedOnDisk, encrypted);
         return partInfo;
     }

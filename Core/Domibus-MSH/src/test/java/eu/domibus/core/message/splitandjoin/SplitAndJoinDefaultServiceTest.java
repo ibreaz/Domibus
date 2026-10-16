@@ -34,6 +34,7 @@ import eu.domibus.core.ebms3.sender.retry.UpdateRetryLoggingService;
 import eu.domibus.core.ebms3.ws.attachment.AttachmentCleanupService;
 import eu.domibus.core.ebms3.ws.policy.PolicyService;
 import eu.domibus.core.error.ErrorLogService;
+import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.core.message.*;
 import eu.domibus.core.message.dictionary.MshRoleDao;
 import eu.domibus.core.message.receipt.AS4ReceiptService;
@@ -154,7 +155,7 @@ public class SplitAndJoinDefaultServiceTest {
     public Ebms3Converter ebms3Converter;
 
     @Mock
-    public PartInfoDao partInfoDao;
+    public PartInfoService partInfoService;
 
     @Mock
     public MshRoleDao mshRoleDao;
@@ -351,8 +352,7 @@ public class SplitAndJoinDefaultServiceTest {
         when(partInfo.getFileName()).thenReturn(fileName);
         when(partInfo.getPayloadDatahandler()).thenReturn(createDataHandler("abcd"));
         when(userMessageDao.findUserMessageByGroupId(groupId, MSHRole.RECEIVING)).thenReturn(userMessageFragments);
-        when(userMessage1.getEntityId()).thenReturn(ENTITY_ID);
-        when(partInfoDao.findPartInfoByUserMessageEntityId(ENTITY_ID)).thenReturn(partInfoList);
+        when(partInfoService.findPartInfo(userMessage1)).thenReturn(partInfoList);
 
         doAnswer(invocation -> {
             List<DataHandler> dataHandlers = invocation.getArgument(0);

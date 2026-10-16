@@ -10,6 +10,7 @@ import eu.domibus.api.util.DateUtil;
 import eu.domibus.core.converter.EArchiveBatchMapper;
 import eu.domibus.core.earchive.job.EArchiveBatchDispatcherService;
 import eu.domibus.core.earchive.job.EArchivingRetentionService;
+import eu.domibus.core.jms.recovery.JmsRecoveryCapture;
 import eu.domibus.core.message.UserMessageLogDefaultService;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
@@ -74,6 +75,8 @@ public class EArchivingDefaultService implements DomibusEArchiveService {
 
     private final Queue eArchiveNotificationQueue;
 
+    private final JmsRecoveryCapture jmsRecoveryCapture;
+
     protected DateUtil dateUtil;
 
     public EArchivingDefaultService(EArchiveBatchStartDao eArchiveBatchStartDao,
@@ -88,7 +91,8 @@ public class EArchivingDefaultService implements DomibusEArchiveService {
                                     EArchiveBatchUtil eArchiveBatchUtil,
                                     DomainContextProvider domainContextProvider,
                                     DomibusPropertyProvider domibusPropertyProvider,
-                                    DateUtil dateUtil) {
+                                    DateUtil dateUtil,
+                                    JmsRecoveryCapture jmsRecoveryCapture) {
         this.eArchiveBatchStartDao = eArchiveBatchStartDao;
         this.eArchiveBatchDao = eArchiveBatchDao;
         this.eArchiveBatchUserMessageDao = eArchiveBatchUserMessageDao;
@@ -102,6 +106,7 @@ public class EArchivingDefaultService implements DomibusEArchiveService {
         this.jmsManager = jmsManager;
         this.eArchiveNotificationQueue = eArchiveNotificationQueue;
         this.dateUtil = dateUtil;
+        this.jmsRecoveryCapture = jmsRecoveryCapture;
     }
 
     @Override
@@ -311,6 +316,8 @@ public class EArchivingDefaultService implements DomibusEArchiveService {
     @Timer(clazz = EArchivingDefaultService.class, value = "earchive3_executeBatchIsExported")
     @Counter(clazz = EArchivingDefaultService.class, value = "earchive3_executeBatchIsExported")
     public void executeBatchIsExported(EArchiveBatchEntity eArchiveBatchByBatchId, List<EArchiveBatchUserMessage> userMessageDtos) {
+        jmsRecoveryCapture.bindToCurrentTransaction();
+        LOG.debug("Recording export completion and notifying the eArchive client for batch [{}]", eArchiveBatchByBatchId.getBatchId());
         setStatus(eArchiveBatchByBatchId, EArchiveBatchStatus.EXPORTED);
         LOG.businessInfo(DomibusMessageCode.BUS_ARCHIVE_BATCH_EXPORTED, eArchiveBatchByBatchId.getBatchId(), eArchiveBatchByBatchId.getStorageLocation());
         userMessageLogDefaultService.updateStatusToExported(eArchiveBatchUtil.getEntityIds(userMessageDtos));

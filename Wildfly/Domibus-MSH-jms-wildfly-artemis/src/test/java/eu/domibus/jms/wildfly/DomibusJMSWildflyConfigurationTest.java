@@ -10,6 +10,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.jmx.access.MBeanProxyFactoryBean;
+import org.springframework.jms.core.JmsTemplate;
 
 import jakarta.jms.ConnectionFactory;
 import jakarta.jms.Session;
@@ -18,6 +19,7 @@ import javax.management.MalformedObjectNameException;
 import java.lang.management.ManagementFactory;
 
 import static eu.domibus.jms.wildfly.DomibusJMSWildflyConfiguration.MQ_BROKER_NAME;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 /**
@@ -61,14 +63,10 @@ public class DomibusJMSWildflyConfigurationTest {
 
     @Test
     public void jmsSender(@Mock ConnectionFactory connectionFactory) {
-        PriorityJmsTemplate jmsTemplate = mock(PriorityJmsTemplate.class);
-        try (var mocked = mockStatic(PriorityJmsTemplate.class)) {
-            // If static methods are used, mock them here
-        }
-        domibusJMSWildflyConfiguration.jmsSender(connectionFactory);
-        // The following verifications would be on the bean created inside the method, so not directly verifiable unless refactored to inject the bean
-        // verify(jmsTemplate).setSessionTransacted(true);
-        // verify(jmsTemplate).setSessionAcknowledgeMode(Session.SESSION_TRANSACTED);
-        // verify(jmsTemplate).setConnectionFactory(connectionFactory);
+        JmsTemplate jmsTemplate = domibusJMSWildflyConfiguration.jmsSender(connectionFactory);
+        assertInstanceOf(PriorityJmsTemplate.class, jmsTemplate);
+        assertTrue(jmsTemplate.isSessionTransacted());
+        assertEquals(Session.SESSION_TRANSACTED, jmsTemplate.getSessionAcknowledgeMode());
+        assertSame(connectionFactory, jmsTemplate.getConnectionFactory());
     }
 }

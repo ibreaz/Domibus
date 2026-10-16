@@ -21,10 +21,12 @@ import org.apache.commons.lang3.tuple.Pair;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.jms.core.JmsOperations;
 import org.springframework.jms.core.JmsTemplate;
 import org.springframework.jms.support.converter.MessageConverter;
 
@@ -42,6 +44,9 @@ import static org.mockito.Mockito.*;
  */
 @ExtendWith(MockitoExtension.class)
 public class JMSManagerImplTest {
+
+    @Mock
+    eu.domibus.core.jms.recovery.JmsRecoveryCapture jmsRecoveryCapture;
 
     @InjectMocks
     JMSManagerImpl jmsManager;
@@ -119,14 +124,58 @@ public class JMSManagerImplTest {
     @Test
     public void testSendMessageToJmsQueue() throws JMSException {
         final JmsMessage message = new JmsMessage();
+        Queue queue = mock(Queue.class);
+        doCallRealMethod().when(jmsMessageMapper).convert(message);
+        when(domainContextProvider.getCurrentDomainSafely()).thenReturn(DomainService.DEFAULT_DOMAIN);
+        when(queue.getQueueName()).thenReturn("myqueue");
+
+        jmsManager.sendMessageToQueue(message, queue);
+
+        verify(jmsMessageMapper, times(1)).convert(message);
+        ArgumentCaptor<InternalJmsMessage> captured = ArgumentCaptor.forClass(InternalJmsMessage.class);
+        var order = inOrder(jmsRecoveryCapture, internalJmsManager);
+        order.verify(jmsRecoveryCapture).captureMessage(captured.capture(), eq(queue));
+        order.verify(internalJmsManager).sendMessage(same(captured.getValue()), eq(queue));
+        verifyNoMoreInteractions(jmsRecoveryCapture);
+        assertEquals(InternalJmsMessage.MessageType.TEXT_MESSAGE, captured.getValue().getMessageType());
+        assertEquals("myqueue", captured.getValue().getProperty(JmsMessage.PROPERTY_ORIGINAL_QUEUE));
+        assertEquals(DomainService.DEFAULT_DOMAIN.getCode(), captured.getValue().getProperty(MessageConstants.DOMAIN));
+        assertEquals("myqueue", message.getProperty(JmsMessage.PROPERTY_ORIGINAL_QUEUE));
+    }
+
+    @Test
+    public void testSendMapMessageToJmsQueueCapturesBeforeSending() throws JMSException {
+        final JmsMessage message = new JmsMessage();
         final InternalJmsMessage messageSPI = new InternalJmsMessage();
         Queue queue = mock(Queue.class);
         when(jmsMessageMapper.convert(message)).thenReturn(messageSPI);
         when(queue.getQueueName()).thenReturn("myqueue");
-        jmsManager.sendMessageToQueue(message, queue);
-        verify(jmsMessageMapper, times(1)).convert(message);
-        verify(internalJmsManager).sendMessage(messageSPI, queue);
-        assertEquals("myqueue", message.getProperty(JmsMessage.PROPERTY_ORIGINAL_QUEUE));
+
+        jmsManager.sendMapMessageToQueue(message, queue);
+
+        var order = inOrder(jmsRecoveryCapture, internalJmsManager);
+        order.verify(jmsRecoveryCapture).captureMessage(messageSPI, queue);
+        order.verify(internalJmsManager).sendMessage(messageSPI, queue);
+        assertEquals(InternalJmsMessage.MessageType.MAP_MESSAGE, messageSPI.getMessageType());
+        verifyNoMoreInteractions(jmsRecoveryCapture);
+    }
+
+    @Test
+    public void testSendMessageToJmsQueueWithCustomSenderCapturesBeforeSending() throws JMSException {
+        final JmsMessage message = new JmsMessage();
+        final InternalJmsMessage messageSPI = new InternalJmsMessage();
+        Queue queue = mock(Queue.class);
+        JmsOperations customSender = mock(JmsOperations.class);
+        when(jmsMessageMapper.convert(message)).thenReturn(messageSPI);
+        when(queue.getQueueName()).thenReturn("myqueue");
+
+        jmsManager.sendMessageToQueue(message, queue, InternalJmsMessage.MessageType.TEXT_MESSAGE, customSender);
+
+        var order = inOrder(jmsRecoveryCapture, internalJmsManager);
+        order.verify(jmsRecoveryCapture).captureMessage(messageSPI, queue, customSender);
+        order.verify(internalJmsManager).sendMessage(messageSPI, queue, customSender);
+        assertEquals(InternalJmsMessage.MessageType.TEXT_MESSAGE, messageSPI.getMessageType());
+        verifyNoMoreInteractions(jmsRecoveryCapture);
     }
 
     @Test

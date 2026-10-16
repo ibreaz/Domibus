@@ -63,6 +63,7 @@ public class CronExpressionChangeListener implements DomibusPropertyChangeListen
             {DOMIBUS_EARCHIVE_STUCK_CRON, "eArchivingStuckJob"},
             {DOMIBUS_DYNAMICDISCOVERY_CLEAN_RETENTION_CRON, "dynamicDiscoveryPartiesCleanupJob"},
             {DOMIBUS_DIAGNOSTICS_CRON, "diagnosticsJob"},
+            {DOMIBUS_JMS_RECOVERY_CRON, "jmsRecoveryJob"},
     }).collect(Collectors.toMap(data -> data[0], data -> data[1]));
 
     @Override

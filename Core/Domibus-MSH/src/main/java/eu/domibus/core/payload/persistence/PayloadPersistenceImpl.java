@@ -277,6 +277,7 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
                                                DomibusPayloadManagerSpi domibusPayloadManagerSpiForCurrentDomain) throws IOException, EbMS3Exception {
         boolean useCompression = compressionService.handleCompression(userMessage.getMessageId(), partInfo, legConfiguration);
         LOG.debug("Compression for message with id: [{}] applied: [{}]", userMessage.getMessageId(), useCompression);
+        partInfo.setCompressed(useCompression);
 
         final Domain currentDomain = domainContextProvider.getCurrentDomain();
 

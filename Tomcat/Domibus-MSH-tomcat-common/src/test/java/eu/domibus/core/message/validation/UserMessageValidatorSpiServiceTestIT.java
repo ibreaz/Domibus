@@ -81,7 +81,6 @@ public class UserMessageValidatorSpiServiceTestIT extends AbstractTomcatTestIT {
     private static final String DRAFT_VALIDATION = "draft";
     private static final String MIME_TYPE_PROPERTY = "MimeType";
     private static final String XML_MIME_TYPE = "text/xml";
-    private static final String GZIP_MIME_TYPE = "application/gzip";
     private static final String USER_MESSAGE_VALIDATOR_SPI_FIELD = "userMessageValidatorSpi";
     private static final String PAYLOAD_CID = "message";
     private static final byte[] XML_PAYLOAD = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><hello>world, validated compressed or not</hello>".getBytes(StandardCharsets.UTF_8);
@@ -314,7 +313,7 @@ public class UserMessageValidatorSpiServiceTestIT extends AbstractTomcatTestIT {
         ValidatedPayload schedulingValidation = validatedPayloads.get(1);
         assertEquals(COMPLETE_VALIDATION, schedulingValidation.validation());
         assertEquals(MessageConstants.COMPRESSION_PROPERTY_VALUE, schedulingValidation.properties().get(MessageConstants.COMPRESSION_PROPERTY_KEY));
-        assertEquals(GZIP_MIME_TYPE, schedulingValidation.mime());
+        assertEquals(XML_MIME_TYPE, schedulingValidation.mime(), "the stored mime is the original type");
         assertEquals(XML_MIME_TYPE, schedulingValidation.dataHandlerContentType(), "the decompressed content has the type from the MimeType property");
         assertArrayEquals(XML_PAYLOAD, schedulingValidation.content());
     }

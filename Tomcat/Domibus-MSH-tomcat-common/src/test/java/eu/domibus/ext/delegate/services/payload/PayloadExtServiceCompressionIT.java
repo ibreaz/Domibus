@@ -124,7 +124,7 @@ public class PayloadExtServiceCompressionIT extends AbstractTomcatTestIT {
 
     @ParameterizedTest(name = "storedOnDisk={0}, encrypted={1}")
     @MethodSource("storageAndEncryption")
-    public void getPayload_whenSentPayloadIsCompressed_returnsGzipPayloadWithCompressionType(boolean storedOnDisk, boolean encrypted) throws Exception {
+    public void getPayload_whenSentPayloadIsCompressed_returnsGzipPayloadWithCompressionTypeAndOriginalMime(boolean storedOnDisk, boolean encrypted) throws Exception {
         // given
         configurePayloadStorage(storedOnDisk, encrypted);
         uploadPModeWithCompression();
@@ -136,7 +136,8 @@ public class PayloadExtServiceCompressionIT extends AbstractTomcatTestIT {
 
         // then
         assertTrue(hasCompressionTypeProperty(payload));
-        assertEquals(GZIP_MIME_TYPE, payload.getMime());
+        assertEquals(XML_MIME_TYPE, payload.getMime());
+        assertEquals(GZIP_MIME_TYPE, payload.getPayloadDatahandler().getContentType());
         assertArrayEquals(XML_PAYLOAD, decompress(readContent(payload)));
     }
 

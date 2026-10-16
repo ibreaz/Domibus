@@ -11,8 +11,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Unit tests for {@link PartInfo#hasCompressionTypeProperty()}, {@link PartInfo#getMimeProperty()}
- * and {@link PartInfo#resolveClearMimeType()}.
+ * Unit tests for {@link PartInfo#hasCompressionTypeProperty()}, {@link PartInfo#getMimeProperty()},
+ * {@link PartInfo#resolveClearMimeType()} and {@link PartInfo#resolveWireMimeType()}.
  *
  * @author maierga
  * @since 6.0
@@ -205,6 +205,58 @@ class PartInfoTest {
 
         // then
         assertEquals("application/octet-stream", result);
+    }
+
+    @Test
+    void resolveWireMimeType_returnsMime_whenPayloadIsNotCompressed() {
+        // given
+        PartInfo partInfo = partInfoWith(propertiesOf(partProperty("MimeType", "text/plain")));
+        partInfo.setMime("text/xml");
+
+        // when
+        String result = partInfo.resolveWireMimeType();
+
+        // then
+        assertEquals("text/xml", result);
+    }
+
+    @Test
+    void resolveWireMimeType_returnsGzip_whenPayloadIsCompressedWithOriginalMime() {
+        // given
+        PartInfo partInfo = partInfoWith(propertiesOf(partProperty("CompressionType", "application/gzip"), partProperty("MimeType", "text/xml")));
+        partInfo.setMime("text/xml");
+
+        // when
+        String result = partInfo.resolveWireMimeType();
+
+        // then
+        assertEquals("application/gzip", result);
+    }
+
+    @Test
+    void resolveWireMimeType_returnsGzip_whenPayloadIsCompressedWithGzipMime() {
+        // given
+        PartInfo partInfo = partInfoWith(propertiesOf(partProperty("CompressionType", "application/gzip"), partProperty("MimeType", "text/xml")));
+        partInfo.setMime("application/gzip");
+
+        // when
+        String result = partInfo.resolveWireMimeType();
+
+        // then
+        assertEquals("application/gzip", result);
+    }
+
+    @Test
+    void resolveWireMimeType_returnsMime_whenPartPropertiesIsNull() {
+        // given
+        PartInfo partInfo = partInfoWith(null);
+        partInfo.setMime("text/xml");
+
+        // when
+        String result = partInfo.resolveWireMimeType();
+
+        // then
+        assertEquals("text/xml", result);
     }
 
     private PartInfo partInfoWith(Set<PartProperty> partProperties) {

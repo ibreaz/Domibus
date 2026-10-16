@@ -63,7 +63,6 @@ public class PayloadMetadataMimeTypeIT extends AbstractTomcatTestIT {
 
     private static final String MIME_TYPE_PROPERTY = "MimeType";
     private static final String XML_MIME_TYPE = "text/xml";
-    private static final String GZIP_MIME_TYPE = "application/gzip";
     private static final String OCTET_STREAM_MIME_TYPE = "application/octet-stream";
     private static final String PAYLOAD_CID = "message";
     private static final String SENDING = "SENDING";
@@ -126,7 +125,7 @@ public class PayloadMetadataMimeTypeIT extends AbstractTomcatTestIT {
 
     @ParameterizedTest(name = "encrypted={0}")
     @ValueSource(booleans = {false, true})
-    public void messageLogAttachments_whenSentPayloadIsCompressed_reportGzipMimeType(boolean encrypted) throws Exception {
+    public void messageLogAttachments_whenSentPayloadIsCompressed_reportOriginalMimeType(boolean encrypted) throws Exception {
         // given
         configurePayloadStorage(encrypted);
         uploadPModeWithCompression();
@@ -136,7 +135,7 @@ public class PayloadMetadataMimeTypeIT extends AbstractTomcatTestIT {
         List<String> reportedMimeTypes = findAttachmentMimeTypes(SENDING);
 
         // then
-        assertEquals(List.of(GZIP_MIME_TYPE, GZIP_MIME_TYPE), reportedMimeTypes);
+        assertEquals(List.of(XML_MIME_TYPE, XML_MIME_TYPE), reportedMimeTypes);
     }
 
     @ParameterizedTest(name = "encrypted={0}")

@@ -49,7 +49,7 @@ public class PartInfoDao extends BasicDao<PartInfo> {
         final Query query = this.em.createNamedQuery("PartInfo.findPartInfos");
         query.setParameter("ENTITY_ID", userMessageEntityId);
         List<PartInfo> partInfos = query.getResultList();
-        partInfos.forEach(this::completeLoadedPartInfo);
+        partInfos.forEach(this::setPartProperties);
         return partInfos;
     }
 
@@ -67,7 +67,7 @@ public class PartInfoDao extends BasicDao<PartInfo> {
         final TypedQuery<PartInfo> query = this.em.createNamedQuery("PartInfo.findPartInfosByUserMessageEntityIds", PartInfo.class);
         query.setParameter("ENTITY_IDS", userMessageEntityIds);
         List<PartInfo> partInfos = query.getResultList();
-        partInfos.forEach(this::completeLoadedPartInfo);
+        partInfos.forEach(this::setPartProperties);
         return partInfos;
     }
 
@@ -76,7 +76,7 @@ public class PartInfoDao extends BasicDao<PartInfo> {
         query.setParameter("ENTITY_ID", userMessageEntityId);
         query.setParameter("CID", cid);
         PartInfo result = DataAccessUtils.singleResult(query.getResultList());
-        completeLoadedPartInfo(result);
+        setPartProperties(result);
         return result;
     }
 
@@ -195,27 +195,6 @@ public class PartInfoDao extends BasicDao<PartInfo> {
             em.persist(partPropertyRef);
             existingPropertyIds.add(propertyId);
         }
-    }
-
-    private void completeLoadedPartInfo(PartInfo partInfo) {
-        setPartProperties(partInfo);
-        loadBinaryIfMissing(partInfo);
-    }
-
-    /**
-     * Keeps a data handler already set, e.g. the one received from the plugin when the entity is still in the persistence context.
-     * The part properties must be loaded before, as they decide if the stored content is decompressed.
-     */
-    private void loadBinaryIfMissing(PartInfo partInfo) {
-        if (partInfo == null) {
-            LOG.debug("partInfo is null");
-            return;
-        }
-        if (partInfo.getPayloadDatahandler() != null) {
-            LOG.debug("Payload data handler already set for payload [{}]", partInfo.getHref());
-            return;
-        }
-        partInfo.loadBinary();
     }
 
     private void setPartProperties(PartInfo partInfo) {

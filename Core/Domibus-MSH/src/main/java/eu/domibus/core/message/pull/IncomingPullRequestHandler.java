@@ -32,7 +32,7 @@ import eu.domibus.core.exception.ConfigurationException;
 import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.message.MessageExchangeService;
 import eu.domibus.core.message.MessageFragmentDao;
-import eu.domibus.core.message.PartInfoDao;
+import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.reliability.ReliabilityChecker;
 import eu.domibus.core.message.reliability.ReliabilityMatcher;
@@ -93,7 +93,7 @@ public class IncomingPullRequestHandler implements IncomingMessageHandler {
     private PolicyService policyService;
 
     @Autowired
-    private PartInfoDao partInfoDao;
+    private PartInfoService partInfoService;
 
     @Autowired
     private MessageFragmentDao messageFragmentDao;
@@ -227,7 +227,7 @@ public class IncomingPullRequestHandler implements IncomingMessageHandler {
 
             PhaseInterceptorChain.getCurrentMessage().getExchange().put(MSHDispatcher.MESSAGE_TYPE_OUT, MessageType.USER_MESSAGE);
 
-            final List<PartInfo> partInfoList = partInfoDao.findPartInfoByUserMessageEntityId(userMessage.getEntityId());
+            final List<PartInfo> partInfoList = partInfoService.findPartInfo(userMessage);
             PhaseInterceptorChain.getCurrentMessage().getExchange().put(MSHDispatcher.MESSAGE_HAS_ATTACHMENTS, CollectionUtils.isNotEmpty(partInfoList));
             validateBodyPayloads(messageId, partInfoList, securityProfileConfiguration);
             soapMessage = createSOAPMessage(userMessage, partInfoList, leg);

@@ -223,6 +223,8 @@ public class MessagingServiceImpl implements MessagingService {
 
     protected void storeIncomingPayload(PartInfo partInfo, UserMessage userMessage, LegConfiguration legConfiguration) throws IOException {
         payloadPersistence.storeIncomingPayload(partInfo, userMessage, legConfiguration);
+        // Rebuild  data handler from the stored content so that the payload is not decompressed again when it is read
+        partInfoService.loadBinaryData(partInfo);
 
         // Log Payload size
         String messageId = userMessage.getMessageId();

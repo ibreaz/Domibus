@@ -13,7 +13,7 @@ import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.ebms3.sender.EbMS3MessageBuilder;
 import eu.domibus.core.ebms3.sender.ResponseHandler;
 import eu.domibus.core.ebms3.sender.ResponseResult;
-import eu.domibus.core.message.PartInfoDao;
+import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageDefaultService;
 import eu.domibus.core.message.UserMessageLogDao;
@@ -58,7 +58,7 @@ public class IncomingUserMessageReceiptHandler implements IncomingMessageHandler
     private final ResponseHandler responseHandler;
     private final PModeProvider pModeProvider;
     private final UserMessageDao userMessageDao;
-    private final PartInfoDao partInfoDao;
+    private final PartInfoService partInfoService;
     private final IncomingPullReceiptHandler incomingPullReceiptHandler;
 
     public IncomingUserMessageReceiptHandler(ReliabilityService reliabilityService,
@@ -68,7 +68,7 @@ public class IncomingUserMessageReceiptHandler implements IncomingMessageHandler
                                              ResponseHandler responseHandler,
                                              PModeProvider pModeProvider,
                                              UserMessageDao userMessageDao,
-                                             PartInfoDao partInfoDao,
+                                             PartInfoService partInfoService,
                                              IncomingPullReceiptHandler incomingPullReceiptHandler) {
         this.reliabilityService = reliabilityService;
         this.reliabilityChecker = reliabilityChecker;
@@ -77,7 +77,7 @@ public class IncomingUserMessageReceiptHandler implements IncomingMessageHandler
         this.responseHandler = responseHandler;
         this.pModeProvider = pModeProvider;
         this.userMessageDao = userMessageDao;
-        this.partInfoDao = partInfoDao;
+        this.partInfoService = partInfoService;
         this.incomingPullReceiptHandler = incomingPullReceiptHandler;
     }
 
@@ -189,7 +189,7 @@ public class IncomingUserMessageReceiptHandler implements IncomingMessageHandler
     }
 
     protected SOAPMessage getSoapMessage(LegConfiguration legConfiguration, UserMessage userMessage) throws EbMS3Exception {
-        final List<PartInfo> partInfoList = partInfoDao.findPartInfoByUserMessageEntityId(userMessage.getEntityId());
+        final List<PartInfo> partInfoList = partInfoService.findPartInfo(userMessage);
         return messageBuilder.buildSOAPMessage(userMessage, partInfoList, legConfiguration);
     }
 

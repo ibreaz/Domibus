@@ -118,9 +118,6 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
                 final String absolutePayloadLocation = domibusPayloadManagerSpiForCurrentDomain.getAbsolutePayloadLocation(currentDomain.getCode(), payloadRelativeLocation);
                 partInfo.setFileName(absolutePayloadLocation);
             }
-
-            //initialize the payloadDatahandler with the binaryData in order to avoid that the payload is decompressed again
-            partInfo.loadBinary();
         }
 
         LOG.debug("Finished saving incoming payload [{}]", partInfo.getHref());

@@ -19,12 +19,14 @@ import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.core.plugin.transformer.SubmissionAS4Transformer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
@@ -32,6 +34,7 @@ import java.util.HashSet;
 import static eu.domibus.common.model.configuration.Payload_.MIME_TYPE;
 import static eu.domibus.core.message.MessagingServiceImpl.MIME_TYPE_APPLICATION_UNKNOWN;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -174,6 +177,17 @@ class MessagingServiceImplTest {
 
         // then
         assertEquals("application/pdf", partInfo.getMime());
+    }
+
+    @Test
+    void storeIncomingPayload_buildsDataHandlerFromStoredContent_afterSavingPayload(@Mock PartInfo partInfo, @Mock UserMessage userMessage) throws IOException {
+        // when
+        messagingService.storeIncomingPayload(partInfo, userMessage, legConfiguration);
+
+        // then
+        InOrder inOrder = inOrder(payloadPersistence, partInfoService);
+        inOrder.verify(payloadPersistence).storeIncomingPayload(partInfo, userMessage, legConfiguration);
+        inOrder.verify(partInfoService).loadBinaryData(partInfo);
     }
 
     @Test

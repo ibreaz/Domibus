@@ -5,6 +5,7 @@ import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.model.PayloadProcessingState;
 import eu.domibus.api.model.PayloadType;
 import eu.domibus.api.multitenancy.DomainContextProvider;
+import eu.domibus.api.payload.encryption.PayloadEncryptionService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.FileServiceUtil;
 import eu.domibus.api.util.xml.XMLUtil;
@@ -54,7 +55,8 @@ class PartInfoServiceLifecycleTest {
                 Mockito.mock(XMLUtil.class),
                 Mockito.mock(FileServiceUtil.class),
                 new PayloadFailureMessageResolver(),
-                Mockito.mock(PayloadStorageExceptionMapper.class)
+                Mockito.mock(PayloadStorageExceptionMapper.class),
+                Mockito.mock(PayloadEncryptionService.class)
         );
         fixture = new PartInfoLifecycleFixture(partInfoService, partInfoDao);
         reset(fixture.partInfoDao);

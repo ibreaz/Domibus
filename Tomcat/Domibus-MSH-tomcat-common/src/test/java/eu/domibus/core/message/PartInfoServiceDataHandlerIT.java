@@ -93,8 +93,6 @@ public class PartInfoServiceDataHandlerIT extends AbstractTomcatTestIT {
     @Autowired
     private UserMessageDao userMessageDao;
 
-    @Autowired
-    private PartInfoDao partInfoDao;
 
     @Autowired
     private PayloadEncryptionService payloadEncryptionService;
@@ -453,7 +451,7 @@ public class PartInfoServiceDataHandlerIT extends AbstractTomcatTestIT {
 
     private PartInfo findPartInfo() {
         Long messageEntityId = userMessageDao.findByMessageId(messageId).getEntityId();
-        return partInfoDao.findPartInfoByUserMessageEntityId(messageEntityId).get(0);
+        return partInfoService.findPartInfo(messageEntityId).get(0);
     }
 
     private void assertStoredAs(PartInfo partInfo, boolean storedOnDisk, boolean encrypted) {

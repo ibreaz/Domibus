@@ -25,7 +25,6 @@
     "@angular/material": "^16.2.13",
     "@angular/platform-browser": "^16.2.12",
     "@angular/platform-browser-dynamic": "^16.2.12",
-    "@angular/platform-server": "^16.2.12",
     "@angular/router": "^16.2.12",
     "@swimlane/ngx-datatable": "^20.1.0",
     "ace-builds": "^1.32.2",
@@ -55,7 +54,15 @@
     "picomatch": "2.3.2",
     "tmp": "0.2.7",
     "uuid": "11.1.1",
-    "postcss": "8.5.28"
+    "postcss": "8.5.28",
+    "proxy-addr": "2.0.8",
+    "source-map-js": "1.2.2",
+    "compression": "1.8.2",
+    "http-cache-semantics": "4.3.0",
+    "shell-quote": "1.9.0",
+    "form-data": "3.0.5",
+    "ip-address": "10.3.1",
+    "launch-editor": "2.14.1"
   },
   "devDependencies": {
     "@angular-devkit/build-angular": "^16.2.11",

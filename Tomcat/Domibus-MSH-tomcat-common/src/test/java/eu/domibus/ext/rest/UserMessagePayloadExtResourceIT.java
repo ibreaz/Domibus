@@ -292,11 +292,11 @@ public class UserMessagePayloadExtResourceIT extends AbstractTomcatTestIT {
     }
 
     /**
-     * The body is decompressed, but the Content-Type is the gzip one.
+     * The body is decompressed and the Content-Type is the original one, from the MimeType property.
      */
     @ParameterizedTest(name = "storedOnDisk={0}, encrypted={1}")
     @MethodSource("storageAndEncryption")
-    public void downloadPayload_whenSentPayloadIsCompressed_returnsOriginalPayloadWithGzipContentType(boolean storedOnDisk, boolean encrypted) throws Exception {
+    public void downloadPayload_whenSentPayloadIsCompressed_returnsOriginalPayloadWithOriginalContentType(boolean storedOnDisk, boolean encrypted) throws Exception {
         // given
         configurePayloadStorage(storedOnDisk, encrypted);
         uploadPModeWithCompression();
@@ -308,7 +308,7 @@ public class UserMessagePayloadExtResourceIT extends AbstractTomcatTestIT {
         MvcResult result = downloadPayload();
 
         // then
-        assertEquals(GZIP_MIME_TYPE, result.getResponse().getContentType());
+        assertEquals(XML_MIME_TYPE, result.getResponse().getContentType());
         assertArrayEquals(XML_PAYLOAD, result.getResponse().getContentAsByteArray());
     }
 

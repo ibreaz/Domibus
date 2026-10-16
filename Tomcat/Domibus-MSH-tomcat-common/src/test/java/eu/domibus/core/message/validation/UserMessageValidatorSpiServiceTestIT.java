@@ -227,6 +227,7 @@ public class UserMessageValidatorSpiServiceTestIT extends AbstractTomcatTestIT {
         assertEquals(INCOMING_VALIDATION, validatedPayload.validation());
         assertEquals(MessageConstants.COMPRESSION_PROPERTY_VALUE, validatedPayload.properties().get(MessageConstants.COMPRESSION_PROPERTY_KEY));
         assertEquals(XML_MIME_TYPE, validatedPayload.properties().get(MIME_TYPE_PROPERTY));
+        assertEquals(XML_MIME_TYPE, validatedPayload.dataHandlerContentType(), "the decompressed content has the type from the MimeType property");
         assertArrayEquals(XML_PAYLOAD, validatedPayload.content());
     }
 
@@ -314,6 +315,7 @@ public class UserMessageValidatorSpiServiceTestIT extends AbstractTomcatTestIT {
         assertEquals(COMPLETE_VALIDATION, schedulingValidation.validation());
         assertEquals(MessageConstants.COMPRESSION_PROPERTY_VALUE, schedulingValidation.properties().get(MessageConstants.COMPRESSION_PROPERTY_KEY));
         assertEquals(GZIP_MIME_TYPE, schedulingValidation.mime());
+        assertEquals(XML_MIME_TYPE, schedulingValidation.dataHandlerContentType(), "the decompressed content has the type from the MimeType property");
         assertArrayEquals(XML_PAYLOAD, schedulingValidation.content());
     }
 
@@ -416,9 +418,10 @@ public class UserMessageValidatorSpiServiceTestIT extends AbstractTomcatTestIT {
     }
 
     /**
-     * What the validator SPI received for one payload: the validation method, the MIME type, the part properties and the content.
+     * What the validator SPI received for one payload: the validation method, the MIME type, the datahandler content type,
+     * the part properties and the content.
      */
-    private record ValidatedPayload(String validation, String mime, Map<String, String> properties, byte[] content) {
+    private record ValidatedPayload(String validation, String mime, String dataHandlerContentType, Map<String, String> properties, byte[] content) {
     }
 
     /**
@@ -463,8 +466,15 @@ public class UserMessageValidatorSpiServiceTestIT extends AbstractTomcatTestIT {
 
         private void capture(String validation, UserMessageDTO userMessage) {
             for (PartInfoDTO partInfo : userMessage.getPayloadInfo().getPartInfo()) {
-                validatedPayloads.add(new ValidatedPayload(validation, partInfo.getMime(), getProperties(partInfo), getContent(partInfo)));
+                validatedPayloads.add(new ValidatedPayload(validation, partInfo.getMime(), getDataHandlerContentType(partInfo), getProperties(partInfo), getContent(partInfo)));
             }
+        }
+
+        private String getDataHandlerContentType(PartInfoDTO partInfo) {
+            if (partInfo.getPayloadDatahandler() == null) {
+                return null;
+            }
+            return partInfo.getPayloadDatahandler().getContentType();
         }
 
         private Map<String, String> getProperties(PartInfoDTO partInfo) {

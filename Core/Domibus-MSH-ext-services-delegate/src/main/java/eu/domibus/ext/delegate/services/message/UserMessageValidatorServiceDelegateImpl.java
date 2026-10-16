@@ -9,11 +9,9 @@ import eu.domibus.core.spi.validation.UserMessageValidatorSpi;
 import eu.domibus.ext.delegate.mapper.DomibusExtMapper;
 import eu.domibus.ext.domain.PartInfoDTO;
 import eu.domibus.ext.domain.PayloadInfoDTO;
-import eu.domibus.ext.domain.PropertyDTO;
 import eu.domibus.ext.domain.UserMessageDTO;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import eu.domibus.messaging.MessageConstants;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -112,7 +110,7 @@ public class UserMessageValidatorServiceDelegateImpl implements UserMessageValid
     }
 
     protected void handleDecompression(PartInfoDTO partInfo) {
-        if (!isCompressed(partInfo)) {
+        if (!partInfo.hasCompressionTypeProperty()) {
             LOG.debug("PartInfo [{}] is not compressed", partInfo.getHref());
             return;
         }
@@ -122,25 +120,8 @@ public class UserMessageValidatorServiceDelegateImpl implements UserMessageValid
         }
         LOG.debug("Handling decompression for PartInfo [{}]", partInfo.getHref());
 
-        DecompressionDataSource dataSource = new DecompressionDataSource(partInfo.getPayloadDatahandler().getDataSource(), partInfo.getMime());
+        DecompressionDataSource dataSource = new DecompressionDataSource(partInfo.getPayloadDatahandler().getDataSource(), partInfo.resolveClearMimeType());
         partInfo.setPayloadDatahandler(new DataHandler(dataSource));
-    }
-
-    protected boolean isCompressed(PartInfoDTO partInfo) {
-        if (partInfo.getPartProperties() == null || partInfo.getPartProperties().getProperty() == null) {
-            LOG.trace("PartInfo [{}] has no properties; skipping decompression", partInfo.getHref());
-            return false;
-        }
-
-        for (final PropertyDTO property : partInfo.getPartProperties().getProperty()) {
-            if (MessageConstants.COMPRESSION_PROPERTY_KEY.equalsIgnoreCase(property.getName())
-                    && MessageConstants.COMPRESSION_PROPERTY_VALUE.equalsIgnoreCase(property.getValue())) {
-                LOG.trace("PartInfo [{}] is compressed", partInfo.getHref());
-                return true;
-            }
-        }
-        LOG.trace("PartInfo [{}] is not compressed", partInfo.getHref());
-        return false;
     }
 
     protected boolean isUserMessageValidatorActive() {

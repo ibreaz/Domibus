@@ -22,6 +22,7 @@ import eu.domibus.core.ebms3.sender.client.MSHDispatcher;
 import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.message.MessageExchangeService;
 import eu.domibus.core.message.PartInfoDao;
+import eu.domibus.core.message.UserMessageDefaultService;
 import eu.domibus.core.message.reliability.ReliabilityChecker;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.logging.DomibusLogger;
@@ -34,8 +35,11 @@ import org.springframework.stereotype.Service;
 
 import javax.xml.soap.SOAPMessage;
 import javax.xml.ws.soap.SOAPFaultException;
+
 import java.sql.Timestamp;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Class responsible for sending SourceMessages on the local endpoint(SplitAndJoin)
@@ -82,19 +86,24 @@ public class SourceMessageSender implements MessageSender {
     protected PartInfoDao partInfoDao;
 
     @Override
+    public Set<MessageStatus> getAllowedStatusesForSending() {
+        // Source messages are sent to the local endpoint when SEND_ENQUEUED or WAITING_FOR_RETRY as regular PUSH messages, but also when READY_TO_PULL for PULL messages
+        return EnumSet.of(MessageStatus.SEND_ENQUEUED, MessageStatus.WAITING_FOR_RETRY, MessageStatus.READY_TO_PULL);
+    }
+
+    @Override
     public void sendMessage(final UserMessage userMessage, final UserMessageLog userMessageLog) {
         final Domain currentDomain = domainContextProvider.getCurrentDomain();
         domainTaskExecutor.submitLongRunningTask(
-                () -> doSendMessage(userMessage),
+                () -> doSendMessage(userMessage, userMessageLog),
                 currentDomain,
                 null,
                 null);
     }
 
-    protected void doSendMessage(final UserMessage userMessage) {
+    protected void doSendMessage(final UserMessage userMessage, final UserMessageLog userMessageLog) {
         String messageId = userMessage.getMessageId();
-        LOG.putMDC(DomibusLogger.MDC_MESSAGE_ID, messageId);
-        LOG.putMDC(DomibusLogger.MDC_MESSAGE_ENTITY_ID, String.valueOf(userMessage.getEntityId()));
+        UserMessageDefaultService.setMDCContext(userMessage);
 
         LOG.debug("Sending SourceMessage");
 
@@ -106,7 +115,7 @@ public class SourceMessageSender implements MessageSender {
 
         ReliabilityChecker.CheckResult reliabilityCheck = ReliabilityChecker.CheckResult.SEND_FAIL;
         try {
-            final MessageExchangeConfiguration exchangeConfig = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH); // FIXME: split and join with pull - EDELIVERY-4092
+            final MessageExchangeConfiguration exchangeConfig = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, userMessageLog.getProcessingType());
             LOG.debug("Message exchange configuration found : [{}]", exchangeConfig);
             LegConfiguration legConfiguration = pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg());
 
@@ -175,8 +184,7 @@ public class SourceMessageSender implements MessageSender {
                 messageAttemptService.create(attempt);
 
                 LOG.debug("Finished sending SourceMessage");
-                LOG.removeMDC(DomibusLogger.MDC_MESSAGE_ID);
-                LOG.removeMDC(DomibusLogger.MDC_MESSAGE_ENTITY_ID);
+                UserMessageDefaultService.clearMDCContext();
             } catch (Exception ex) {
                 LOG.error("Finally exception when marking message as failed", ex);
             }

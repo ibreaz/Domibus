@@ -338,7 +338,7 @@ public class UserMessageDefaultService implements UserMessageService {
 
     @Override
     public void scheduleSplitAndJoinSendFailed(String groupId, String errorDetail) {
-        LOG.debug("Scheduling marking the group [{}] as failed", groupId);
+        LOG.debug("Scheduling marking the group [{}] as failed. Reason: {}", groupId, errorDetail);
 
         final JmsMessage jmsMessage = JMSMessageBuilder
                 .create()
@@ -657,7 +657,8 @@ public class UserMessageDefaultService implements UserMessageService {
         partInfoService.clearPayloadData(userMessage.getEntityId());
         userMessageLog.setDeleted(new Date());
 
-        clearMDCForMessage();
+        LOG.removeMDC(DomibusLogger.MDC_MESSAGE_ID);
+        LOG.removeMDC(DomibusLogger.MDC_MESSAGE_ENTITY_ID);
     }
 
     public void checkCanGetMessageContent(String messageId, MSHRole mshRole) {
@@ -889,12 +890,7 @@ public class UserMessageDefaultService implements UserMessageService {
         }
     }
 
-    private void clearMDCForMessage() {
-        LOG.removeMDC(DomibusLogger.MDC_MESSAGE_ID);
-        LOG.removeMDC(DomibusLogger.MDC_MESSAGE_ENTITY_ID);
-    }
-
-    public static void setMDCContext(UserMessage userMessage) {
+    public static void clearMDCContext() {
         LOG.removeMDC(DomibusLogger.MDC_MESSAGE_ID);
         LOG.removeMDC(DomibusLogger.MDC_MESSAGE_ENTITY_ID);
         LOG.removeMDC(DomibusLogger.MDC_FROM);
@@ -903,6 +899,10 @@ public class UserMessageDefaultService implements UserMessageService {
         LOG.removeMDC(DomibusLogger.MDC_CONVERSATION_ID);
         LOG.removeMDC(DomibusLogger.MDC_MESSAGE_ROLE);
         LOG.removeMDC(DomibusLogger.MDC_ACTION);
+    }
+
+    public static void setMDCContext(UserMessage userMessage) {
+        clearMDCContext();
 
         if (isNotBlank(userMessage.getMessageId())) {
             LOG.putMDC(DomibusLogger.MDC_MESSAGE_ID, userMessage.getMessageId());

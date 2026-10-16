@@ -127,13 +127,16 @@ public class PullMessageServiceImplTest {
     }
 
     @Test
-    public void getPullMessageIdExpired(@Mock final PullMessageId pullMessageId) {
+    public void getPullMessageIdExpired(@Mock final PullMessageId pullMessageId, @Mock UserMessage userMessageStaled) {
         final String initiator = "initiator";
         final String mpc = "mpc";
         final String messageId = "messageId";
         when(messagingLockDao.getNextPullMessageToProcess(initiator, mpc)).thenReturn(pullMessageId);
         when(pullMessageId.getMessageId()).thenReturn(messageId);
         when(pullMessageId.getState()).thenReturn(PullMessageState.EXPIRED);
+        when(userMessageStaled.getMessageId()).thenReturn(messageId);
+        when(userMessageService.getByMessageId(messageId, MSHRole.SENDING)).thenReturn(userMessageStaled);
+
         final String returnedMessageId = pullMessageService.getPullMessageId(initiator, mpc);
         assertNull(returnedMessageId);
         verify(pullMessageStateService).expirePullMessage(messageId);

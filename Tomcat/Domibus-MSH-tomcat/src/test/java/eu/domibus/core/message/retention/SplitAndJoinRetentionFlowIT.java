@@ -1,10 +1,7 @@
 package eu.domibus.core.message.retention;
 
 import eu.domibus.AbstractTomcatTestIT;
-import eu.domibus.api.model.MSHRole;
-import eu.domibus.api.model.MessageStatus;
-import eu.domibus.api.model.UserMessage;
-import eu.domibus.api.model.UserMessageLog;
+import eu.domibus.api.model.*;
 import eu.domibus.api.model.splitandjoin.MessageGroupEntity;
 import eu.domibus.api.model.splitandjoin.MessageHeaderEntity;
 import eu.domibus.api.multitenancy.Domain;
@@ -320,7 +317,7 @@ class SplitAndJoinRetentionFlowIT extends AbstractTomcatTestIT {
 
         try {
             splitAndJoinService.createUserFragmentsFromSourceFile(
-                    sourceFile.toString(), sourceSoapMessage, sourceMessage, contentType, false);
+                    sourceFile.toString(), sourceSoapMessage, sourceMessage, contentType, false, ProcessingType.PUSH);
         } finally {
             Files.deleteIfExists(sourceFile);
         }

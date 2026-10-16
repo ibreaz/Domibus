@@ -238,7 +238,9 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
         //initialize values from the second level cache
         userMessageLog.getMessageStatus();
         userMessageLog.getMshRole().getRole();
-        userMessageLog.getNotificationStatus();
+        if (userMessageLog.getNotificationStatus() != null) {
+            userMessageLog.getNotificationStatus().getStatus();
+        }
     }
 
 
@@ -511,20 +513,6 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
                 LOG.warn("Messages with status [{}] are not defined on the retention mechanism", messageStatus);
                 return "INVALID_STATUS_FOR_RETENTION";
         }
-    }
-
-    public String findBackendForMessageId(String messageId, MSHRole mshRole) {
-        TypedQuery<String> query = em.createNamedQuery("UserMessageLog.findBackendForMessage", String.class);
-        query.setParameter(STR_MESSAGE_ID, messageId);
-        query.setParameter("MSH_ROLE", mshRoleDao.findByValue(mshRole));
-
-        return query.getSingleResult();
-    }
-
-    public String findBackendForMessageEntityId(long messageEntityId) {
-        TypedQuery<String> query = em.createNamedQuery("UserMessageLog.findBackendForMessageEntityId", String.class);
-        query.setParameter(STR_MESSAGE_ENTITY_ID, messageEntityId);
-        return query.getSingleResult();
     }
 
     public void setAsNotified(final UserMessageLog messageLog) {

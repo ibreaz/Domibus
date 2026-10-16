@@ -15,8 +15,7 @@ import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.message.UserMessageLogDefaultService;
 import eu.domibus.core.message.nonrepudiation.NonRepudiationService;
 import eu.domibus.core.message.retention.MessageRetentionDefaultService;
-import eu.domibus.core.message.splitandjoin.MessageGroupDao;
-import eu.domibus.core.message.splitandjoin.SplitAndJoinService;
+import eu.domibus.core.message.splitandjoin.MessageGroupService;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -50,9 +49,6 @@ public class ReliabilityServiceImpl implements ReliabilityService {
     private BackendNotificationService backendNotificationService;
 
     @Autowired
-    private MessageGroupDao messageGroupDao;
-
-    @Autowired
     private UpdateRetryLoggingService updateRetryLoggingService;
 
     @Autowired
@@ -62,7 +58,7 @@ public class ReliabilityServiceImpl implements ReliabilityService {
     protected UserMessageService userMessageService;
 
     @Autowired
-    protected SplitAndJoinService splitAndJoinService;
+    protected MessageGroupService messageGroupService;
 
     @Autowired
     protected ResponseHandler responseHandler;
@@ -109,8 +105,8 @@ public class ReliabilityServiceImpl implements ReliabilityService {
                         userMessageLogService.setMessageAsAcknowledged(userMessage, userMessageLog);
 
                         if (userMessage.isMessageFragment()) {
-                            String groupId = messageGroupDao.findGroupIdByUserMessageEntityId(userMessage.getEntityId());
-                            splitAndJoinService.incrementSentFragments(groupId);
+                            String groupId = messageGroupService.findGroupIdByFragmentUserMessage(userMessage);
+                            messageGroupService.incrementSentFragments(groupId);
                         }
                         break;
                     case WARNING:
@@ -136,7 +132,7 @@ public class ReliabilityServiceImpl implements ReliabilityService {
                 updateRetryLoggingService.messageFailedAndDeleteRawEnvelope(userMessage, userMessageLog);
 
                 if (userMessage.isMessageFragment()) {
-                    String groupId = messageGroupDao.findGroupIdByUserMessageEntityId(userMessage.getEntityId());
+                    String groupId = messageGroupService.findGroupIdByFragmentUserMessage(userMessage);
                     userMessageService.scheduleSplitAndJoinSendFailed(groupId, String.format("Message fragment [%s] has failed to be sent", userMessage.getMessageId()));
                 }
                 break;

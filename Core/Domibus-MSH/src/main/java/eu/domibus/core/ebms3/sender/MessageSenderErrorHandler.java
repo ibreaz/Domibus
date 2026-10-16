@@ -6,12 +6,13 @@ import eu.domibus.api.message.attempt.MessageAttemptStatus;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.ProcessingType;
 import eu.domibus.api.model.UserMessage;
+import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.sender.retry.UpdateRetryLoggingService;
-import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageDefaultService;
+import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -30,16 +31,20 @@ public class MessageSenderErrorHandler implements ErrorHandler {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(MessageSenderErrorHandler.class);
 
-    private UserMessageDao userMessageDao;
+    private final UserMessageDao userMessageDao;
 
-    private PModeProvider pModeProvider;
+    private final UserMessageLogDao userMessageLogDao;
 
-    private UpdateRetryLoggingService updateRetryLoggingService;
+    private final PModeProvider pModeProvider;
+
+    private final UpdateRetryLoggingService updateRetryLoggingService;
 
     public MessageSenderErrorHandler(UserMessageDao userMessageDao,
+                                     UserMessageLogDao userMessageLogDao,
                                      PModeProvider pModeProvider,
                                      UpdateRetryLoggingService updateRetryLoggingService) {
         this.userMessageDao = userMessageDao;
+        this.userMessageLogDao = userMessageLogDao;
         this.pModeProvider = pModeProvider;
         this.updateRetryLoggingService = updateRetryLoggingService;
     }
@@ -55,6 +60,17 @@ public class MessageSenderErrorHandler implements ErrorHandler {
             return;
         }
 
+        ProcessingType processingType = ProcessingType.PUSH;
+        if (userMessage.isSourceMessage()) {
+            // for split-and-join source messages, the processingType is not necessarily PUSH, so we need to retrieve it from the UserMessageLog
+            UserMessageLog userMessageLog = userMessageLogDao.findByEntityId(userMessage.getEntityId());
+            if (userMessageLog == null) {
+                LOG.error("Could not find the user message log for message id [{}] with entity id [{}]", messageId, userMessage.getEntityId());
+            } else {
+                processingType = userMessageLog.getProcessingType();
+            }
+        }
+
         UserMessageDefaultService.setMDCContext(userMessage);
         MessageAttempt attempt = new MessageAttempt();
         attempt.setMessageId(messageId);
@@ -65,9 +81,9 @@ public class MessageSenderErrorHandler implements ErrorHandler {
 
         final LegConfiguration legConfiguration;
         try {
-            legConfiguration = pModeProvider.getLegConfiguration(userMessage, MSHRole.SENDING, ProcessingType.PUSH);
+            legConfiguration = pModeProvider.getLegConfiguration(userMessage, MSHRole.SENDING, processingType);
         } catch (final EbMS3Exception e) {
-            LOG.error("Could not get the pMode key for message [{}]", messageId, e);
+            LOG.error("Could not get the pMode key for sending message [{}]", messageId, e);
             return;
         }
 
@@ -78,7 +94,7 @@ public class MessageSenderErrorHandler implements ErrorHandler {
             // NOTE: just log the exception here
             // we don't want the errorHandler of a Message listener container to fail:
             // if it fails, the listener gets recreated while potentially processing another message
-            LOG.error("Could not update the retry logging for message [{}]", messageId, e);
+            LOG.error("Could not update the retry logging for message [{}] with leg [{}]", messageId, legConfiguration.getName(), e);
         }
     }
 }

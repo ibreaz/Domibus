@@ -130,9 +130,10 @@ public class SplitAndJoinListener implements MessageListener {
                 splitAndJoinService.splitAndJoinSendFailed(groupId, errorDetail);
             } else if (StringUtils.equals(messageType, UserMessageService.COMMAND_SET_MESSAGE_FRAGMENT_AS_FAILED)) {
                 final String messageId = message.getStringProperty(UserMessageService.MSG_USER_MESSAGE_ID);
+                final MSHRole mshRole = MSHRole.valueOf(message.getStringProperty(UserMessageService.MSG_MSH_ROLE));
                 LOG.putMDC(DomibusLogger.MDC_MESSAGE_ID, messageId);
-                LOG.putMDC(DomibusLogger.MDC_MESSAGE_ROLE, MSHRole.SENDING.name());
-                splitAndJoinService.setUserMessageFragmentAsFailed(messageId);
+                LOG.putMDC(DomibusLogger.MDC_MESSAGE_ROLE, mshRole.name());
+                splitAndJoinService.setUserMessageFragmentAsFailed(messageId, mshRole);
             } else if (StringUtils.equals(messageType, UserMessageService.COMMAND_SEND_SIGNAL_ERROR)) {
                 final String messageId = message.getStringProperty(UserMessageService.MSG_USER_MESSAGE_ID);
                 LOG.putMDC(DomibusLogger.MDC_MESSAGE_ID, messageId);

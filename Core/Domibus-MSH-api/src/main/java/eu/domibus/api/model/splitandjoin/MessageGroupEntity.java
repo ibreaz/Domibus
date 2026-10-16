@@ -2,6 +2,7 @@ package eu.domibus.api.model.splitandjoin;
 
 import eu.domibus.api.model.AbstractBaseEntity;
 import eu.domibus.api.model.MSHRoleEntity;
+import eu.domibus.api.model.ProcessingType;
 import eu.domibus.api.model.UserMessage;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.builder.EqualsBuilder;
@@ -9,6 +10,7 @@ import org.apache.commons.lang3.builder.HashCodeBuilder;
 import org.apache.commons.lang3.builder.ToStringBuilder;
 
 import javax.persistence.*;
+
 import java.math.BigInteger;
 
 /**
@@ -28,10 +30,11 @@ import java.math.BigInteger;
         @NamedQuery(name = "MessageGroupEntity.findReceivedNonExpiredOrRejected", query = "SELECT c FROM MessageGroupEntity c where c.mshRole.role = :MSH_ROLE " +
                 "and c.fragmentCount <> c.receivedFragments and ( (c.rejected is null or c.rejected=false) or (c.expired is null or c.expired=false) )"),
         @NamedQuery(name = "MessageGroupEntity.findSendNonExpiredOrRejected", query = "SELECT c FROM MessageGroupEntity c, UserMessageLog msg join msg.userMessage um where c.mshRole.role = :MSH_ROLE " +
-                " and ( (c.rejected is null or c.rejected=false) or (c.expired is null or c.expired=false) ) and c.sourceMessage.entityId = um.entityId and msg.messageStatus.entityId = :SOURCE_MSG_STATUS_ID"),
+                " and ( (c.rejected is null or c.rejected=false) or (c.expired is null or c.expired=false) ) " +
+                " and c.sourceMessage.entityId = um.entityId and msg.messageStatus.entityId in (:SEND_ENQUEUED_STATUS_ID, :READY_TO_PULL_STATUS_ID)"),
         @NamedQuery(name = "MessageGroupEntity.findGroupIdsBySourceMessageIds", query = "select gr.entityId from MessageGroupEntity gr where gr.sourceMessage.entityId in :IDS"),
         @NamedQuery(name = "MessageGroupEntity.findSourceMessageIds", query = "select gr.sourceMessage.entityId from MessageGroupEntity gr where gr.sourceMessage.entityId in :IDS"),
-        @NamedQuery(name = "MessageGroupEntity.deleteByGroupIds", query = "delete from MessageGroupEntity gr where gr.entityId in :GROUP_IDS")
+        @NamedQuery(name = "MessageGroupEntity.deleteByGroupIds", query = "delete from MessageGroupEntity gr where gr.entityId in :GROUP_IDS"),
 })
 public class MessageGroupEntity extends AbstractBaseEntity {
 
@@ -58,6 +61,10 @@ public class MessageGroupEntity extends AbstractBaseEntity {
 
     @Column(name = "SOAP_ACTION")
     protected String soapAction;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "PROCESSING_TYPE")
+    private ProcessingType processingType;
 
     @Column(name = "REJECTED")
     protected Boolean rejected;
@@ -158,6 +165,14 @@ public class MessageGroupEntity extends AbstractBaseEntity {
 
     public void setSoapAction(String soapAction) {
         this.soapAction = soapAction;
+    }
+
+    public ProcessingType getProcessingType() {
+        return processingType;
+    }
+
+    public void setProcessingType(ProcessingType processingType) {
+        this.processingType = processingType;
     }
 
     public Boolean getRejected() {

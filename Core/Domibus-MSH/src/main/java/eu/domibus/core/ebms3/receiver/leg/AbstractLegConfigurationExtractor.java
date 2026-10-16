@@ -41,7 +41,6 @@ public abstract class AbstractLegConfigurationExtractor implements LegConfigurat
         exchange.put(UserMessage.MESSAGE_ID_CONTEXT_PROPERTY, getMessageId());
         if (exchangeConfig != null) {
             message.put(PModeConstants.PMODE_KEY_CONTEXT_PROPERTY, exchangeConfig.getPmodeKey());
-            //FIXME: Test!!!!
             message.getExchange().put(PModeConstants.PMODE_KEY_CONTEXT_PROPERTY, exchangeConfig.getPmodeKey());
             UserMessagePmodeData userMessagePmodeData = new UserMessagePmodeData(exchangeConfig.getService(), exchangeConfig.getAction(), exchangeConfig.getSenderParty());
             message.put(PModeConstants.USER_MESSAGE_PMODE_DATA, userMessagePmodeData);

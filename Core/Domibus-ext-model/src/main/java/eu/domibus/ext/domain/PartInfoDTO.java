@@ -1,9 +1,14 @@
 package eu.domibus.ext.domain;
 
+import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.apache.commons.lang3.builder.ToStringBuilder;
+import org.springframework.util.MimeTypeUtils;
 
 import jakarta.activation.DataHandler;
 import java.io.Serializable;
+import java.util.Objects;
+import java.util.Set;
 
 /**
  * DTO class for Part Info details
@@ -15,6 +20,12 @@ import java.io.Serializable;
  */
 public class PartInfoDTO implements Serializable {
     private static final long serialVersionUID = 1L;
+
+    private static final String COMPRESSION_TYPE_PROPERTY = "CompressionType";
+
+    private static final String COMPRESSION_TYPE_GZIP = "application/gzip";
+
+    private static final String MIME_TYPE_PROPERTY = "MimeType";
 
     /**
      * Schema information  {@link SchemaDTO}
@@ -171,6 +182,53 @@ public class PartInfoDTO implements Serializable {
      */
     public void setLength(long length) {
         this.length = length;
+    }
+
+    /**
+     * Returns true if the payload has the CompressionType property, i.e. it is gzip on the wire.
+     * The payload datahandler then holds the gzip content; the original MIME type is in the MimeType property.
+     * The property name and value are the ones of MessageConstants.COMPRESSION_PROPERTY_KEY and COMPRESSION_PROPERTY_VALUE.
+     */
+    public boolean hasCompressionTypeProperty() {
+        return propertiesOrEmpty().stream()
+                .filter(Objects::nonNull)
+                .anyMatch(this::isGzipCompressionTypeProperty);
+    }
+
+    /**
+     * Returns the MIME type of the payload content in clear: the MimeType property if the payload is gzip on the wire,
+     * otherwise the mime field. Not named as a getter, so that it is not serialized with the DTO.
+     */
+    public String resolveClearMimeType() {
+        if (!hasCompressionTypeProperty()) {
+            return mime;
+        }
+        final String mimeTypeProperty = findMimeTypeProperty();
+        if (StringUtils.isBlank(mimeTypeProperty)) {
+            return MimeTypeUtils.APPLICATION_OCTET_STREAM_VALUE;
+        }
+        return mimeTypeProperty;
+    }
+
+    private boolean isGzipCompressionTypeProperty(PropertyDTO property) {
+        return Strings.CI.equals(property.getName(), COMPRESSION_TYPE_PROPERTY)
+                && Strings.CI.equals(property.getValue(), COMPRESSION_TYPE_GZIP);
+    }
+
+    private String findMimeTypeProperty() {
+        return propertiesOrEmpty().stream()
+                .filter(Objects::nonNull)
+                .filter(property -> Strings.CI.equals(property.getName(), MIME_TYPE_PROPERTY))
+                .findFirst()
+                .map(PropertyDTO::getValue)
+                .orElse(null);
+    }
+
+    private Set<PropertyDTO> propertiesOrEmpty() {
+        if (partProperties == null || partProperties.getProperty() == null) {
+            return Set.of();
+        }
+        return partProperties.getProperty();
     }
 
     @Override

@@ -41,7 +41,6 @@ import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -845,15 +844,7 @@ public class PartInfoServiceImpl implements PartInfoService {
 
     @Override
     public String getClearMimeType(PartInfo partInfo) {
-        if (!partInfo.hasCompressionTypeProperty()) {
-            return partInfo.getMime();
-        }
-        final String mimeTypeProperty = partInfo.getMimeProperty();
-        if (StringUtils.isBlank(mimeTypeProperty)) {
-            LOG.debug("Payload [{}] is sent compressed without MimeType property, using [{}]", partInfo.getHref(), MediaType.APPLICATION_OCTET_STREAM_VALUE);
-            return MediaType.APPLICATION_OCTET_STREAM_VALUE;
-        }
-        return mimeTypeProperty;
+        return partInfo.resolveClearMimeType();
     }
 
     private InputStream toClearInputStream(PartInfo partInfo, InputStream storedInputStream) throws IOException {

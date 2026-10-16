@@ -12,11 +12,15 @@ import org.apache.commons.lang3.Strings;
 import org.apache.commons.lang3.builder.EqualsBuilder;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
 import org.apache.commons.lang3.builder.ToStringBuilder;
+import org.springframework.util.MimeTypeUtils;
 
 import jakarta.activation.DataHandler;
 import jakarta.persistence.*;
 import java.util.*;
 import java.util.stream.Collectors;
+
+import static eu.domibus.api.ebms3.model.Ebms3Property.*;
+import static org.springframework.util.MimeTypeUtils.APPLICATION_OCTET_STREAM_VALUE;
 
 /**
  * @author Cosmin Baciu
@@ -103,9 +107,12 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
 
     @Transient
     public String getMimeProperty() {
+        if (CollectionUtils.isEmpty(partProperties)) {
+            return null;
+        }
         return partProperties.stream()
                 .filter(Objects::nonNull)
-                .filter(partProperty -> StringUtils.equalsIgnoreCase(partProperty.getName(), Ebms3Property.MIME_TYPE))
+                .filter(partProperty -> Strings.CI.equals(partProperty.getName(), MIME_TYPE))
                 .findFirst()
                 .map(Property::getValue)
                 .orElse(null);
@@ -125,9 +132,26 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
                 .anyMatch(this::isGzipCompressionTypeProperty);
     }
 
+    /**
+     * Returns the MIME type of the payload content in clear: the MimeType property if the payload is gzip on the wire,
+     * otherwise the mime field. A payload gzip on the wire without MimeType property gets application/octet-stream.
+     */
+    @Transient
+    public String resolveClearMimeType() {
+        if (!hasCompressionTypeProperty()) {
+            return mime;
+        }
+        final String mimeTypeProperty = getMimeProperty();
+        if (StringUtils.isBlank(mimeTypeProperty)) {
+            LOG.debug("Payload [{}] is sent compressed without MimeType property, using [{}]", href, APPLICATION_OCTET_STREAM_VALUE);
+            return APPLICATION_OCTET_STREAM_VALUE;
+        }
+        return mimeTypeProperty;
+    }
+
     private boolean isGzipCompressionTypeProperty(Property partProperty) {
-        return Strings.CI.equals(partProperty.getName(), Ebms3Property.COMPRESSION_TYPE)
-                && Strings.CI.equals(partProperty.getValue(), Ebms3Property.COMPRESSION_TYPE_GZIP);
+        return Strings.CI.equals(partProperty.getName(), COMPRESSION_TYPE)
+                && Strings.CI.equals(partProperty.getValue(), COMPRESSION_TYPE_GZIP);
     }
 
     /**

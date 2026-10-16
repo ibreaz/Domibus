@@ -5,11 +5,14 @@ import org.junit.jupiter.api.Test;
 import java.util.HashSet;
 import java.util.Set;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Unit tests for {@link PartInfo#hasCompressionTypeProperty()}.
+ * Unit tests for {@link PartInfo#hasCompressionTypeProperty()}, {@link PartInfo#getMimeProperty()}
+ * and {@link PartInfo#resolveClearMimeType()}.
  *
  * @author maierga
  * @since 6.0
@@ -101,6 +104,107 @@ class PartInfoTest {
 
         // then
         assertTrue(result);
+    }
+
+    @Test
+    void getMimeProperty_returnsNull_whenPartPropertiesIsNull() {
+        // given
+        PartInfo partInfo = new PartInfo();
+        partInfo.setPartProperties(null);
+
+        // when
+        String result = partInfo.getMimeProperty();
+
+        // then
+        assertNull(result);
+    }
+
+    @Test
+    void getMimeProperty_returnsNull_whenMimeTypeIsMissing() {
+        // given
+        PartInfo partInfo = partInfoWith(propertiesOf(partProperty("CompressionType", "application/gzip")));
+
+        // when
+        String result = partInfo.getMimeProperty();
+
+        // then
+        assertNull(result);
+    }
+
+    @Test
+    void getMimeProperty_returnsValue_whenMimeTypeIsPresent() {
+        // given
+        PartInfo partInfo = partInfoWith(propertiesOf(partProperty("CompressionType", "application/gzip"), partProperty("MimeType", "text/xml")));
+
+        // when
+        String result = partInfo.getMimeProperty();
+
+        // then
+        assertEquals("text/xml", result);
+    }
+
+    @Test
+    void getMimeProperty_returnsValue_whenNameHasOtherCase() {
+        // given
+        PartInfo partInfo = partInfoWith(propertiesOf(partProperty("mimetype", "text/xml")));
+
+        // when
+        String result = partInfo.getMimeProperty();
+
+        // then
+        assertEquals("text/xml", result);
+    }
+
+    @Test
+    void resolveClearMimeType_returnsMime_whenPayloadIsNotCompressed() {
+        // given
+        PartInfo partInfo = partInfoWith(propertiesOf(partProperty("MimeType", "text/plain")));
+        partInfo.setMime("text/xml");
+
+        // when
+        String result = partInfo.resolveClearMimeType();
+
+        // then
+        assertEquals("text/xml", result);
+    }
+
+    @Test
+    void resolveClearMimeType_returnsMimeTypeProperty_whenPayloadIsCompressed() {
+        // given
+        PartInfo partInfo = partInfoWith(propertiesOf(partProperty("CompressionType", "application/gzip"), partProperty("MimeType", "text/xml")));
+        partInfo.setMime("application/gzip");
+
+        // when
+        String result = partInfo.resolveClearMimeType();
+
+        // then
+        assertEquals("text/xml", result);
+    }
+
+    @Test
+    void resolveClearMimeType_returnsOctetStream_whenCompressedWithoutMimeTypeProperty() {
+        // given
+        PartInfo partInfo = partInfoWith(propertiesOf(partProperty("CompressionType", "application/gzip")));
+        partInfo.setMime("application/gzip");
+
+        // when
+        String result = partInfo.resolveClearMimeType();
+
+        // then
+        assertEquals("application/octet-stream", result);
+    }
+
+    @Test
+    void resolveClearMimeType_returnsOctetStream_whenCompressedWithBlankMimeTypeProperty() {
+        // given
+        PartInfo partInfo = partInfoWith(propertiesOf(partProperty("CompressionType", "application/gzip"), partProperty("MimeType", " ")));
+        partInfo.setMime("application/gzip");
+
+        // when
+        String result = partInfo.resolveClearMimeType();
+
+        // then
+        assertEquals("application/octet-stream", result);
     }
 
     private PartInfo partInfoWith(Set<PartProperty> partProperties) {

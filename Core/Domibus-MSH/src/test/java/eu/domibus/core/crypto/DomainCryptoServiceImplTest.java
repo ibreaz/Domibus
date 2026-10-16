@@ -205,6 +205,9 @@ public class DomainCryptoServiceImplTest {
         return iamProvider;
     }
 
+    /**
+     * When trust validation is disabled, none of the three verifyTrust overloads of the extension is called.
+     */
     @Test
     void verifyTrust_trustValidationDisabled() throws WSSecurityException {
         final DomainCryptoServiceSpi iamProvider = initWithKeyStoreReadOnly(false);
@@ -218,6 +221,10 @@ public class DomainCryptoServiceImplTest {
         verify(iamProvider, never()).verifyTrust(any(TrustContext.class));
     }
 
+    /**
+     * When trust validation is enabled, all three verifyTrust overloads of the extension are called, and the TrustContext
+     * carries the UserMessage, the security profile and the PMode data found on the exchange.
+     */
     @Test
     void verifyTrust_trustValidationEnabled_withExchangeAndPmodeData() throws WSSecurityException {
         final DomainCryptoServiceSpi iamProvider = initWithKeyStoreReadOnly(false);
@@ -263,6 +270,10 @@ public class DomainCryptoServiceImplTest {
         }
     }
 
+    /**
+     * When the exchange has no PMode data but has a PMode key (e.g. a response received by the sender), the service,
+     * action and sender party in the TrustContext are derived from the PMode key.
+     */
     @Test
     void verifyTrust_trustValidationEnabled_withExchangeFallbackFromPmodeKey() throws WSSecurityException {
         final DomainCryptoServiceSpi iamProvider = initWithKeyStoreReadOnly(false);

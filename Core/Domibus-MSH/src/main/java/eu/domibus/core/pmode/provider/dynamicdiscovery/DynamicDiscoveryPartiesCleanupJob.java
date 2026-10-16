@@ -20,7 +20,7 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
 /**
  * Job responsible for deleting the dynamic discovery lookups from SMP
  * If all entries containing a party name are expired, the party will be also deleted from the Pmode
- * If all entries containing a certificate cn are expired, the certificate will be also deleted from the truststore
+ * Certificate cleanup resolves party/profile/purpose aliases and protects remaining configuration.
  *
  * @author Cosmin Baciu
  * @since 5.1.1
@@ -56,7 +56,7 @@ public class DynamicDiscoveryPartiesCleanupJob extends DomibusQuartzJobBean {
             return;
         }
 
-        //deletes the dynamic parties added on the receiving side/c3
+        // Age-based sweep also covers incoming-only parties; active discovery lookups remain protected.
         partyService.removeDynamicPartiesOlderThan(dateLimit);
     }
 }

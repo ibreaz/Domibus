@@ -41,6 +41,10 @@ public class UserResponseRO {
 
     private String domain;
 
+    /**
+     * Display-only domain title (computed server side, ignored on update); it may contain blacklisted characters
+     */
+    @SkipWhiteListed
     private String domainName;
 
     private boolean deleted;

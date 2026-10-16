@@ -64,9 +64,21 @@ public interface PModeService {
 
 
     /**
-     * It returns the endpoint URL for the receiver party. When using dynamic discovery, it will get the URL of the party discovered from SMP. The party discovery is based on the dynamicDiscoveryValueSource value
+     * Resolves the outbound PUSH URL from the message's discovery source/context. With DDC enabled,
+     * a dynamic receiver requires its lookup URL: absence must not silently fall back to the party's
+     * endpoint, which may have been updated by discovery for another destination. Static PARTY_TO
+     * and DDC-disabled sending retain the configured endpoint. This read does not itself query SMP.
+     *
+     * @param partyName already resolved internal PMode receiver name
+     * @param partyEndpoint configured endpoint, retained for non-DDC/static routing
+     * @param dynamicParty status of the already resolved receiver, avoiding a second party lookup
+     * @param userMessage message supplying recipient or PARTY_TO context fields
+     * @param dynamicDiscoveryValueSource effective lookup source for the send attempt
+     * @return lookup URL or the configured endpoint where static/non-DDC routing permits it
+     * @throws PModeException if DDC is enabled for a dynamic receiver but its lookup URL is absent
      */
-    String getReceiverPartyEndpoint(String partyName, String partyEndpoint, String finalRecipient, DynamicDiscoveryValueSource dynamicDiscoveryValueSource);
+    String getReceiverPartyEndpoint(String partyName, String partyEndpoint, boolean dynamicParty,
+                                   UserMessage userMessage, DynamicDiscoveryValueSource dynamicDiscoveryValueSource);
 
     String findProcessingType(UserMessage userMessage) throws Exception;
 }

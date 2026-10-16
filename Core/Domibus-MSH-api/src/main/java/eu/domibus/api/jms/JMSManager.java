@@ -11,6 +11,7 @@ import java.util.SortedMap;
 
 /**
  * Handle all JMS operations
+ * <p>
  *
  * @author Cosmin Baciu
  * @see JmsMessage

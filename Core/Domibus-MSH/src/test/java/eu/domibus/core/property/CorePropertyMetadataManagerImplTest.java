@@ -14,6 +14,8 @@ import org.springframework.context.ApplicationContext;
 
 import java.util.Map;
 
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_RECOVERY_ENABLED;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_RECOVERY_RETRY_MAX_AGE;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PROPERTY_VAULT_CREDENTIALS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PROPERTY_VAULT_PROPERTY;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC;
@@ -70,6 +72,27 @@ public class CorePropertyMetadataManagerImplTest {
         Assertions.assertEquals(DOMIBUS_PROXY_PASSWORD, actual.getName());
         Assertions.assertEquals("PASSWORD", actual.getType());
         Assertions.assertTrue(actual.isEncrypted());
+    }
+
+    @Test
+    public void recoveryEnabledIsAWritableBooleanDomainPropertyWithFallback() {
+        DomibusPropertyMetadata actual = corePropertyMetadataManager.getKnownProperties().get(DOMIBUS_JMS_RECOVERY_ENABLED);
+
+        Assertions.assertNotNull(actual);
+        Assertions.assertEquals(DomibusPropertyMetadata.Type.BOOLEAN, actual.getTypeAsEnum());
+        Assertions.assertEquals(DomibusPropertyMetadata.Usage.DOMAIN.getValue(), actual.getUsage());
+        Assertions.assertTrue(actual.isWithFallback());
+        Assertions.assertTrue(actual.isWritable());
+    }
+
+    @Test
+    public void recoveryMaximumAgeIsADomainPropertyWithAPositiveSecondsValue() {
+        DomibusPropertyMetadata actual = corePropertyMetadataManager.getKnownProperties().get(DOMIBUS_JMS_RECOVERY_RETRY_MAX_AGE);
+
+        Assertions.assertNotNull(actual);
+        Assertions.assertEquals(DomibusPropertyMetadata.Type.POSITIVE_INTEGER, actual.getTypeAsEnum());
+        Assertions.assertEquals(DomibusPropertyMetadata.Usage.DOMAIN.getValue(), actual.getUsage());
+        Assertions.assertTrue(actual.isWithFallback());
     }
 
     @Test

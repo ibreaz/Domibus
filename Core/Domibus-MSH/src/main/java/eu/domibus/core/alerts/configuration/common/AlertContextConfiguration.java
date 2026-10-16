@@ -46,7 +46,7 @@ public class AlertContextConfiguration {
 
     @Bean
     public JmsTemplate jsonJmsTemplate(@Qualifier(DomibusJMSConstants.DOMIBUS_JMS_CACHING_CONNECTION_FACTORY) ConnectionFactory connectionFactory,
-                                       MappingJackson2MessageConverter jackson2MessageConverter) {
+                                       @Qualifier(DomibusJMSConstants.JACKSON_2_MESSAGE_CONVERTER) MappingJackson2MessageConverter jackson2MessageConverter) {
         JmsTemplate jmsTemplate = new JmsTemplate(connectionFactory);
         jmsTemplate.setSessionTransacted(true);
         jmsTemplate.setSessionAcknowledgeModeName("AUTO_ACKNOWLEDGE");

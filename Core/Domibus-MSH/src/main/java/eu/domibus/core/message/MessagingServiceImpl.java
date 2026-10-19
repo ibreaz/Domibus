@@ -20,7 +20,6 @@ import eu.domibus.core.plugin.transformer.SubmissionAS4Transformer;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
-import eu.domibus.messaging.MessageConstants;
 import eu.domibus.plugin.Submission;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -148,6 +147,8 @@ public class MessagingServiceImpl implements MessagingService {
         for (PartInfo partInfo : partInfoList) {
             if (isMissingAttachment(partInfo, mshRole)) {
                 setMimeForMissingAttachment(partInfo);
+            } else if (mshRole == MSHRole.SENDING) {
+                setSendingContentType(partInfo);
             } else {
                 setContentType(partInfo);
             }
@@ -222,6 +223,8 @@ public class MessagingServiceImpl implements MessagingService {
 
     protected void storeIncomingPayload(PartInfo partInfo, UserMessage userMessage, LegConfiguration legConfiguration) throws IOException {
         payloadPersistence.storeIncomingPayload(partInfo, userMessage, legConfiguration);
+        // Rebuild  data handler from the stored content so that the payload is not decompressed again when it is read
+        partInfoService.loadBinaryData(partInfo);
 
         // Log Payload size
         String messageId = userMessage.getMessageId();
@@ -233,8 +236,7 @@ public class MessagingServiceImpl implements MessagingService {
 
         LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_SENDING_PAYLOAD_SIZE, partInfo.getHref(), userMessage.getMessageId(), partInfo.getLength());
 
-        final boolean hasCompressionProperty = hasCompressionProperty(partInfo);
-        if (hasCompressionProperty) {
+        if (partInfo.hasCompressionTypeProperty()) {
             LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_COMPRESSION, partInfo.getHref());
         } else {
             LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_NO_COMPRESSION, partInfo.getHref());
@@ -243,8 +245,22 @@ public class MessagingServiceImpl implements MessagingService {
 
 
     /**
+     * Sets the original MIME type of a sent payload: the MimeType property, otherwise the type of the data handler.
+     * The type sent on the wire (application/gzip for a compressed payload) is computed when the message is sent.
+     */
+    protected void setSendingContentType(PartInfo partInfo) {
+        String mimeFromProperty = partInfo.getMimeProperty();
+        if (StringUtils.isBlank(mimeFromProperty)) {
+            setContentType(partInfo);
+            return;
+        }
+        LOG.debug("Setting the sent payload [{}] content type to the MimeType property [{}]", partInfo.getHref(), mimeFromProperty);
+        partInfo.setMime(mimeFromProperty);
+    }
+
+    /**
      * Set content type from DataHandler or fallback to properties/default.
-     * In the case of sent message, the Datahandler ContentType is "application/gzip" if compression is activated in PMode.
+     * Used for received payloads and for sent payloads without MimeType property.
      */
     protected void setContentType(PartInfo partInfo) {
         if (partInfo.getPayloadDatahandler() == null) {
@@ -287,21 +303,6 @@ public class MessagingServiceImpl implements MessagingService {
             }
         }
         return MIME_TYPE_APPLICATION_UNKNOWN;
-    }
-
-    protected boolean hasCompressionProperty(PartInfo partInfo) {
-        if (partInfo.getPartProperties() == null) {
-            return false;
-        }
-
-        for (final Property property : partInfo.getPartProperties()) {
-            if (property.getName().equalsIgnoreCase(MessageConstants.COMPRESSION_PROPERTY_KEY)
-                    && property.getValue().equalsIgnoreCase(MessageConstants.COMPRESSION_PROPERTY_VALUE)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**

@@ -8,14 +8,19 @@ import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.apache.commons.lang3.builder.EqualsBuilder;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
 import org.apache.commons.lang3.builder.ToStringBuilder;
+import org.springframework.util.MimeTypeUtils;
 
 import jakarta.activation.DataHandler;
 import jakarta.persistence.*;
 import java.util.*;
 import java.util.stream.Collectors;
+
+import static eu.domibus.api.ebms3.model.Ebms3Property.*;
+import static org.springframework.util.MimeTypeUtils.APPLICATION_OCTET_STREAM_VALUE;
 
 /**
  * @author Cosmin Baciu
@@ -102,14 +107,70 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
 
     @Transient
     public String getMimeProperty() {
+        if (CollectionUtils.isEmpty(partProperties)) {
+            return null;
+        }
         return partProperties.stream()
                 .filter(Objects::nonNull)
-                .filter(partProperty -> StringUtils.equalsIgnoreCase(partProperty.getName(), Ebms3Property.MIME_TYPE))
+                .filter(partProperty -> Strings.CI.equals(partProperty.getName(), MIME_TYPE))
                 .findFirst()
                 .map(Property::getValue)
                 .orElse(null);
     }
 
+    /**
+     * Returns true if the payload is sent compressed (gzip) on the wire, i.e. it has the CompressionType property.
+     * For payloads saved before the compressed flag was set on sent messages, this property is the only information.
+     */
+    @Transient
+    public boolean hasCompressionTypeProperty() {
+        if (CollectionUtils.isEmpty(partProperties)) {
+            return false;
+        }
+        return partProperties.stream()
+                .filter(Objects::nonNull)
+                .anyMatch(this::isGzipCompressionTypeProperty);
+    }
+
+    /**
+     * Returns the MIME type of the payload content in clear: the MimeType property if the payload is gzip on the wire,
+     * otherwise the mime field. A payload gzip on the wire without MimeType property gets application/octet-stream.
+     */
+    @Transient
+    public String resolveClearMimeType() {
+        if (!hasCompressionTypeProperty()) {
+            return mime;
+        }
+        final String mimeTypeProperty = getMimeProperty();
+        if (StringUtils.isBlank(mimeTypeProperty)) {
+            LOG.debug("Payload [{}] is sent compressed without MimeType property, using [{}]", href, APPLICATION_OCTET_STREAM_VALUE);
+            return APPLICATION_OCTET_STREAM_VALUE;
+        }
+        return mimeTypeProperty;
+    }
+
+    /**
+     * Returns the MIME type of the payload as sent on the wire: application/gzip if the payload is gzip on the wire,
+     * otherwise the mime field. It is the type of the payload data handler and of the attachment.
+     */
+    @Transient
+    public String resolveWireMimeType() {
+        if (hasCompressionTypeProperty()) {
+            return COMPRESSION_TYPE_GZIP;
+        }
+        return mime;
+    }
+
+    private boolean isGzipCompressionTypeProperty(Property partProperty) {
+        return Strings.CI.equals(partProperty.getName(), COMPRESSION_TYPE)
+                && Strings.CI.equals(partProperty.getValue(), COMPRESSION_TYPE_GZIP);
+    }
+
+    /**
+     * Returns the payload as stored, decrypted: gzip, as sent on the wire, if the CompressionType property is present,
+     * whatever the compressed flag; the original content for a payload received compressed.
+     * Use {@link PartInfoService#getClearPayloadInputStream(PartInfo)} to read the content in clear.
+     */
     @Transient
     public DataHandler getPayloadDatahandler() {
         return payloadDatahandler;
@@ -252,7 +313,10 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
         }
     }
 
-    @PostLoad
+    /**
+     * Builds the payload data handler from the stored content.
+     * Called after the part properties are loaded, because they decide if the stored content is decompressed.
+     */
     public void loadBinary() {
         final PartInfoService partInfoService = SpringContextProvider.getApplicationContext().getBean("partInfoServiceImpl", PartInfoService.class);
         partInfoService.loadBinaryData(this);

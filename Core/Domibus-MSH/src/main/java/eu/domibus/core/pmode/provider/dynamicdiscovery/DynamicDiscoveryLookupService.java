@@ -3,11 +3,10 @@ package eu.domibus.core.pmode.provider.dynamicdiscovery;
 import eu.domibus.api.cluster.SignalService;
 import eu.domibus.api.dynamicdyscovery.DynamicDiscoveryLookupEntity;
 import eu.domibus.api.model.DynamicDiscoveryValueSource;
-import eu.domibus.api.multitenancy.Domain;
-import eu.domibus.api.multitenancy.DomainContextProvider;
-import eu.domibus.api.pki.CertificateService;
-import eu.domibus.api.pki.MultiDomainCryptoService;
+import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.pmode.PModeEventListener;
+import eu.domibus.common.model.configuration.Party;
+import eu.domibus.core.message.UserMessageServiceHelper;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -17,6 +16,7 @@ import org.apache.commons.lang3.time.DateUtils;
 import org.springframework.stereotype.Service;
 
 import java.security.cert.X509Certificate;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -38,24 +38,25 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
     private final Map<String, String> finalRecipientAccessPointUrls = new ConcurrentHashMap<>();
 
     protected DynamicDiscoveryLookupDao dynamicDiscoveryLookupDao;
-    protected CertificateService certificateService;
-    protected MultiDomainCryptoService multiDomainCryptoService;
-    protected DomainContextProvider domainProvider;
     protected DynamicDiscoveryLookupHelper dynamicDiscoveryLookupHelper;
     protected PModeProvider pModeProvider;
     protected SignalService signalService;
+    private final PartyToLookupKeyProvider partyToLookupKeyProvider;
+    private final UserMessageServiceHelper userMessageServiceHelper;
+    private final DynamicDiscoveryCertificateCleanupService certificateCleanupService;
 
-    public DynamicDiscoveryLookupService(DynamicDiscoveryLookupDao dynamicDiscoveryLookupDao, CertificateService certificateService,
-                                         MultiDomainCryptoService multiDomainCryptoService, DomainContextProvider domainProvider,
+    public DynamicDiscoveryLookupService(DynamicDiscoveryLookupDao dynamicDiscoveryLookupDao,
                                          DynamicDiscoveryLookupHelper dynamicDiscoveryLookupHelper, PModeProvider pModeProvider,
-                                         SignalService signalService) {
+                                         SignalService signalService, PartyToLookupKeyProvider partyToLookupKeyProvider,
+                                         UserMessageServiceHelper userMessageServiceHelper,
+                                         DynamicDiscoveryCertificateCleanupService certificateCleanupService) {
         this.dynamicDiscoveryLookupDao = dynamicDiscoveryLookupDao;
-        this.certificateService = certificateService;
-        this.multiDomainCryptoService = multiDomainCryptoService;
-        this.domainProvider = domainProvider;
         this.dynamicDiscoveryLookupHelper = dynamicDiscoveryLookupHelper;
         this.pModeProvider = pModeProvider;
         this.signalService = signalService;
+        this.partyToLookupKeyProvider = partyToLookupKeyProvider;
+        this.userMessageServiceHelper = userMessageServiceHelper;
+        this.certificateCleanupService = certificateCleanupService;
     }
 
     @Override
@@ -72,29 +73,82 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
     }
 
     /**
-     * Save the final recipient URL in the database and in the memory cache.
+     * Persist the discovered URL for either source. Only FINAL_RECIPIENT populates its URL cache.
      * Save the time when the DDC lookup was performed last time.
      * We use the discovered time as retention parameter to clean up using a job the dynamically discovered certificates and parties.
      */
     @Override
     public void afterDynamicDiscoveryLookup(String finalRecipientValue,
-                                            String finalRecipientUrl,
+                                            String discoveredEndpointUrl,
                                             String partyName,
                                             String partyType,
                                             List<String> partyProcessNames,
                                             String certificateCn,
                                             X509Certificate x509Certificate,
-                                            DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
-        if (finalRecipientValue == null) {
-            LOG.debug("Final recipient value is null for party [{}] when using Dynamic Discovery Value Source [{}]. Skipping final recipient URL [{}] caching in afterDynamicDiscoveryLookup", partyName, dynamicDiscoveryValueSource, finalRecipientUrl);
+                                            DynamicDiscoveryValueSource dynamicDiscoveryValueSource,
+                                            String lookupKey) {
+        if (dynamicDiscoveryValueSource != null && dynamicDiscoveryValueSource.isFinalRecipientLookup() && finalRecipientValue == null) {
+            LOG.debug("Final recipient value is null for party [{}] when using Dynamic Discovery Value Source [{}]. Skipping discovered URL [{}] caching in afterDynamicDiscoveryLookup", partyName, dynamicDiscoveryValueSource, discoveredEndpointUrl);
             return;
         }
 
-        dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime(finalRecipientValue, finalRecipientUrl, partyName, partyType, partyProcessNames, certificateCn, x509Certificate, dynamicDiscoveryValueSource);
+        dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime(finalRecipientValue, discoveredEndpointUrl, partyName, partyType, partyProcessNames, certificateCn, x509Certificate, dynamicDiscoveryValueSource, lookupKey);
 
-        //update the final recipient URL cache
-        finalRecipientAccessPointUrls.put(finalRecipientValue, finalRecipientUrl);
+        if (dynamicDiscoveryValueSource != null && dynamicDiscoveryValueSource.isFinalRecipientLookup()) {
+            finalRecipientAccessPointUrls.put(finalRecipientValue, discoveredEndpointUrl);
+        } else {
+            LOG.debug("Persisted PARTY_TO URL for lookup key [{}]; final-recipient URL cache is unchanged", lookupKey);
+        }
 
+    }
+
+    /**
+     * Reads a keyed PARTY_TO URL in the current domain, returning null if absent. Replaces ambiguous
+     * party-name lookup; legacy unkeyed rows are not guessed. Callers with a resolved receiver must
+     * use the message-based overload, which additionally checks that the lookup's PARTY_NAME matches the resolved receiver's name.
+     */
+    public String getPartyToEndpointURL(String lookupKey) {
+        final DynamicDiscoveryLookupEntity lookup = dynamicDiscoveryLookupDao.findByPartyToLookupKey(lookupKey);
+        if (lookup == null) {
+            LOG.debug("No PARTY_TO endpoint URL found for lookup key [{}]", lookupKey);
+            return null;
+        }
+        LOG.debug("Read PARTY_TO endpoint URL from database for lookup key [{}]", lookupKey);
+        return lookup.getFinalRecipientUrl();
+    }
+
+    /**
+     * Shares source-aware URL selection between discovery restoration and PUSH send/retry.
+     * PARTY_TO uses the full request key and checks the receiver's party name; other sources use the existing
+     * final-recipient cache/DB path. A missing result stays null so callers can restore or reject;
+     * this method neither consults SMP nor falls back to the PMode endpoint.
+     */
+    public String getEndpointURL(UserMessage userMessage, String receiverPartyName, DynamicDiscoveryValueSource source) {
+        if (source != null && source.isPartyToLookup()) {
+            LOG.debug("Resolving PARTY_TO endpoint for message [{}]", userMessage.getMessageId());
+            return getPartyToEndpointURL(userMessage, receiverPartyName);
+        }
+        LOG.debug("Resolving FINAL_RECIPIENT endpoint for message [{}]", userMessage.getMessageId());
+        return getEndpointURL(userMessageServiceHelper.getFinalRecipientValue(userMessage));
+    }
+
+    /**
+     * Computes the same PARTY_TO key as discovery and verifies the row's internal party name against
+     * the resolved receiver. Returns null on absence/mismatch rather than routing through another
+     * party's row or the party's most recently discovered endpoint.
+     * For example, a message addressed to PartyId {@code red_gw} can use a lookup whose
+     * PARTY_NAME is {@code dyn_disc_red_gw_7ae82bf55c923a4c}; the URL comes from that lookup,
+     * while the receiver's PartyId remains {@code red_gw}.
+     */
+    private String getPartyToEndpointURL(UserMessage userMessage, String receiverPartyName) {
+        final String lookupKey = partyToLookupKeyProvider.getLookupKey(userMessage);
+        final DynamicDiscoveryLookupEntity lookup = dynamicDiscoveryLookupDao.findByPartyToLookupKey(lookupKey);
+        if (lookup == null || !StringUtils.equals(receiverPartyName, lookup.getPartyName())) {
+            LOG.debug("No PARTY_TO lookup for key [{}] bound to receiver [{}]", lookupKey, receiverPartyName);
+            return null;
+        }
+        LOG.debug("Using PARTY_TO lookup [{}] for receiver [{}] and message [{}]", lookupKey, receiverPartyName, userMessage.getMessageId());
+        return lookup.getFinalRecipientUrl();
     }
 
     public String getEndpointURL(String finalRecipient) {
@@ -141,7 +195,7 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
 
     public void deleteDDCLookupEntriesNotDiscoveredInTheLastPeriod(Date dateLimit, BooleanSupplier shouldStop) {
         //clean expired DDC certificates from the truststore
-        deleteFromTruststoreExpiredDdcCertificates(dateLimit);
+        certificateCleanupService.deleteFromTruststoreExpiredDdcCertificates(dateLimit);
 
         if (shouldStop != null && shouldStop.getAsBoolean()) {
             LOG.info("Delete DDC lookup entries not discovered in the last period needs to stop now.");
@@ -149,6 +203,7 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
         }
 
         //clean expired DDC parties from the PMode
+        // Query retention again: discovery can refresh a lookup while certificate cleanup is running.
         deleteFromPmodeExpiredDdcParties(dateLimit);
 
         if (shouldStop != null && shouldStop.getAsBoolean()) {
@@ -156,31 +211,42 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
             return;
         }
 
-        //clean expired DDC final recipients from the database and from the cache
-        deleteExpiredDdcFinalRecipients(dateLimit);
+        // Clean expired PARTY_TO and FINAL_RECIPIENT lookups; only the latter have URL-cache entries.
+        deleteExpiredDdcLookups(dateLimit);
     }
 
-    protected void deleteFromTruststoreExpiredDdcCertificates(Date dateLimit) {
-        //DDC certificates
-        LOG.info("Getting the DDC certificates which were not discovered more recently than [{}]", dateLimit);
-        final List<String> certificateCNs = dynamicDiscoveryLookupDao.findCertificatesNotDiscoveredInTheLastPeriod(dateLimit);
-        if (CollectionUtils.isEmpty(certificateCNs)) {
-            LOG.info("No DDC certificates not discovered more recently than [{}] found", dateLimit);
-            return;
-        }
-
-        LOG.info("Deleting [{}] from truststore the DDC certificates not discovered more recently than [{}] with the following CNs: [{}]", certificateCNs.size(), dateLimit, certificateCNs);
-        deleteCertificatesFromTruststore(certificateCNs);
-    }
-
+    /**
+     * Removes dynamic parties whose lookups are all dated and older than the retention cutoff.
+     * Preserves static parties in the loaded PMode and the local gateway. PARTY_NAME contains
+     * internal party names, not PartyId values. A party absent from the loaded PMode may still
+     * have a persisted dynamic-party record to remove.
+     */
     protected void deleteFromPmodeExpiredDdcParties(Date dateLimit) {
         LOG.info("Getting the DDC parties which were not discovered more recently than [{}]", dateLimit);
-        List<String> partyNames = dynamicDiscoveryLookupDao.findPartiesNotDiscoveredInTheLastPeriod(dateLimit);
+        final List<String> partyNames = dynamicDiscoveryLookupDao.findPartiesNotDiscoveredInTheLastPeriod(dateLimit);
         final String accessPointPartyName = pModeProvider.getGatewayParty().getName();
-        List<String> partyNamesToDelete = partyNames.stream().filter(partyName -> !StringUtils.equalsIgnoreCase(partyName, accessPointPartyName)).collect(Collectors.toList());
+        final List<String> partyNamesToDelete = new ArrayList<>();
+        for (String partyName : partyNames) {
+            if (StringUtils.equalsIgnoreCase(partyName, accessPointPartyName)) {
+                LOG.info("Keeping expired DDC party [{}] because it is the access point party", partyName);
+                continue;
+            }
+
+            final Party party = pModeProvider.getPartyByName(partyName);
+            if (party == null) {
+                LOG.debug("Expired DDC party [{}] is not present in the current PMode; deleting its persisted dynamic-party row", partyName);
+                partyNamesToDelete.add(partyName);
+                continue;
+            }
+            if (!party.isDynamic()) {
+                LOG.info("Keeping expired DDC party [{}] because it is statically configured", partyName);
+                continue;
+            }
+            partyNamesToDelete.add(partyName);
+        }
 
         if (CollectionUtils.isEmpty(partyNamesToDelete)) {
-            LOG.info("No DDC parties not discovered more recently than [{}] found", dateLimit);
+            LOG.info("No expired DDC parties can be deleted because they are statically configured");
             return;
         }
 
@@ -188,10 +254,11 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
         pModeProvider.removePartiesAndPersist(partyNamesToDelete);
     }
 
-    public void deleteExpiredDdcFinalRecipients(Date dateLimit) {
-        final List<DynamicDiscoveryLookupEntity> dynamicDiscoveryLookupEntities = dynamicDiscoveryLookupHelper.deleteFromDatabaseExpiredDdcFinalRecipients(dateLimit);
+    /** Deletes expired lookups for both sources and invalidates the FINAL_RECIPIENT URL cache where applicable. */
+    public void deleteExpiredDdcLookups(Date dateLimit) {
+        final List<DynamicDiscoveryLookupEntity> dynamicDiscoveryLookupEntities = dynamicDiscoveryLookupHelper.deleteFromDatabaseExpiredDdcLookups(dateLimit);
         if (CollectionUtils.isEmpty(dynamicDiscoveryLookupEntities)) {
-            LOG.debug("There are no expired DDC final recipients entities to delete");
+            LOG.debug("There are no expired DDC lookup entities to delete");
             return;
         }
 
@@ -209,11 +276,6 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
         for (String finalRecipient : finalRecipients) {
             finalRecipientAccessPointUrls.remove(finalRecipient);
         }
-    }
-
-    protected void deleteCertificatesFromTruststore(List<String> certificateCNs) {
-        final Domain currentDomain = domainProvider.getCurrentDomain();
-        multiDomainCryptoService.removeCertificatesFromTrustStore(currentDomain, certificateCNs);
     }
 
 }

@@ -14,6 +14,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
 import eu.domibus.messaging.MessageConstants;
+import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
@@ -77,13 +78,13 @@ public class CompressionService {
         }
 
         if (partInfo.isInBody()) {
-            LOG.debug("Compression is not used for body payloads");
+            logCompressionSkipped(messageId, partInfo, "payloads in the SOAP body are not compressed");
             return false;
         }
 
         final boolean splitAndJoin = splitAndJoinConfigurationService.useSplitAndJoin(legConfigForMessage);
         if (splitAndJoin) {
-            LOG.debug("SplitAndJoin compression is only applied for the multipart message");
+            logCompressionSkipped(messageId, partInfo, "the leg uses split and join, which compresses the whole multipart message");
             return false;
         }
 
@@ -97,16 +98,8 @@ public class CompressionService {
                     .build();
         }
 
-        String mimeType = null;
-        if (partInfo.getPartProperties() != null) {
-            for (final Property property : partInfo.getPartProperties()) {
-                if (Property.MIME_TYPE.equalsIgnoreCase(property.getName())) {
-                    mimeType = property.getValue();
-                    break;
-                }
-            }
-        }
-
+        final String mimeTypeProperty = findMimeTypeProperty(partInfo);
+        String mimeType = mimeTypeProperty;
         if (StringUtils.isBlank(mimeType)) {
             mimeType = partInfo.getMime();
         }
@@ -123,17 +116,52 @@ public class CompressionService {
 
         //if mimetype of payload is not considered to be compressed, skip
         if (this.blacklist.getEntries().contains(mimeType)) {
+            logCompressionSkipped(messageId, partInfo, "mime type [" + mimeType + "] is on the compression blacklist");
             return false;
         }
 
         final PartProperty compressionProperty = partPropertyDictionaryService.findOrCreatePartProperty(MessageConstants.COMPRESSION_PROPERTY_KEY, MessageConstants.COMPRESSION_PROPERTY_VALUE, null);
         partInfo.addProperty(compressionProperty);
+        addMimeTypePropertyIfMissing(partInfo, mimeTypeProperty, mimeType);
         final CompressedDataSource compressedDataSource = new CompressedDataSource(partInfo.getPayloadDatahandler().getDataSource());
         DataHandler gZipDataHandler = new DataHandler(compressedDataSource);
         partInfo.setPayloadDatahandler(gZipDataHandler);
         LOG.debug("Payload with cid: [{}] and mime type: [{}] will be compressed", partInfo.getHref(), mimeType);
 
         return true;
+    }
+
+    private String findMimeTypeProperty(PartInfo partInfo) {
+        if (partInfo.getPartProperties() == null) {
+            return null;
+        }
+        for (final Property property : partInfo.getPartProperties()) {
+            if (Property.MIME_TYPE.equalsIgnoreCase(property.getName())) {
+                return property.getValue();
+            }
+        }
+        return null;
+    }
+
+    /**
+     * A compressed payload must have the MimeType property, so that the original type is known after decompression.
+     * When the property is missing, it is added with the mime type of the payload.
+     */
+    private void addMimeTypePropertyIfMissing(PartInfo partInfo, String mimeTypeProperty, String mimeType) {
+        if (mimeTypeProperty != null) {
+            return;
+        }
+        LOG.debug("Adding the MimeType property [{}] to the compressed payload [{}]", mimeType, partInfo.getHref());
+        final PartProperty mimeTypePartProperty = partPropertyDictionaryService.findOrCreatePartProperty(Property.MIME_TYPE, mimeType, null);
+        partInfo.addProperty(mimeTypePartProperty);
+    }
+
+    /**
+     * Logs why a payload is sent uncompressed although its leg requires compression.
+     * This is a normal case: on the wire the payload has no CompressionType property.
+     */
+    private void logCompressionSkipped(String messageId, PartInfo partInfo, String reason) {
+        LOG.info("Payload [{}] of message [{}] is not compressed although the leg requires compression: {}", partInfo.getHref(), messageId, reason);
     }
 
     /**
@@ -155,29 +183,13 @@ public class CompressionService {
             return;
         }
 
-        String mimeType = null;
-        boolean payloadCompressed = false;
-
-        if (partInfo.getPartProperties() != null) {
-            for (final Property property : partInfo.getPartProperties()) {
-                if (Property.MIME_TYPE.equalsIgnoreCase(property.getName())) {
-                    mimeType = property.getValue();
-                }
-                if (MessageConstants.COMPRESSION_PROPERTY_KEY.equalsIgnoreCase(property.getName()) && MessageConstants.COMPRESSION_PROPERTY_VALUE.equalsIgnoreCase(property.getValue())) {
-                    payloadCompressed = true;
-                }
-            }
-        }
-
-        if (StringUtils.isBlank(mimeType)) {
-            mimeType = partInfo.getMime();
-        }
-
-        if (!payloadCompressed) {
+        if (!partInfo.hasCompressionTypeProperty()) {
             LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_DECOMPRESSION_NOT_ENABLED, partInfo.getHref());
             LOG.debug("Decompression is not needed: payload is not compressed");
             return;
         }
+
+        String mimeType = findMimeType(partInfo);
 
         final PartProperty compressionProperty = new PartProperty();
         compressionProperty.setName(MessageConstants.COMPRESSION_PROPERTY_KEY);
@@ -201,6 +213,17 @@ public class CompressionService {
         }
 
         validateDecompression(messageId, partInfo, mimeType);
+    }
+
+    private String findMimeType(PartInfo partInfo) {
+        if (CollectionUtils.isEmpty(partInfo.getPartProperties())) {
+            return partInfo.getMime();
+        }
+        String mimeType = partInfo.getMimeProperty();
+        if (StringUtils.isBlank(mimeType)) {
+            return partInfo.getMime();
+        }
+        return mimeType;
     }
 
     /**

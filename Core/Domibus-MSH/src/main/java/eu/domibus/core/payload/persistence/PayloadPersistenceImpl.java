@@ -118,9 +118,6 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
                 final String absolutePayloadLocation = domibusPayloadManagerSpiForCurrentDomain.getAbsolutePayloadLocation(currentDomain.getCode(), payloadRelativeLocation);
                 partInfo.setFileName(absolutePayloadLocation);
             }
-
-            //initialize the payloadDatahandler with the binaryData in order to avoid that the payload is decompressed again
-            partInfo.loadBinary();
         }
 
         LOG.debug("Finished saving incoming payload [{}]", partInfo.getHref());
@@ -277,6 +274,7 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
                                                DomibusPayloadManagerSpi domibusPayloadManagerSpiForCurrentDomain) throws IOException, EbMS3Exception {
         boolean useCompression = compressionService.handleCompression(userMessage.getMessageId(), partInfo, legConfiguration);
         LOG.debug("Compression for message with id: [{}] applied: [{}]", userMessage.getMessageId(), useCompression);
+        partInfo.setCompressed(useCompression);
 
         final Domain currentDomain = domainContextProvider.getCurrentDomain();
 

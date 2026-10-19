@@ -3,8 +3,6 @@ package eu.domibus.ext.rest;
 import eu.domibus.common.MSHRole;
 import eu.domibus.ext.domain.ErrorDTO;
 import eu.domibus.ext.domain.PartInfoDTO;
-import eu.domibus.ext.domain.PartPropertiesDTO;
-import eu.domibus.ext.domain.PropertyDTO;
 import eu.domibus.ext.exceptions.DomibusErrorCode;
 import eu.domibus.ext.exceptions.DomibusServiceExtException;
 import eu.domibus.ext.exceptions.PayloadExtException;
@@ -15,12 +13,10 @@ import eu.domibus.ext.services.PayloadExtService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
-import eu.domibus.messaging.MessageConstants;
 import io.swagger.v3.oas.annotations.OpenAPIDefinition;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.http.MediaType;
@@ -33,7 +29,6 @@ import jakarta.activation.DataHandler;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.Set;
 import java.util.zip.GZIPInputStream;
 
 /**
@@ -97,21 +92,6 @@ public class UserMessagePayloadExtResource {
         writePayloadToResponse(cid, response, payload);
     }
 
-    protected boolean isPayloadCompressed(final PartInfoDTO partInfo) {
-        final PartPropertiesDTO partProperties = partInfo.getPartProperties();
-        if (partProperties == null || CollectionUtils.isEmpty(partProperties.getProperty())) {
-            return false;
-        }
-
-        final Set<PropertyDTO> properties = partProperties.getProperty();
-        for (final PropertyDTO property : properties) {
-            if (MessageConstants.COMPRESSION_PROPERTY_KEY.equalsIgnoreCase(property.getName()) && MessageConstants.COMPRESSION_PROPERTY_VALUE.equalsIgnoreCase(property.getValue())) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     private void writePayloadToResponse(String cid, HttpServletResponse response, PartInfoDTO payload) {
         final InputStream payloadInputStream = getPayloadInputStream(cid, payload);
         try {
@@ -128,7 +108,7 @@ public class UserMessagePayloadExtResource {
 
     protected MediaType getPayloadMediaType(PartInfoDTO payload) {
         MediaType result = MediaType.APPLICATION_OCTET_STREAM;
-        final String mime = payload.getMime();
+        final String mime = payload.resolveClearMimeType();
         if (StringUtils.isBlank(mime)) {
             return result;
         }
@@ -151,11 +131,9 @@ public class UserMessagePayloadExtResource {
             throw new PayloadExtException(DomibusErrorCode.DOM_005, "Error getting the payload with cid [" + cid + "]");
         }
 
-        final boolean payloadCompressed = isPayloadCompressed(partInfo);
-
         try {
             InputStream inputStream = payloadDatahandler.getInputStream();
-            if (payloadCompressed) {
+            if (partInfo.hasCompressionTypeProperty()) {
                 LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_DECOMPRESSION, partInfo.getHref());
                 inputStream = new GZIPInputStream(inputStream);
             }

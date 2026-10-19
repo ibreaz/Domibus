@@ -27,6 +27,8 @@ import java.util.regex.Pattern;
 public class Ebms3Property implements Comparable<Ebms3Property> {
 
     public static final String MIME_TYPE = "MimeType";
+    public static final String COMPRESSION_TYPE = "CompressionType";
+    public static final String COMPRESSION_TYPE_GZIP = "application/gzip";
     public static final String CHARSET = "CharacterSet";
     public static final Pattern CHARSET_PATTERN = Pattern.compile("[A-Za-z]([A-Za-z0-9._-])*");
     public static final int VALUE_MAX_SIZE = 1024;

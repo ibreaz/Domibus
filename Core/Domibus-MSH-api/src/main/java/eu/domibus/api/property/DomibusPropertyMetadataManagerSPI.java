@@ -329,6 +329,25 @@ public interface DomibusPropertyMetadataManagerSPI {
     String DOMIBUS_MSH_PULL_CRON = "domibus.msh.pull.cron";
     String DOMIBUS_PULL_RETRY_CRON = "domibus.pull.retry.cron";
     String DOMIBUS_ALERT_CLEANER_CRON = "domibus.alert.cleaner.cron";
+
+    String DOMIBUS_JMS_RECOVERY_ENABLED = "domibus.jms.recovery.enabled";
+
+    String DOMIBUS_JMS_RECOVERY_CRON = "domibus.jms.recovery.cron";
+
+    String DOMIBUS_JMS_RECOVERY_BATCH_SIZE = "domibus.jms.recovery.batch.size";
+
+    String DOMIBUS_JMS_RECOVERY_RETRY_DELAY = "domibus.jms.recovery.retry.delay";
+
+    String DOMIBUS_JMS_RECOVERY_RETRY_MULTIPLIER = "domibus.jms.recovery.retry.multiplier";
+
+    String DOMIBUS_JMS_RECOVERY_RETRY_MAX_DELAY = "domibus.jms.recovery.retry.max.delay";
+
+    String DOMIBUS_JMS_RECOVERY_RETRY_MAX_AGE = "domibus.jms.recovery.retry.max.age";
+
+    String DOMIBUS_JMS_RECOVERY_ALERT_SECONDS = "domibus.jms.recovery.alert.seconds";
+
+    String DOMIBUS_JMS_RECOVERY_EXHAUSTED_RETENTION_DAYS = "domibus.jms.recovery.exhausted.retention.days";
+
     String DOMIBUS_ALERT_RETRY_CRON = "domibus.alert.retry.cron";
     String DOMIBUS_SPLIT_AND_JOIN_RECEIVE_EXPIRATION_CRON = "domibus.splitAndJoin.receive.expiration.cron";
 

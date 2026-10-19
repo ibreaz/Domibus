@@ -16,9 +16,9 @@ import eu.domibus.core.crypto.SecurityProfileProviderImpl;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.sender.EbMS3MessageBuilder;
 import eu.domibus.core.ebms3.sender.client.MSHDispatcher;
+import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.message.MessageExchangeService;
-import eu.domibus.core.message.PartInfoDao;
 import eu.domibus.core.message.reliability.ReliabilityChecker;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import org.junit.jupiter.api.Test;
@@ -82,7 +82,7 @@ public class SourceMessageSenderTest {
     protected UserMessageLog userMessageLog;
 
     @Mock
-    protected PartInfoDao partInfoDao;
+    protected PartInfoService partInfoService;
 
     @Mock
     SecurityProfileProviderImpl securityProfileProvider;

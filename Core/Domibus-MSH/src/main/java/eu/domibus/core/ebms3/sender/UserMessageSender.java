@@ -4,7 +4,7 @@ import eu.domibus.api.model.PartInfo;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.api.model.UserMessage;
-import eu.domibus.core.message.PartInfoDao;
+import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.springframework.stereotype.Service;
@@ -23,15 +23,15 @@ public class UserMessageSender extends AbstractUserMessageSender {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(UserMessageSender.class);
 
-    protected PartInfoDao partInfoDao;
+    protected PartInfoService partInfoService;
 
-    public UserMessageSender(PartInfoDao partInfoDao) {
-        this.partInfoDao = partInfoDao;
+    public UserMessageSender(PartInfoService partInfoService) {
+        this.partInfoService = partInfoService;
     }
 
     @Override
     protected SOAPMessage createSOAPMessage(UserMessage userMessage, LegConfiguration legConfiguration) throws EbMS3Exception {
-        List<PartInfo> partInfos = partInfoDao.findPartInfoByUserMessageEntityId(userMessage.getEntityId());
+        List<PartInfo> partInfos = partInfoService.findPartInfo(userMessage);
         return messageBuilder.buildSOAPMessage(userMessage, partInfos, legConfiguration);
     }
 

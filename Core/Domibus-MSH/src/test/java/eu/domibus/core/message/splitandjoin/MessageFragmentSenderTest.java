@@ -106,9 +106,6 @@ public class MessageFragmentSenderTest {
     protected eu.domibus.api.payload.PartInfoService partInfoService;
 
     @Mock
-    protected PartInfoDao partInfoDao;
-
-    @Mock
     public MshRoleDao mshRoleDao;
 
     @Mock

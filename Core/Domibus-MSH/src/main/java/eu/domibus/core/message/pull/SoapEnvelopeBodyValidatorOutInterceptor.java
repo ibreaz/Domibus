@@ -5,7 +5,6 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.sender.client.DispatchClientDefaultProvider;
 import eu.domibus.core.message.SoapEnvelopeValidator;
-import eu.domibus.core.message.nonrepudiation.SaveRawEnvelopeInterceptor;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import jakarta.xml.soap.SOAPEnvelope;
@@ -16,7 +15,6 @@ import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.cxf.binding.soap.SoapMessage;
 import org.apache.cxf.binding.soap.interceptor.AbstractSoapInterceptor;
-import org.apache.cxf.binding.soap.interceptor.SoapOutInterceptor;
 import org.apache.cxf.interceptor.Fault;
 import org.apache.cxf.phase.Phase;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,7 +24,7 @@ import org.springframework.stereotype.Service;
  * @author Cosmin Baciu
  * @since 5.2
  * <p>
- * Interceptor to validate the env:Body for outgoing UserMessages in case of a pull request.
+ * Validates the plaintext env:Body of outgoing messages before WS-Security encryption.
  */
 @Service("soapEnvelopeBodyValidatorOutInterceptor")
 public class SoapEnvelopeBodyValidatorOutInterceptor extends AbstractSoapInterceptor {
@@ -40,9 +38,16 @@ public class SoapEnvelopeBodyValidatorOutInterceptor extends AbstractSoapInterce
     protected DomibusPropertyProvider domibusPropertyProvider;
 
     public SoapEnvelopeBodyValidatorOutInterceptor() {
-        super(Phase.WRITE_ENDING);
-        addBefore(SaveRawEnvelopeInterceptor.class.getName());
-        addAfter(SoapOutInterceptor.SoapOutEndingInterceptor.class.getName());
+        // Exposed by the RSA dynamic-discovery E2E scenario with an encrypted receipt:
+        // C3 creates a receipt with an empty SOAP Body; when the policy encrypts the Body,
+        // WSS4J replaces its content with xenc:EncryptedData. For example:
+        // <env:Body/> becomes <env:Body><xenc:EncryptedData>...</xenc:EncryptedData></env:Body>.
+        // In WRITE_ENDING, the validator rejected this encryption-generated element with
+        // "SOAP Body must be empty", preventing the outgoing receipt from being sent.
+        // Run this validator in POST_MARSHAL, after the SOAP Body is populated.
+        // WSS4J encrypts the Body later, in POST_PROTOCOL.
+        // The same empty-Body rule still rejects application content in the original Body.
+        super(Phase.POST_MARSHAL);
     }
 
     @Override

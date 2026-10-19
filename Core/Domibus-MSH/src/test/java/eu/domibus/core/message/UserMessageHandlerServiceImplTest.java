@@ -14,6 +14,7 @@ import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.*;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
+import eu.domibus.core.jms.recovery.JmsRecoveryService;
 import eu.domibus.core.message.compression.CompressionException;
 import eu.domibus.core.message.compression.CompressionService;
 import eu.domibus.core.message.dictionary.MshRoleDao;
@@ -108,6 +109,10 @@ public class UserMessageHandlerServiceImplTest {
     MessageFragmentDao messageFragmentDao;
     @Mock
     UserMessagePersistenceService userMessagePersistenceService;
+
+    @Mock
+    JmsRecoveryService jmsRecoveryService;
+
     @Mock
     UserMessageContextKeyProvider userMessageContextKeyProvider;
     @Mock
@@ -149,6 +154,10 @@ public class UserMessageHandlerServiceImplTest {
     @BeforeEach
     public void setUp() {
         Mockito.lenient().when(metricRegistry.timer(Mockito.anyString())).thenReturn(new Timer());
+        Mockito.lenient().doAnswer(invocation -> {
+            invocation.<Runnable>getArgument(1).run();
+            return null;
+        }).when(jmsRecoveryService).executeWithJmsRecovery(Mockito.any(), Mockito.any(), Mockito.any());
     }
 
     protected MessageProperty createMessageProperty(String name, String value) {

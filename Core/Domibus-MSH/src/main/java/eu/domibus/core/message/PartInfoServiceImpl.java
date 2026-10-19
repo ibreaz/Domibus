@@ -11,13 +11,11 @@ import eu.domibus.api.payload.DomibusPayloadException;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.payload.encryption.PayloadEncryptionService;
 import eu.domibus.api.property.DomibusPropertyProvider;
-import eu.domibus.api.spring.SpringContextProvider;
 import eu.domibus.api.util.xml.XMLUtil;
 import eu.domibus.api.util.FileServiceUtil;
 import eu.domibus.api.message.validation.UserMessageValidatorSpiService;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.LegConfiguration;
-import eu.domibus.messaging.MessageConstants;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.error.ErrorLogService;
@@ -39,6 +37,7 @@ import jakarta.activation.DataHandler;
 import jakarta.activation.DataSource;
 import jakarta.mail.util.ByteArrayDataSource;
 import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
@@ -99,6 +98,7 @@ public class PartInfoServiceImpl implements PartInfoService {
     private final FileServiceUtil fileServiceUtil;
     private final PayloadFailureMessageResolver payloadFailureMessageResolver;
     private final PayloadStorageExceptionMapper payloadStorageExceptionMapper;
+    private final PayloadEncryptionService payloadEncryptionService;
 
     public PartInfoServiceImpl(
             PartInfoDao partInfoDao,
@@ -118,7 +118,8 @@ public class PartInfoServiceImpl implements PartInfoService {
             XMLUtil xmlUtil,
             FileServiceUtil fileServiceUtil,
             PayloadFailureMessageResolver payloadFailureMessageResolver,
-            PayloadStorageExceptionMapper payloadStorageExceptionMapper) {
+            PayloadStorageExceptionMapper payloadStorageExceptionMapper,
+            PayloadEncryptionService payloadEncryptionService) {
         this.partInfoDao = partInfoDao;
         this.domainContextProvider = domainContextProvider;
         this.domibusPropertyProvider = domibusPropertyProvider;
@@ -137,6 +138,7 @@ public class PartInfoServiceImpl implements PartInfoService {
         this.fileServiceUtil = fileServiceUtil;
         this.payloadFailureMessageResolver = payloadFailureMessageResolver;
         this.payloadStorageExceptionMapper = payloadStorageExceptionMapper;
+        this.payloadEncryptionService = payloadEncryptionService;
     }
 
     @Override
@@ -148,13 +150,17 @@ public class PartInfoServiceImpl implements PartInfoService {
     @Override
     @Transactional
     public List<PartInfo> findPartInfo(UserMessage userMessage) {
-        return partInfoDao.findPartInfoByUserMessageEntityId(userMessage.getEntityId());
+        List<PartInfo> partInfos = partInfoDao.findPartInfoByUserMessageEntityId(userMessage.getEntityId());
+        partInfos.forEach(this::loadBinaryIfMissing);
+        return partInfos;
     }
 
     @Override
     @Transactional(readOnly = true)
     public PartInfo findPartInfo(Long messageEntityId, String cid) {
-        return partInfoDao.findPartInfoByUserMessageEntityIdAndCid(messageEntityId, getCid(cid));
+        PartInfo partInfo = partInfoDao.findPartInfoByUserMessageEntityIdAndCid(messageEntityId, getCid(cid));
+        loadBinaryIfMissing(partInfo);
+        return partInfo;
     }
 
     protected String getCid(String cid) {
@@ -167,7 +173,9 @@ public class PartInfoServiceImpl implements PartInfoService {
     @Override
     @Transactional
     public List<PartInfo> findPartInfo(long entityId) {
-        return partInfoDao.findPartInfoByUserMessageEntityId(entityId);
+        List<PartInfo> partInfos = partInfoDao.findPartInfoByUserMessageEntityId(entityId);
+        partInfos.forEach(this::loadBinaryIfMissing);
+        return partInfos;
     }
 
     @Override
@@ -179,6 +187,7 @@ public class PartInfoServiceImpl implements PartInfoService {
 
         // Fetch all PartInfos in a single query
         List<PartInfo> allPartInfos = partInfoDao.findPartInfoByUserMessageEntityIds(messageEntityIds);
+        allPartInfos.forEach(this::loadBinaryIfMissing);
 
         // Group by message entity ID
         return allPartInfos.stream()
@@ -344,7 +353,26 @@ public class PartInfoServiceImpl implements PartInfoService {
     }
 
     /**
-     * WARNING: for message sent, the compress flag is NOT set and the {@link eu.domibus.api.model.PartInfo#getPayloadDatahandler} will provide the zipped data
+     * Keeps a data handler already set, e.g. the one received from the plugin when the entity is still in the persistence context.
+     * The part properties must be loaded before, as they decide if the stored content is decompressed.
+     */
+    private void loadBinaryIfMissing(PartInfo partInfo) {
+        if (partInfo == null) {
+            LOG.debug("partInfo is null");
+            return;
+        }
+        if (partInfo.getPayloadDatahandler() != null) {
+            LOG.debug("Payload data handler already set for payload [{}]", partInfo.getHref());
+            return;
+        }
+        loadBinaryData(partInfo);
+    }
+
+    /**
+     * Builds the payload data handler from the stored content, decrypted: gzip if the CompressionType property is present
+     * (sent compressed, whatever the compressed flag); the original content for a payload received compressed.
+     * The data handler has the MIME type as sent on the wire.
+     * The part properties must be loaded before, as they decide both the content and the type.
      */
     @Override
     public void loadBinaryData(PartInfo partInfo) {
@@ -369,7 +397,7 @@ public class PartInfoServiceImpl implements PartInfoService {
                     partInfo.setPayloadDatahandler(null);
                 }
             } else {
-                DataSource dataSource = new ByteArrayDataSource(binaryData, partInfo.getMime());
+                DataSource dataSource = new ByteArrayDataSource(binaryData, partInfo.resolveWireMimeType());
                 createPayloadDataHandler(partInfo, dataSource);
             }
             return;
@@ -379,7 +407,7 @@ public class PartInfoServiceImpl implements PartInfoService {
         String fileName = partInfo.getFileName();
         LOG.debug("Loading payload [{}] using payload SPI manager [{}]", fileName, payloadManagerSPI);
 
-        DataSource dataSource = new AutoCloseFileDataSource(currentDomain.getCode(), partInfo.getFileName(), partInfo.getMime(), domibusPayloadManagerSpi::readPayload);
+        DataSource dataSource = new AutoCloseFileDataSource(currentDomain.getCode(), partInfo.getFileName(), partInfo.resolveWireMimeType(), domibusPayloadManagerSpi::readPayload);
         createPayloadDataHandler(partInfo, dataSource);
     }
 
@@ -387,8 +415,8 @@ public class PartInfoServiceImpl implements PartInfoService {
         return payloadType == PayloadType.REFERENCE || payloadType == PayloadType.MANUAL_UPLOAD;
     }
 
-    private void validateStoredXmlPayloadForSend(PartInfo partInfo, PayloadType payloadType, LegConfiguration legConfiguration) {
-        if (!requiresEarlyXmlValidation(payloadType) || !fileServiceUtil.isXmlMimeType(partInfo.getMime())) {
+    private void validateStoredXmlPayloadForSend(PartInfo partInfo, PayloadType payloadType) {
+        if (!requiresEarlyXmlValidation(payloadType) || !fileServiceUtil.isXmlMimeType(partInfo.resolveClearMimeType())) {
             return;
         }
 
@@ -400,10 +428,7 @@ public class PartInfoServiceImpl implements PartInfoService {
                     partInfo.getHref(), partInfo.getMime()));
         }
 
-        try (InputStream rawPayloadStream = partInfo.getPayloadDatahandler().getInputStream();
-             InputStream payloadStream = shouldDecompressForXmlValidation(partInfo, legConfiguration)
-                     ? new GZIPInputStream(rawPayloadStream)
-                     : rawPayloadStream) {
+        try (InputStream payloadStream = getClearPayloadInputStream(partInfo)) {
             XMLStreamReader streamReader = xmlUtil.getXmlInputFactory().createXMLStreamReader(payloadStream);
             try {
                 while (streamReader.hasNext()) {
@@ -417,49 +442,6 @@ public class PartInfoServiceImpl implements PartInfoService {
                     "Payload [%s] is declared as [%s] but content is not well-formed XML",
                     partInfo.getHref(), partInfo.getMime()), e);
         }
-    }
-
-    private boolean shouldDecompressForXmlValidation(PartInfo partInfo, LegConfiguration legConfiguration) {
-        if (legConfiguration == null) {
-            LOG.debug("Skipping XML validation decompression for payload [{}]: legConfiguration is null", partInfo.getHref());
-            return false;
-        }
-        if (!legConfiguration.isCompressPayloads()) {
-            LOG.debug("Skipping XML validation decompression for payload [{}]: compressPayloads is disabled", partInfo.getHref());
-            return false;
-        }
-
-        boolean payloadStoredAsCompressed = isPayloadStoredAsCompressed(partInfo);
-        if (payloadStoredAsCompressed) {
-            LOG.debug("Skipping XML validation decompression for payload [{}]: stored payload is already exposed as compressed content", partInfo.getHref());
-            return false;
-        }
-
-        LOG.debug("XML validation will decompress payload [{}] before parsing", partInfo.getHref());
-        return true;
-    }
-
-    private boolean isPayloadStoredAsCompressed(PartInfo partInfo) {
-        if (BooleanUtils.isTrue(partInfo.getCompressed())) {
-            LOG.debug("Payload [{}] is marked as compressed via PartInfo.compressed flag", partInfo.getHref());
-            return true;
-        }
-
-        if (CollectionUtils.isEmpty(partInfo.getPartProperties())) {
-            LOG.debug("Payload [{}] is not marked as compressed: no part properties available", partInfo.getHref());
-            return false;
-        }
-
-        for (Property property : partInfo.getPartProperties()) {
-            if (MessageConstants.COMPRESSION_PROPERTY_KEY.equalsIgnoreCase(property.getName())
-                    && MessageConstants.COMPRESSION_PROPERTY_VALUE.equalsIgnoreCase(property.getValue())) {
-                LOG.debug("Payload [{}] is marked as compressed via part property [{}={}]", partInfo.getHref(), property.getName(), property.getValue());
-                return true;
-            }
-        }
-
-        LOG.debug("Payload [{}] is not marked as compressed after scanning part properties", partInfo.getHref());
-        return false;
     }
 
     @Override
@@ -515,9 +497,7 @@ public class PartInfoServiceImpl implements PartInfoService {
             fsDataSource = new DecryptDataSource(fsDataSource, decryptCipher);
         }
 
-        // This load path is shared by sender, receiver and download/read flows.
-        // Stored compressed payloads must always be exposed here as decompressed content.
-        if (isPayloadStoredAsCompressed(partInfo)) {
+        if (isReceivedCompressed(partInfo)) {
             LOG.debug("Setting the decompressing handler on the the payload [{}]", href);
             fsDataSource = new DecompressionDataSource(fsDataSource, partInfo.getMime());
         }
@@ -525,10 +505,17 @@ public class PartInfoServiceImpl implements PartInfoService {
         partInfo.setPayloadDatahandler(new DataHandler(fsDataSource));
     }
 
+    /**
+     * A payload received compressed is stored as gzip, with the compressed flag set and the CompressionType property removed.
+     * A payload sent compressed keeps the CompressionType property and stays gzip, as it is sent on the wire.
+     */
+    private boolean isReceivedCompressed(PartInfo partInfo) {
+        return BooleanUtils.isTrue(partInfo.getCompressed()) && !partInfo.hasCompressionTypeProperty();
+    }
+
     private Cipher getDecryptCipher(PartInfo partInfo) {
         LOG.debug("Getting decrypt cipher for payload [{}]", partInfo.getHref());
-        final PayloadEncryptionService encryptionService = SpringContextProvider.getApplicationContext().getBean("EncryptionServiceImpl", PayloadEncryptionService.class);
-        return encryptionService.getDecryptCipherForPayload();
+        return payloadEncryptionService.getDecryptCipherForPayload();
     }
 
     public void validatePayloadSize(LegConfiguration legConfiguration, List<PartInfo> partInfos, boolean async) {
@@ -673,8 +660,9 @@ public class PartInfoServiceImpl implements PartInfoService {
                     messageEntityId,
                     cid);
             payloadPersistence.storeOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, pluginPayloadType);
-            alignSenderTransportMime(partInfo, userMessageLog);
-            validateStoredXmlPayloadForSend(partInfo, payloadType, legConfiguration);
+            logPayloadCompression(partInfo);
+            alignSenderOriginalMime(partInfo, userMessageLog);
+            validateStoredXmlPayloadForSend(partInfo, payloadType);
 
             PayloadProcessingSupport.apply(partInfo, payloadType, PayloadProcessingState.COMPLETED);
 
@@ -711,22 +699,35 @@ public class PartInfoServiceImpl implements PartInfoService {
         }
     }
 
-    private void alignSenderTransportMime(PartInfo partInfo, UserMessageLog userMessageLog) {
-        // Only sender-side store flows need the outbound transport MIME.
-        // The shared read path stays role-agnostic and continues to expose business content semantics.
+    /**
+     * Same business log as for the payloads submitted inline, for the uploaded payloads.
+     */
+    private void logPayloadCompression(PartInfo partInfo) {
+        if (partInfo.hasCompressionTypeProperty()) {
+            LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_COMPRESSION, partInfo.getHref());
+        } else {
+            LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_NO_COMPRESSION, partInfo.getHref());
+        }
+    }
+
+    /**
+     * Sets the original MIME type of a sent payload, as for the payloads submitted inline.
+     * The type sent on the wire (application/gzip for a compressed payload) is computed when the message is sent.
+     */
+    private void alignSenderOriginalMime(PartInfo partInfo, UserMessageLog userMessageLog) {
         if (!isSending(userMessageLog)) {
-            LOG.debug("Skipping sender transport MIME alignment for payload [{}]: message role is not SENDING", partInfo.getHref());
+            LOG.debug("Skipping sender original MIME alignment for payload [{}]: message role is not SENDING", partInfo.getHref());
             return;
         }
 
-        String outboundTransportMime = resolveOutboundTransportMime(partInfo);
-        if (StringUtils.isNotBlank(outboundTransportMime)) {
-            LOG.debug("Aligning sender transport MIME for payload [{}] to [{}]", partInfo.getHref(), outboundTransportMime);
-            partInfo.setMime(outboundTransportMime);
+        String originalMime = resolveSenderOriginalMime(partInfo);
+        if (StringUtils.isNotBlank(originalMime)) {
+            LOG.debug("Aligning sender original MIME for payload [{}] to [{}]", partInfo.getHref(), originalMime);
+            partInfo.setMime(originalMime);
             return;
         }
 
-        LOG.debug("Skipping sender transport MIME alignment for payload [{}]: no outbound transport MIME could be resolved", partInfo.getHref());
+        LOG.debug("Skipping sender original MIME alignment for payload [{}]: no original MIME could be resolved", partInfo.getHref());
     }
 
     private boolean isSending(UserMessageLog userMessageLog) {
@@ -735,28 +736,33 @@ public class PartInfoServiceImpl implements PartInfoService {
                 && userMessageLog.getMshRole().getRole() == MSHRole.SENDING;
     }
 
-    private String resolveOutboundTransportMime(PartInfo partInfo) {
-        if (partInfo == null || partInfo.getPayloadDatahandler() == null) {
-            LOG.debug("Resolving outbound transport MIME from existing PartInfo state for payload [{}]: payloadDatahandler is missing",
-                    partInfo != null ? partInfo.getHref() : null);
-            return partInfo != null ? partInfo.getMime() : null;
+    /**
+     * Returns the MimeType property; without it, the type of the data handler or the current mime field.
+     */
+    private String resolveSenderOriginalMime(PartInfo partInfo) {
+        String mimeProperty = partInfo.getMimeProperty();
+        if (StringUtils.isNotBlank(mimeProperty)) {
+            LOG.debug("Resolved sender original MIME for payload [{}] from MimeType property [{}]", partInfo.getHref(), mimeProperty);
+            return mimeProperty;
+        }
+        return resolveDataHandlerMime(partInfo);
+    }
+
+    private String resolveDataHandlerMime(PartInfo partInfo) {
+        if (partInfo.getPayloadDatahandler() == null) {
+            LOG.debug("Keeping current MIME [{}] for payload [{}]: payloadDatahandler is missing", partInfo.getMime(), partInfo.getHref());
+            return partInfo.getMime();
         }
 
         try {
             String contentType = partInfo.getPayloadDatahandler().getContentType();
             if (StringUtils.isNotBlank(contentType)) {
-                LOG.debug("Resolved outbound transport MIME for payload [{}] from DataHandler content type [{}]", partInfo.getHref(), contentType);
+                LOG.debug("Resolved sender original MIME for payload [{}] from DataHandler content type [{}]", partInfo.getHref(), contentType);
                 return contentType;
             }
-            LOG.debug("DataHandler content type is blank for payload [{}]; falling back to payload metadata", partInfo.getHref());
+            LOG.debug("DataHandler content type is blank for payload [{}]; keeping current MIME", partInfo.getHref());
         } catch (RuntimeException exception) {
-            LOG.debug("Could not resolve outbound transport MIME from stored payload for href=[{}]", partInfo.getHref(), exception);
-        }
-
-        String mimeProperty = partInfo.getMimeProperty();
-        if (StringUtils.isNotBlank(mimeProperty)) {
-            LOG.debug("Resolved outbound transport MIME for payload [{}] from MimeType property [{}]", partInfo.getHref(), mimeProperty);
-            return mimeProperty;
+            LOG.debug("Could not resolve the MIME type from the data handler of payload [{}]", partInfo.getHref(), exception);
         }
 
         LOG.debug("Falling back to current PartInfo MIME [{}] for payload [{}]", partInfo.getMime(), partInfo.getHref());
@@ -853,6 +859,37 @@ public class PartInfoServiceImpl implements PartInfoService {
             return false;
         }
         return partInfo.getProcessingState() != PayloadProcessingState.COMPLETED;
+    }
+
+    @Override
+    public InputStream getClearPayloadInputStream(PartInfo partInfo) {
+        final DataHandler payloadDatahandler = partInfo.getPayloadDatahandler();
+        if (payloadDatahandler == null) {
+            throw new DomibusPayloadException("Payload content is not available for payload [" + partInfo.getHref() + "]");
+        }
+        try {
+            return toClearInputStream(partInfo, payloadDatahandler.getInputStream());
+        } catch (IOException e) {
+            throw new DomibusPayloadException("Could not read the content of payload [" + partInfo.getHref() + "]", e);
+        }
+    }
+
+    @Override
+    public String getClearMimeType(PartInfo partInfo) {
+        return partInfo.resolveClearMimeType();
+    }
+
+    private InputStream toClearInputStream(PartInfo partInfo, InputStream storedInputStream) throws IOException {
+        if (!partInfo.hasCompressionTypeProperty()) {
+            return storedInputStream;
+        }
+        LOG.debug("Decompressing payload [{}], sent compressed on the wire", partInfo.getHref());
+        try {
+            return new GZIPInputStream(storedInputStream);
+        } catch (IOException e) {
+            IOUtils.closeQuietly(storedInputStream);
+            throw e;
+        }
     }
 
     /**

@@ -26,6 +26,7 @@ import eu.domibus.core.ebms3.sender.client.MSHDispatcher;
 import eu.domibus.core.ebms3.sender.retry.UpdateRetryLoggingService;
 import eu.domibus.core.ebms3.ws.attachment.AttachmentCleanupService;
 import eu.domibus.core.error.ErrorLogService;
+import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.core.message.*;
 import eu.domibus.core.message.dictionary.MshRoleDao;
 import eu.domibus.core.message.receipt.AS4ReceiptService;
@@ -151,7 +152,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
     protected Ebms3Converter ebms3Converter;
 
     @Autowired
-    protected PartInfoDao partInfoDao;
+    protected PartInfoService partInfoService;
 
     @Autowired
     protected MshRoleDao mshRoleDao;
@@ -355,7 +356,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
 
         List<DataHandler> fragmentFilesInOrder = new ArrayList<>();
         for (UserMessage userMessage : userMessageFragments) {
-            List<PartInfo> partInfos = partInfoDao.findPartInfoByUserMessageEntityId(userMessage.getEntityId());
+            List<PartInfo> partInfos = partInfoService.findPartInfo(userMessage);
             final PartInfo partInfo = partInfos.iterator().next();
             final String fileName = partInfo.getFileName();
             final DataHandler payloadDatahandler = partInfo.getPayloadDatahandler();

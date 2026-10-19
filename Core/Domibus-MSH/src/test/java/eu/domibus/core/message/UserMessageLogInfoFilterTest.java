@@ -3,7 +3,7 @@ package eu.domibus.core.message;
 import com.google.common.collect.ImmutableMap;
 import eu.domibus.api.util.TsidUtil;
 import eu.domibus.core.message.dictionary.*;
-import javax.persistence.TypedQuery;
+import jakarta.persistence.TypedQuery;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Disabled;

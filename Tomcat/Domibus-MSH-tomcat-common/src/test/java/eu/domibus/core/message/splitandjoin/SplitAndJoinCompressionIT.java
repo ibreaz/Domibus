@@ -6,6 +6,7 @@ import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.model.PartProperty;
+import eu.domibus.api.model.ProcessingType;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.model.splitandjoin.MessageGroupEntity;
 import eu.domibus.api.multitenancy.DomainContextProvider;
@@ -308,7 +309,7 @@ public class SplitAndJoinCompressionIT extends AbstractTomcatTestIT {
             sourceSoapMessage.writeTo(outputStream);
         }
         try {
-            splitAndJoinService.createUserFragmentsFromSourceFile(sourceFile.toString(), sourceSoapMessage, sourceMessage, contentType, false);
+            splitAndJoinService.createUserFragmentsFromSourceFile(sourceFile.toString(), sourceSoapMessage, sourceMessage, contentType, false, ProcessingType.PUSH);
         } finally {
             Files.deleteIfExists(sourceFile);
         }

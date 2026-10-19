@@ -341,8 +341,7 @@ public class SplitAndJoinCompressionIT extends AbstractTomcatTestIT {
 
     private void receiveFragments() throws Exception {
         for (DispatchedFragment fragment : dispatchedFragments) {
-            SOAPMessage fragmentSoapMessage = toReceivedSoapMessage(fragment);
-            new TransactionTemplate(transactionManager).executeWithoutResult(status -> invokeMshWebservice(fragmentSoapMessage));
+            invokeMshWebservice(toReceivedSoapMessage(fragment));
         }
     }
 

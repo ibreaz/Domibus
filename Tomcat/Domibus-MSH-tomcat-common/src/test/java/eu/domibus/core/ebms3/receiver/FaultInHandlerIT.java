@@ -3,6 +3,7 @@ package eu.domibus.core.ebms3.receiver;
 import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.ebms3.model.Ebms3Messaging;
 import eu.domibus.api.model.PartInfo;
+import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.common.Ebms3ErrorExt;
 import eu.domibus.core.cxf.CxfCurrentMessageService;
 import eu.domibus.core.ebms3.EbMS3Exception;
@@ -53,6 +54,9 @@ public class FaultInHandlerIT extends AbstractTomcatTestIT {
 
     @Autowired
     private Ebms3UserMessageMapper ebms3UserMessageMapper;
+
+    @Autowired
+    private PartInfoService partInfoService;
 
     CxfCurrentMessageService cxfCurrentMessageService = Mockito.mock(CxfCurrentMessageService.class);
     private CxfCurrentMessageService savedCxfCurrentMessageService;
@@ -118,13 +122,13 @@ public class FaultInHandlerIT extends AbstractTomcatTestIT {
         return value;
     }
 
-    private static PartInfo getPartInfo() {
+    private PartInfo getPartInfo() {
         PartInfo partInfo = new PartInfo();
         partInfo.setHref("cid:" + cid);
         partInfo.setBinaryData("Hello world".getBytes(StandardCharsets.UTF_8));
         partInfo.setMime("application/text");
         partInfo.setPayloadManagerSPI(DOMIBUS_DATABASE_SPI);
-        partInfo.loadBinary();
+        partInfoService.loadBinaryData(partInfo);
         return partInfo;
 
     }

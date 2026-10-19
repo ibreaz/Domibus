@@ -192,7 +192,7 @@ public class UserMessagePayloadExtResourceIT extends AbstractTomcatTestIT {
         partInfo.setBinaryData(content.getBytes(StandardCharsets.UTF_8));
         partInfo.setMime("application/text");
         partInfo.setPayloadManagerSPI(DOMIBUS_DATABASE_SPI);
-        partInfo.loadBinary();
+        partInfoService.loadBinaryData(partInfo);
         partInfoService.create(partInfo, userMessage);
 
 
@@ -234,7 +234,7 @@ public class UserMessagePayloadExtResourceIT extends AbstractTomcatTestIT {
         partInfo.setBinaryData(content.getBytes(StandardCharsets.UTF_8));
         partInfo.setMime("application/text");
         partInfo.setPayloadManagerSPI(DOMIBUS_DATABASE_SPI);
-        partInfo.loadBinary();
+        partInfoService.loadBinaryData(partInfo);
         partInfoService.create(partInfo, userMessage);
 
 
@@ -275,7 +275,7 @@ public class UserMessagePayloadExtResourceIT extends AbstractTomcatTestIT {
         partInfo.setHref("cid:" + cid);
         partInfo.setBinaryData(content.getBytes(StandardCharsets.UTF_8));
         partInfo.setMime("application/text");
-        partInfo.loadBinary();
+        partInfoService.loadBinaryData(partInfo);
         partInfoService.create(partInfo, userMessage);
 
 

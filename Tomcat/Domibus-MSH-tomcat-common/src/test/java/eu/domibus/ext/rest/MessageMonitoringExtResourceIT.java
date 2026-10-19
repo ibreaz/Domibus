@@ -10,6 +10,7 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.common.MessageDaoTestUtil;
 import eu.domibus.core.jms.JMSManagerImpl;
 import eu.domibus.core.message.UserMessageLogDao;
+import eu.domibus.core.message.UserMessageRestoreDao;
 import eu.domibus.core.message.dictionary.MshRoleDao;
 import eu.domibus.ext.domain.FailedMessagesCriteriaRO;
 import eu.domibus.ext.domain.RestoreFailedMessagesCriteriaRO;
@@ -19,6 +20,9 @@ import eu.domibus.messaging.XmlProcessingException;
 import org.apache.commons.lang3.StringUtils;
 import org.hamcrest.CoreMatchers;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
@@ -37,6 +41,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.UUID;
 
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MESSAGE_RESEND_MAX_MESSAGE_COUNT;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PULL_MPC_INITIATOR_SEPARATOR;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES;
 import static org.hamcrest.MatcherAssert.assertThat;
@@ -83,6 +88,9 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
 
     @Autowired
     protected UserMessageLogDao userMessageLogDao;
+
+    @Autowired
+    UserMessageRestoreDao userMessageRestoreDao;
 
     @Autowired
     MshRoleDao mshRoleDao;
@@ -288,6 +296,52 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
                 .andReturn();
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    public void resend_failed_messages_within_interval_excludes_split_and_join(boolean onlySplitAndJoinMessages) throws Exception {
+        uml1_failed.getUserMessage().setSourceMessage(true);
+        userMessageDao.update(uml1_failed.getUserMessage());
+        uml3_failed.getUserMessage().setMessageFragment(true);
+        userMessageDao.update(uml3_failed.getUserMessage());
+        // Legacy ordinary messages may have null split-and-join markers.
+        uml6_pull_failed.getUserMessage().setSourceMessage(null);
+        uml6_pull_failed.getUserMessage().setMessageFragment(onlySplitAndJoinMessages ? true : null);
+        userMessageDao.update(uml6_pull_failed.getUserMessage());
+        userMessageDao.flush();
+
+        DateTimeFormatter hourFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH'H'");
+        RestoreFailedMessagesCriteriaRO criteria = new RestoreFailedMessagesCriteriaRO();
+        criteria.setFromDate(ZonedDateTime.now(ZoneOffset.UTC).minusHours(2).format(hourFormatter));
+        criteria.setToDate(ZonedDateTime.now(ZoneOffset.UTC).plusHours(2).format(hourFormatter));
+
+        int expectedCount = onlySplitAndJoinMessages ? 0 : 1;
+        String expectedMessage = onlySplitAndJoinMessages ? "No failed messages found to resend."
+                : "1 messages marked for resent. Please wait before submitting another resend request.";
+        String previousMaxCount = domibusPropertyProvider.getProperty(DOMIBUS_MESSAGE_RESEND_MAX_MESSAGE_COUNT);
+        try {
+            domibusPropertyProvider.setIntegerProperty(DOMIBUS_MESSAGE_RESEND_MAX_MESSAGE_COUNT, 1);
+
+            mockMvc.perform(post(TEST_ENDPOINT_RESEND_INTERVAL)
+                            .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
+                            .with(csrfCookie())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(asJsonString(criteria)))
+                    .andExpect(status().is2xxSuccessful())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON_VALUE))
+                    .andExpect(jsonPath("$.message").value(expectedMessage))
+                    .andExpect(jsonPath("$.totalMessagesToResend").value(expectedCount))
+                    .andExpect(jsonPath("$.markedCount").value(expectedCount))
+                    .andExpect(jsonPath("$.failedCount").value(0))
+                    .andExpect(jsonPath("$.moreThanMax").value(false))
+                    .andExpect(jsonPath("$.jobTriggered").value(!onlySplitAndJoinMessages));
+
+            List<Long> expectedMessages = onlySplitAndJoinMessages ? List.of() : List.of(uml6_pull_failed.getEntityId());
+            assertEquals(expectedMessages, userMessageRestoreDao.getMessagesToRestore());
+        } finally {
+            domibusPropertyProvider.setProperty(DOMIBUS_MESSAGE_RESEND_MAX_MESSAGE_COUNT, previousMaxCount);
+        }
+    }
+
     @Test
     public void resend_failed_messages_within_interval_more_filters_ok() throws Exception {
         uml1_failed.setMshRole(mshRoleDao.findByValue(MSHRole.SENDING));
@@ -490,6 +544,38 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
         assertNotEquals(initialScheduled, scheduled);
 
         itTestsService.resetBackJmsManager(originalJmsManager);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true, false", "false, true"})
+    public void failed_resend_split_and_join_error(boolean sourceMessage, boolean messageFragment) throws Exception {
+        uml1_failed.getUserMessage().setSourceMessage(sourceMessage);
+        uml1_failed.getUserMessage().setMessageFragment(messageFragment);
+        userMessageDao.update(uml1_failed.getUserMessage());
+        uml1_failed.setSendAttempts(3);
+        uml1_failed.setSendAttemptsMax(5);
+        userMessageLogDao.update(uml1_failed);
+        userMessageLogDao.flush();
+
+        Date initialFailed = uml1_failed.getFailed();
+        Date initialRestored = uml1_failed.getRestored();
+        Date initialNextAttempt = uml1_failed.getNextAttempt();
+        Date initialScheduled = uml1_failed.getScheduled();
+
+        mockMvc.perform(put(TEST_ENDPOINT_FAILED_RESEND, uml1_failed.getUserMessage().getMessageId())
+                        .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
+                        .with(csrfCookie()))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(CoreMatchers.containsString("Restoring split-and-join messages is not supported.")));
+
+        UserMessageLog messageLog = userMessageLogDao.findByMessageId(uml1_failed.getUserMessage().getMessageId(), MSHRole.SENDING);
+        assertEquals(MessageStatus.SEND_FAILURE, messageLog.getMessageStatus());
+        assertEquals(initialFailed, messageLog.getFailed());
+        assertEquals(initialRestored, messageLog.getRestored());
+        assertEquals(initialNextAttempt, messageLog.getNextAttempt());
+        assertEquals(initialScheduled, messageLog.getScheduled());
+        assertEquals(3, messageLog.getSendAttempts());
+        assertEquals(5, messageLog.getSendAttemptsMax());
     }
 
     @Test

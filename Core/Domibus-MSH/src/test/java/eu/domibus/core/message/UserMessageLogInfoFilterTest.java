@@ -1,9 +1,9 @@
 package eu.domibus.core.message;
 
 import com.google.common.collect.ImmutableMap;
-import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.TsidUtil;
 import eu.domibus.core.message.dictionary.*;
+import javax.persistence.TypedQuery;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Disabled;
@@ -157,6 +157,32 @@ public class UserMessageLogInfoFilterTest {
         Assertions.assertFalse(result.contains("message.partyInfo.to.toPartyId IN :toPartyId"));
         Assertions.assertTrue(result.contains("message.service IN :serviceType"));
         Assertions.assertTrue(result.contains("message.service IN :serviceValue"));
+    }
+
+    @Test
+    public void testMessageLogIdQueryExcludesSplitAndJoinMessagesWithNullableFlags() {
+        Map<String, Object> restoreFilters = Map.of(
+                MessageLogInfoFilter.SOURCE_MESSAGE, false,
+                MessageLogInfoFilter.MESSAGE_FRAGMENT, false);
+
+        String query = userMessageLogInfoFilter.getMessageLogIdQuery(restoreFilters);
+
+        Assertions.assertTrue(query.contains("join log.userMessage message"));
+        Assertions.assertTrue(query.contains("coalesce(message.sourceMessage, false) = :sourceMessage"));
+        Assertions.assertTrue(query.contains("coalesce(message.messageFragment, false) = :messageFragment"));
+
+        TypedQuery<Long> typedQuery = mock(TypedQuery.class);
+        userMessageLogInfoFilter.applyParameters(typedQuery, restoreFilters);
+        verify(typedQuery).setParameter(MessageLogInfoFilter.SOURCE_MESSAGE, false);
+        verify(typedQuery).setParameter(MessageLogInfoFilter.MESSAGE_FRAGMENT, false);
+        verifyNoMoreInteractions(typedQuery);
+    }
+
+    @Test
+    public void testMessageLogIdQueryWithoutSplitAndJoinFiltersIsUnchanged() {
+        String query = userMessageLogInfoFilter.getMessageLogIdQuery(Collections.emptyMap());
+
+        Assertions.assertEquals("select log.id  from UserMessageLog log ", query);
     }
 
     @Test

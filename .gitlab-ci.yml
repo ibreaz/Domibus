@@ -130,7 +130,7 @@ export-maven-goal:
 
       #TODO: Fix deployment to GitLab Maven Repository(the below branch 5.2.1-JEE8 is left incorrect on purpose to not push Gitlab artifacts to Bitbucket) 
       # and uncomment the below section if needed. Also check where the 5.2.2 version deploys the artifacts
-      if [ "${CI_COMMIT_BRANCH}" == "bugfix/5.2.1-JEE8" ]; then
+      if [ "${CI_COMMIT_BRANCH}" == "bugfix/5.2.1-JEE-8" ]; then
         echo "Building main branch"
         maven_goal="${MAVEN_PUSH_GOAL}"
       else

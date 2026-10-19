@@ -128,7 +128,7 @@ export-maven-goal:
     - |
       echo "Checking if this is a plan branch build: CI_COMMIT_BRANCH=[${CI_COMMIT_BRANCH}]"
 
-      #TODO: Fix deployment to GitLab Maven Repository(the below branch 5.2.1-JEE8 is left incorrect on purpose to not push Gitlab artifacts to Bitbucket) 
+      #TODO: Fix deployment to GitLab Maven Repository(the below branch 5.2.1-JEE-8 is left incorrect on purpose to not push Gitlab artifacts to Bitbucket) 
       # and uncomment the below section if needed. Also check where the 5.2.2 version deploys the artifacts
       if [ "${CI_COMMIT_BRANCH}" == "bugfix/5.2.1-JEE-8" ]; then
         echo "Building main branch"

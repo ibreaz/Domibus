@@ -51,6 +51,8 @@ public abstract class MessageLogInfoFilter {
     private static final String LOG_FAILED = "log.failed";
     private static final String LOG_RESTORED = "log.restored";
     private static final String MESSAGE_TEST_MESSAGE = "message.testMessage";
+    public static final String SOURCE_MESSAGE = "sourceMessage";
+    public static final String MESSAGE_FRAGMENT = "messageFragment";
     public static final String MESSAGE_ACTION = "action";
     public static final String MESSAGE_SERVICE_TYPE = "serviceType";
     public static final String MESSAGE_SERVICE_VALUE = "serviceValue";
@@ -168,6 +170,10 @@ public abstract class MessageLogInfoFilter {
                 return LOG_RESTORED;
             case "testMessage":
                 return MESSAGE_TEST_MESSAGE;
+            case SOURCE_MESSAGE:
+                return "message.sourceMessage";
+            case MESSAGE_FRAGMENT:
+                return "message.messageFragment";
             case MESSAGE_ACTION:
                 return MESSAGE_COLLABORATION_INFO_ACTION;
             case MESSAGE_SERVICE_TYPE:
@@ -216,6 +222,10 @@ public abstract class MessageLogInfoFilter {
 
         setSeparator(query, result);
 
+        if (StringUtils.equalsAny(filter.getKey(), SOURCE_MESSAGE, MESSAGE_FRAGMENT)) {
+            // Null flags represent ordinary messages, as in UserMessage.isSplitAndJoin().
+            fieldName = "coalesce(" + fieldName + ", false)";
+        }
         String operator = getOperator(filter);
         result.append(fieldName).append(operator).append(filter.getKey());
     }

@@ -2,7 +2,6 @@ package eu.domibus.api.model;
 
 import eu.domibus.api.ebms3.model.Ebms3Property;
 import eu.domibus.api.payload.PartInfoService;
-import eu.domibus.api.spring.SpringContextProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.collections4.CollectionUtils;
@@ -311,15 +310,6 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
         } else {
             LOG.debug("partProperty not present in partProperties");
         }
-    }
-
-    /**
-     * Builds the payload data handler from the stored content.
-     * Called after the part properties are loaded, because they decide if the stored content is decompressed.
-     */
-    public void loadBinary() {
-        final PartInfoService partInfoService = SpringContextProvider.getApplicationContext().getBean("partInfoServiceImpl", PartInfoService.class);
-        partInfoService.loadBinaryData(this);
     }
 
     public Description getDescription() {

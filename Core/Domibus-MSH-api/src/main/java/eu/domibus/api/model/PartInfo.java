@@ -292,6 +292,10 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
         }
     }
 
+    /**
+     * Removes the property with the same name, compared ignoring the case, as when the property is searched,
+     * e.g. in {@link #hasCompressionTypeProperty()}.
+     */
     @Transient
     public void removeProperty(PartProperty partProperty) {
         if (partProperty == null) {
@@ -444,7 +448,7 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
         if (this.partProperties == null)
             return null;
 
-        Optional<PartProperty> propRef = this.partProperties.stream().filter(prop -> Objects.equals(prop.getName(), partProperty.getName())).findFirst();
+        Optional<PartProperty> propRef = this.partProperties.stream().filter(prop -> Strings.CI.equals(prop.getName(), partProperty.getName())).findFirst();
         if (!propRef.isPresent()) {
             return null;
         }

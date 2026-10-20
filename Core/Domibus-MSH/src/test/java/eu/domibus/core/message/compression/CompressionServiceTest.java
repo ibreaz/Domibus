@@ -6,6 +6,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.model.PartProperty;
+import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
@@ -26,6 +27,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PAYLOAD_DECOMPRESSION_VALIDATION_ACTIVE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -38,7 +40,8 @@ import static org.mockito.Mockito.when;
 
 /**
  * Unit tests for {@link CompressionService#handleCompression}: the part properties of a compressed payload and the log
- * written when a payload is not compressed although its leg requires compression.
+ * written when a payload is not compressed although its leg requires compression;
+ * and for {@link CompressionService#handleDecompression}: the part properties of a received compressed payload.
  *
  * @author maierga
  * @since 6.0
@@ -172,6 +175,30 @@ class CompressionServiceTest {
         assertTrue(partInfo.hasCompressionTypeProperty());
         assertEquals("text/xml", partInfo.getMimeProperty());
         verify(partPropertyDictionaryService, never()).findOrCreatePartProperty(eq("MimeType"), anyString(), isNull());
+    }
+
+    @Test
+    void handleDecompression_removesCompressionTypeAndMarksPayloadAsCompressed_whenNameHasOtherCase() throws EbMS3Exception {
+        // given
+        PartInfo partInfo = partInfoWithContent("text/xml");
+        partInfo.addProperty(partProperty(1L, "compressiontype", "application/gzip"));
+        partInfo.addProperty(partProperty(2L, "MimeType", "text/xml"));
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_PAYLOAD_DECOMPRESSION_VALIDATION_ACTIVE)).thenReturn(false);
+
+        // when
+        compressionService.handleDecompression(receivedUserMessage(), List.of(partInfo), legConfiguration);
+
+        // then
+        assertTrue(partInfo.getCompressed());
+        assertFalse(partInfo.hasCompressionTypeProperty());
+        assertEquals("text/xml", partInfo.getMimeProperty());
+        assertEquals(1, partInfo.getPartPropertyRefs().size());
+    }
+
+    private UserMessage receivedUserMessage() {
+        UserMessage userMessage = new UserMessage();
+        userMessage.setMessageId(MESSAGE_ID);
+        return userMessage;
     }
 
     private void givenLegCompressesPayloads() {

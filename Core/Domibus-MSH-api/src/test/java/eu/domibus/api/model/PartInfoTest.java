@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -12,7 +13,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Unit tests for {@link PartInfo#hasCompressionTypeProperty()}, {@link PartInfo#getMimeProperty()},
- * {@link PartInfo#resolveClearMimeType()} and {@link PartInfo#resolveWireMimeType()}.
+ * {@link PartInfo#resolveClearMimeType()}, {@link PartInfo#resolveWireMimeType()}, {@link PartInfo#removeProperty(PartProperty)}
+ * and {@link PartInfo#addProperty(PartProperty)}.
  *
  * @author maierga
  * @since 6.0
@@ -259,6 +261,76 @@ class PartInfoTest {
         assertEquals("text/xml", result);
     }
 
+    @Test
+    void removeProperty_removesPropertyAndRef_whenNameMatchesExactly() {
+        // given
+        PartProperty compressionType = partProperty(1L, "CompressionType", "application/gzip");
+        PartProperty mimeType = partProperty(2L, "MimeType", "text/xml");
+        PartInfo partInfo = partInfoWith(propertiesOf(compressionType, mimeType));
+
+        // when
+        partInfo.removeProperty(partProperty("CompressionType", "application/gzip"));
+
+        // then
+        assertEquals(Set.of(mimeType), partInfo.getPartProperties());
+        assertEquals(Set.of(2L), refPropertyIds(partInfo));
+    }
+
+    @Test
+    void removeProperty_removesPropertyAndRef_whenNameHasOtherCase() {
+        // given
+        PartProperty compressionType = partProperty(1L, "compressiontype", "application/gzip");
+        PartProperty mimeType = partProperty(2L, "MimeType", "text/xml");
+        PartInfo partInfo = partInfoWith(propertiesOf(compressionType, mimeType));
+
+        // when
+        partInfo.removeProperty(partProperty("CompressionType", "application/gzip"));
+
+        // then
+        assertEquals(Set.of(mimeType), partInfo.getPartProperties());
+        assertEquals(Set.of(2L), refPropertyIds(partInfo));
+        assertFalse(partInfo.hasCompressionTypeProperty());
+    }
+
+    @Test
+    void removeProperty_keepsProperties_whenNameIsAbsent() {
+        // given
+        PartProperty mimeType = partProperty(2L, "MimeType", "text/xml");
+        PartInfo partInfo = partInfoWith(propertiesOf(mimeType));
+
+        // when
+        partInfo.removeProperty(partProperty("CompressionType", "application/gzip"));
+
+        // then
+        assertEquals(Set.of(mimeType), partInfo.getPartProperties());
+        assertEquals(Set.of(2L), refPropertyIds(partInfo));
+    }
+
+    @Test
+    void removeProperty_keepsNullProperties_whenPartPropertiesIsNull() {
+        // given
+        PartInfo partInfo = partInfoWith(null);
+
+        // when
+        partInfo.removeProperty(partProperty("CompressionType", "application/gzip"));
+
+        // then
+        assertNull(partInfo.getPartProperties());
+    }
+
+    @Test
+    void addProperty_keepsPartProperties_whenNameExistsWithOtherCase() {
+        // given
+        PartProperty mimeType = partProperty(2L, "mimetype", "text/xml");
+        PartInfo partInfo = partInfoWith(propertiesOf(mimeType));
+
+        // when
+        partInfo.addProperty(partProperty(3L, "MimeType", "text/xml"));
+
+        // then
+        assertEquals(Set.of(mimeType), partInfo.getPartProperties());
+    }
+
     private PartInfo partInfoWith(Set<PartProperty> partProperties) {
         PartInfo partInfo = new PartInfo();
         partInfo.setPartProperties(partProperties);
@@ -271,6 +343,18 @@ class PartInfoTest {
             result.add(partProperty);
         }
         return result;
+    }
+
+    private Set<Long> refPropertyIds(PartInfo partInfo) {
+        return partInfo.getPartPropertyRefs().stream()
+                .map(PartPropertyRef::getPropertyId)
+                .collect(Collectors.toSet());
+    }
+
+    private PartProperty partProperty(long entityId, String name, String value) {
+        PartProperty partProperty = partProperty(name, value);
+        partProperty.setEntityId(entityId);
+        return partProperty;
     }
 
     private PartProperty partProperty(String name, String value) {

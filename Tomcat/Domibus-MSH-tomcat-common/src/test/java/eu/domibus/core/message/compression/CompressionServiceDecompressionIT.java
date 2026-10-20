@@ -65,6 +65,7 @@ public class CompressionServiceDecompressionIT extends AbstractTomcatTestIT {
     private static final String NAME_ATTRIBUTE = "name";
     private static final String MIME_TYPE_PROPERTY = "MimeType";
     private static final String XML_MIME_TYPE = "text/xml";
+    private static final String LOWER_CASE_COMPRESSION_PROPERTY = "compressiontype";
     private static final String PAYLOAD_CID = "message";
     private static final String PAYLOAD_HREF = "cid:" + PAYLOAD_CID;
     private static final String COMPRESSED_DATASET = "SOAPMessage4_compressed.xml";
@@ -159,6 +160,26 @@ public class CompressionServiceDecompressionIT extends AbstractTomcatTestIT {
         assertArrayEquals(XML_PAYLOAD, readContent(partInfo));
     }
 
+    @ParameterizedTest(name = "storedOnDisk={0}, encrypted={1}")
+    @MethodSource("storageAndEncryption")
+    public void handleDecompression_whenCompressionTypeNameHasOtherCase_marksPayloadAsCompressedAndRemovesProperty(boolean storedOnDisk, boolean encrypted) throws Exception {
+        // given
+        configurePayloadStorage(storedOnDisk, encrypted);
+        SOAPMessage soapMessage = createSoapMessageWithAttachment(COMPRESSED_DATASET, SoapSampleUtil.compress(XML_PAYLOAD));
+        renamePartProperty(soapMessage, MessageConstants.COMPRESSION_PROPERTY_KEY, LOWER_CASE_COMPRESSION_PROPERTY);
+
+        // when
+        receive(soapMessage);
+
+        // then
+        PartInfo partInfo = findStoredPartInfo(storedOnDisk, encrypted);
+        assertTrue(partInfo.getCompressed());
+        assertFalse(hasPartProperty(partInfo, LOWER_CASE_COMPRESSION_PROPERTY, MessageConstants.COMPRESSION_PROPERTY_VALUE));
+        assertEquals(XML_MIME_TYPE, getMimeTypeProperty(partInfo));
+        assertEquals(XML_MIME_TYPE, partInfo.getPayloadDatahandler().getContentType());
+        assertArrayEquals(XML_PAYLOAD, readContent(partInfo));
+    }
+
     @Test
     public void handleDecompression_whenPayloadHasCompressionTypeWithoutMimeType_rejectsMessageWithEbms0303() throws Exception {
         // given
@@ -223,12 +244,20 @@ public class CompressionServiceDecompressionIT extends AbstractTomcatTestIT {
     }
 
     private void removePartProperty(SOAPMessage soapMessage, String propertyName) {
+        Element property = findPartPropertyElement(soapMessage, propertyName);
+        property.getParentNode().removeChild(property);
+    }
+
+    private void renamePartProperty(SOAPMessage soapMessage, String propertyName, String newPropertyName) {
+        findPartPropertyElement(soapMessage, propertyName).setAttribute(NAME_ATTRIBUTE, newPropertyName);
+    }
+
+    private Element findPartPropertyElement(SOAPMessage soapMessage, String propertyName) {
         NodeList properties = getPartInfoElement(soapMessage).getElementsByTagNameNS(EBMS_NAMESPACE, PROPERTY_ELEMENT);
         for (int index = 0; index < properties.getLength(); index++) {
             Element property = (Element) properties.item(index);
             if (propertyName.equals(property.getAttribute(NAME_ATTRIBUTE))) {
-                property.getParentNode().removeChild(property);
-                return;
+                return property;
             }
         }
         throw new IllegalStateException("Part property [" + propertyName + "] not found in the dataset");
@@ -264,12 +293,15 @@ public class CompressionServiceDecompressionIT extends AbstractTomcatTestIT {
     }
 
     private boolean hasCompressionTypeProperty(PartInfo partInfo) {
+        return hasPartProperty(partInfo, MessageConstants.COMPRESSION_PROPERTY_KEY, MessageConstants.COMPRESSION_PROPERTY_VALUE);
+    }
+
+    private boolean hasPartProperty(PartInfo partInfo, String name, String value) {
         if (partInfo.getPartProperties() == null) {
             return false;
         }
         return partInfo.getPartProperties().stream()
-                .anyMatch(property -> MessageConstants.COMPRESSION_PROPERTY_KEY.equals(property.getName())
-                        && MessageConstants.COMPRESSION_PROPERTY_VALUE.equals(property.getValue()));
+                .anyMatch(property -> name.equals(property.getName()) && value.equals(property.getValue()));
     }
 
     private String getMimeTypeProperty(PartInfo partInfo) {

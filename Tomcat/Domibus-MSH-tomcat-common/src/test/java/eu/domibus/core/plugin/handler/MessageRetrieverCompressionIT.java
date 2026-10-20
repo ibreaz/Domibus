@@ -4,12 +4,16 @@ import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.payload.encryption.PayloadEncryptionService;
+import eu.domibus.core.ebms3.receiver.MSHWebservice;
 import eu.domibus.core.message.PartInfoDao;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.messaging.MessageConstants;
 import eu.domibus.plugin.Submission;
 import eu.domibus.plugin.handler.MessageRetriever;
+import eu.domibus.test.SoapMessageSecurityUtil;
 import eu.domibus.test.common.SoapAttachmentTest;
+import eu.domibus.test.common.SoapSampleUtil;
+import jakarta.xml.soap.SOAPMessage;
 import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,6 +24,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentMatchers;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -48,6 +54,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MessageRetrieverCompressionIT extends AbstractTomcatTestIT {
 
+    private static final String EBMS_NAMESPACE = "http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/";
+    private static final String PROPERTY_ELEMENT = "Property";
+    private static final String NAME_ATTRIBUTE = "name";
+    private static final String LOWER_CASE_COMPRESSION_PROPERTY = "compressiontype";
     private static final String XML_MIME_TYPE = "text/xml";
     private static final String OCTET_STREAM_MIME_TYPE = "application/octet-stream";
     private static final String PAYLOAD_CID = "message";
@@ -64,6 +74,15 @@ public class MessageRetrieverCompressionIT extends AbstractTomcatTestIT {
 
     @Autowired
     private PayloadEncryptionService payloadEncryptionService;
+
+    @Autowired
+    private MSHWebservice mshWebservice;
+
+    @Autowired
+    private SoapSampleUtil soapSampleUtil;
+
+    @Autowired
+    private SoapMessageSecurityUtil soapMessageSecurityUtil;
 
     @TempDir
     private Path payloadStorageDirectory;
@@ -140,6 +159,26 @@ public class MessageRetrieverCompressionIT extends AbstractTomcatTestIT {
         assertArrayEquals(XML_PAYLOAD, readContent(payload));
     }
 
+    @ParameterizedTest(name = "storedOnDisk={0}, encrypted={1}")
+    @MethodSource("storageAndEncryption")
+    public void downloadMessage_whenReceivedCompressionTypeNameHasOtherCase_returnsOriginalPayloadWithOriginalMimeType(boolean storedOnDisk, boolean encrypted) throws Exception {
+        // given
+        configurePayloadStorage(storedOnDisk, encrypted);
+        receiveCompressedMessageWithCompressionTypeName(LOWER_CASE_COMPRESSION_PROPERTY);
+        PartInfo partInfo = findPartInfo();
+        assertStoredAs(partInfo, storedOnDisk, encrypted);
+        assertTrue(partInfo.getCompressed(), "precondition: the received payload is marked as compressed");
+
+        // when
+        Submission submission = messageRetriever.downloadMessage(findMessageEntityId(), false);
+
+        // then
+        Submission.Payload payload = findPayload(submission);
+        assertFalse(hasPayloadProperty(payload, LOWER_CASE_COMPRESSION_PROPERTY, MessageConstants.COMPRESSION_PROPERTY_VALUE));
+        assertEquals(XML_MIME_TYPE, payload.getPayloadDatahandler().getContentType());
+        assertArrayEquals(XML_PAYLOAD, readContent(payload));
+    }
+
     private void configurePayloadStorage(boolean storedOnDisk, boolean encrypted) {
         String storageLocation = "";
         if (storedOnDisk) {
@@ -161,6 +200,27 @@ public class MessageRetrieverCompressionIT extends AbstractTomcatTestIT {
         List<SoapAttachmentTest> attachments = new ArrayList<>();
         attachments.add(new SoapAttachmentTest(XML_PAYLOAD, PAYLOAD_CID));
         itTestsService.receiveMessage(dataset, messageId, compressed, attachments);
+    }
+
+    private void receiveCompressedMessageWithCompressionTypeName(String compressionTypeName) throws Exception {
+        List<SoapAttachmentTest> attachments = new ArrayList<>();
+        attachments.add(new SoapAttachmentTest(XML_PAYLOAD, PAYLOAD_CID));
+        SOAPMessage soapMessage = soapSampleUtil.createSOAPMessage("SOAPMessage4_compressed.xml", messageId, attachments, true);
+        renamePartProperty(soapMessage, MessageConstants.COMPRESSION_PROPERTY_KEY, compressionTypeName);
+        soapMessageSecurityUtil.setEbms3MessagingWithSecurityProfileMetadata(soapMessage);
+        mshWebservice.invoke(soapMessage);
+    }
+
+    private void renamePartProperty(SOAPMessage soapMessage, String propertyName, String newPropertyName) {
+        NodeList properties = soapMessage.getSOAPPart().getElementsByTagNameNS(EBMS_NAMESPACE, PROPERTY_ELEMENT);
+        for (int index = 0; index < properties.getLength(); index++) {
+            Element property = (Element) properties.item(index);
+            if (propertyName.equals(property.getAttribute(NAME_ATTRIBUTE))) {
+                property.setAttribute(NAME_ATTRIBUTE, newPropertyName);
+                return;
+            }
+        }
+        throw new IllegalStateException("Part property [" + propertyName + "] not found in the dataset");
     }
 
     private Long findMessageEntityId() {
@@ -188,9 +248,12 @@ public class MessageRetrieverCompressionIT extends AbstractTomcatTestIT {
     }
 
     private boolean hasCompressionTypeProperty(Submission.Payload payload) {
+        return hasPayloadProperty(payload, MessageConstants.COMPRESSION_PROPERTY_KEY, MessageConstants.COMPRESSION_PROPERTY_VALUE);
+    }
+
+    private boolean hasPayloadProperty(Submission.Payload payload, String key, String value) {
         for (Submission.TypedProperty property : payload.getPayloadProperties()) {
-            if (MessageConstants.COMPRESSION_PROPERTY_KEY.equals(property.getKey())
-                    && MessageConstants.COMPRESSION_PROPERTY_VALUE.equals(property.getValue())) {
+            if (key.equals(property.getKey()) && value.equals(property.getValue())) {
                 return true;
             }
         }

@@ -1,6 +1,7 @@
 package eu.domibus.core.shutdown;
 
 import eu.domibus.api.property.DomibusPropertyException;
+import eu.domibus.api.shutdown.ShutdownService;
 import eu.domibus.messaging.DomibusStoppingException;
 import eu.domibus.plugin.environment.DomibusEnvironmentUtil;
 import org.springframework.core.env.Environment;
@@ -21,7 +22,7 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
  * @since 5.2.2
  */
 @Service
-public class DomibusShutdownService {
+public class DomibusShutdownService implements ShutdownService {
 
     private final boolean enabled;
 
@@ -57,6 +58,7 @@ public class DomibusShutdownService {
         return enabled;
     }
 
+    @Override
     public boolean isStopping() {
         return stopping;
     }

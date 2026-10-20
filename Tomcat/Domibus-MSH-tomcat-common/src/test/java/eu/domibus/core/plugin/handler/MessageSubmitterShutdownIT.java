@@ -1,6 +1,7 @@
 package eu.domibus.core.plugin.handler;
 
 import eu.domibus.AbstractTomcatTestIT;
+import eu.domibus.api.shutdown.ShutdownService;
 import eu.domibus.common.MSHRole;
 import eu.domibus.common.MessageStatus;
 import eu.domibus.core.shutdown.DomibusShutdownService;
@@ -81,7 +82,7 @@ class MessageSubmitterShutdownIT extends AbstractTomcatTestIT {
 
     private Object shutdownExtServiceTarget;
 
-    private DomibusShutdownService originalExtensionShutdownService;
+    private ShutdownService originalExtensionShutdownService;
 
     private BackendConnector<?, ?> originalBackendConnector;
 
@@ -97,9 +98,9 @@ class MessageSubmitterShutdownIT extends AbstractTomcatTestIT {
         domibusShutdownService = new DomibusShutdownService(environment);
         ReflectionTestUtils.setField(messageSubmitterImpl, "domibusShutdownService", domibusShutdownService);
         shutdownExtServiceTarget = AopTestUtils.getUltimateTargetObject(domibusShutdownExtService);
-        originalExtensionShutdownService = (DomibusShutdownService) ReflectionTestUtils.getField(
-                shutdownExtServiceTarget, "domibusShutdownService");
-        ReflectionTestUtils.setField(shutdownExtServiceTarget, "domibusShutdownService", domibusShutdownService);
+        originalExtensionShutdownService = (ShutdownService) ReflectionTestUtils.getField(
+                shutdownExtServiceTarget, "shutdownService");
+        ReflectionTestUtils.setField(shutdownExtServiceTarget, "shutdownService", domibusShutdownService);
         uploadPMode();
     }
 
@@ -109,7 +110,7 @@ class MessageSubmitterShutdownIT extends AbstractTomcatTestIT {
             ReflectionTestUtils.setField(messageSubmitterImpl, "domibusShutdownService", originalDomibusShutdownService);
         }
         if (originalExtensionShutdownService != null) {
-            ReflectionTestUtils.setField(shutdownExtServiceTarget, "domibusShutdownService", originalExtensionShutdownService);
+            ReflectionTestUtils.setField(shutdownExtServiceTarget, "shutdownService", originalExtensionShutdownService);
         }
         doReturn(originalBackendConnector).when(backendConnectorProvider).getBackendConnector(BACKEND_CONNECTOR_NAME);
         if (messageId != null) {

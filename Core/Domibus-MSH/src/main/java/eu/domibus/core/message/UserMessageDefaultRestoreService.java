@@ -31,6 +31,8 @@ import java.util.List;
 import java.util.Map;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MESSAGE_RESEND_MAX_MESSAGE_COUNT;
+import static eu.domibus.core.message.MessageLogInfoFilter.MESSAGE_FRAGMENT;
+import static eu.domibus.core.message.MessageLogInfoFilter.SOURCE_MESSAGE;
 import static eu.domibus.logging.DomibusMessageCode.BUS_MESSAGE_RESTORED_FAILED;
 import static eu.domibus.logging.DomibusMessageCode.BUS_MESSAGE_RESTORED_SUCCESS;
 import static eu.domibus.web.rest.MessageLogResource.DEFAULT_MESSAGES_SEARCH_INTERVAL_IN_MINUTES;
@@ -102,22 +104,25 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
     @Transactional
     @Override
     public boolean restoreAndDeleteFromMessagesToSend(Long entityId) {
-        boolean restored = false;
         try {
             final UserMessageLog userMessageLog = userMessageLogDao.findByEntityId(entityId);
-            if (userMessageLog.getMessageStatus() == MessageStatus.SEND_FAILURE) {
-                LOG.debug("Found message to restore. Starting the restoring process of message with entityId [{}]", entityId);
-                restoreFailedMessage(userMessageLog);
-                restored = true;
-            } else {
+            if (userMessageLog.getMessageStatus() != MessageStatus.SEND_FAILURE) {
                 LOG.info("Message with entityId [{}] is not in SEND_FAILURE status but in [{}] status. Skipping the restore.",
                         entityId, userMessageLog.getMessageStatus());
+                return false;
             }
+            if (userMessageLog.getUserMessage().isSplitAndJoin()) {
+                LOG.info("Message with entityId [{}] is a split-and-join message. Skipping the restore.", entityId);
+                return false;
+            }
+
+            LOG.debug("Found message to restore. Starting the restoring process of message with entityId [{}]", entityId);
+            restoreFailedMessage(userMessageLog);
+            return true;
         } finally {
             // remove message from messagesToSend table regardless of outcome
             userMessageRestoreDao.delete(entityId);
         }
-        return restored;
     }
 
     @Override
@@ -127,6 +132,7 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
         String messageId = userMessage.getMessageId();
         try {
             LOG.info("Restoring message [{}]-[{}]", messageId, MSHRole.SENDING);
+            validateRestoreSupported(userMessage);
             if (MessageStatus.DELETED == userMessageLog.getMessageStatus() || MessageStatus.ACKNOWLEDGED == userMessageLog.getMessageStatus()) {
                 throw new UserMessageException(DomibusCoreErrorCode.DOM_001, "Could not restore message [" + messageId + "]. Message status is [" + userMessageLog.getMessageStatus() + "]");
             }
@@ -175,7 +181,7 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
                 String toPartyIdentifier = userMessage.getPartyInfo().getToParty();
                 try {
                     pullMessageService.addPullMessageLockInNewTransaction(userMessage, toPartyIdentifier, pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg()), userMessageLog);
-                } catch(DataIntegrityViolationException e) {
+                } catch (DataIntegrityViolationException e) {
                     // Whenever a pull request for an expired pull messages arrives, the pull message is put into
                     // the SEND_FAILED status and its messaging lock has its message state updated to 'DEL'; if the user
                     // tries to restore this pull message using the RESEND button in the UI before the PullRetryWorker
@@ -204,6 +210,13 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
         }
     }
 
+    private void validateRestoreSupported(UserMessage userMessage) {
+        if (userMessage.isSplitAndJoin()) {
+            throw new UserMessageException(DomibusCoreErrorCode.DOM_001,
+                    "Could not restore message [" + userMessage.getMessageId() + "]. Restoring split-and-join messages is not supported.");
+        }
+    }
+
     @Transactional
     @Override
     public void resendEnqueuedFailedOrWaitingMessage(String messageId) {
@@ -212,6 +225,7 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
         if (userMessageLog == null) {
             throw new MessageNotFoundException(messageId);
         }
+        validateRestoreSupported(userMessageLog.getUserMessage());
         switch (userMessageLog.getMessageStatus()) {
             case WAITING_FOR_RETRY:
                 userMessageService.sendWaitingMessage(userMessageLog);
@@ -280,8 +294,15 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
         final int resendMaxCount = domibusPropertyProvider.getIntegerProperty(DOMIBUS_MESSAGE_RESEND_MAX_MESSAGE_COUNT);
         response.setMaxLimit(resendMaxCount);
 
+        Map<String, Object> restoreFilters = new HashMap<>(filters);
+        if (messageType != MessageType.SIGNAL_MESSAGE) {
+            // Exclude unsupported messages before applying the resend limit.
+            restoreFilters.put(SOURCE_MESSAGE, false);
+            restoreFilters.put(MESSAGE_FRAGMENT, false);
+        }
+
         // we load resendMaxCount + 1 message ids just to check if there are more than resendMaxCount messages
-        List<Long> messageEntityIds = messagesLogService.findMessageEntityIds(messageType, filters, resendMaxCount + 1);
+        List<Long> messageEntityIds = messagesLogService.findMessageEntityIds(messageType, restoreFilters, resendMaxCount + 1);
         if (CollectionUtils.isEmpty(messageEntityIds)) {
             LOG.debug("No failed messages found to resend");
             response.setMessage("No failed messages found to resend.");

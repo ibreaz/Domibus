@@ -181,26 +181,29 @@ class SendFailureJmsRecoveryIT extends AbstractJmsRecoveryIT {
         try {
             if (jmsRecoveryBrokerFaults != null) {
                 jmsRecoveryBrokerFaults.close();
+            }
+            if (messageId != null) {
+                // Deletion sends notifications too; keep this message's async queue configured until it is deleted.
+                itTestsService.deleteAllMessages(messageId);
+            }
+            if (jmsRecoveryBrokerFaults != null) {
                 while (jmsRecoveryBrokerFaults.receive(queueName) != null) {
-                    // No application listener consumes the isolated test queue.
+                    // Also drain deletion notifications; no application listener consumes the isolated test queue.
                 }
             }
         } finally {
-            if (originalRetryBackendNotificationService != null) {
-                ReflectionTestUtils.setField(updateRetryLoggingService, "backendNotificationService", originalRetryBackendNotificationService);
-            }
-            if (originalLogBackendNotificationService != null) {
-                ReflectionTestUtils.setField(userMessageLogDefaultService, "backendNotificationService", originalLogBackendNotificationService);
-            }
-            if (originalAsyncNotificationConfigurations != null) {
-                ReflectionTestUtils.setField(asyncNotificationConfigurationService, "asyncNotificationConfigurations", originalAsyncNotificationConfigurations);
-            }
-            if (backendConnectorOverridden) {
-                doReturn(originalBackendConnector).when(backendConnectorProvider).getBackendConnector(BACKEND_CONNECTOR_NAME);
-            }
             try {
-                if (messageId != null) {
-                    itTestsService.deleteAllMessages(messageId);
+                if (originalRetryBackendNotificationService != null) {
+                    ReflectionTestUtils.setField(updateRetryLoggingService, "backendNotificationService", originalRetryBackendNotificationService);
+                }
+                if (originalLogBackendNotificationService != null) {
+                    ReflectionTestUtils.setField(userMessageLogDefaultService, "backendNotificationService", originalLogBackendNotificationService);
+                }
+                if (originalAsyncNotificationConfigurations != null) {
+                    ReflectionTestUtils.setField(asyncNotificationConfigurationService, "asyncNotificationConfigurations", originalAsyncNotificationConfigurations);
+                }
+                if (backendConnectorOverridden) {
+                    doReturn(originalBackendConnector).when(backendConnectorProvider).getBackendConnector(BACKEND_CONNECTOR_NAME);
                 }
             } finally {
                 backendConnectorMock.clear();

@@ -327,6 +327,12 @@ public interface DomibusPropertyMetadataManagerSPI {
     String DOMIBUS_PULL_RETRY_CRON = "domibus.pull.retry.cron";
     String DOMIBUS_ALERT_CLEANER_CRON = "domibus.alert.cleaner.cron";
 
+    String DOMIBUS_SHUTDOWN_TIMEOUT = "domibus.shutdown.timeout";
+
+    String DOMIBUS_SHUTDOWN_GRACE_PERIOD = "domibus.shutdown.grace.period";
+
+    String DOMIBUS_SHUTDOWN_TIMEOUT_WARNING_DELAY = "domibus.shutdown.timeout.warning.delay";
+
     String DOMIBUS_JMS_RECOVERY_ENABLED = "domibus.jms.recovery.enabled";
 
     String DOMIBUS_JMS_RECOVERY_CRON = "domibus.jms.recovery.cron";

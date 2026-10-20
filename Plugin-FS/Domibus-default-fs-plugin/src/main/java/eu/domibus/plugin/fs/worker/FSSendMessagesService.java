@@ -8,11 +8,13 @@ import eu.domibus.ext.services.JMSExtService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.MDCKey;
+import eu.domibus.messaging.DomibusStoppingException;
 import eu.domibus.messaging.MessageConstants;
 import eu.domibus.messaging.MessagingProcessingException;
 import eu.domibus.plugin.fs.FSErrorMessageHelper;
 import eu.domibus.plugin.fs.FSFileNameHelper;
 import eu.domibus.plugin.fs.FSFilesManager;
+import eu.domibus.plugin.fs.exception.FSPluginException;
 import eu.domibus.plugin.fs.exception.FSSetUpException;
 import eu.domibus.plugin.fs.property.FSPluginProperties;
 import jakarta.jms.Queue;
@@ -117,6 +119,11 @@ public class FSSendMessagesService {
         try (FileObject rootDir = fsFilesManager.setUpFileSystem(domain);
              FileObject outgoingFolder = fsFilesManager.getEnsureChildFolder(rootDir, FSFilesManager.OUTGOING_FOLDER)) {
 
+            if (shouldStop != null && shouldStop.getAsBoolean()) {
+                LOG.info("Skipping outgoing file discovery for domain [{}] because the scheduler is stopping", domain);
+                return;
+            }
+
             contentFiles = fsFilesManager.findAllDescendantFiles(outgoingFolder);
             LOG.trace("Found descendant files [{}] for output folder [{}]", contentFiles, outgoingFolder.getName().getPath());
 
@@ -167,6 +174,9 @@ public class FSSendMessagesService {
         String errorMessage = null;
         try {
             fsProcessFileService.processFile(processableFile, domain);
+        } catch (DomibusStoppingException ex) {
+            releaseFileForRetry(processableFile);
+            LOG.info("Deferred file [{}] because Domibus is stopping; the next scan can retry it", processableFile.getName());
         } catch (JAXBException ex) {
             errorMessage = fsErrorMessageHelper.buildErrorMessage("Invalid metadata file: " + ex.toString()).toString();
             LOG.error(errorMessage, ex);
@@ -180,6 +190,18 @@ public class FSSendMessagesService {
             if (errorMessage != null) {
                 fsFilesManager.handleSendFailedMessage(processableFile, domain, errorMessage);
             }
+        }
+    }
+
+    private void releaseFileForRetry(FileObject processableFile) {
+        // The original OUT file is durable input; removing its lock lets the normal scan enqueue it again.
+        try {
+            fsFilesManager.deleteLockFile(processableFile);
+            if (fsFilesManager.hasLockFile(processableFile)) {
+                throw new FSPluginException("Could not release the lock for deferred file [" + processableFile.getName() + "]");
+            }
+        } catch (FileSystemException ex) {
+            throw new FSPluginException("Could not release deferred file [" + processableFile.getName() + "] for retry", ex);
         }
     }
 
@@ -197,6 +219,12 @@ public class FSSendMessagesService {
         Optional<Pattern> sendExcludeRegexPattern = getSendExcludeRegexPattern(domain);
 
         for (FileObject file : files) {
+            // Finish inspecting the current file, but avoid metadata and locking I/O for the next one after stopping.
+            if (shouldStop != null && shouldStop.getAsBoolean()) {
+                LOG.info("Stopping outgoing file inspection for domain [{}]", domain);
+                break;
+            }
+
             String fileName = file.getName().getBaseName();
             Optional<String> fileRelativePath = fsFileNameHelper.getRelativeName(rootFolder, file);
 

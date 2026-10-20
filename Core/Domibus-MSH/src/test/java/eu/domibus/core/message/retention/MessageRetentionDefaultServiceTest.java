@@ -2,6 +2,8 @@ package eu.domibus.core.message.retention;
 
 import eu.domibus.api.jms.JMSManager;
 import eu.domibus.api.model.DatabasePartition;
+import eu.domibus.api.model.MSHRole;
+import eu.domibus.api.model.UserMessageLogDto;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.property.DomibusConfigurationService;
@@ -9,9 +11,11 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.DatabaseUtil;
 import eu.domibus.api.util.DbSchemaUtil;
 import eu.domibus.core.message.*;
+import eu.domibus.core.message.splitandjoin.MessageGroupDao;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.pmode.provider.RetentionPModeHelper;
+import eu.domibus.core.shutdown.DomibusShutdownService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -26,6 +30,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static eu.domibus.core.message.retention.PartitionService.DEFAULT_PARTITION;
 import static eu.domibus.jms.spi.InternalJMSConstants.RETENTION_MESSAGE_QUEUE;
@@ -69,6 +74,34 @@ public class MessageRetentionDefaultServiceTest {
     BackendNotificationService backendNotificationService;
     @Mock
     DatabaseUtil databaseUtil;
+
+    @Mock
+    DomibusShutdownService domibusShutdownService;
+
+    @Mock
+    MessageGroupDao messageGroupDao;
+
+    @Test
+    void finishesPayloadNotificationBeforeStoppingAtTheNextMpc() {
+        AtomicBoolean stopping = new AtomicBoolean();
+        when(domibusShutdownService.isStopping()).thenAnswer(invocation -> stopping.get());
+        when(retentionPModeHelper.getMpcURIList()).thenReturn(List.of("firstMpc", "secondMpc"));
+        when(retentionPModeHelper.getRetentionDownloadedByMpcURI(anyString())).thenReturn(10);
+        UserMessageLogDto first = new UserMessageLogDto(1L, "first", MSHRole.RECEIVING);
+        List<UserMessageLogDto> messages = List.of(first);
+        when(userMessageLogDao.getDownloadedUserMessagesOlderThan(any(), eq("firstMpc"), any(), anyBoolean()))
+                .thenReturn(messages);
+        doAnswer(invocation -> {
+            stopping.set(true);
+            return null;
+        }).when(deletionService).clearPayloadData(messages);
+
+        messageRetentionDefaultService.deleteExpiredMessages();
+
+        verify(backendNotificationService).notifyMessageBatchDeleted(argThat(batch -> batch.size() == 1));
+        verify(userMessageLogDao, never()).getDownloadedUserMessagesOlderThan(any(), eq("secondMpc"), any(), anyBoolean());
+        verify(retentionPartitionsService, never()).getAllPartitionNames();
+    }
 
     @Test
     public void deleteExpiredMessagesTest_WithPartitionedDB() {

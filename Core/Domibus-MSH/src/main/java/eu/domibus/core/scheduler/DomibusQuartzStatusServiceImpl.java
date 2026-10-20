@@ -9,6 +9,7 @@ import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.scheduler.DomibusQuartzStatusService;
 import eu.domibus.api.scheduler.DomibusSchedulerException;
+import eu.domibus.core.shutdown.DomibusShutdownService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.time.DurationFormatUtils;
@@ -28,8 +29,12 @@ public class DomibusQuartzStatusServiceImpl implements DomibusQuartzStatusServic
 
     protected final DomibusPropertyProvider domibusPropertyProvider;
 
-    public DomibusQuartzStatusServiceImpl(DomibusPropertyProvider domibusPropertyProvider) {
+    private final DomibusShutdownService domibusShutdownService;
+
+    public DomibusQuartzStatusServiceImpl(DomibusPropertyProvider domibusPropertyProvider,
+                                         DomibusShutdownService domibusShutdownService) {
         this.domibusPropertyProvider = domibusPropertyProvider;
+        this.domibusShutdownService = domibusShutdownService;
     }
     
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DomibusQuartzStatusServiceImpl.class);
@@ -39,6 +44,11 @@ public class DomibusQuartzStatusServiceImpl implements DomibusQuartzStatusServic
      */
     @Override
     public boolean isSchedulerRunning(final JobExecutionContext context) {
+        // Existing job callbacks must see shutdown even while the asynchronous standby request is pending.
+        if (domibusShutdownService.isStopping()) {
+            LOG.debug("Quartz job work must stop because application shutdown has started");
+            return false;
+        }
         try {
             final boolean shutdown = context.getScheduler().isShutdown();
             final boolean standby = context.getScheduler().isInStandbyMode();

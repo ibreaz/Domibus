@@ -27,6 +27,7 @@ import eu.domibus.core.message.pull.*;
 import eu.domibus.core.pmode.ConfigurationDAO;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.pulling.PullRequestDao;
+import eu.domibus.core.status.DomibusStatusService;
 import eu.domibus.test.common.PojoInstaciatorUtil;
 import org.apache.commons.lang3.Validate;
 import org.junit.jupiter.api.Assertions;
@@ -46,6 +47,7 @@ import jakarta.jms.Queue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -97,6 +99,9 @@ public class MessageExchangeServiceImplTest {
     @Mock
     private PullRequestDao pullRequestDao;
 
+    @Mock
+    private DomibusStatusService domibusStatusService;
+
     @InjectMocks
     private MessageExchangeServiceImpl messageExchangeService;
 
@@ -145,6 +150,48 @@ public class MessageExchangeServiceImplTest {
         });
         Validate.isTrue(filter.size() == 1);
         return filter.iterator().next();
+    }
+
+    @Test
+    public void shutdownStopsPullRequestsAfterCompletedDispatch() {
+        configurePullDispatch();
+        AtomicBoolean stopping = new AtomicBoolean();
+        doAnswer(invocation -> {
+            stopping.set(true);
+            return null;
+        }).when(pullMessageService).sendPullRequest(any(), any());
+
+        int initiatedPullRequests = messageExchangeService.initiatePullRequests(stopping::get);
+
+        assertEquals(1, initiatedPullRequests);
+        verify(pullMessageService).sendPullRequest(any(), any());
+    }
+
+    @Test
+    public void pullRequestsWithoutStopCallbackKeepConfiguredDispatchCount() {
+        configurePullDispatch();
+
+        int initiatedPullRequests = messageExchangeService.initiatePullRequests(null);
+
+        assertEquals(6, initiatedPullRequests);
+        verify(pullMessageService, times(6)).sendPullRequest(any(), any());
+    }
+
+    private void configurePullDispatch() {
+        when(pModeProvider.isConfigurationLoaded()).thenReturn(true);
+        List<Process> processes = List.of(process);
+        when(pullProcessValidator.getValidProcesses(processes)).thenReturn(processes);
+        List<SecurityProfile> securityProfiles = List.of(securityProfile);
+        when(securityProfileProvider.getDefinedSecurityProfiles()).thenReturn(securityProfiles);
+        when(pullMessageService.getPullRequestNumberForMpc(anyString())).thenReturn(3);
+        for (LegConfiguration legConfiguration : process.getLegs()) {
+            Security security = new Security();
+            security.setName("test-security");
+            legConfiguration.setSecurity(security);
+            Action action = new Action();
+            action.setName("test-action");
+            legConfiguration.setAction(action);
+        }
     }
 
     @Test

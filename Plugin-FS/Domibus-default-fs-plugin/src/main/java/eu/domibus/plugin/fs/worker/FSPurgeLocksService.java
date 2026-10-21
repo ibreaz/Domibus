@@ -10,8 +10,6 @@ import org.apache.commons.vfs2.FileObject;
 import org.apache.commons.vfs2.FileSystemException;
 import org.springframework.stereotype.Service;
 
-import java.util.Arrays;
-import java.util.List;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -54,22 +52,28 @@ public class FSPurgeLocksService {
             return;
         }
 
+        if (shouldStop != null && shouldStop.getAsBoolean()) {
+            LOG.info("Skipping lock file discovery for domain [{}] because the scheduler is stopping", domain);
+            return;
+        }
+
         FileObject[] files = null;
-        try (FileObject targetFolder = fsFilesManager.getEnsureChildFolder(fsFilesManager.setUpFileSystem(domain), FSFilesManager.OUTGOING_FOLDER)) {
+        try (FileObject rootDir = fsFilesManager.setUpFileSystem(domain);
+             FileObject targetFolder = fsFilesManager.getEnsureChildFolder(rootDir, FSFilesManager.OUTGOING_FOLDER)) {
             files = fsFilesManager.findAllDescendantFiles(targetFolder);
             LOG.trace("Found [{}] files: [{}]", files.length, files);
 
-            List<FileObject> lockFiles = Arrays.stream(files)
-                    .filter(file -> fsFileNameHelper.isLockFile(file.getName().getBaseName()))
-                    .filter(file -> fsFilesManager.isFileOlderThan(file, expirationLimit))
-                    .toList();
-            LOG.debug("Found [{}] locked file names: [{}]", lockFiles.size(), lockFiles.stream().map(file -> file.getName().getBaseName()).toArray());
-
-            for (FileObject lockFile : lockFiles) {
+            for (FileObject lockFile : files) {
                 if (shouldStop != null && shouldStop.getAsBoolean()) {
-                    LOG.info("Purge for domain needs to stop now.");
+                    LOG.info("Stopping lock file purge for domain [{}]", domain);
                     break;
                 }
+                // Age inspection can perform remote I/O; keep it inside the stoppable per-file operation.
+                boolean lockFileName = fsFileNameHelper.isLockFile(lockFile.getName().getBaseName());
+                if (!lockFileName || !fsFilesManager.isFileOlderThan(lockFile, expirationLimit)) {
+                    continue;
+                }
+
                 String dataFileName = fsFileNameHelper.stripLockSuffix(targetFolder.getName().getRelativeName(lockFile.getName()));
                 if (!fsFilesManager.fileExists(targetFolder, dataFileName)) {
                     LOG.debug("File [{}] does not exists so delete the corresponding lock file.", dataFileName);

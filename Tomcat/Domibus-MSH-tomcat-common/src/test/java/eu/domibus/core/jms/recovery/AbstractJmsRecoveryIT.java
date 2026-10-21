@@ -4,6 +4,7 @@ import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainService;
 import org.apache.activemq.broker.BrokerService;
+import org.apache.activemq.broker.region.Destination;
 import org.apache.activemq.command.ActiveMQQueue;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,8 +17,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
+import java.util.concurrent.TimeUnit;
 
 import static eu.domibus.test.common.DomibusMTDomains.ALL_DOMAINS;
+import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Uses the shared application context and domain schemas, with recovery data isolated between tests.
@@ -91,6 +95,12 @@ abstract class AbstractJmsRecoveryIT extends AbstractTomcatTestIT {
     @AfterEach
     void removeRecoveryQueues() throws Exception {
         for (ActiveMQQueue queue : recoveryQueues) {
+            Destination destination = brokerService.getDestination(queue);
+            // ActiveMQ sends consumer removal asynchronously, even after JmsTemplate.receive has closed it.
+            // Wait for broker confirmation; a leaked consumer must still fail rather than be forcibly removed.
+            await().atMost(5, TimeUnit.SECONDS).pollInterval(10, TimeUnit.MILLISECONDS).untilAsserted(() ->
+                    assertTrue(destination.getConsumers().isEmpty(),
+                            () -> "Recovery test queue still has active consumers: " + queue + " " + destination.getConsumers()));
             brokerService.removeDestination(queue);
         }
         recoveryQueues.clear();

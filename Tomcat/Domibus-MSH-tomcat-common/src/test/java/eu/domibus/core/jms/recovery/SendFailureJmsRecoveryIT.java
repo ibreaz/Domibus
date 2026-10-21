@@ -182,34 +182,36 @@ class SendFailureJmsRecoveryIT extends AbstractJmsRecoveryIT {
             if (jmsRecoveryBrokerFaults != null) {
                 jmsRecoveryBrokerFaults.close();
             }
-            // Delete before restoring the async configuration: the message log keeps asyncNotificationOverride=true,
-            // which the primary BackendNotificationServiceTest honours, so the DELETED notification needs the test queue.
             if (messageId != null) {
+                // Deletion sends notifications too; keep this message's async queue configured until it is deleted.
                 itTestsService.deleteAllMessages(messageId);
             }
             if (jmsRecoveryBrokerFaults != null) {
                 while (jmsRecoveryBrokerFaults.receive(queueName) != null) {
-                    // No application listener consumes the isolated test queue.
+                    // Also drain deletion notifications; no application listener consumes the isolated test queue.
                 }
             }
         } finally {
-            if (originalRetryBackendNotificationService != null) {
-                ReflectionTestUtils.setField(updateRetryLoggingService, "backendNotificationService", originalRetryBackendNotificationService);
-            }
-            if (originalLogBackendNotificationService != null) {
-                ReflectionTestUtils.setField(userMessageLogDefaultService, "backendNotificationService", originalLogBackendNotificationService);
-            }
-            if (originalAsyncNotificationConfigurations != null) {
-                ReflectionTestUtils.setField(asyncNotificationConfigurationService, "asyncNotificationConfigurations", originalAsyncNotificationConfigurations);
-            }
-            if (backendConnectorOverridden) {
-                doReturn(originalBackendConnector).when(backendConnectorProvider).getBackendConnector(BACKEND_CONNECTOR_NAME);
-            }
-            backendConnectorMock.clear();
-            if (originalMdcContext == null) {
-                MDC.clear();
-            } else {
-                MDC.setContextMap(originalMdcContext);
+            try {
+                if (originalRetryBackendNotificationService != null) {
+                    ReflectionTestUtils.setField(updateRetryLoggingService, "backendNotificationService", originalRetryBackendNotificationService);
+                }
+                if (originalLogBackendNotificationService != null) {
+                    ReflectionTestUtils.setField(userMessageLogDefaultService, "backendNotificationService", originalLogBackendNotificationService);
+                }
+                if (originalAsyncNotificationConfigurations != null) {
+                    ReflectionTestUtils.setField(asyncNotificationConfigurationService, "asyncNotificationConfigurations", originalAsyncNotificationConfigurations);
+                }
+                if (backendConnectorOverridden) {
+                    doReturn(originalBackendConnector).when(backendConnectorProvider).getBackendConnector(BACKEND_CONNECTOR_NAME);
+                }
+            } finally {
+                backendConnectorMock.clear();
+                if (originalMdcContext == null) {
+                    MDC.clear();
+                } else {
+                    MDC.setContextMap(originalMdcContext);
+                }
             }
         }
     }

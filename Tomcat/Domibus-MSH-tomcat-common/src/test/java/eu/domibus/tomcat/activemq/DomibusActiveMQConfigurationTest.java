@@ -2,6 +2,7 @@ package eu.domibus.tomcat.activemq;
 
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.property.DomibusPropertyException;
+import eu.domibus.jms.activemq.DomibusJMSActiveMQQueueConfiguration;
 import org.apache.activemq.ActiveMQConnectionFactory;
 import org.apache.activemq.broker.BrokerService;
 import org.junit.jupiter.api.Test;
@@ -84,7 +85,7 @@ class DomibusActiveMQConfigurationTest {
         when(properties.getIntegerProperty(ACTIVE_MQ_CONNECTION_CLOSE_TIMEOUT)).thenReturn(15000);
         when(properties.getIntegerProperty(ACTIVE_MQ_CONNECTION_CONNECT_RESPONSE_TIMEOUT)).thenReturn(0);
         context.registerBean(DomibusPropertyProvider.class, () -> properties);
-        context.register(DomibusActiveMQConfiguration.class);
+        context.register(DomibusActiveMQConfiguration.class, DomibusJMSActiveMQQueueConfiguration.class);
         return context;
     }
 }

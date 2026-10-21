@@ -11,6 +11,7 @@ import eu.domibus.core.alerts.service.EventService;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.pmode.provider.RetentionPModeHelper;
+import eu.domibus.core.shutdown.DomibusShutdownService;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,6 +27,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_EARCHIVE_ACTIVE;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PARTITIONS_DROP_CHECK_MESSAGES_EARCHIVED;
@@ -37,7 +39,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.anyString;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PARTITIONS_DROP_MAX_PARTITIONS;
 
 /**
  * @author idragusa
@@ -91,6 +94,66 @@ public class MessageRetentionPartitionsServiceTest {
 
     @Mock
     PartInfoService partInfoService;
+
+    @Mock
+    DomibusShutdownService domibusShutdownService;
+
+    @Test
+    void doesNotStartPartitionRetentionAfterShutdown() {
+        when(domibusShutdownService.isStopping()).thenReturn(true);
+
+        messageRetentionPartitionsService.deleteExpiredMessages();
+
+        verifyNoInteractions(userMessageDao, partInfoService);
+    }
+
+    @Test
+    void stopsPartitionValidationWithoutDroppingSelectedPartitions() {
+        AtomicBoolean stopping = new AtomicBoolean();
+        when(domibusShutdownService.isStopping()).thenAnswer(invocation -> stopping.get());
+        DatabasePartition first = new DatabasePartition("P123", 1L);
+        DatabasePartition second = new DatabasePartition("P124", 2L);
+        List<DatabasePartition> partitions = List.of(first, second);
+        MessageRetentionPartitionsService service = partitionRetentionWithCandidates(partitions);
+        doAnswer(invocation -> {
+            stopping.set(true);
+            return true;
+        }).when(service).verifyIfAllMessagesAreExpired("P123");
+
+        service.deleteExpiredMessages();
+
+        verify(service, never()).verifyIfAllMessagesAreArchived("P124");
+        verify(userMessageDao, never()).dropPartitions(anyString());
+        verifyNoInteractions(partInfoService);
+    }
+
+    @Test
+    void finishesPayloadCleanupWhenShutdownStartsDuringPartitionDrop() {
+        AtomicBoolean stopping = new AtomicBoolean();
+        when(domibusShutdownService.isStopping()).thenAnswer(invocation -> stopping.get());
+        DatabasePartition first = new DatabasePartition("P123", 1L);
+        List<DatabasePartition> partitions = List.of(first);
+        MessageRetentionPartitionsService service = partitionRetentionWithCandidates(partitions);
+        doAnswer(invocation -> {
+            stopping.set(true);
+            return null;
+        }).when(userMessageDao).dropPartitions("P123");
+
+        service.deleteExpiredMessages();
+
+        verify(partInfoService).deleteAllPayloadFromFileSystem(partitions);
+    }
+
+    private MessageRetentionPartitionsService partitionRetentionWithCandidates(List<DatabasePartition> partitions) {
+        MessageRetentionPartitionsService service = spy(messageRetentionPartitionsService);
+        doReturn(0).when(service).getMaxRetention();
+        doReturn(partitions).when(service).getAllPartitionNames();
+        doReturn(partitions).when(service).getExpiredPartitionNames(partitions);
+        doReturn(true).when(service).verifyIfAllMessagesAreArchived(anyString());
+        doReturn(true).when(service).verifyIfAllMessagesAreExpired(anyString());
+        when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_MAX_PARTITIONS)).thenReturn(2);
+        return service;
+    }
 
     @Test
     public void testPartitionName() {

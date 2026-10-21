@@ -18,8 +18,11 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Custom shutdown hook that extends the default logback {@link DefaultShutdownHook} to provide
- * enhanced visibility into the Async appenders status
+ * Logback shutdown hook for WebLogic and WildFly only. Extends {@link DefaultShutdownHook}
+ * to report async appender statistics around logging shutdown.
+ * <p>
+ * Do not register this hook in Tomcat logging configurations. Coordinated Tomcat shutdown calls
+ * {@link eu.domibus.core.spring.ShutdownUtils#shutdownLoggerContext()} after application teardown.
  *
  * @author Ionut Breaz
  * @since 5.1.11
@@ -51,12 +54,12 @@ public class DomibusShutdownHook extends DefaultShutdownHook {
 
     private List<AsyncAppender> findAllAsyncAppenders() {
         Set<AsyncAppender> result = new LinkedHashSet<>();
-        LoggerContext loggerContext = (LoggerContext) LoggerFactory.getILoggerFactory();
+        LoggerContext loggerContext = (LoggerContext) context;
         for (ch.qos.logback.classic.Logger logger : loggerContext.getLoggerList()) {
             Iterator<Appender<ILoggingEvent>> it = logger.iteratorForAppenders();
             while (it.hasNext()) {
                 Appender<ILoggingEvent> appender = it.next();
-                if (appender instanceof AsyncAppender) {
+                if (appender instanceof AsyncAppender && appender.isStarted()) {
                     result.add((AsyncAppender) appender);
                 }
             }

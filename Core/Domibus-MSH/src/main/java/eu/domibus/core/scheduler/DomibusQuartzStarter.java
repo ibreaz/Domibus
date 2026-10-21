@@ -32,6 +32,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import jakarta.annotation.PreDestroy;
 import java.util.*;
 import java.util.function.BiConsumer;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static eu.domibus.core.scheduler.DomainSchedulerFactoryConfiguration.*;
@@ -84,13 +86,20 @@ public class DomibusQuartzStarter implements DomibusScheduler {
     DomibusQuartzStatusService domibusQuartzStatusService;
 
 
-    protected Map<Domain, Scheduler> schedulers = new HashMap<>();
+    protected Map<Domain, Scheduler> schedulers = new ConcurrentHashMap<>();
 
-    protected List<Scheduler> generalSchedulers = new ArrayList<>();
+    protected List<Scheduler> generalSchedulers = new CopyOnWriteArrayList<>();
 
     protected List<DomibusDomainQuartzJob> jobsToDelete = new ArrayList<>();
 
     protected List<DomibusDomainQuartzJob> jobsToPause = new ArrayList<>();
+
+    /** Collects existing domain/general schedulers; configuration changes must finish before shutdown takes this snapshot. */
+    public List<Scheduler> getSchedulersForShutdown() {
+        Set<Scheduler> result = new LinkedHashSet<>(generalSchedulers);
+        result.addAll(schedulers.values());
+        return new ArrayList<>(result);
+    }
 
     /**
      * {@inheritDoc}
@@ -197,7 +206,7 @@ public class DomibusQuartzStarter implements DomibusScheduler {
             LOG.info("Putting Quartz Scheduler for general -> scheduler [{}] in standby.", scheduler);
 
             try {
-                scheduler.standby();
+                putSchedulerInStandby(scheduler);
             } catch (SchedulerException e) {
                 LOG.error("Error while putting the general Quartz Scheduler in standby", e);
             }
@@ -209,7 +218,7 @@ public class DomibusQuartzStarter implements DomibusScheduler {
             final Scheduler scheduler = domainSchedulerEntry.getValue();
             LOG.info("Putting Quartz Scheduler for domain [{}] -> scheduler [{}] in standby.", domain, scheduler);
             try {
-                scheduler.standby();
+                putSchedulerInStandby(scheduler);
             } catch (SchedulerException e) {
                 LOG.error("Error while putting Quartz Scheduler for domain [{}] in standby", domain, e);
             }
@@ -219,6 +228,14 @@ public class DomibusQuartzStarter implements DomibusScheduler {
         generalSchedulers.clear();
 
         LOG.info("Finished putting all Quartz Schedulers in standby. This will signal all running jobs to stop their loops.");
+    }
+
+    private void putSchedulerInStandby(Scheduler scheduler) throws SchedulerException {
+        if (scheduler.isShutdown()) {
+            LOG.debug("Skipping standby for Quartz scheduler [{}] because it has already shut down", scheduler);
+            return;
+        }
+        scheduler.standby();
     }
 
     /**

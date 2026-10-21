@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_CONCURENCY;
 
@@ -50,7 +51,8 @@ public class MessageListenerContainerInitializer implements DomainsAware {
 
     public static final String JMS_PRIORITY = "JMSPriority";
 
-    protected List<DomainMessageListenerContainer> instances = new ArrayList<>();
+    // Lifecycle changes are infrequent; snapshot iteration stays safe while plugins or domains are added or removed.
+    protected List<DomainMessageListenerContainer> instances = new CopyOnWriteArrayList<>();
 
     protected final ApplicationContext applicationContext;
 
@@ -82,6 +84,16 @@ public class MessageListenerContainerInitializer implements DomainsAware {
         this.backendConnectorProvider = backendConnectorProvider;
     }
 
+    /**
+     * Collects currently registered containers, including dynamic domain and plugin containers that are not
+     * singleton Spring beans. Configuration changes must finish before shutdown takes this snapshot.
+     *
+     * @return a detached list of the registered JMS containers
+     */
+    public List<MessageListenerContainer> getListenerContainersForShutdown() {
+        return instances.stream().map(DomainMessageListenerContainer::get).collect(Collectors.toList());
+    }
+
     public void initialize() {
         LOG.info("Initializing message listeners");
 
@@ -107,6 +119,12 @@ public class MessageListenerContainerInitializer implements DomainsAware {
         stopAndRemoveInstancesFor(items);
     }
 
+    /**
+     * Creates and starts an eligible plugin listener if it is not already registered for the domain.
+     *
+     * @param backendName the plugin identifier
+     * @param domain the domain whose plugin listener is being enabled
+     */
     public void createMessageListenersForPlugin(String backendName, Domain domain) {
         if (backendName == null) {
             LOG.info("Backend name provided is null, exiting.");
@@ -165,6 +183,11 @@ public class MessageListenerContainerInitializer implements DomainsAware {
         }
     }
 
+    /**
+     * Creates and starts the domain's core and plugin listeners.
+     *
+     * @param domain the domain whose listeners are being initialized
+     */
     private void createInstancesFor(Domain domain) {
         LOG.info("Initializing message listeners for domain [{}]", domain.getCode());
 

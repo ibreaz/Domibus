@@ -42,9 +42,13 @@ public class DomibusQuartzStarterTest {
     }
 
     private final String groupName = "DEFAULT";
+
     private final List<String> jobGroups = Collections.singletonList(groupName);
+
     private final Set<JobKey> jobKeys = new HashSet<>();
+
     private final JobKey jobKey1 = new JobKey("retryWorkerJob", groupName);
+
     private final JobKey jobKey2 = new JobKey("retryWorkerJob1", groupName);
 
     @InjectMocks

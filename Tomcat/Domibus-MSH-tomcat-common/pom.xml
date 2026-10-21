@@ -75,6 +75,14 @@
 
         <!-- End Domibus modules -->
 
+        <!-- Tomcat supplies these APIs; the lifecycle bridge must run before servlet destruction. -->
+        <dependency>
+            <groupId>org.apache.tomcat.embed</groupId>
+            <artifactId>tomcat-embed-core</artifactId>
+            <version>${tomcat-embed.version}</version>
+            <scope>provided</scope>
+        </dependency>
+
         <!-- Spring -->
         <dependency>
             <groupId>org.springframework</groupId>

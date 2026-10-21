@@ -4,6 +4,7 @@ import com.codahale.metrics.MetricRegistry;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
+import eu.domibus.core.shutdown.DomibusShutdownService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.springframework.stereotype.Service;
@@ -29,21 +30,29 @@ public class JmsRecoveryBatchProcessor {
 
     private final MetricRegistry metricRegistry;
 
+    private final DomibusShutdownService domibusShutdownService;
+
     public JmsRecoveryBatchProcessor(JmsRecoveryPersistenceService jmsRecoveryPersistenceService, JmsRecoveryPublisher jmsRecoveryPublisher,
-                             JmsRecoveryPolicy jmsRecoveryPolicy, MetricRegistry metricRegistry) {
+                             JmsRecoveryPolicy jmsRecoveryPolicy, MetricRegistry metricRegistry,
+                             DomibusShutdownService domibusShutdownService) {
         this.jmsRecoveryPersistenceService = jmsRecoveryPersistenceService;
         this.jmsRecoveryPublisher = jmsRecoveryPublisher;
         this.jmsRecoveryPolicy = jmsRecoveryPolicy;
         this.metricRegistry = metricRegistry;
+        this.domibusShutdownService = domibusShutdownService;
     }
 
     @Timer(clazz = JmsRecoveryBatchProcessor.class, value = "recoverPendingBatches")
     @Counter(clazz = JmsRecoveryBatchProcessor.class, value = "recoverPendingBatches")
     public void recoverPendingBatches(Domain domain) {
+        if (isShutdownRequested(domain)) {
+            return;
+        }
         if (!jmsRecoveryPolicy.isRecoveryEnabled()) {
             LOG.debug("Skipping JMS recovery scan in domain [{}]: recovery is disabled", domain.getCode());
             return;
         }
+        // Finish this scan's maintenance before checking shutdown again at the replay boundary.
         Date now = new Date();
         Date expiryCutoff = new Date(now.getTime() - jmsRecoveryPolicy.getMaxRecoveryAgeMillis());
         int maxBatchesPerScan = jmsRecoveryPolicy.getMaxBatchesPerScan();
@@ -64,6 +73,10 @@ public class JmsRecoveryBatchProcessor {
         List<Long> dueBatchIds = jmsRecoveryPersistenceService.findDueBatchIds(now, expiryCutoff, maxBatchesPerScan);
         LOG.debug("Found [{}] due JMS recovery batches in domain [{}] at [{}]", dueBatchIds.size(), domain.getCode(), now);
         for (Long id : dueBatchIds) {
+            // Never abandon a batch after publication: its delete or retry scheduling must finish first.
+            if (isShutdownRequested(domain)) {
+                return;
+            }
             try {
                 // Quartz owns the execution thread and its domain/security context for the entire scan.
                 recoverBatch(domain.getCode(), id);
@@ -72,6 +85,14 @@ public class JmsRecoveryBatchProcessor {
                         id, domain.getCode(), failure);
             }
         }
+    }
+
+    private boolean isShutdownRequested(Domain domain) {
+        if (!domibusShutdownService.isStopping()) {
+            return false;
+        }
+        LOG.trace("Stopping JMS recovery scan in domain [{}] at a batch boundary for application shutdown", domain.getCode());
+        return true;
     }
 
     private void cleanupExhaustedBatches(String domain, Date now, int maxBatchesPerScan) {

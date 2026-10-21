@@ -16,6 +16,7 @@ import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.core.pmode.provider.RetentionPModeHelper;
+import eu.domibus.core.shutdown.DomibusShutdownService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.collections4.CollectionUtils;
@@ -63,6 +64,8 @@ public class MessageRetentionPartitionsService implements MessageRetentionServic
 
     private final PartInfoService partInfoService;
 
+    private final DomibusShutdownService domibusShutdownService;
+
     public MessageRetentionPartitionsService(RetentionPModeHelper retentionPModeHelper,
                                              UserMessageDao userMessageDao,
                                              UserMessageLogDao userMessageLogDao,
@@ -72,7 +75,8 @@ public class MessageRetentionPartitionsService implements MessageRetentionServic
                                              DomainContextProvider domainContextProvider,
                                              DateUtil dateUtil,
                                              PartitionService partitionService,
-                                             PartInfoService partInfoDao) {
+                                             PartInfoService partInfoDao,
+                                             DomibusShutdownService domibusShutdownService) {
         this.retentionPModeHelper = retentionPModeHelper;
         this.userMessageDao = userMessageDao;
         this.userMessageLogDao = userMessageLogDao;
@@ -83,6 +87,7 @@ public class MessageRetentionPartitionsService implements MessageRetentionServic
         this.dateUtil = dateUtil;
         this.partitionService = partitionService;
         this.partInfoService = partInfoDao;
+        this.domibusShutdownService = domibusShutdownService;
     }
 
     @Override
@@ -97,6 +102,9 @@ public class MessageRetentionPartitionsService implements MessageRetentionServic
     @Timer(clazz = MessageRetentionPartitionsService.class, value = "retention_deleteExpiredMessages")
     @Counter(clazz = MessageRetentionPartitionsService.class, value = "retention_deleteExpiredMessages")
     public void deleteExpiredMessages() {
+        if (isStoppingRetention()) {
+            return;
+        }
         LOG.debug("Using MessageRetentionPartitionsService to deleteExpiredMessages");
         // A partition may have messages with all statuses, received/sent on any MPC
         // We only consider for deletion those partitions older than the maximum retention over all the MPCs defined in the pMode
@@ -122,6 +130,9 @@ public class MessageRetentionPartitionsService implements MessageRetentionServic
 
         List<DatabasePartition> toDeletePartition = getPartitionsToDelete(expiredPartitionNames, maxPartitionsDrop);
 
+        if (isStoppingRetention()) {
+            return;
+        }
         if (CollectionUtils.isEmpty(toDeletePartition)) {
             LOG.info("There was no partition to delete.");
             return;
@@ -130,6 +141,7 @@ public class MessageRetentionPartitionsService implements MessageRetentionServic
         LOG.info("Deleting [{}] partitions [{}]", toDeletePartition.size(), strPartitions);
         userMessageDao.dropPartitions(strPartitions);
 
+        // A dropped partition cannot be selected again after restart; finish its filesystem cleanup.
         partInfoService.deleteAllPayloadFromFileSystem(toDeletePartition);
     }
 
@@ -137,6 +149,9 @@ public class MessageRetentionPartitionsService implements MessageRetentionServic
         List<DatabasePartition> toDeletePartitionNames = new ArrayList<>();
 
         for (DatabasePartition partition : expiredPartitionNames) {
+            if (isStoppingRetention()) {
+                break;
+            }
             String partitionName = partition.getPartitionName();
             LOG.debug("Verify partition [{}]", partitionName);
             // To avoid SQL injection issues, check the partition name used in the next checks, inside native SQL queries
@@ -177,6 +192,15 @@ public class MessageRetentionPartitionsService implements MessageRetentionServic
         return toDeletePartitionNames;
     }
 
+
+    /** Partition validation can stop safely; filesystem cleanup after a drop cannot be skipped. */
+    private boolean isStoppingRetention() {
+        if (domibusShutdownService.isStopping()) {
+            LOG.info("Stopping partition retention before the next unit of work because application shutdown was requested");
+            return true;
+        }
+        return false;
+    }
 
     protected void enqueuePartitionCheckEvent(String partitionName) {
         eventService.enqueueEvent(EventType.PARTITION_CHECK, partitionName, new EventProperties(partitionName));

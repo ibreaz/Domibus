@@ -53,6 +53,18 @@ public interface DomainCryptoServiceSpi {
         //to be implemented by the custom implementation
     }
 
+    /**
+     * Called after the two other verifyTrust methods, when Domibus knows a UserMessage for the received message, with
+     * that UserMessage and the party expected to have signed the received message:
+     * <ul>
+     *     <li>for a received UserMessage: that UserMessage, signed by its From party;</li>
+     *     <li>for a received receipt or error: the UserMessage this access point sent and the signal answers, signed by
+     *     its To party; in the response to a push, and as a request of its own (e.g. the receipt for a pulled
+     *     UserMessage).</li>
+     * </ul>
+     * It is not called for a received pull request, nor for a UserMessage received in the response to a pull request:
+     * for those, only the two other verifyTrust methods are called, and Domibus authorizes them afterwards.
+     */
     default void verifyTrust(TrustContext trustContext) throws WSSecurityException {
         //to be implemented by the custom implementation
     }

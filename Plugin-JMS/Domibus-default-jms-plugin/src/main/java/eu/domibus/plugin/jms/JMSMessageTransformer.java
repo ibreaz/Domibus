@@ -22,6 +22,7 @@ import javax.jms.MapMessage;
 import javax.mail.util.ByteArrayDataSource;
 import javax.ws.rs.core.MediaType;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.text.MessageFormat;
@@ -148,8 +149,10 @@ public class JMSMessageTransformer implements MessageRetrievalTransformer<MapMes
     private int transformFromSubmissionHandlePayload(MapMessage messageOut, boolean putAttachmentsInQueue, int counter, Long userMessageEntityId, Submission.Payload p) throws JMSException, IOException {
         if (p.isInBody()) {
             if (p.getPayloadDatahandler() != null) {
-                messageOut.setBytes(MessageFormat.format(PAYLOAD_NAME_FORMAT, 1), IOUtils.toByteArray(p.getPayloadDatahandler().getInputStream()));
-                messageOut.setStringProperty(P1_IN_BODY, "true");
+                try (InputStream inputStream = p.getPayloadDatahandler().getInputStream()) {
+                    messageOut.setBytes(MessageFormat.format(PAYLOAD_NAME_FORMAT, 1), IOUtils.toByteArray(inputStream));
+                    messageOut.setStringProperty(P1_IN_BODY, "true");
+                }
             }
 
             messageOut.setStringProperty(MessageFormat.format(PAYLOAD_MIME_TYPE_FORMAT, 1), findMime(p.getPayloadProperties()));
@@ -190,7 +193,9 @@ public class JMSMessageTransformer implements MessageRetrievalTransformer<MapMes
         }
         if (putAttachmentsInQueue) {
             LOG.debug("Putting the attachment in the JMS message");
-            messageOut.setBytes(propPayload, IOUtils.toByteArray(p.getPayloadDatahandler().getInputStream()));
+            try (InputStream inputStream = p.getPayloadDatahandler().getInputStream()) {
+                messageOut.setBytes(propPayload, IOUtils.toByteArray(inputStream));
+            }
             return;
         }
         final JMSPluginAttachmentReferenceType attachmentReferenceType = getAttachmentReferenceType();

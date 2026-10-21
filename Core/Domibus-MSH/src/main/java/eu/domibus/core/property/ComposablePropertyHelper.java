@@ -10,7 +10,7 @@ import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
-import java.util.AbstractMap;
+import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -45,17 +45,72 @@ public class ComposablePropertyHelper {
             return false;
         }
 
-        List<String> props = nestedPropertiesManager.getNestedProperties(propMeta);
-        if (!CollectionUtils.isEmpty(props)
-                && props.stream().anyMatch(prop -> propertyName.equals(propMeta.getName() + NAME_SEPARATOR + prop))) {
-            return true;
+        if (composablePropertyMetadataResolver.containsComposableSegmentPlaceholder(propertyName)) {
+            LOG.trace("Returning false from hasComposableProperty because property [{}] contains a composable segment placeholder.", propertyName);
+            return false;
         }
 
+        List<String> props = nestedPropertiesManager.getNestedProperties(propMeta);
         if (CollectionUtils.isEmpty(props)) {
-            LOG.trace("Could not find any nested properties for [{}]; falling back to declared child prototype matching for [{}].",
+            LOG.trace("Could not find any nested properties for composable parent [{}] while checking property [{}].",
                     propMeta.getName(), propertyName);
+            return false;
         }
-        return getComposableChildPropertyMetadata(map, propMeta, propertyName) != null;
+
+        String relativeChildName = StringUtils.substringAfter(propertyName, propMeta.getName() + NAME_SEPARATOR);
+        ComposableChildrenPattern pattern = propMeta.getComposableChildrenPattern();
+        if (!matchesNestedProperty(pattern, props, relativeChildName)) {
+            LOG.trace("Property [{}] does not match any nested property of composable parent [{}] for pattern [{}].",
+                    propertyName, propMeta.getName(), pattern);
+            return false;
+        }
+
+        if (pattern != null && pattern.materializesConcreteKeyNode()) {
+            boolean hasDeclaredPrototype = getComposableChildPropertyMetadata(map, propMeta, propertyName) != null;
+            LOG.trace("Template prototype match for property [{}] under composable parent [{}]: [{}].",
+                    propertyName, propMeta.getName(), hasDeclaredPrototype);
+            return hasDeclaredPrototype;
+        }
+
+        LOG.trace("Property [{}] matched nested properties of composable parent [{}] with pattern [{}].",
+                propertyName, propMeta.getName(), pattern);
+        return true;
+    }
+
+    public boolean hasComposableSuffix(DomibusPropertyMetadata parentMetadata, String suffix) {
+        if (parentMetadata == null || StringUtils.isBlank(suffix)) {
+            LOG.debug("Returning false from hasComposableSuffix because parent metadata is [{}] or suffix [{}] is blank.",
+                    parentMetadata == null ? null : parentMetadata.getName(), suffix);
+            return false;
+        }
+        List<String> nestedProperties = nestedPropertiesManager.getNestedProperties(parentMetadata);
+        boolean found = matchesNestedProperty(parentMetadata.getComposableChildrenPattern(), nestedProperties, suffix);
+        LOG.debug("Suffix [{}] presence in current context for composable parent [{}]: [{}].",
+                suffix, parentMetadata.getName(), found);
+        return found;
+    }
+
+    public boolean hasComposableSuffixInAnyDomain(DomibusPropertyMetadata parentMetadata, String suffix) {
+        if (parentMetadata == null || StringUtils.isBlank(suffix)) {
+            LOG.debug("Returning false from hasComposableSuffixInAnyDomain because parent metadata is [{}] or suffix [{}] is blank.",
+                    parentMetadata == null ? null : parentMetadata.getName(), suffix);
+            return false;
+        }
+        List<String> nestedProperties = nestedPropertiesManager.getAllDomainsNestedProperties(parentMetadata);
+        boolean found = matchesNestedProperty(parentMetadata.getComposableChildrenPattern(), nestedProperties, suffix);
+        LOG.debug("Suffix [{}] presence across domains for composable parent [{}]: [{}].",
+                suffix, parentMetadata.getName(), found);
+        return found;
+    }
+
+    protected boolean matchesNestedProperty(ComposableChildrenPattern pattern, List<String> nestedProperties, String relativeName) {
+        if (CollectionUtils.isEmpty(nestedProperties) || StringUtils.isBlank(relativeName)) {
+            return false;
+        }
+        if (pattern == null) {
+            return nestedProperties.contains(relativeName);
+        }
+        return pattern.hasNestedChildProperty(nestedProperties, relativeName, NAME_SEPARATOR);
     }
 
     public DomibusPropertyMetadata getComposablePropertyMetadata(Map<String, DomibusPropertyMetadata> map, String propertyName) {
@@ -124,8 +179,12 @@ public class ComposablePropertyHelper {
             LOG.debug("Cannot create nested properties for parent [{}] and suffix [{}] because no child values were provided.", parentMetadata.getName(), normalizedSuffix);
             throw new DomibusPropertyException("No nested property values were provided for composable property: " + parentMetadata.getName());
         }
+        if (hasComposableSuffix(parentMetadata, normalizedSuffix)) {
+            LOG.debug("Cannot create nested properties for parent [{}] because suffix [{}] already exists.", parentMetadata.getName(), normalizedSuffix);
+            throw new DomibusPropertyException("Cannot create nested properties for composable property: " + parentMetadata.getName() + " because suffix [" + normalizedSuffix + "] already exists");
+        }
 
-        List<Map.Entry<String, String>> propertiesToCreate = new ArrayList<>();
+        Map<String, String> propertiesToCreate = new LinkedHashMap<>();
         for (Map.Entry<String, String> entry : propertyValues.entrySet()) {
             String childPropertyName = StringUtils.trimToNull(entry.getKey());
             if (childPropertyName == null) {
@@ -146,12 +205,14 @@ public class ComposablePropertyHelper {
                 throw new DomibusPropertyException("Could not derive nested child property name: " + childPropertyName + " for composable property: " + parentMetadata.getName());
             }
 
-            propertiesToCreate.add(new AbstractMap.SimpleEntry<>(concretePropertyName, StringUtils.defaultString(entry.getValue())));
+            if (propertiesToCreate.putIfAbsent(concretePropertyName, StringUtils.defaultString(entry.getValue())) != null) {
+                throw new DomibusPropertyException("Duplicate child property: " + concretePropertyName);
+            }
         }
 
         LOG.debug("Built [{}] nested properties to create for parent [{}] and suffix [{}].",
                 propertiesToCreate.size(), parentMetadata.getName(), normalizedSuffix);
-        return propertiesToCreate;
+        return new ArrayList<>(propertiesToCreate.entrySet());
     }
 
     public List<String> getChildPropertyNamesToDelete(Map<String, DomibusPropertyMetadata> allPropertyMetadataMap,
@@ -191,6 +252,7 @@ public class ComposablePropertyHelper {
             LOG.trace("Property metadata [{}] is not preloaded yet; materializing it from declared prototype [{}].",
                     propertyName, childPrototype.getQualifiedName());
             resolvedChildMetadata.setComposable(false);
+            resolvedChildMetadata.setDynamicChild(true);
             return resolvedChildMetadata;
         }
 
@@ -202,6 +264,7 @@ public class ComposablePropertyHelper {
                     propertyName, parentMetadata.getQualifiedName());
             resolvedChildMetadata.setParent(parentMetadata);
             resolvedChildMetadata.setComposable(false);
+            resolvedChildMetadata.setDynamicChild(true);
             return resolvedChildMetadata;
         }
 
@@ -280,7 +343,7 @@ public class ComposablePropertyHelper {
             return;
         }
 
-        List<String> nestedProperties = nestedPropertiesManager.getNestedProperties(parentMetadata);
+        List<String> nestedProperties = nestedPropertiesManager.getAllDomainsNestedProperties(parentMetadata);
         if (CollectionUtils.isEmpty(nestedProperties)) {
             LOG.debug("Skipping runtime materialization for [{}] because no nested properties were found.", parentMetadata.getName());
             return;

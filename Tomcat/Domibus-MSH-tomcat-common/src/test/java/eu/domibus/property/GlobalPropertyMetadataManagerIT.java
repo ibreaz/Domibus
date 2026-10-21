@@ -1,8 +1,11 @@
 package eu.domibus.property;
 
 import eu.domibus.AbstractTomcatTestIT;
+import eu.domibus.api.multitenancy.Domain;
+import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.property.DomibusPropertyMetadata;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.core.property.DomibusPropertyResourceHelperImpl;
 import eu.domibus.core.property.GlobalPropertyMetadataManager;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Assertions;
@@ -22,11 +25,19 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
  */
 public class GlobalPropertyMetadataManagerIT extends AbstractTomcatTestIT {
 
+    private static final Domain RED_DOMAIN = new Domain("red", "Red");
+
     @Autowired
     private GlobalPropertyMetadataManager globalPropertyMetadataManager;
 
     @Autowired
     private DomibusPropertyProvider domibusPropertyProvider;
+
+    @Autowired
+    private DomibusPropertyResourceHelperImpl configurationPropertyResourceHelper;
+
+    @Autowired
+    private DomainContextProvider domainContextProvider;
 
     @Test
     public void hasKnownProperty_nonexistent() {
@@ -89,10 +100,30 @@ public class GlobalPropertyMetadataManagerIT extends AbstractTomcatTestIT {
 
     @Test
     public void hasKnownProperty_composable() {
-        String propertyName = DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC + ".MPC_NAME";
+        Domain defaultDomain = domainContextProvider.getCurrentDomainSafely();
+        String suffix = "IT_MPC_NAME";
+        String propertyName = DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC + "." + suffix;
 
-        boolean res = globalPropertyMetadataManager.hasKnownProperty(propertyName);
-        Assertions.assertTrue(res);
+        Assertions.assertFalse(globalPropertyMetadataManager.hasKnownProperty(propertyName));
+
+        try {
+            configurationPropertyResourceHelper.createChildProperties(
+                    DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC,
+                    suffix,
+                    Map.of("[mpcName]", "5"),
+                    true);
+
+            Assertions.assertTrue(globalPropertyMetadataManager.hasKnownProperty(propertyName));
+
+            domainContextProvider.setCurrentDomain(RED_DOMAIN);
+            Assertions.assertFalse(globalPropertyMetadataManager.hasKnownProperty(propertyName));
+        } finally {
+            domainContextProvider.setCurrentDomain(defaultDomain);
+            configurationPropertyResourceHelper.deleteChildProperties(
+                    DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC,
+                    suffix,
+                    true);
+        }
     }
 
     @Test

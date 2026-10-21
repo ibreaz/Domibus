@@ -186,14 +186,15 @@ public class DomibusPropertyProviderImpl implements DomibusPropertyProvider {
 
     @Override
     public void setProperty(Domain domain, String propertyName, String propertyValue, boolean broadcast) throws DomibusPropertyException {
-        if (Strings.CS.equals(propertyValue, getProperty(domain, propertyName))) {
-            LOG.info("The property [{}] has already the value [{}] on domain [{}]; exiting.", propertyName, propertyValue, domain);
+        if (domain == null) {
+            throw new DomibusPropertyException("Cannot call method with null domain");
+        }
+        if (domain.equals(propertyProviderHelper.getCurrentDomain())) {
+            setPropertyInCurrentDomain(propertyName, propertyValue, broadcast);
             return;
         }
-        domibusPropertyWriteValidator.validatePropertyWrite(propertyName, propertyValue);
-        propertyValue = passwordEncryptionService.encryptPropertyIfApplicable(domain, propertyName, propertyValue);
-
-        propertyProviderDispatcher.setInternalOrExternalProperty(domain, propertyName, propertyValue, broadcast);
+        propertyProviderHelper.executePropertyUpdate(domain,
+                () -> setPropertyInCurrentDomain(propertyName, propertyValue, broadcast));
     }
 
     @Override
@@ -218,14 +219,18 @@ public class DomibusPropertyProviderImpl implements DomibusPropertyProvider {
 
     @Override
     public void setProperty(String propertyName, String propertyValue) throws DomibusPropertyException {
+        setPropertyInCurrentDomain(propertyName, propertyValue, true);
+    }
+
+    void setPropertyInCurrentDomain(String propertyName, String propertyValue, boolean broadcast) {
+        Domain currentDomain = propertyProviderHelper.getCurrentDomain();
         if (Strings.CS.equals(propertyValue, getProperty(propertyName))) {
-            LOG.info("The property [{}] has already the value [{}] on domain [{}]; exiting.", propertyName, propertyValue, null);
+            LOG.info("The property [{}] has already the value [{}] on domain [{}]; exiting.", propertyName, propertyValue, currentDomain);
             return;
         }
-        Domain currentDomain = propertyProviderHelper.getCurrentDomain();
         domibusPropertyWriteValidator.validatePropertyWrite(propertyName, propertyValue);
         propertyValue = passwordEncryptionService.encryptPropertyIfApplicable(currentDomain, propertyName, propertyValue);
-        propertyProviderDispatcher.setInternalOrExternalProperty(currentDomain, propertyName, propertyValue, true);
+        propertyProviderDispatcher.setInternalOrExternalProperty(currentDomain, propertyName, propertyValue, broadcast);
     }
 
     @Override

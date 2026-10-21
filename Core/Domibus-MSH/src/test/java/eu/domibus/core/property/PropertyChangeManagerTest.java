@@ -112,7 +112,7 @@ public class PropertyChangeManagerTest {
         // Mockito stubbing
         when(globalPropertyMetadataManager.getPropertyMetadata(propertyName))
                 .thenReturn(props.get(DOMIBUS_SEND_MESSAGE_MESSAGE_ID_PATTERN));
-        when(propertyRetrieveManager.getInternalProperty(domain, propertyName))
+        when(propertyRetrieveManager.getPropertyValue(propertyName, domain, propMeta))
                 .thenReturn(oldValue);
         when(environment.getPropertySources())
                 .thenReturn(propertySources);
@@ -148,19 +148,13 @@ public class PropertyChangeManagerTest {
     }
 
     @Test
-    void setPropertyValue_MultiTenancy_Domain_NoDomainProp() {
+    void computePropertyKeyInMultiTenancy_globalProperty_hasUnprefixedKey() {
         DomibusPropertyMetadata prop = new DomibusPropertyMetadata(propertyName, DomibusPropertyMetadata.Usage.GLOBAL, false);
 
-        when(propertyProviderHelper.isMultiTenantAware()).thenReturn(true);
         when(globalPropertyMetadataManager.getPropertyMetadata(propertyName)).thenReturn(prop);
 
-        when(environment.getPropertySources())
-                .thenReturn(propertySources);
-
-        Assertions.assertThrows(DomibusPropertyException.class,
-                () -> propertyChangeManager.doSetPropertyValue(domain, prop, propertyName, propertyValue));
-
-        verify(domibusProperties, never()).setProperty(domain.getCode() + "." + propertyName, propertyValue);
+        Assertions.assertEquals(propertyName, propertyChangeManager.computePropertyKeyInMultiTenancy(domain, propertyName));
+        verifyNoInteractions(environment, domibusProperties);
     }
 
     @Test

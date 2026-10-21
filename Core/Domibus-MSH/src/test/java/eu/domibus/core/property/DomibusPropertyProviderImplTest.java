@@ -103,7 +103,8 @@ public class DomibusPropertyProviderImplTest {
 
 
     @Test
-    public void setPropertyWithDomain(@Mock DomibusPropertyMetadata meta) {
+    public void setPropertyWithCurrentDomain(@Mock DomibusPropertyMetadata meta) {
+        when(propertyProviderHelper.getCurrentDomain()).thenReturn(domain);
         when(globalPropertyMetadataManager.getPropertyMetadata(propertyName)).thenReturn(meta);
         when(passwordEncryptionService.encryptPropertyIfApplicable(domain, propertyName, propertyValue)).thenReturn(propertyValue);
         domibusPropertyProvider.setProperty(domain, propertyName, propertyValue, true);

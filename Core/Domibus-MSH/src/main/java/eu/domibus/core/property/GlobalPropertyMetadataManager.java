@@ -57,7 +57,11 @@ public interface GlobalPropertyMetadataManager {
      */
     void materializeComposableChildrenForSuffix(String parentPropertyName, String suffix);
 
+    void materializeComposableChildrenForProperty(String propertyName);
+
     void removeComposableChildrenForSuffix(String parentPropertyName, String suffix);
+
+    void removeComposableChildrenForProperty(String propertyName);
 
     /**
      * Rebuilds the metadata maps so runtime composable children stay synchronized with the current property bag.

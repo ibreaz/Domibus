@@ -99,9 +99,10 @@ public class DomibusShutdownCoordinator {
     }
 
     /**
-     * Runs preparation on a separate thread so early Tomcat server/service callbacks do not wait for
-     * the grace period and resource cleanup. The later context-stop callback waits for this same task
-     * using the remaining shutdown budget. Synchronization ensures repeated callbacks share one worker and result.
+     * Runs preparation on a separate thread so Tomcat's server callback can start it without waiting.
+     * The service callback waits before connectors pause, and the context callback checks the same task
+     * before servlet destruction. Both use the remaining shutdown budget. Synchronization ensures
+     * repeated callbacks share one worker and result.
      * <p>
      * The worker is a daemon thread, so it cannot by itself keep the JVM alive if preparation gets stuck.
      * The timed future wait limits the caller's wait; daemon status does not enforce that deadline or

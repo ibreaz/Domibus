@@ -85,15 +85,18 @@ class TomcatShutdownLifecycleListenerTest {
     }
 
     @Test
-    void stoppingAServiceDoesNotStartAProcessTerminationWarning() {
+    void stoppingAServiceWaitsForPreparationWithoutStartingAProcessTerminationWarning() {
         Server server = mock(Server.class);
         Service service = mock(Service.class);
         registerContainers(server, service);
+        when(domibusShutdownCoordinator.prepareShutdownWithinDeadline()).thenReturn(true);
 
         LifecycleEvent beforeStop = new LifecycleEvent(service, Lifecycle.BEFORE_STOP_EVENT, null);
         tomcatShutdownLifecycleListener.lifecycleEvent(beforeStop);
 
-        verify(domibusShutdownCoordinator).beginShutdown();
+        InOrder order = inOrder(domibusShutdownCoordinator);
+        order.verify(domibusShutdownCoordinator).beginShutdown();
+        order.verify(domibusShutdownCoordinator).prepareShutdownWithinDeadline();
         verifyNoInteractions(tomcatShutdownWatchdog);
     }
 

@@ -8,7 +8,6 @@ import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.apache.catalina.LifecycleState;
-import org.apache.catalina.Lifecycle;
 import org.apache.catalina.core.StandardContext;
 import org.apache.catalina.startup.Tomcat;
 import org.apache.tomcat.util.descriptor.web.FilterDef;
@@ -41,6 +40,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -57,49 +57,39 @@ class TomcatShutdownLifecycleTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"server", "service"})
-    void mshProbeRejectsTrafficAsSoonAsTomcatStartsStopping(String stoppingContainer) throws Exception {
-        try (Application application = new Application(directory, 10)) {
+    void freshMshProbesAreRejectedDuringGraceWhileAcceptedRequestCanFinish(String stoppingContainer) throws Exception {
+        try (Application application = new Application(directory, 12, 6)) {
             application.start();
             CompletableFuture<HttpResponse<String>> initialRequest = application.request("/services/msh");
             HttpResponse<String> initialResponse = initialRequest.get(3, TimeUnit.SECONDS);
             assertEquals(200, initialResponse.statusCode());
-            CountDownLatch stopEntered = new CountDownLatch(1);
-            CountDownLatch releaseStop = new CountDownLatch(1);
-            application.observeStop(stoppingContainer, stopEntered, releaseStop);
-            Future<?> stopped = application.stop(stoppingContainer);
-            try {
-                boolean stoppingEntered = stopEntered.await(3, TimeUnit.SECONDS);
-                assertTrue(stoppingEntered);
-                // The connector is still serving requests here, before the context stop callback.
-                CompletableFuture<HttpResponse<String>> probeRequest = application.request("/services/msh");
-                HttpResponse<String> probe = probeRequest.get(3, TimeUnit.SECONDS);
-                assertEquals(503, probe.statusCode());
-                assertTrue(probe.headers().firstValue("Retry-After").isEmpty());
-            } finally {
-                releaseStop.countDown();
-            }
-            stopped.get(5, TimeUnit.SECONDS);
-        }
-    }
-
-    @Test
-    void acceptedRequestCanFinishDuringGraceBeforeTomcatDestroysItsServlet() throws Exception {
-        try (Application application = new Application(directory, 10, 3)) {
-            application.start();
             CompletableFuture<HttpResponse<String>> response = application.request();
             boolean requestEntered = application.getRequestEntered().await(3, TimeUnit.SECONDS);
             assertTrue(requestEntered);
-            Future<?> stopped = application.stop();
+            Future<?> stopped = application.stop(stoppingContainer);
+            await().atMost(Duration.ofSeconds(3)).until(application.getDomibusShutdownService()::isStopping);
 
-            // Longer than Tomcat's default 2000ms unload delay: a context listener alone is too late.
+            // Let the real stop proceed without blocking a lifecycle callback. This is well beyond
+            // the initial BEFORE_STOP window and Tomcat's default 2000ms servlet unload delay.
             boolean servletDestroyed = application.getServletDestroyed().await(2500, TimeUnit.MILLISECONDS);
             assertFalse(servletDestroyed);
-            assertTrue(application.getDomibusShutdownService().isStopping());
-            application.getReleaseRequest().countDown();
+            HttpResponse<String> probeBeforeCompletion = application.requestOnNewConnection("/services/msh");
+            assertEquals(503, probeBeforeCompletion.statusCode());
+            assertTrue(probeBeforeCompletion.headers().firstValue("Retry-After").isEmpty());
+            assertTrue(application.getDomibusShutdownService().gracePeriodRemainingMillis() > 0);
 
-            HttpResponse<String> completedResponse = response.get(5, TimeUnit.SECONDS);
+            application.getReleaseRequest().countDown();
+            HttpResponse<String> completedResponse = response.get(2, TimeUnit.SECONDS);
             assertEquals(200, completedResponse.statusCode());
-            stopped.get(5, TimeUnit.SECONDS);
+
+            // A later fresh connection must also receive 503 throughout the remaining grace.
+            servletDestroyed = application.getServletDestroyed().await(500, TimeUnit.MILLISECONDS);
+            assertFalse(servletDestroyed);
+            HttpResponse<String> probeAfterCompletion = application.requestOnNewConnection("/services/msh");
+            assertEquals(503, probeAfterCompletion.statusCode());
+            assertTrue(application.getDomibusShutdownService().gracePeriodRemainingMillis() > 0);
+
+            stopped.get(8, TimeUnit.SECONDS);
             assertFalse(application.getDestroyedBeforeRequestFinished().get());
             assertEquals(List.of("request finished", "servlet destroyed", "application resource destroyed", "logging stopped"), application.getEvents());
             assertEquals(DomibusShutdownCoordinator.Outcome.COMPLETED, application.getDomibusShutdownCoordinator().getOutcome());
@@ -342,20 +332,14 @@ class TomcatShutdownLifecycleTest {
             return httpClient.sendAsync(request, bodyHandler);
         }
 
-        private void observeStop(String stoppingContainer, CountDownLatch stopEntered, CountDownLatch releaseStop) {
-            Lifecycle lifecycle = "server".equals(stoppingContainer) ? tomcat.getServer() : tomcat.getService();
-            lifecycle.addLifecycleListener(event -> {
-                if (Lifecycle.BEFORE_STOP_EVENT.equals(event.getType())) {
-                    stopEntered.countDown();
-                    try {
-                        boolean stopReleased = releaseStop.await(5, TimeUnit.SECONDS);
-                        assertTrue(stopReleased);
-                    } catch (InterruptedException ex) {
-                        Thread.currentThread().interrupt();
-                        throw new AssertionError(ex);
-                    }
-                }
-            });
+        private HttpResponse<String> requestOnNewConnection(String path) throws IOException, InterruptedException {
+            URI uri = URI.create("http://127.0.0.1:" + tomcat.getConnector().getLocalPort() + "/domibus" + path);
+            HttpRequest request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(1)).GET().build();
+            HttpResponse.BodyHandler<String> bodyHandler = HttpResponse.BodyHandlers.ofString();
+            // Each client owns a separate connection pool, so a probe cannot reuse an accepted socket.
+            try (HttpClient probeClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(1)).build()) {
+                return probeClient.send(request, bodyHandler);
+            }
         }
 
         private Future<?> stop() {

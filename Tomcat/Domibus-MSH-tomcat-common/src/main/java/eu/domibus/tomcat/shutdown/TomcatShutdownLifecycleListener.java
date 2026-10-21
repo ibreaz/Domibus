@@ -21,9 +21,11 @@ import org.springframework.web.context.ServletContextAware;
 
 /**
  * Connects Tomcat's early shutdown events to the Domibus shutdown coordinator.
- * Server or service stop closes admission before Tomcat pauses connectors; only a whole-server
- * stop starts the JVM shutdown watchdog. Context stop waits for the shared grace period and
- * managed resource shutdown before Tomcat unloads servlets and filters.
+ * Server or service stop closes admission; only a whole-server stop starts the JVM shutdown watchdog.
+ * Service stop waits for the shared grace period and managed resource shutdown before Tomcat pauses
+ * connectors, allowing new HTTP requests to receive 503 while accepted requests can finish.
+ * Context stop checks the same preparation before Tomcat unloads servlets and filters, and also
+ * provides the grace period when only the webapp is stopped.
  * <p>
  * {@link eu.domibus.core.spring.DomibusContextLoaderListener} runs later, after servlet and filter
  * destruction, to close Spring, plugins and finally logging. It cannot provide the earlier HTTP grace period.
@@ -102,8 +104,9 @@ public class TomcatShutdownLifecycleListener implements ServletContextAware, Lif
      * Starts preparation at server/service stop and protects the context until preparation succeeds.
      * During whole-server shutdown, separate {@code BEFORE_STOP} notifications arrive from the server,
      * service and webapp context. The event source identifies which shutdown stage to handle.
-     * Server/service callbacks start preparation; the context callback waits for the same preparation
-     * and deadline. Repeated notifications do not create another preparation worker or restart the grace period.
+     * The server callback starts preparation without waiting. The service callback waits before connectors
+     * pause; the context callback checks the same preparation before servlet destruction. All callbacks
+     * share one deadline. Repeated notifications do not create another worker or restart the grace period.
      * <p>
      * Tomcat may also retry stopping the same context after a failed stop, including before destruction.
      * Once this listener rejects a context stop, it continues to reject later stop and destroy attempts.
@@ -115,7 +118,7 @@ public class TomcatShutdownLifecycleListener implements ServletContextAware, Lif
             if (lifecycle == server || lifecycle == service) {
                 // Server is the whole Tomcat instance; Service owns the connectors and engine hosting this webapp.
                 // Both notify us before connectors pause, so admission closes while HTTP requests can still reach us.
-                // Start preparation without waiting; server and service events reuse the same worker and deadline.
+                // Server and service events reuse the same preparation worker and deadline.
                 domibusShutdownCoordinator.beginShutdown();
                 if (lifecycle == server) {
                     // Only a whole-server stop expects JVM exit; observe the deadline initialized by the coordinator.
@@ -124,6 +127,16 @@ public class TomcatShutdownLifecycleListener implements ServletContextAware, Lif
                 String eventSource = lifecycle == server ? "server" : "service";
                 LOG.info("Processing Tomcat lifecycle event [{}] from [{}]: shutdown preparation requested",
                         event.getType(), eventSource);
+                if (lifecycle == service) {
+                    // Tomcat pauses connectors before stopping contexts. Wait here so fresh connections
+                    // reach the shutdown filter throughout the grace period instead of hanging on a paused connector.
+                    LOG.info("Waiting for Domibus shutdown preparation before Tomcat pauses its connectors");
+                    boolean shutdownPrepared = domibusShutdownCoordinator.prepareShutdownWithinDeadline();
+                    if (!shutdownPrepared) {
+                        // Let the existing context callback reject unsafe servlet and dependency destruction.
+                        LOG.warn("Domibus shutdown preparation is incomplete; the context stop callback will protect unfinished work's dependencies");
+                    }
+                }
             } else if (lifecycle == context) {
                 // Context is this Domibus webapp; it also stops during an application-only stop or reload.
                 // Wait before servlet/filter destruction, reusing preparation from an earlier server/service callback.

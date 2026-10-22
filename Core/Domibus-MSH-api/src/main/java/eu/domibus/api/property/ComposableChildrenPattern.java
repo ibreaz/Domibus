@@ -36,26 +36,6 @@ public enum ComposableChildrenPattern {
 
             return childName.substring(separatorIndex + nameSeparator.length());
         }
-
-        @Override
-        public boolean hasNestedChildProperty(List<String> nestedProperties, String relativeChildName, String nameSeparator) {
-            if (nestedProperties == null || nestedProperties.isEmpty() || relativeChildName == null) {
-                LOG.trace("Returning false for nested child property check on pattern [{}] because nested properties [{}] are empty or relative child name [{}] is null.",
-                        this, nestedProperties, relativeChildName);
-                return false;
-            }
-            String dynamicKey = getDynamicKey(relativeChildName, nameSeparator);
-            if (dynamicKey == null) {
-                LOG.trace("Returning false for nested child property check on pattern [{}] because dynamic key could not be derived from [{}].",
-                        this, relativeChildName);
-                return false;
-            }
-            boolean found = nestedProperties.stream()
-                    .anyMatch(nestedProperty -> matchesDynamicKey(nestedProperty, dynamicKey, nameSeparator));
-            LOG.trace("Nested child property check for pattern [{}], relative child name [{}], dynamic key [{}]: [{}].",
-                    this, relativeChildName, dynamicKey, found);
-            return found;
-        }
     },
 
     /**
@@ -144,9 +124,16 @@ public enum ComposableChildrenPattern {
                     this, nestedProperties, relativeChildName);
             return false;
         }
-        boolean found = nestedProperties.contains(relativeChildName);
-        LOG.trace("Nested child property check for pattern [{}] and relative child name [{}]: [{}].",
-                this, relativeChildName, found);
+        String dynamicKey = getDynamicKey(relativeChildName, nameSeparator);
+        if (dynamicKey == null) {
+            LOG.trace("Returning false for nested child property check on pattern [{}] because dynamic key could not be derived from [{}].",
+                    this, relativeChildName);
+            return false;
+        }
+        boolean found = nestedProperties.stream()
+                .anyMatch(nestedProperty -> matchesDynamicKey(nestedProperty, dynamicKey, nameSeparator));
+        LOG.trace("Nested child property check for pattern [{}], relative child name [{}], dynamic key [{}]: [{}].",
+                this, relativeChildName, dynamicKey, found);
         return found;
     }
 

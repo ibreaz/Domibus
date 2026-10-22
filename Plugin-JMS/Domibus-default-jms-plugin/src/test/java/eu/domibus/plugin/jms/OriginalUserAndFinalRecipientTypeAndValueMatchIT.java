@@ -83,7 +83,7 @@ public class OriginalUserAndFinalRecipientTypeAndValueMatchIT extends AbstractJM
         pModeUtil.uploadPmode();
         jmsMessageUtil.consumeMessagesSafely(JMS_BACKEND_REPLY_QUEUE_NAME, 3);
         originalStrictMatchValue = Objects.requireNonNullElse(
-                domibusPropertyProvider.getProperty(STRICT_ORIGINAL_USER_MATCH_PROPERTY), "");
+                domibusPropertyManager.getProperty(STRICT_ORIGINAL_USER_MATCH_PROPERTY), "");
         setStrictOriginalUserMatchProperty("true");
     }
 

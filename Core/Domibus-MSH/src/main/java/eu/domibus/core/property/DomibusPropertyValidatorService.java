@@ -5,7 +5,7 @@ import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.multitenancy.DomibusTaskExecutor;
 import eu.domibus.api.property.DomibusPropertyException;
 import eu.domibus.api.property.DomibusPropertyMetadata;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.core.ebms3.sender.retry.SmartRetryService;
 import eu.domibus.core.util.WarningUtil;
 import eu.domibus.ext.domain.ErrorDTO;
@@ -33,19 +33,20 @@ public class DomibusPropertyValidatorService {
 
     private static final Logger LOG = DomibusLoggerFactory.getLogger(DomibusPropertyValidatorService.class);
 
-    private final DomibusPropertyProvider domibusPropertyProvider;
+    private final DomibusPropertyManager domibusPropertyManager;
+
     private final DomainService domainService;
     private final DomibusTaskExecutor domibusTaskExecutor;
     private final GlobalPropertyMetadataManager globalPropertyMetadataManager;
     private final SmartRetryService smartRetryService;
     private final ComposablePropertyMetadataResolver composablePropertyMetadataResolver;
 
-    public DomibusPropertyValidatorService(DomibusPropertyProvider domibusPropertyProvider,
+    public DomibusPropertyValidatorService(DomibusPropertyManager domibusPropertyManager,
                                            DomainService domainService, DomibusTaskExecutor domibusTaskExecutor,
                                            GlobalPropertyMetadataManager globalPropertyMetadataManager,
                                            SmartRetryService smartRetryService,
                                            ComposablePropertyMetadataResolver composablePropertyMetadataResolver) {
-        this.domibusPropertyProvider = domibusPropertyProvider;
+        this.domibusPropertyManager = domibusPropertyManager;
         this.domainService = domainService;
         this.domibusTaskExecutor = domibusTaskExecutor;
         this.globalPropertyMetadataManager = globalPropertyMetadataManager;
@@ -56,7 +57,7 @@ public class DomibusPropertyValidatorService {
     public void enforceValidation() {
         LOG.info("Start validating Domibus configuration");
 
-        if (domibusPropertyProvider.isMultiTenantAware()) {
+        if (domibusPropertyManager.isMultiTenantAware()) {
             validationEArchiveAndRetentionForAllDomains();
             validationSmartRetryForAllDomains();
 
@@ -95,26 +96,26 @@ public class DomibusPropertyValidatorService {
     }
 
     private void validateUnsecureLoginAllowed() {
-        Boolean unsecureLoginAllowed = domibusPropertyProvider.getBooleanProperty(DOMIBUS_AUTH_UNSECURE_LOGIN_ALLOWED);
+        Boolean unsecureLoginAllowed = domibusPropertyManager.getBooleanProperty(DOMIBUS_AUTH_UNSECURE_LOGIN_ALLOWED);
         if (unsecureLoginAllowed) {
             LOG.warn(WarningUtil.warnOutput(DOMIBUS_AUTH_UNSECURE_LOGIN_ALLOWED + " property is true but it has no effect in multi-tenancy environment!"));
         }
     }
 
     private void validationEArchiveAndRetention() {
-        Boolean eArchive = domibusPropertyProvider.getBooleanProperty(DOMIBUS_EARCHIVE_ACTIVE);
-        Boolean deleteOnSuccess = domibusPropertyProvider.getBooleanProperty(DOMIBUS_SEND_MESSAGE_SUCCESS_DELETE_PAYLOAD);
+        Boolean eArchive = domibusPropertyManager.getBooleanProperty(DOMIBUS_EARCHIVE_ACTIVE);
+        Boolean deleteOnSuccess = domibusPropertyManager.getBooleanProperty(DOMIBUS_SEND_MESSAGE_SUCCESS_DELETE_PAYLOAD);
 
         if (BooleanUtils.isTrue(eArchive) && BooleanUtils.isTrue(deleteOnSuccess)) {
             LOG.warn(WarningUtil.warnOutput("Delete payload on success is active AND Earchive is active -> force disable Delete payload on success "));
-            domibusPropertyProvider.setBooleanProperty(DOMIBUS_SEND_MESSAGE_SUCCESS_DELETE_PAYLOAD, false);
+            domibusPropertyManager.setBooleanProperty(DOMIBUS_SEND_MESSAGE_SUCCESS_DELETE_PAYLOAD, false);
         }
     }
 
     public void validatePropertiesPasswordPolicy() {
         LOG.debug("Validating password policy for all the properties of type password.");
-        final Pattern passwordPolicyPattern = Pattern.compile(domibusPropertyProvider.getProperty(DOMIBUS_PROPERTIES_PASSWORD_POLICY_PATTERN));
-        final boolean enforcePropertiesPasswordPolicy = BooleanUtils.isTrue(domibusPropertyProvider.getBooleanProperty(DOMIBUS_PROPERTIES_PASSWORD_POLICY_ENFORCE));
+        final Pattern passwordPolicyPattern = Pattern.compile(domibusPropertyManager.getProperty(DOMIBUS_PROPERTIES_PASSWORD_POLICY_PATTERN));
+        final boolean enforcePropertiesPasswordPolicy = BooleanUtils.isTrue(domibusPropertyManager.getBooleanProperty(DOMIBUS_PROPERTIES_PASSWORD_POLICY_ENFORCE));
 
         final Map<String, DomibusPropertyMetadata> allProperties = globalPropertyMetadataManager.getAllProperties();
         final List<Map.Entry<String, DomibusPropertyMetadata>> allPasswordProperties = allProperties.entrySet().stream()
@@ -150,7 +151,7 @@ public class DomibusPropertyValidatorService {
 
     private boolean globalPropertyMatchesPasswordPolicy(String propertyName, Pattern passwordPolicyPattern) {
         LOG.debug("Validating password policy for global property [{}].", propertyName);
-        final String password = domibusPropertyProvider.getProperty(propertyName);
+        final String password = domibusPropertyManager.getProperty(propertyName);
         if (passwordMatchesPasswordPolicy(password, passwordPolicyPattern)) {
             return true;
         }
@@ -163,7 +164,7 @@ public class DomibusPropertyValidatorService {
         boolean result = true;
         final List<Domain> domains = domainService.getDomains();
         for (Domain domain : domains) {
-            final String password = domibusPropertyProvider.getProperty(domain, propertyName);
+            final String password = domibusPropertyManager.getProperty(domain, propertyName);
             if (!passwordMatchesPasswordPolicy(password, passwordPolicyPattern)) {
                 LOG.warn(WarningUtil.warnOutput("Password property [" + propertyName + "] doesn't match the password policy pattern [" + DOMIBUS_PROPERTIES_PASSWORD_POLICY_PATTERN + "] on domain [" + domain.getName() + "]."));
                 result = false;

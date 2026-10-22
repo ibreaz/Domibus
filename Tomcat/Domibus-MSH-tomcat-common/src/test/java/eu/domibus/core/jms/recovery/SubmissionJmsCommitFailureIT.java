@@ -173,7 +173,7 @@ class SubmissionJmsCommitFailureIT extends AbstractJmsRecoveryIT {
     }
 
     private UnsentMessageSanitizingWorker createSanitizerAfterEligibilityThreshold() {
-        int ignoreMinutes = domibusPropertyProvider.getIntegerProperty(DOMIBUS_MESSAGES_STUCK_IGNORE_RECENT_MINUTES);
+        int ignoreMinutes = domibusPropertyManager.getIntegerProperty(DOMIBUS_MESSAGES_STUCK_IGNORE_RECENT_MINUTES);
         int maxRetryTimeout = pModeProvider.getMaxRetryTimeout(ProcessingType.PUSH);
         assertTrue(maxRetryTimeout >= 0, "The uploaded PMode must enable PUSH sanitizing");
         ZonedDateTime sanitizerTime = ZonedDateTime.now(ZoneOffset.UTC).plusMinutes(ignoreMinutes + maxRetryTimeout + 1L);

@@ -1,7 +1,7 @@
 package eu.domibus.ext.delegate.services.property;
 
 import eu.domibus.api.multitenancy.DomainService;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.common.NotificationType;
 import eu.domibus.ext.delegate.mapper.DomibusExtMapper;
 import eu.domibus.ext.services.DomainContextExtService;
@@ -34,7 +34,7 @@ public class DomibusPropertyServiceDelegateTest {
     DomibusPropertyServiceDelegate domibusPropertyServiceDelegate;
 
     @Mock
-    protected DomibusPropertyProvider domibusPropertyProvider;
+    protected DomibusPropertyManager domibusPropertyManager;
 
     @Mock
     protected DomainService domainService;

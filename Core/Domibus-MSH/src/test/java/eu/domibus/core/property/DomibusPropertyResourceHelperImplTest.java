@@ -37,7 +37,7 @@ public class DomibusPropertyResourceHelperImplTest {
     protected DomainContextProvider domainContextProvider;
 
     @Mock
-    DomibusPropertyProvider domibusPropertyProvider;
+    DomibusPropertyManager domibusPropertyManager;
 
     @Mock
     private AuthUtils authUtils;
@@ -63,8 +63,15 @@ public class DomibusPropertyResourceHelperImplTest {
     Map<String, DomibusPropertyMetadata> props1, props2, allProps;
     List<DomibusPropertyMetadata> propertiesMetadataList;
 
+    @Mock
+    PropertyOperationExecutor propertyOperationExecutor;
+
     @BeforeEach
     public void setUp() {
+        lenient().doAnswer(invocation -> {
+            invocation.getArgument(1, Runnable.class).run();
+            return null;
+        }).when(propertyOperationExecutor).execute(any(), any(Runnable.class));
         ComposablePropertyMetadataResolver realComposablePropertyMetadataResolver = new ComposablePropertyMetadataResolver();
         lenient().when(composablePropertyMetadataResolver.containsComposableSegmentPlaceholder(anyString()))
             .thenAnswer(invocation -> realComposablePropertyMetadataResolver.containsComposableSegmentPlaceholder(invocation.getArgument(0)));
@@ -133,7 +140,7 @@ public class DomibusPropertyResourceHelperImplTest {
         DomibusPropertyResourceHelperImpl spyHelper = spy(configurationPropertyResourceHelper);
 
         spyHelper.setPropertyValue(name, isDomain, value);
-        verify(domibusPropertyProvider).setProperty(name, value);
+        verify(domibusPropertyManager).setProperty(name, value);
         verify(spyHelper).validatePropertyWrite(name, value);
     }
 
@@ -148,22 +155,22 @@ public class DomibusPropertyResourceHelperImplTest {
 
         Assertions.assertThrows(DomibusPropertyException.class,
                 () -> spyHelper.setPropertyValue(name, isDomain, value));
-        verify(domibusPropertyProvider, never()).setProperty(name, value);
+        verify(domibusPropertyManager, never()).setProperty(name, value);
         verifyNoInteractions(domibusPropertyWriteValidator, domainTaskExecutor);
     }
 
     @Test
     public void getPropertyValues() {
 
-        when(domibusPropertyProvider.getProperty(propertiesMetadataList.get(0).getName())).thenReturn("val1");
+        when(domibusPropertyManager.getProperty(propertiesMetadataList.get(0).getName())).thenReturn("val1");
 
         List<DomibusProperty> actual = configurationPropertyResourceHelper.getPropertyValues(propertiesMetadataList);
 
         Assertions.assertEquals(3, actual.size());
         Assertions.assertEquals("val1", actual.get(0).getValue());
-        verify(domibusPropertyProvider).getProperty(propertiesMetadataList.get(0).getName());
-        verify(domibusPropertyProvider).getProperty(propertiesMetadataList.get(1).getName());
-        verify(domibusPropertyProvider).getProperty(propertiesMetadataList.get(2).getName());
+        verify(domibusPropertyManager).getProperty(propertiesMetadataList.get(0).getName());
+        verify(domibusPropertyManager).getProperty(propertiesMetadataList.get(1).getName());
+        verify(domibusPropertyManager).getProperty(propertiesMetadataList.get(2).getName());
     }
 
     @Test
@@ -177,7 +184,7 @@ public class DomibusPropertyResourceHelperImplTest {
         String propName = "domibus.property.name";
         when(propMeta.getName()).thenReturn(propName);
 
-        when(domibusPropertyProvider.getNestedProperties(propName)).thenReturn(nestedProps);
+        when(domibusPropertyManager.getNestedProperties(propName)).thenReturn(nestedProps);
 
         DomibusPropertyResourceHelperImpl spyHelper = spy(configurationPropertyResourceHelper);
         doReturn(parentProp).when(spyHelper).getProperty(propName);
@@ -201,8 +208,9 @@ public class DomibusPropertyResourceHelperImplTest {
         filter.setName(name);
         filter.setShowDomain(showDomain);
         filter.setWritable(true);
-        when(domibusPropertyProvider.isMultiTenantAware()).thenReturn(true);
+        when(domibusPropertyManager.isMultiTenantAware()).thenReturn(true);
 
+        when(globalPropertyMetadataManager.hasKnownProperty(DOMIBUS_UI_TITLE_NAME)).thenReturn(true);
         List<DomibusPropertyMetadata> actual = configurationPropertyResourceHelper.filterProperties(props1, filter);
 
         Assertions.assertEquals(1, actual.size());
@@ -218,8 +226,9 @@ public class DomibusPropertyResourceHelperImplTest {
         filter.setName(name);
         filter.setShowDomain(showDomain);
         filter.setWritable(true);
-        when(domibusPropertyProvider.isMultiTenantAware()).thenReturn(false);
+        when(domibusPropertyManager.isMultiTenantAware()).thenReturn(false);
 
+        when(globalPropertyMetadataManager.hasKnownProperty(DOMIBUS_UI_TITLE_NAME)).thenReturn(true);
         List<DomibusPropertyMetadata> actual = configurationPropertyResourceHelper.filterProperties(props1, filter);
 
         Assertions.assertEquals(1, actual.size());
@@ -239,8 +248,9 @@ public class DomibusPropertyResourceHelperImplTest {
         DomibusPropertiesFilter filter = new DomibusPropertiesFilter();
         filter.setShowDomain(true);
         filter.setWritable(true);
-        when(domibusPropertyProvider.isMultiTenantAware()).thenReturn(true);
+        when(domibusPropertyManager.isMultiTenantAware()).thenReturn(true);
 
+        when(globalPropertyMetadataManager.hasKnownProperty(concreteName)).thenReturn(true);
         List<DomibusPropertyMetadata> actual = configurationPropertyResourceHelper.filterProperties(props, filter);
 
         Assertions.assertEquals(1, actual.size());
@@ -250,7 +260,7 @@ public class DomibusPropertyResourceHelperImplTest {
     @Test
     public void getValueAndCreateProperty(@Mock DomibusPropertyMetadata propMeta) {
         String propertyValue = "prop value";
-        when(domibusPropertyProvider.getProperty(propMeta.getName())).thenReturn(propertyValue);
+        when(domibusPropertyManager.getProperty(propMeta.getName())).thenReturn(propertyValue);
 
         DomibusProperty actual = configurationPropertyResourceHelper.getValueAndCreateProperty(propMeta);
 
@@ -325,7 +335,7 @@ public class DomibusPropertyResourceHelperImplTest {
         String propertyName = "propName";
         String propertyValue = "value too long";
         int maxLength = 10;
-        when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_PROPERTY_LENGTH_MAX)).thenReturn(maxLength);
+        when(domibusPropertyManager.getIntegerProperty(DOMIBUS_PROPERTY_LENGTH_MAX)).thenReturn(maxLength);
 
         Assertions.assertThrows(DomibusPropertyException.class,
                 () -> configurationPropertyResourceHelper.validatePropertyLength(propertyName, propertyValue));
@@ -336,7 +346,7 @@ public class DomibusPropertyResourceHelperImplTest {
         String propertyName = "propName";
         String propertyValue = "short val";
         int maxLength = 10;
-        when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_PROPERTY_LENGTH_MAX)).thenReturn(maxLength);
+        when(domibusPropertyManager.getIntegerProperty(DOMIBUS_PROPERTY_LENGTH_MAX)).thenReturn(maxLength);
 
         configurationPropertyResourceHelper.validatePropertyLength(propertyName, propertyValue);
     }
@@ -353,7 +363,7 @@ public class DomibusPropertyResourceHelperImplTest {
     public void validatePropertyLengthNegativeLength() {
         String propertyName = "propName";
         String propertyValue = "prop value 1";
-        when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_PROPERTY_LENGTH_MAX)).thenReturn(0);
+        when(domibusPropertyManager.getIntegerProperty(DOMIBUS_PROPERTY_LENGTH_MAX)).thenReturn(0);
 
         configurationPropertyResourceHelper.validatePropertyLength(propertyName, propertyValue);
     }

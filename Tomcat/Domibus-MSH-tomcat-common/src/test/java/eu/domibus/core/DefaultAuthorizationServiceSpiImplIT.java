@@ -35,12 +35,12 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
 
     @BeforeEach
     public void setUp() throws Exception {
-        PROPERTY_OLD_VALUE = domibusPropertyProvider.getProperty(DOMIBUS_SENDER_TRUST_VALIDATION_EXPRESSION);
+        PROPERTY_OLD_VALUE = domibusPropertyManager.getProperty(DOMIBUS_SENDER_TRUST_VALIDATION_EXPRESSION);
     }
 
     @AfterEach
     public void clean() {
-        domibusPropertyProvider.setProperty(domainContextProvider.getCurrentDomain(), DOMIBUS_SENDER_TRUST_VALIDATION_EXPRESSION, PROPERTY_OLD_VALUE);
+        domibusPropertyManager.setProperty(domainContextProvider.getCurrentDomain(), DOMIBUS_SENDER_TRUST_VALIDATION_EXPRESSION, PROPERTY_OLD_VALUE);
     }
 
 
@@ -49,8 +49,7 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
 
         PKIUtil pkiUtil = new PKIUtil();
 
-        domibusPropertyProvider.setProperty(domainContextProvider.getCurrentDomain(), DOMIBUS_SENDER_TRUST_VALIDATION_EXPRESSION, TRUST_EXP);
-
+        domibusPropertyManager.setProperty(domainContextProvider.getCurrentDomain(), DOMIBUS_SENDER_TRUST_VALIDATION_EXPRESSION, TRUST_EXP);
 
         final X509Certificate signingCertificate = pkiUtil.createCertificateWithSubject(BigInteger.valueOf(111), certificateSubject);
 
@@ -66,7 +65,7 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
 
         PKIUtil pkiUtil = new PKIUtil();
 
-        domibusPropertyProvider.setProperty(domainContextProvider.getCurrentDomain(), DOMIBUS_SENDER_TRUST_VALIDATION_EXPRESSION, "");
+        domibusPropertyManager.setProperty(domainContextProvider.getCurrentDomain(), DOMIBUS_SENDER_TRUST_VALIDATION_EXPRESSION, "");
 
         final X509Certificate signingCertificate = pkiUtil.createCertificateWithSubject(BigInteger.valueOf(111), certificateSubject);
 
@@ -79,7 +78,7 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
 
         PKIUtil pkiUtil = new PKIUtil();
 
-        domibusPropertyProvider.setProperty(domainContextProvider.getCurrentDomain(), DOMIBUS_SENDER_TRUST_VALIDATION_EXPRESSION, "^.*CN=" + PARTY_NAME + ".*$,^.*CN=" + PARTY_NAME1 + ".*$");
+        domibusPropertyManager.setProperty(domainContextProvider.getCurrentDomain(), DOMIBUS_SENDER_TRUST_VALIDATION_EXPRESSION, "^.*CN=" + PARTY_NAME + ".*$,^.*CN=" + PARTY_NAME1 + ".*$");
 
         final X509Certificate signingCertificate = pkiUtil.createCertificateWithSubject(BigInteger.valueOf(111), "CN=" + PARTY_NAME);
 

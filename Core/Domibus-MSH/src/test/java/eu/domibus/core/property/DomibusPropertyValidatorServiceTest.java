@@ -3,7 +3,7 @@ package eu.domibus.core.property;
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.multitenancy.DomibusTaskExecutor;
 import eu.domibus.api.property.DomibusPropertyMetadata;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.core.ebms3.sender.retry.SmartRetryService;
 import eu.domibus.ext.services.ComposablePropertyMetadataResolver;
 import org.junit.jupiter.api.Assertions;
@@ -33,7 +33,7 @@ class DomibusPropertyValidatorServiceTest {
     private DomibusPropertyValidatorService domibusPropertyValidatorService;
 
     @Mock
-    private DomibusPropertyProvider domibusPropertyProvider;
+    private DomibusPropertyManager domibusPropertyManager;
 
     @Mock
     private DomainService domainService;
@@ -57,17 +57,17 @@ class DomibusPropertyValidatorServiceTest {
         properties.put("wsplugin.push.rules.[ruleName].password", passwordProperty("wsplugin.push.rules.[ruleName].password"));
         properties.put("wsplugin.push.rules.]ruleName[.password", passwordProperty("wsplugin.push.rules.]ruleName[.password"));
 
-        when(domibusPropertyProvider.getProperty(DOMIBUS_PROPERTIES_PASSWORD_POLICY_PATTERN)).thenReturn(regex);
-        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_PROPERTIES_PASSWORD_POLICY_ENFORCE)).thenReturn(false);
+        when(domibusPropertyManager.getProperty(DOMIBUS_PROPERTIES_PASSWORD_POLICY_PATTERN)).thenReturn(regex);
+        when(domibusPropertyManager.getBooleanProperty(DOMIBUS_PROPERTIES_PASSWORD_POLICY_ENFORCE)).thenReturn(false);
         when(globalPropertyMetadataManager.getAllProperties()).thenReturn(properties);
         when(composablePropertyMetadataResolver.containsComposableSegmentPlaceholder("wsplugin.push.rules.[ruleName].password")).thenReturn(true);
         when(composablePropertyMetadataResolver.containsComposableSegmentPlaceholder("wsplugin.push.rules.]ruleName[.password")).thenReturn(false);
-        when(domibusPropertyProvider.getProperty("wsplugin.push.rules.]ruleName[.password")).thenReturn("invalid-password");
+        when(domibusPropertyManager.getProperty("wsplugin.push.rules.]ruleName[.password")).thenReturn("invalid-password");
 
         domibusPropertyValidatorService.validatePropertiesPasswordPolicy();
 
-        verify(domibusPropertyProvider, never()).getProperty("wsplugin.push.rules.[ruleName].password");
-        verify(domibusPropertyProvider).getProperty("wsplugin.push.rules.]ruleName[.password");
+        verify(domibusPropertyManager, never()).getProperty("wsplugin.push.rules.[ruleName].password");
+        verify(domibusPropertyManager).getProperty("wsplugin.push.rules.]ruleName[.password");
     }
 
     @Test

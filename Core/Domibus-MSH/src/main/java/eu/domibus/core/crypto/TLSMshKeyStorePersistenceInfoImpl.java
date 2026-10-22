@@ -4,7 +4,7 @@ import eu.domibus.api.crypto.TLSMshCertificateManager;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pki.KeystorePersistenceInfo;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import org.springframework.stereotype.Service;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
@@ -12,11 +12,12 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 @Service
 public class TLSMshKeyStorePersistenceInfoImpl implements KeystorePersistenceInfo {
 
-    protected final DomibusPropertyProvider domibusPropertyProvider;
+    protected final DomibusPropertyManager domibusPropertyManager;
+
     protected final DomainContextProvider domainContextProvider;
 
-    public TLSMshKeyStorePersistenceInfoImpl(DomibusPropertyProvider domibusPropertyProvider, DomainContextProvider domainContextProvider) {
-        this.domibusPropertyProvider = domibusPropertyProvider;
+    public TLSMshKeyStorePersistenceInfoImpl(DomibusPropertyManager domibusPropertyManager, DomainContextProvider domainContextProvider) {
+        this.domibusPropertyManager = domibusPropertyManager;
         this.domainContextProvider = domainContextProvider;
     }
 
@@ -27,7 +28,7 @@ public class TLSMshKeyStorePersistenceInfoImpl implements KeystorePersistenceInf
 
     @Override
     public String getFileLocation() {
-        return domibusPropertyProvider.getProperty(getDomainCode(), DOMIBUS_SECURITY_TLS_KEYSTORE_LOCATION);
+        return domibusPropertyManager.getProperty(getDomainCode(), DOMIBUS_SECURITY_TLS_KEYSTORE_LOCATION);
     }
 
     @Override
@@ -37,32 +38,32 @@ public class TLSMshKeyStorePersistenceInfoImpl implements KeystorePersistenceInf
 
     @Override
     public String getType() {
-        return domibusPropertyProvider.getProperty(getDomainCode(), DOMIBUS_SECURITY_TLS_KEYSTORE_TYPE);
+        return domibusPropertyManager.getProperty(getDomainCode(), DOMIBUS_SECURITY_TLS_KEYSTORE_TYPE);
     }
 
     @Override
     public String getPassword() {
-        return domibusPropertyProvider.getProperty(getDomainCode(), DOMIBUS_SECURITY_TLS_KEYSTORE_PASSWORD);
+        return domibusPropertyManager.getProperty(getDomainCode(), DOMIBUS_SECURITY_TLS_KEYSTORE_PASSWORD);
     }
 
     @Override
     public String getKeyEntryPassword() {
-        return domibusPropertyProvider.getProperty(getDomainCode(), DOMIBUS_SECURITY_TLS_PRIVATE_PASSWORD);
+        return domibusPropertyManager.getProperty(getDomainCode(), DOMIBUS_SECURITY_TLS_PRIVATE_PASSWORD);
     }
 
     @Override
     public void updatePassword(String password) {
-        domibusPropertyProvider.setProperty(getDomainCode(), DOMIBUS_SECURITY_TLS_KEYSTORE_PASSWORD, password);
+        domibusPropertyManager.setProperty(getDomainCode(), DOMIBUS_SECURITY_TLS_KEYSTORE_PASSWORD, password);
     }
 
     @Override
     public void updateType(String type) {
-        domibusPropertyProvider.setProperty(getDomainCode(), DOMIBUS_SECURITY_TLS_KEYSTORE_TYPE, type);
+        domibusPropertyManager.setProperty(getDomainCode(), DOMIBUS_SECURITY_TLS_KEYSTORE_TYPE, type);
     }
 
     @Override
     public void updateFileLocation(String fileLocation) {
-        domibusPropertyProvider.setProperty(getDomainCode(), DOMIBUS_SECURITY_TLS_KEYSTORE_LOCATION, fileLocation);
+        domibusPropertyManager.setProperty(getDomainCode(), DOMIBUS_SECURITY_TLS_KEYSTORE_LOCATION, fileLocation);
     }
 
     @Override

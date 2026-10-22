@@ -9,7 +9,7 @@ import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainService;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.common.JPAConstants;
 import eu.domibus.core.earchive.EArchiveBatchDao;
 import eu.domibus.api.earchive.EArchiveBatchEntity;
@@ -73,7 +73,7 @@ public class EArchiveBatchDispatcherServiceIT extends AbstractTomcatTestIT {
     ITTestsService itTestsService;
 
     @Autowired
-    protected DomibusPropertyProvider domibusPropertyProvider;
+    protected DomibusPropertyManager domibusPropertyManager;
 
     @Autowired
     private BackendConnectorProvider backendConnectorProvider;
@@ -108,11 +108,11 @@ public class EArchiveBatchDispatcherServiceIT extends AbstractTomcatTestIT {
 
         itTestsService.receiveMessage("SOAPMessage4.xml", messageId1);
 
-        domibusPropertyProvider.setProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_EARCHIVE_STORAGE_LOCATION, "/tmp/earchive");
-        domibusPropertyProvider.setBooleanProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_EARCHIVE_ACTIVE, true);
-        domibusPropertyProvider.setBooleanProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_ALERT_EARCHIVING_MSG_NON_FINAL_ACTIVE, false);
-        domibusPropertyProvider.setLongProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_EARCHIVE_BATCH_SIZE, 1L);
-        domibusPropertyProvider.setLongProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_EARCHIVE_BATCH_RETRY_TIMEOUT, 0L);
+        domibusPropertyManager.setProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_EARCHIVE_STORAGE_LOCATION, "/tmp/earchive");
+        domibusPropertyManager.setBooleanProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_EARCHIVE_ACTIVE, true);
+        domibusPropertyManager.setBooleanProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_ALERT_EARCHIVING_MSG_NON_FINAL_ACTIVE, false);
+        domibusPropertyManager.setLongProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_EARCHIVE_BATCH_SIZE, 1L);
+        domibusPropertyManager.setLongProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_EARCHIVE_BATCH_RETRY_TIMEOUT, 0L);
         jmsManager = new JMSManagerImpl() {
             public void sendMessageToQueue(JmsMessage message, Queue destination) {
                 jmsManagerTriggered = true;
@@ -160,11 +160,11 @@ public class EArchiveBatchDispatcherServiceIT extends AbstractTomcatTestIT {
     @Test
     public void shutdownSkipsEmptyBatchFallback() {
         Object originalJmsManager = ReflectionTestUtils.getField(eArchiveBatchDispatcherService, "jmsManager");
-        String originalExportEmpty = domibusPropertyProvider.getProperty(domain, DOMIBUS_EARCHIVE_EXPORT_EMPTY);
+        String originalExportEmpty = domibusPropertyManager.getProperty(domain, DOMIBUS_EARCHIVE_EXPORT_EMPTY);
         List<EArchiveBatchStatus> statuses = Arrays.asList(EArchiveBatchStatus.values());
         List<EArchiveBatchEntity> batchesBeforeShutdown = userMessageDao.findByStatusIncludingDeleted(statuses, 10000);
         try {
-            domibusPropertyProvider.setBooleanProperty(domain, DOMIBUS_EARCHIVE_EXPORT_EMPTY, true);
+            domibusPropertyManager.setBooleanProperty(domain, DOMIBUS_EARCHIVE_EXPORT_EMPTY, true);
             ReflectionTestUtils.setField(eArchiveBatchDispatcherService, "jmsManager", jmsManager);
 
             eArchiveBatchDispatcherService.startBatch(domain, EArchiveRequestType.CONTINUOUS, () -> true);
@@ -175,7 +175,7 @@ public class EArchiveBatchDispatcherServiceIT extends AbstractTomcatTestIT {
             Assertions.assertEquals(batchesBeforeShutdown.size(), batchesAfterShutdown.size());
         } finally {
             ReflectionTestUtils.setField(eArchiveBatchDispatcherService, "jmsManager", originalJmsManager);
-            domibusPropertyProvider.setProperty(domain, DOMIBUS_EARCHIVE_EXPORT_EMPTY, originalExportEmpty);
+            domibusPropertyManager.setProperty(domain, DOMIBUS_EARCHIVE_EXPORT_EMPTY, originalExportEmpty);
         }
     }
 

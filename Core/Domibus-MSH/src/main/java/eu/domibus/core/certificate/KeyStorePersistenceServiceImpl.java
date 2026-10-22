@@ -7,7 +7,7 @@ import eu.domibus.api.pki.DomibusCertificateException;
 import eu.domibus.api.pki.KeyStoreContentInfo;
 import eu.domibus.api.pki.KeystorePersistenceInfo;
 import eu.domibus.api.pki.KeystorePersistenceService;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.api.property.encryption.PasswordDecryptionService;
 import eu.domibus.configuration.spi.DomibusConfigurationManagerSpi;
 import eu.domibus.configuration.spi.DomibusResource;
@@ -48,7 +48,7 @@ public class KeyStorePersistenceServiceImpl implements KeystorePersistenceServic
 
     private final DomainContextProvider domainContextProvider;
 
-    protected final DomibusPropertyProvider domibusPropertyProvider;
+    protected final DomibusPropertyManager domibusPropertyManager;
 
     protected final DomibusRawPropertyProvider domibusRawPropertyProvider;
 
@@ -57,13 +57,13 @@ public class KeyStorePersistenceServiceImpl implements KeystorePersistenceServic
     public KeyStorePersistenceServiceImpl(CertificateHelper certificateHelper,
                                           PasswordDecryptionService passwordDecryptionService,
                                           DomainContextProvider domainContextProvider,
-                                          DomibusPropertyProvider domibusPropertyProvider,
+                                          DomibusPropertyManager domibusPropertyManager,
                                           DomibusRawPropertyProvider domibusRawPropertyProvider,
                                           BackupService backupService) {
         this.certificateHelper = certificateHelper;
         this.passwordDecryptionService = passwordDecryptionService;
         this.domainContextProvider = domainContextProvider;
-        this.domibusPropertyProvider = domibusPropertyProvider;
+        this.domibusPropertyManager = domibusPropertyManager;
         this.domibusRawPropertyProvider = domibusRawPropertyProvider;
         this.backupService = backupService;
     }
@@ -250,12 +250,12 @@ public class KeyStorePersistenceServiceImpl implements KeystorePersistenceServic
 
         @Override
         public String getFileLocation() {
-            return domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_TRUSTSTORE_LOCATION);
+            return domibusPropertyManager.getProperty(DOMIBUS_SECURITY_TRUSTSTORE_LOCATION);
         }
 
         @Override
         public String getType() {
-            return domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_TRUSTSTORE_TYPE);
+            return domibusPropertyManager.getProperty(DOMIBUS_SECURITY_TRUSTSTORE_TYPE);
         }
 
         @Override
@@ -270,17 +270,17 @@ public class KeyStorePersistenceServiceImpl implements KeystorePersistenceServic
 
         @Override
         public void updatePassword(String password) {
-            domibusPropertyProvider.setProperty(DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, password);
+            domibusPropertyManager.setProperty(DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, password);
         }
 
         @Override
         public void updateType(String type) {
-            domibusPropertyProvider.setProperty(DOMIBUS_SECURITY_TRUSTSTORE_TYPE, type);
+            domibusPropertyManager.setProperty(DOMIBUS_SECURITY_TRUSTSTORE_TYPE, type);
         }
 
         @Override
         public void updateFileLocation(String fileLocation) {
-            domibusPropertyProvider.setProperty(DOMIBUS_SECURITY_TRUSTSTORE_LOCATION, fileLocation);
+            domibusPropertyManager.setProperty(DOMIBUS_SECURITY_TRUSTSTORE_LOCATION, fileLocation);
         }
 
         @Override
@@ -308,12 +308,12 @@ public class KeyStorePersistenceServiceImpl implements KeystorePersistenceServic
 
         @Override
         public String getFileLocation() {
-            return domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_KEYSTORE_LOCATION);
+            return domibusPropertyManager.getProperty(DOMIBUS_SECURITY_KEYSTORE_LOCATION);
         }
 
         @Override
         public String getType() {
-            return domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_KEYSTORE_TYPE);
+            return domibusPropertyManager.getProperty(DOMIBUS_SECURITY_KEYSTORE_TYPE);
         }
 
         @Override
@@ -323,7 +323,7 @@ public class KeyStorePersistenceServiceImpl implements KeystorePersistenceServic
 
         @Override
         public String getKeyEntryPassword() {
-            return domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_KEY_PRIVATE_PASSWORD);
+            return domibusPropertyManager.getProperty(DOMIBUS_SECURITY_KEY_PRIVATE_PASSWORD);
         }
 
         @Override
@@ -333,17 +333,17 @@ public class KeyStorePersistenceServiceImpl implements KeystorePersistenceServic
 
         @Override
         public void updatePassword(String password) {
-            domibusPropertyProvider.setProperty(DOMIBUS_SECURITY_KEYSTORE_PASSWORD, password);
+            domibusPropertyManager.setProperty(DOMIBUS_SECURITY_KEYSTORE_PASSWORD, password);
         }
 
         @Override
         public void updateType(String type) {
-            domibusPropertyProvider.setProperty(DOMIBUS_SECURITY_KEYSTORE_TYPE, type);
+            domibusPropertyManager.setProperty(DOMIBUS_SECURITY_KEYSTORE_TYPE, type);
         }
 
         @Override
         public void updateFileLocation(String fileLocation) {
-            domibusPropertyProvider.setProperty(DOMIBUS_SECURITY_KEYSTORE_LOCATION, fileLocation);
+            domibusPropertyManager.setProperty(DOMIBUS_SECURITY_KEYSTORE_LOCATION, fileLocation);
         }
 
         @Override

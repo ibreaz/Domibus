@@ -6,7 +6,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.multitenancy.*;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.api.security.AuthRole;
 import eu.domibus.api.user.User;
 import eu.domibus.api.user.UserState;
@@ -15,6 +15,7 @@ import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.plugin.BackendConnectorProvider;
 import eu.domibus.core.pmode.provider.PModeProvider;
+import eu.domibus.core.property.PropertyChangeManager;
 import eu.domibus.core.property.PropertyProviderDispatcher;
 import eu.domibus.core.spring.DomibusApplicationContextListener;
 import eu.domibus.core.spring.DomibusRootConfiguration;
@@ -28,8 +29,6 @@ import eu.domibus.messaging.XmlProcessingException;
 import eu.domibus.plugin.BackendConnector;
 import eu.domibus.test.common.DomibusMTTestDatasourceConfiguration;
 import eu.domibus.web.spring.DomibusWebConfiguration;
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceContext;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.IOUtils;
@@ -61,13 +60,8 @@ import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.DefaultTransactionDefinition;
 import org.w3c.dom.Document;
 
-import javax.xml.parsers.DocumentBuilder;
-import javax.xml.parsers.DocumentBuilderFactory;
-import javax.xml.transform.OutputKeys;
-import javax.xml.transform.Transformer;
-import javax.xml.transform.TransformerFactory;
-import javax.xml.transform.dom.DOMSource;
-import javax.xml.transform.stream.StreamResult;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -76,6 +70,13 @@ import java.time.ZoneOffset;
 import java.util.*;
 import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
+import javax.xml.parsers.DocumentBuilder;
+import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.transform.OutputKeys;
+import javax.xml.transform.Transformer;
+import javax.xml.transform.TransformerFactory;
+import javax.xml.transform.dom.DOMSource;
+import javax.xml.transform.stream.StreamResult;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.*;
 import static eu.domibus.test.common.DomibusMTDomains.ALL_DOMAINS;
@@ -155,10 +156,13 @@ public abstract class AbstractIT {
     protected BackendConnectorProvider backendConnectorProvider;
 
     @Autowired
-    public DomibusPropertyProvider domibusPropertyProvider;
+    public DomibusPropertyManager domibusPropertyManager;
 
     @Autowired
     public PropertyProviderDispatcher propertyProviderDispatcher;
+
+    @Autowired
+    public PropertyChangeManager propertyChangeManager;
 
     @PersistenceContext(unitName = JPAConstants.PERSISTENCE_UNIT_NAME)
     protected EntityManager em;
@@ -252,7 +256,7 @@ public abstract class AbstractIT {
                     waitUntilDatabaseIsInitialized(() ->
                             domainTaskExecutor.submitCallable(databaseIsInitialized(), domain, null, ExecutorWaitPolicy.WAIT, 3L, TimeUnit.MINUTES, null));
                 }
-                final String generalSchema = domibusPropertyProvider.getProperty(DomainService.GENERAL_SCHEMA_PROPERTY);
+                final String generalSchema = domibusPropertyManager.getProperty(DomainService.GENERAL_SCHEMA_PROPERTY);
                 waitUntilDatabaseIsInitialized(() -> domainTaskExecutor.submitCallable(databaseIsInitialized(), new Domain(generalSchema, generalSchema), null, ExecutorWaitPolicy.WAIT, 3L, TimeUnit.MINUTES, null));
                 LOG.info("Finished waiting for database initialization");
 
@@ -268,7 +272,7 @@ public abstract class AbstractIT {
                 LOG.warn("Domibus Application Context initialization failed", ex);
             } finally {
                 springContextInitialized = true;
-                propertyProviderDispatcher.setInternalOrExternalProperty(null, "domibus.deployment.clustered", "false", true);
+                propertyChangeManager.setInternalOrExternalProperty(null, "domibus.deployment.clustered", "false", true);
             }
         }
         //set the default domain as the current domain
@@ -339,11 +343,10 @@ public abstract class AbstractIT {
         userManagementService.updateUsers(superUsers);
     }
 
-
     protected void setGlobalProperty(String name, String value) {
         final Domain currentDomainSafely = domainContextProvider.getCurrentDomainSafely();
         domainContextProvider.clearCurrentDomain();
-        propertyProviderDispatcher.setInternalOrExternalProperty(null, name, value, true);
+        propertyChangeManager.setInternalOrExternalProperty(null, name, value, true);
 
         domainContextProvider.setCurrentDomain(currentDomainSafely);
     }
@@ -393,7 +396,6 @@ public abstract class AbstractIT {
         String jsonStr = new String(IOUtils.toByteArray(userMessageTemplate.getInputStream()), UTF_8);
         return new ObjectMapper().readValue(jsonStr, UserMessage.class);
     }
-
 
     protected void waitUntilDatabaseIsInitialized(Callable<Boolean> conditionEvaluator) {
         await().atMost(1, TimeUnit.MINUTES).pollInterval(500, TimeUnit.MILLISECONDS).until(conditionEvaluator);

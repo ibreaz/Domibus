@@ -59,9 +59,9 @@ class DynamicDiscoveryServiceCustomWireMockServerIT extends AbstractTomcatTestIT
         WireMockRuntimeInfo wireMockRuntimeInfo = wireMockExtension.getRuntimeInfo();
         String mockedSmpUrl = "https://localhost:" + wireMockRuntimeInfo.getHttpsPort();
 
-        String previousSmpUrl = domibusPropertyProvider.getProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_SMP_URL);
+        String previousSmpUrl = domibusPropertyManager.getProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_SMP_URL);
         try {
-            domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_SMP_URL, mockedSmpUrl);
+            domibusPropertyManager.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_SMP_URL, mockedSmpUrl);
 
             final DynamicDiscoveryService dynamicDiscoveryClient = dynamicDiscoveryServiceRealInstance.createDynamicDiscoveryClient();
             SMPParticipantIdentifier resourceId = Mockito.mock(SMPParticipantIdentifier.class);
@@ -72,7 +72,7 @@ class DynamicDiscoveryServiceCustomWireMockServerIT extends AbstractTomcatTestIT
             // if 404 error was received then the SSL handshake was successful. This is what is important for this test
             Assertions.assertTrue(ExceptionUtils.getRootCauseMessage(exception).contains("Got Http error code [404]"));
         } finally {
-            domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_SMP_URL, Objects.requireNonNullElse(previousSmpUrl, "") );
+            domibusPropertyManager.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_SMP_URL, Objects.requireNonNullElse(previousSmpUrl, "") );
         }
     }
 }

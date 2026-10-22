@@ -78,28 +78,25 @@ public class ComposablePropertyHelper {
     }
 
     public boolean hasComposableSuffix(DomibusPropertyMetadata parentMetadata, String suffix) {
-        if (parentMetadata == null || StringUtils.isBlank(suffix)) {
-            LOG.debug("Returning false from hasComposableSuffix because parent metadata is [{}] or suffix [{}] is blank.",
-                    parentMetadata == null ? null : parentMetadata.getName(), suffix);
-            return false;
-        }
-        List<String> nestedProperties = nestedPropertiesManager.getNestedProperties(parentMetadata);
-        boolean found = matchesNestedProperty(parentMetadata.getComposableChildrenPattern(), nestedProperties, suffix);
-        LOG.debug("Suffix [{}] presence in current context for composable parent [{}]: [{}].",
-                suffix, parentMetadata.getName(), found);
-        return found;
+        return hasComposableSuffix(parentMetadata, suffix, false);
     }
 
     public boolean hasComposableSuffixInAnyDomain(DomibusPropertyMetadata parentMetadata, String suffix) {
+        return hasComposableSuffix(parentMetadata, suffix, true);
+    }
+
+    private boolean hasComposableSuffix(DomibusPropertyMetadata parentMetadata, String suffix, boolean allDomains) {
         if (parentMetadata == null || StringUtils.isBlank(suffix)) {
-            LOG.debug("Returning false from hasComposableSuffixInAnyDomain because parent metadata is [{}] or suffix [{}] is blank.",
+            LOG.debug("Cannot check composable suffix because parent metadata is [{}] or suffix [{}] is blank.",
                     parentMetadata == null ? null : parentMetadata.getName(), suffix);
             return false;
         }
-        List<String> nestedProperties = nestedPropertiesManager.getAllDomainsNestedProperties(parentMetadata);
+        List<String> nestedProperties = allDomains
+                ? nestedPropertiesManager.getAllDomainsNestedProperties(parentMetadata)
+                : nestedPropertiesManager.getNestedProperties(parentMetadata);
         boolean found = matchesNestedProperty(parentMetadata.getComposableChildrenPattern(), nestedProperties, suffix);
-        LOG.debug("Suffix [{}] presence across domains for composable parent [{}]: [{}].",
-                suffix, parentMetadata.getName(), found);
+        LOG.debug("Suffix [{}] presence for composable parent [{}], all domains [{}]: [{}].",
+                suffix, parentMetadata.getName(), allDomains, found);
         return found;
     }
 
@@ -161,10 +158,10 @@ public class ComposablePropertyHelper {
         return childMetadata;
     }
 
-    public List<Map.Entry<String, String>> buildChildPropertiesToCreate(Map<String, DomibusPropertyMetadata> allPropertyMetadataMap,
-                                                                        DomibusPropertyMetadata parentMetadata,
-                                                                        String suffix,
-                                                                        Map<String, String> propertyValues) {
+    public Map<String, String> buildChildPropertiesToCreate(Map<String, DomibusPropertyMetadata> allPropertyMetadataMap,
+                                                          DomibusPropertyMetadata parentMetadata,
+                                                          String suffix,
+                                                          Map<String, String> propertyValues) {
         if (parentMetadata == null) {
             LOG.debug("Cannot create nested properties because parent metadata is null.");
             throw new DomibusPropertyException("Composable parent metadata cannot be null");
@@ -212,7 +209,7 @@ public class ComposablePropertyHelper {
 
         LOG.debug("Built [{}] nested properties to create for parent [{}] and suffix [{}].",
                 propertiesToCreate.size(), parentMetadata.getName(), normalizedSuffix);
-        return new ArrayList<>(propertiesToCreate.entrySet());
+        return propertiesToCreate;
     }
 
     public List<String> getChildPropertyNamesToDelete(Map<String, DomibusPropertyMetadata> allPropertyMetadataMap,

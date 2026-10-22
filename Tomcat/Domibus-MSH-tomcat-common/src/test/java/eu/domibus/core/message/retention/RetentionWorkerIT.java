@@ -5,7 +5,7 @@ import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainService;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.api.scheduler.DomibusQuartzStatusService;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.core.pmode.ConfigurationDAO;
@@ -52,7 +52,7 @@ public class RetentionWorkerIT extends AbstractTomcatTestIT {
     private DateUtil dateUtil;
 
     @Autowired
-    protected DomibusPropertyProvider domibusPropertyProvider;
+    protected DomibusPropertyManager domibusPropertyManager;
 
     private RetentionWorker retentionWorker;
 
@@ -77,7 +77,7 @@ public class RetentionWorkerIT extends AbstractTomcatTestIT {
 
         itQuartzService.initDomibusQuartzJobBean(retentionWorker);
 
-        ReflectionTestUtils.setField(retentionWorker, "domibusPropertyProvider", domibusPropertyProvider);
+        ReflectionTestUtils.setField(retentionWorker, "domibusPropertyProvider", domibusPropertyManager);
         ReflectionTestUtils.setField(retentionWorker, "messageRetentionServices", messageRetentionServices);
         ReflectionTestUtils.setField(retentionWorker, "configurationDAO", configurationDAO);
         // Mock quartz status service to avoid NPE in isSchedulerRunning during manual invocation
@@ -104,8 +104,8 @@ public class RetentionWorkerIT extends AbstractTomcatTestIT {
         ackNow = sendMessage(ACKNOWLEDGED, Date.from(ZonedDateTime.now(ZoneOffset.UTC).toInstant()));
         ackBefore = sendMessage(ACKNOWLEDGED, Date.from(ZonedDateTime.now(ZoneOffset.UTC).minusMinutes(1500).toInstant()));
 
-        domibusPropertyProvider.setBooleanProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_EARCHIVE_ACTIVE, false);
-        domibusPropertyProvider.setBooleanProperty(DOMIBUS_EARCHIVE_ACTIVE, false);
+        domibusPropertyManager.setBooleanProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_EARCHIVE_ACTIVE, false);
+        domibusPropertyManager.setBooleanProperty(DOMIBUS_EARCHIVE_ACTIVE, false);
     }
 
     @AfterEach

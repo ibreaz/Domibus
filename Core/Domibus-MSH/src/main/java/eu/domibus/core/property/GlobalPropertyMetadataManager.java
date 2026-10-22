@@ -9,7 +9,10 @@ import java.util.Map;
 public interface GlobalPropertyMetadataManager {
 
     /**
-     * Returns all properties metadata, internal and from external modules
+     * Returns the shared metadata inventory, internal and from external modules.
+     * Runtime composable child entries may belong to another domain. Use
+     * {@link #hasKnownProperty(String)} when listing properties in the current context;
+     * aggregate validation and metadata materialization need the complete inventory.
      *
      * @return Map<String, DomibusPropertyMetadata> the map of property metadata
      */
@@ -33,9 +36,11 @@ public interface GlobalPropertyMetadataManager {
     DomibusPropertyManagerExt getManagerForProperty(String propertyName) throws DomibusPropertyException;
 
     /**
-        * Checks if a domibus property exists with the exact specified name in the preloaded metadata maps.
+     * Checks whether a property exists in the current domain, or in the global/super
+     * scope when the domain context is null. Dynamic composable children must exist
+     * in that scope, including any fallback permitted by their metadata.
      *
-     * @param propertyName the name of the propertyto check
+     * @param propertyName the name of the property to check
      * @return true if it exists; otherwise false
      */
     boolean hasKnownProperty(String propertyName);

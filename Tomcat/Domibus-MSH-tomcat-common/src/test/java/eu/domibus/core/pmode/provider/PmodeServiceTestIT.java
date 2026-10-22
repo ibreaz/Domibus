@@ -6,7 +6,7 @@ import eu.domibus.api.dynamicdyscovery.DynamicDiscoveryLookupEntity;
 import eu.domibus.api.model.MessageProperty;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.pmode.PModeService;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.common.model.configuration.Party;
 import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryLookupDao;
 import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryLookupHelper;
@@ -48,7 +48,7 @@ public class PmodeServiceTestIT extends AbstractTomcatTestIT {
     protected DynamicDiscoveryLookupHelper dynamicDiscoveryLookupHelper;
 
     @Autowired
-    DomibusPropertyProvider domibusPropertyProvider;
+    DomibusPropertyManager domibusPropertyManager;
 
     @Autowired
     PModeService pModeService;
@@ -58,9 +58,9 @@ public class PmodeServiceTestIT extends AbstractTomcatTestIT {
         assertEquals(DomibusMTTestDatasourceConfiguration.SCHEMA_DEFAULT,
                 em.createNativeQuery("SELECT CURRENT_SCHEMA").getSingleResult(),
                 "The test must use the default tenant schema");
-        originalDynamicDiscoveryEnabled = domibusPropertyProvider.getProperty(
+        originalDynamicDiscoveryEnabled = domibusPropertyManager.getProperty(
                 domainContextProvider.getCurrentDomain(), DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY);
-        domibusPropertyProvider.setProperty(domainContextProvider.getCurrentDomain(), DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, "true");
+        domibusPropertyManager.setProperty(domainContextProvider.getCurrentDomain(), DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, "true");
     }
 
     @AfterEach
@@ -74,7 +74,7 @@ public class PmodeServiceTestIT extends AbstractTomcatTestIT {
                     assertNull(dynamicDiscoveryLookupDao.findByFinalRecipient(FINAL_RECIPIENT));
                 },
                 () -> dynamicDiscoveryLookupService.clearFinalRecipientAccessPointUrlsCache(),
-                () -> domibusPropertyProvider.setProperty(domainContextProvider.getCurrentDomain(),
+                () -> domibusPropertyManager.setProperty(domainContextProvider.getCurrentDomain(),
                         DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, originalDynamicDiscoveryEnabled));
     }
 

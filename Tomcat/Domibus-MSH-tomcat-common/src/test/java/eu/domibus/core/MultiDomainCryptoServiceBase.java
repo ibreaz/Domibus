@@ -7,7 +7,7 @@ import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.pki.KeyStoreContentInfo;
 import eu.domibus.api.pki.KeystorePersistenceService;
 import eu.domibus.api.property.DomibusConfigurationService;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.core.certificate.Certificate;
 import eu.domibus.core.certificate.CertificateDaoImpl;
 import eu.domibus.core.certificate.CertificateHelper;
@@ -72,7 +72,7 @@ public class MultiDomainCryptoServiceBase extends AbstractTomcatTestIT {
     KeystorePersistenceService keystorePersistenceService;
 
     @Autowired
-    DomibusPropertyProvider domibusPropertyProvider;
+    DomibusPropertyManager domibusPropertyManager;
 
     @Autowired
     KeystorePersistenceService getKeystorePersistenceService;
@@ -100,9 +100,9 @@ public class MultiDomainCryptoServiceBase extends AbstractTomcatTestIT {
 
         // back-up initial trust file
         if (backUpTruststoreLocation == null) {
-            backUpTruststoreLocation = domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_TRUSTSTORE_LOCATION);
+            backUpTruststoreLocation = domibusPropertyManager.getProperty(DOMIBUS_SECURITY_TRUSTSTORE_LOCATION);
         } else {
-            domibusPropertyProvider.setProperty(DOMIBUS_SECURITY_TRUSTSTORE_LOCATION, backUpTruststoreLocation);
+            domibusPropertyManager.setProperty(DOMIBUS_SECURITY_TRUSTSTORE_LOCATION, backUpTruststoreLocation);
         }
     }
 
@@ -131,7 +131,7 @@ public class MultiDomainCryptoServiceBase extends AbstractTomcatTestIT {
         try {
             String storePassword = "test123";
             //make sure we set the password in the properties file; other tests might have changed it
-            domibusPropertyProvider.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, storePassword);
+            domibusPropertyManager.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, storePassword);
 
             byte[] content = getResourceFromClasspath("keystores/gateway_truststore_original.p12");
             KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(DOMIBUS_TRUSTSTORE_NAME, "gateway_truststore.p12", content, storePassword, false);

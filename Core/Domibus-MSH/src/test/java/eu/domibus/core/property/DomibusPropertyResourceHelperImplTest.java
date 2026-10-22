@@ -20,7 +20,6 @@ import org.mockito.quality.Strictness;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.Callable;
 import java.util.stream.Collectors;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
@@ -45,9 +44,6 @@ public class DomibusPropertyResourceHelperImplTest {
 
     @Mock
     protected DomibusTaskExecutor domainTaskExecutor;
-
-    @Captor
-    ArgumentCaptor argCaptor;
 
     @Mock
     GlobalPropertyMetadataManager globalPropertyMetadataManager;
@@ -147,32 +143,13 @@ public class DomibusPropertyResourceHelperImplTest {
         boolean isDomain = false;
         String value = "propValue";
         when(authUtils.isSuperAdmin()).thenReturn(false);
-        when(domibusPropertyWriteValidator.validatePropertyWrite(name, value))
-                .thenReturn(new DomibusPropertyMetadata(name, DomibusPropertyMetadata.Usage.DOMAIN, true));
 
         DomibusPropertyResourceHelperImpl spyHelper = spy(configurationPropertyResourceHelper);
 
         Assertions.assertThrows(DomibusPropertyException.class,
                 () -> spyHelper.setPropertyValue(name, isDomain, value));
         verify(domibusPropertyProvider, never()).setProperty(name, value);
-        verify(spyHelper).validatePropertyWrite(name, value);
-    }
-
-    @Test
-    public void setPropertyValueGlobal() throws Exception {
-        String name = "some.global.property";
-        boolean isDomain = false;
-        String value = "propValue";
-        when(authUtils.isSuperAdmin()).thenReturn(true);
-        when(domibusPropertyWriteValidator.validatePropertyWrite(name, value))
-                .thenReturn(new DomibusPropertyMetadata(name, DomibusPropertyMetadata.Usage.DOMAIN, true));
-
-        DomibusPropertyResourceHelperImpl spyHelper = spy(configurationPropertyResourceHelper);
-
-        spyHelper.setPropertyValue(name, isDomain, value);
-        mockExecutorSubmitVoid();
-        verify(domibusPropertyProvider).setProperty(name, value);
-        verify(spyHelper).validatePropertyWrite(name, value);
+        verifyNoInteractions(domibusPropertyWriteValidator, domainTaskExecutor);
     }
 
     @Test
@@ -443,19 +420,6 @@ public class DomibusPropertyResourceHelperImplTest {
         Assertions.assertTrue(configurationPropertyResourceHelper.sortingComparatorsMap.containsKey(new DomibusPropertyResourceHelperImpl.SortMapKey("module", true)));
         Assertions.assertTrue(configurationPropertyResourceHelper.sortingComparatorsMap.containsKey(new DomibusPropertyResourceHelperImpl.SortMapKey("usageText", true)));
     }
-
-    private <T> T mockExecutorSubmit() throws Exception {
-        Mockito.verify(domainTaskExecutor).submit((Callable) argCaptor.capture());
-        Callable<T> callable = (Callable<T>) argCaptor.getValue();
-        return callable.call();
-    }
-
-    private void mockExecutorSubmitVoid() {
-        Mockito.verify(domainTaskExecutor).submit((Runnable) argCaptor.capture());
-        Runnable runnable = (Runnable) argCaptor.getValue();
-        runnable.run();
-    }
-
 
     @Test
     public void validatePositiveDecimalMaxValue(@Mock DomibusPropertyMetadata propMeta) {

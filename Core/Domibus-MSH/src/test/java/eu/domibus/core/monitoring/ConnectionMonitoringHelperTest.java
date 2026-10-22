@@ -1,7 +1,7 @@
 package eu.domibus.core.monitoring;
 
 import eu.domibus.api.party.PartyService;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.core.pmode.provider.PModeProvider;
 
 import org.junit.jupiter.api.Assertions;
@@ -26,7 +26,7 @@ public class ConnectionMonitoringHelperTest {
     ConnectionMonitoringHelper connectionMonitoringHelper;
 
     @Mock
-    DomibusPropertyProvider domibusPropertyProvider;
+    DomibusPropertyManager domibusPropertyManager;
 
     @Mock
     PartyService partyService;

@@ -66,15 +66,15 @@ class HttpUtilImplCustomWireMockServerIT extends AbstractTomcatTestIT {
         WireMockRuntimeInfo wireMockRuntimeInfo = wireMockExtension.getRuntimeInfo();
         wireMockExtension.stubFor(get("/").willReturn(ok()));
 
-        String tlsGenericTruststoreLocation = domibusPropertyProvider.getProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_GENERIC_TRUSTSTORE_LOCATION);
+        String tlsGenericTruststoreLocation = domibusPropertyManager.getProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_GENERIC_TRUSTSTORE_LOCATION);
         try {
-            domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_GENERIC_TRUSTSTORE_LOCATION, "");
+            domibusPropertyManager.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_GENERIC_TRUSTSTORE_LOCATION, "");
             String mockedUrl = "https://localhost:" + wireMockRuntimeInfo.getHttpsPort();
             SSLHandshakeException sslException = Assertions.assertThrows(SSLHandshakeException.class, () -> httpUtil.downloadURL(mockedUrl));
             LOG.info("SSL exception: {}", sslException.toString());
             Assertions.assertTrue(sslException.getMessage().contains("PKIX path building failed"));
         } finally {
-            domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_GENERIC_TRUSTSTORE_LOCATION, tlsGenericTruststoreLocation);
+            domibusPropertyManager.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_GENERIC_TRUSTSTORE_LOCATION, tlsGenericTruststoreLocation);
         }
     }
 

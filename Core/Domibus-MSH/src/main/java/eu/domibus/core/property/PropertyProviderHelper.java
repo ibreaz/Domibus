@@ -2,25 +2,17 @@ package eu.domibus.core.property;
 
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainService;
-import eu.domibus.api.multitenancy.DomibusTaskExecutor;
-import eu.domibus.api.multitenancy.DomainTaskException;
-import eu.domibus.api.multitenancy.SetAuthRunnable;
-import eu.domibus.api.property.DomibusPropertyException;
 import eu.domibus.api.property.DomibusPropertyMetadata;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.lang3.exception.ExceptionUtils;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.EnumerablePropertySource;
 import org.springframework.core.env.PropertySource;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 import java.util.HashSet;
 import java.util.Set;
-import java.util.concurrent.Executors;
 import java.util.function.Predicate;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DATABASE_GENERAL_SCHEMA;
@@ -44,35 +36,12 @@ public class PropertyProviderHelper {
 
     private final String generalSchema;
 
-    private final DomibusTaskExecutor domainTaskExecutor;
-
-    public PropertyProviderHelper(ConfigurableEnvironment environment, @Lazy DomibusTaskExecutor domainTaskExecutor) {
+    public PropertyProviderHelper(ConfigurableEnvironment environment) {
         this.environment = environment;
-        this.domainTaskExecutor = domainTaskExecutor;
         this.generalSchema = environment.getProperty(DOMIBUS_DATABASE_GENERAL_SCHEMA);
 
         isMultiTenantAwareLock = new Object();
         isMultiTenantAware = null;
-    }
-
-    /**
-     * Runs validation and mutation together in the target domain, preserving the caller's
-     * authentication. Property failures are unwrapped to preserve the property API exception contract.
-     *
-     * @param domain the target domain, or {@code null} for global/super operations
-     * @param update the complete property update, including its validation
-     */
-    void executePropertyUpdate(Domain domain, Runnable update) {
-        try {
-            domainTaskExecutor.submit(new SetAuthRunnable<>(
-                    SecurityContextHolder.getContext().getAuthentication(), Executors.callable(update)), domain);
-        } catch (DomainTaskException failure) {
-            DomibusPropertyException propertyFailure = ExceptionUtils.throwableOfType(failure, DomibusPropertyException.class);
-            if (propertyFailure != null) {
-                throw propertyFailure;
-            }
-            throw failure;
-        }
     }
 
     protected String getPropertyKeyForSuper(String propertyName) {

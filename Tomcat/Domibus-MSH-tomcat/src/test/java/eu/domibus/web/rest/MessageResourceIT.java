@@ -254,10 +254,10 @@ class MessageResourceIT extends BaseResourceIT {
         Date initialScheduled = wfrMessageLog.getScheduled();
 
 
-        String previousDelayValue = domibusPropertyProvider.getProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES);
+        String previousDelayValue = domibusPropertyManager.getProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES);
         try {
             // Delay is considered from the last modification, which is actually now
-            domibusPropertyProvider.setProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, "0");
+            domibusPropertyManager.setProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, "0");
             mockMvc.perform(put(TEST_ENDPOINT_RESTORE_MESSAGE)
                             .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
                             .with(csrfCookie())
@@ -270,7 +270,7 @@ class MessageResourceIT extends BaseResourceIT {
             assertNotNull(scheduled);
             assertNotEquals(initialScheduled, scheduled);
         } finally {
-            domibusPropertyProvider.setProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, previousDelayValue);
+            domibusPropertyManager.setProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, previousDelayValue);
             itTestsService.deleteAllMessages(wfrId);
         }
     }
@@ -303,10 +303,10 @@ class MessageResourceIT extends BaseResourceIT {
         String enqueuedId = enqueuedMessageLog.getUserMessage().getMessageId();
         Date initialScheduled = enqueuedMessageLog.getScheduled();
 
-        String previousDelayValue = domibusPropertyProvider.getProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES);
+        String previousDelayValue = domibusPropertyManager.getProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES);
         try {
             // Delay is considered from the last modification, which is actually now
-            domibusPropertyProvider.setProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, "0");
+            domibusPropertyManager.setProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, "0");
             mockMvc.perform(put(TEST_ENDPOINT_RESTORE_MESSAGE)
                             .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
                             .with(csrfCookie())
@@ -319,7 +319,7 @@ class MessageResourceIT extends BaseResourceIT {
             assertNotNull(scheduled);
             assertNotEquals(initialScheduled, scheduled);
         } finally {
-            domibusPropertyProvider.setProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, previousDelayValue);
+            domibusPropertyManager.setProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, previousDelayValue);
             itTestsService.deleteAllMessages(enqueuedId);
         }
     }

@@ -7,6 +7,7 @@ import eu.domibus.api.property.DomibusPropertyChangeNotifier;
 import eu.domibus.api.property.DomibusPropertyException;
 import eu.domibus.api.property.DomibusPropertyMetadata;
 import eu.domibus.api.util.RegexUtil;
+import eu.domibus.core.cache.DomibusCacheService;
 import eu.domibus.core.converter.DomibusCoreMapper;
 import eu.domibus.core.util.backup.BackupService;
 import org.junit.jupiter.api.Assertions;
@@ -39,6 +40,9 @@ public class PropertyChangeManagerTest {
     @InjectMocks
     @Spy
     PropertyChangeManager propertyChangeManager;
+
+    @Mock
+    DomibusCacheService domibusCacheService;
 
     @Mock
     GlobalPropertyMetadataManager globalPropertyMetadataManager;
@@ -237,4 +241,16 @@ public class PropertyChangeManagerTest {
         Integer propIntValue = propertyChangeManager.getPropertyValueAsInteger(domain, propertyName, defaultValue);
         assertEquals(defaultValue, propIntValue);
     }
+    @Test
+    void setInternalOrExternalProperty_external_error() {
+        DomibusPropertyMetadata metadata = mock(DomibusPropertyMetadata.class);
+        when(globalPropertyMetadataManager.getPropertyMetadata(propertyName)).thenReturn(metadata);
+        when(metadata.isStoredGlobally()).thenReturn(false);
+        when(globalPropertyMetadataManager.getManagerForProperty(propertyName)).thenReturn(null);
+
+        DomibusPropertyException failure = org.junit.jupiter.api.Assertions.assertThrows(DomibusPropertyException.class,
+                () -> propertyChangeManager.setInternalOrExternalProperty(domain, propertyName, propertyValue, true));
+        assertEquals("Could not find manager for not globally stored property " + propertyName, failure.getMessage());
+    }
+
 }

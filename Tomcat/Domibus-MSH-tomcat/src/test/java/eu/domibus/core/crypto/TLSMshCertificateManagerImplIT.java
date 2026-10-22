@@ -1,6 +1,5 @@
 package eu.domibus.core.crypto;
 
-
 import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.crypto.TLSMshCertificateManager;
 import eu.domibus.api.multitenancy.Domain;
@@ -27,7 +26,6 @@ public class TLSMshCertificateManagerImplIT extends AbstractTomcatTestIT {
     @Autowired
     PasswordEncryptionService passwordEncryptionService;
 
-
     @Test
     void getTlsClientParameters() {
         cacheExtService.evictCaches();
@@ -46,14 +44,14 @@ public class TLSMshCertificateManagerImplIT extends AbstractTomcatTestIT {
         cacheExtService.evictCaches();
 
         Domain currentDomain = domainContextProvider.getCurrentDomain();
-        String prevKeystorePassword = domibusPropertyProvider.getProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_KEYSTORE_PASSWORD);
+        String prevKeystorePassword = domibusPropertyManager.getProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_KEYSTORE_PASSWORD);
         try {
-            domibusPropertyProvider.setProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_KEYSTORE_PASSWORD, "wrongKeystorePass");
+            domibusPropertyManager.setProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_KEYSTORE_PASSWORD, "wrongKeystorePass");
             ConfigurationException configurationException = Assertions.assertThrows(ConfigurationException.class,
                     () -> tlsMshCertificateManager.getTlsClientParameters(currentDomain.getCode()));
             Assertions.assertEquals("Error getting the KeyManager", configurationException.getMessage());
         } finally {
-            domibusPropertyProvider.setProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_KEYSTORE_PASSWORD, prevKeystorePassword);
+            domibusPropertyManager.setProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_KEYSTORE_PASSWORD, prevKeystorePassword);
         }
     }
 
@@ -62,14 +60,14 @@ public class TLSMshCertificateManagerImplIT extends AbstractTomcatTestIT {
         cacheExtService.evictCaches();
 
         Domain currentDomain = domainContextProvider.getCurrentDomain();
-        String prevKeyPassword = domibusPropertyProvider.getProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_PRIVATE_PASSWORD);
+        String prevKeyPassword = domibusPropertyManager.getProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_PRIVATE_PASSWORD);
         try {
-            domibusPropertyProvider.setProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_PRIVATE_PASSWORD, "wrongKeyPass");
+            domibusPropertyManager.setProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_PRIVATE_PASSWORD, "wrongKeyPass");
             ConfigurationException configurationException = Assertions.assertThrows(ConfigurationException.class,
                     () -> tlsMshCertificateManager.getTlsClientParameters(currentDomain.getCode()));
             Assertions.assertEquals("Error getting the KeyManager", configurationException.getMessage());
         } finally {
-            domibusPropertyProvider.setProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_PRIVATE_PASSWORD, prevKeyPassword);
+            domibusPropertyManager.setProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_PRIVATE_PASSWORD, prevKeyPassword);
         }
     }
 
@@ -78,20 +76,20 @@ public class TLSMshCertificateManagerImplIT extends AbstractTomcatTestIT {
             cacheExtService.evictCaches();
 
             Domain currentDomain = domainContextProvider.getCurrentDomain();
-            String previousEncryptionActive = domibusPropertyProvider.getProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE);
-            String previousKeystorePassword = domibusPropertyProvider.getProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_KEYSTORE_PASSWORD);
-            String previousKeyPassword = domibusPropertyProvider.getProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_PRIVATE_PASSWORD);
+            String previousEncryptionActive = domibusPropertyManager.getProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE);
+            String previousKeystorePassword = domibusPropertyManager.getProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_KEYSTORE_PASSWORD);
+            String previousKeyPassword = domibusPropertyManager.getProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_PRIVATE_PASSWORD);
             try {
-                propertyProviderDispatcher.setInternalOrExternalProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE, "true", true);
+                propertyChangeManager.setInternalOrExternalProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE, "true", true);
 
                 String encryptedKeystorePassword = passwordEncryptionService.encryptProperty(currentDomain,
                     DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_KEYSTORE_PASSWORD, previousKeystorePassword).getFormattedBase64EncryptedValue();
                 String encryptedKeyPassword = passwordEncryptionService.encryptProperty(currentDomain,
                     DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_PRIVATE_PASSWORD, previousKeyPassword).getFormattedBase64EncryptedValue();
 
-                propertyProviderDispatcher.setInternalOrExternalProperty(currentDomain,
+                propertyChangeManager.setInternalOrExternalProperty(currentDomain,
                     DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_KEYSTORE_PASSWORD, encryptedKeystorePassword, true);
-                propertyProviderDispatcher.setInternalOrExternalProperty(currentDomain,
+                propertyChangeManager.setInternalOrExternalProperty(currentDomain,
                     DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_PRIVATE_PASSWORD, encryptedKeyPassword, true);
 
                     TLSClientParameters tlsClientParameters = tlsMshCertificateManager.getTlsClientParameters(currentDomain.getCode());
@@ -102,9 +100,9 @@ public class TLSMshCertificateManagerImplIT extends AbstractTomcatTestIT {
                     Assertions.assertEquals("blue_tls", tlsClientParameters.getCertAlias());
                     Assertions.assertEquals("TLS", tlsClientParameters.getSecureSocketProtocol());
             } finally {
-                domibusPropertyProvider.setProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_KEYSTORE_PASSWORD, previousKeystorePassword);
-                domibusPropertyProvider.setProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_PRIVATE_PASSWORD, previousKeyPassword);
-                propertyProviderDispatcher.setInternalOrExternalProperty(currentDomain,
+                domibusPropertyManager.setProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_KEYSTORE_PASSWORD, previousKeystorePassword);
+                domibusPropertyManager.setProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_PRIVATE_PASSWORD, previousKeyPassword);
+                propertyChangeManager.setInternalOrExternalProperty(currentDomain,
                     DomibusPropertyMetadataManagerSPI.DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE, previousEncryptionActive, true);
                 cacheExtService.evictCaches();
             }

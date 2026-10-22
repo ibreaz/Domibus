@@ -4,7 +4,7 @@ import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.model.ProcessingType;
 import eu.domibus.api.party.PartyService;
 import eu.domibus.api.property.DomibusPropertyException;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.common.model.configuration.Party;
 import eu.domibus.core.message.testservice.TestServiceException;
 import eu.domibus.core.pmode.provider.PModeProvider;
@@ -38,12 +38,12 @@ public class ConnectionMonitoringHelper {
 
     protected final PModeProvider pModeProvider;
 
-    private final DomibusPropertyProvider domibusPropertyProvider;
+    private final DomibusPropertyManager domibusPropertyManager;
 
-    public ConnectionMonitoringHelper(PartyService partyService, PModeProvider pModeProvider, DomibusPropertyProvider domibusPropertyProvider) {
+    public ConnectionMonitoringHelper(PartyService partyService, PModeProvider pModeProvider, DomibusPropertyManager domibusPropertyManager) {
         this.partyService = partyService;
         this.pModeProvider = pModeProvider;
-        this.domibusPropertyProvider = domibusPropertyProvider;
+        this.domibusPropertyManager = domibusPropertyManager;
     }
 
     public void validateReceiver(String receiverParty, ProcessingType processingType) {
@@ -104,7 +104,7 @@ public class ConnectionMonitoringHelper {
     }
 
     public void ensureCorrectValueForProperty(String propertyName) {
-        String propValue = domibusPropertyProvider.getProperty(propertyName);
+        String propValue = domibusPropertyManager.getProperty(propertyName);
 
         if (StringUtils.isEmpty(propValue)) {
             LOG.trace("Property [{}] is empty.", propertyName);
@@ -116,14 +116,14 @@ public class ConnectionMonitoringHelper {
             return;
         }
 
-        List<String> monitoredParties = domibusPropertyProvider.getCommaSeparatedPropertyValues(propertyName);
+        List<String> monitoredParties = domibusPropertyManager.getCommaSeparatedPropertyValues(propertyName);
         String newValue = fixParties(monitoredParties);
         if (Strings.CS.equals(propValue, newValue)) {
             LOG.debug("Nothing to fix for property [{}]", propertyName);
             return;
         }
 
-        domibusPropertyProvider.setProperty(propertyName, newValue);
+        domibusPropertyManager.setProperty(propertyName, newValue);
     }
 
     protected String fixParties(List<String> monitoredParties) {
@@ -237,10 +237,10 @@ public class ConnectionMonitoringHelper {
     }
 
     private List<String> getCleanEnabledProperty(String propertyName) {
-        if (Strings.CI.contains(domibusPropertyProvider.getProperty(propertyName), ALL_PARTIES)) {
+        if (Strings.CI.contains(domibusPropertyManager.getProperty(propertyName), ALL_PARTIES)) {
             return getTestableParties();
         }
         ensureCorrectValueForProperty(propertyName);
-        return domibusPropertyProvider.getCommaSeparatedPropertyValues(propertyName);
+        return domibusPropertyManager.getCommaSeparatedPropertyValues(propertyName);
     }
 }

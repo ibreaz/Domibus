@@ -2,7 +2,7 @@ package eu.domibus.core.crypto;
 
 import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,7 +18,7 @@ class TLSGenericTrustManagerIT extends AbstractTomcatTestIT {
     TLSGenericTrustManager tlsGenericTrustManager;
 
     @Autowired
-    DomibusPropertyProvider domibusPropertyProvider;
+    DomibusPropertyManager domibusPropertyManager;
 
     @Test
     void test() {
@@ -26,11 +26,11 @@ class TLSGenericTrustManagerIT extends AbstractTomcatTestIT {
         Assertions.assertTrue(allAcceptedIssuers.length > 1);
 
         try {
-            domibusPropertyProvider.setBooleanProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_GENERIC_USE_CACERTS, false);
+            domibusPropertyManager.setBooleanProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_GENERIC_USE_CACERTS, false);
             X509Certificate[] tlsTruststoreAcceptedIssuers = tlsGenericTrustManager.getAcceptedIssuers();
             Assertions.assertEquals(1, tlsTruststoreAcceptedIssuers.length);
         } finally {
-            domibusPropertyProvider.setBooleanProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_GENERIC_USE_CACERTS, true);
+            domibusPropertyManager.setBooleanProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_GENERIC_USE_CACERTS, true);
         }
     }
 }

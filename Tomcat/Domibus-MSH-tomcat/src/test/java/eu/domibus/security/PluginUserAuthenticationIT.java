@@ -42,7 +42,6 @@ public class PluginUserAuthenticationIT extends AbstractTomcatTestIT {
     private static final String ORIGINAL_USER_PROPERTY_TYPE = "urn:oasis:names:tc:ebcore:partyid-type:unregistered";
     private static final String STRICT_ORIGINAL_USER_MATCH_PROPERTY = "domibus.auth.originalUser.matchTypeAndValue.enabled";
 
-
     @Autowired
     UserMessageSecurityDefaultService userMessageSecurityDefaultService;
 
@@ -51,7 +50,6 @@ public class PluginUserAuthenticationIT extends AbstractTomcatTestIT {
 
     @Autowired
     protected DomibusPropertyProvider domibusPropertyProvider;
-
 
     @Autowired
     protected DomibusConfigurationService domibusConfigurationService;
@@ -71,13 +69,13 @@ public class PluginUserAuthenticationIT extends AbstractTomcatTestIT {
 
     protected void setUnsecureLoginAllowedProperty(String value) {
         domainContextProvider.clearCurrentDomain();
-        domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_AUTH_UNSECURE_LOGIN_ALLOWED, value);
+        propertyChangeManager.setInternalOrExternalProperty(null, DomibusPropertyMetadataManagerSPI.DOMIBUS_AUTH_UNSECURE_LOGIN_ALLOWED, value, true);
         domainContextProvider.setCurrentDomain(currentDomain);
     }
 
     protected void setStrictOriginalUserMatchProperty(String value) {
         domainContextProvider.clearCurrentDomain();
-        propertyProviderDispatcher.setInternalOrExternalProperty(null, STRICT_ORIGINAL_USER_MATCH_PROPERTY, value, true);
+        propertyChangeManager.setInternalOrExternalProperty(null, STRICT_ORIGINAL_USER_MATCH_PROPERTY, value, true);
         domainContextProvider.setCurrentDomain(currentDomain);
     }
 

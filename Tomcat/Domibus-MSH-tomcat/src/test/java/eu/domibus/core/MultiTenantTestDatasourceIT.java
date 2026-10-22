@@ -39,7 +39,7 @@ class MultiTenantTestDatasourceIT extends AbstractTomcatTestIT {
     @Test
     void newPhysicalConnectionPreservesGeneralAndTenantSchemas() throws Exception {
         HikariDataSource pool = dataSource.unwrap(HikariDataSource.class);
-        List<String> schemas = List.of(domibusPropertyProvider.getProperty(DOMIBUS_DATABASE_GENERAL_SCHEMA),
+        List<String> schemas = List.of(domibusPropertyManager.getProperty(DOMIBUS_DATABASE_GENERAL_SCHEMA),
                 DomibusMTTestDatasourceConfiguration.SCHEMA_DEFAULT, DomibusMTTestDatasourceConfiguration.SCHEMA_RED);
         String markerTable = "IT_CONNECTION_" + UUID.randomUUID().toString().replace("-", "");
 

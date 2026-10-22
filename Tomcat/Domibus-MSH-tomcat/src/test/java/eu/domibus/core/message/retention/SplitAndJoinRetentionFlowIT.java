@@ -9,7 +9,7 @@ import eu.domibus.api.model.splitandjoin.MessageGroupEntity;
 import eu.domibus.api.model.splitandjoin.MessageHeaderEntity;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainService;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.api.scheduler.DomibusQuartzStatusService;
 import eu.domibus.common.MessageDaoTestUtil;
 import eu.domibus.core.ebms3.sender.MessageSenderListener;
@@ -89,7 +89,7 @@ class SplitAndJoinRetentionFlowIT extends AbstractTomcatTestIT {
     private ConfigurationDAO configurationDAO;
 
     @Autowired
-    private DomibusPropertyProvider domibusPropertyProvider;
+    private DomibusPropertyManager domibusPropertyManager;
 
     @Autowired
     private SubmissionUtil submissionUtil;
@@ -144,26 +144,26 @@ class SplitAndJoinRetentionFlowIT extends AbstractTomcatTestIT {
         uploadPMode(null, PMODE, null);
         Mockito.when(backendConnectorProvider.getBackendConnector(ArgumentMatchers.anyString())).thenReturn(backendConnectorMock);
 
-        originalDomainDeletePayloadOnSuccess = domibusPropertyProvider.getBooleanProperty(
+        originalDomainDeletePayloadOnSuccess = domibusPropertyManager.getBooleanProperty(
                 DomainService.DEFAULT_DOMAIN, DOMIBUS_SEND_MESSAGE_SUCCESS_DELETE_PAYLOAD);
-        originalDeletePayloadOnSuccess = domibusPropertyProvider.getBooleanProperty(DOMIBUS_SEND_MESSAGE_SUCCESS_DELETE_PAYLOAD);
-        originalDomainEArchiveActive = domibusPropertyProvider.getBooleanProperty(
+        originalDeletePayloadOnSuccess = domibusPropertyManager.getBooleanProperty(DOMIBUS_SEND_MESSAGE_SUCCESS_DELETE_PAYLOAD);
+        originalDomainEArchiveActive = domibusPropertyManager.getBooleanProperty(
                 DomainService.DEFAULT_DOMAIN, DOMIBUS_EARCHIVE_ACTIVE);
-        originalEArchiveActive = domibusPropertyProvider.getBooleanProperty(DOMIBUS_EARCHIVE_ACTIVE);
-        originalAttachmentStorageLocation = domibusPropertyProvider.getProperty(
+        originalEArchiveActive = domibusPropertyManager.getBooleanProperty(DOMIBUS_EARCHIVE_ACTIVE);
+        originalAttachmentStorageLocation = domibusPropertyManager.getProperty(
                 DomainService.DEFAULT_DOMAIN, DOMIBUS_ATTACHMENT_STORAGE_LOCATION);
 
-        domibusPropertyProvider.setProperty(
+        domibusPropertyManager.setProperty(
                 DomainService.DEFAULT_DOMAIN, DOMIBUS_ATTACHMENT_STORAGE_LOCATION, payloadStorageDirectory.toString());
-        domibusPropertyProvider.setBooleanProperty(
+        domibusPropertyManager.setBooleanProperty(
                 DomainService.DEFAULT_DOMAIN, DOMIBUS_SEND_MESSAGE_SUCCESS_DELETE_PAYLOAD, false);
-        domibusPropertyProvider.setBooleanProperty(DOMIBUS_SEND_MESSAGE_SUCCESS_DELETE_PAYLOAD, false);
-        domibusPropertyProvider.setBooleanProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_EARCHIVE_ACTIVE, false);
-        domibusPropertyProvider.setBooleanProperty(DOMIBUS_EARCHIVE_ACTIVE, false);
+        domibusPropertyManager.setBooleanProperty(DOMIBUS_SEND_MESSAGE_SUCCESS_DELETE_PAYLOAD, false);
+        domibusPropertyManager.setBooleanProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_EARCHIVE_ACTIVE, false);
+        domibusPropertyManager.setBooleanProperty(DOMIBUS_EARCHIVE_ACTIVE, false);
 
         retentionWorker = new RetentionWorker();
         itQuartzService.initDomibusQuartzJobBean(retentionWorker);
-        ReflectionTestUtils.setField(retentionWorker, "domibusPropertyProvider", domibusPropertyProvider);
+        ReflectionTestUtils.setField(retentionWorker, "domibusPropertyProvider", domibusPropertyManager);
         ReflectionTestUtils.setField(retentionWorker, "messageRetentionServices", messageRetentionServices);
         ReflectionTestUtils.setField(retentionWorker, "configurationDAO", configurationDAO);
 
@@ -206,13 +206,13 @@ class SplitAndJoinRetentionFlowIT extends AbstractTomcatTestIT {
             itTestsService.deleteAllMessages(messageId);
         }
 
-        domibusPropertyProvider.setBooleanProperty(
+        domibusPropertyManager.setBooleanProperty(
                 DomainService.DEFAULT_DOMAIN, DOMIBUS_SEND_MESSAGE_SUCCESS_DELETE_PAYLOAD, originalDomainDeletePayloadOnSuccess);
-        domibusPropertyProvider.setBooleanProperty(DOMIBUS_SEND_MESSAGE_SUCCESS_DELETE_PAYLOAD, originalDeletePayloadOnSuccess);
-        domibusPropertyProvider.setBooleanProperty(
+        domibusPropertyManager.setBooleanProperty(DOMIBUS_SEND_MESSAGE_SUCCESS_DELETE_PAYLOAD, originalDeletePayloadOnSuccess);
+        domibusPropertyManager.setBooleanProperty(
                 DomainService.DEFAULT_DOMAIN, DOMIBUS_EARCHIVE_ACTIVE, originalDomainEArchiveActive);
-        domibusPropertyProvider.setBooleanProperty(DOMIBUS_EARCHIVE_ACTIVE, originalEArchiveActive);
-        domibusPropertyProvider.setProperty(
+        domibusPropertyManager.setBooleanProperty(DOMIBUS_EARCHIVE_ACTIVE, originalEArchiveActive);
+        domibusPropertyManager.setProperty(
                 DomainService.DEFAULT_DOMAIN, DOMIBUS_ATTACHMENT_STORAGE_LOCATION, originalAttachmentStorageLocation);
     }
 

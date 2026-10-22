@@ -4,8 +4,6 @@ import eu.domibus.api.cluster.Command;
 import eu.domibus.api.cluster.CommandProperty;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
-import eu.domibus.api.property.DomibusPropertyMetadata;
-import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.clustering.CommandTask;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -25,16 +23,16 @@ public class PropertyAddCommandTask implements CommandTask {
 
     private final PropertyChangeManager propertyChangeManager;
     private final GlobalPropertyMetadataManager globalPropertyMetadataManager;
-    private final DomibusPropertyProvider domibusPropertyProvider;
-    protected final DomainContextProvider domainContextProvider;
+    private final PropertyCommandHelper propertyCommandHelper;
+    private final DomainContextProvider domainContextProvider;
 
     public PropertyAddCommandTask(PropertyChangeManager propertyChangeManager,
                                   GlobalPropertyMetadataManager globalPropertyMetadataManager,
-                                  DomibusPropertyProvider domibusPropertyProvider,
+                                  PropertyCommandHelper propertyCommandHelper,
                                   DomainContextProvider domainContextProvider) {
         this.propertyChangeManager = propertyChangeManager;
         this.globalPropertyMetadataManager = globalPropertyMetadataManager;
-        this.domibusPropertyProvider = domibusPropertyProvider;
+        this.propertyCommandHelper = propertyCommandHelper;
         this.domainContextProvider = domainContextProvider;
     }
 
@@ -48,20 +46,13 @@ public class PropertyAddCommandTask implements CommandTask {
         LOG.debug("Property addition command");
 
         final String propName = properties.get(CommandProperty.PROPERTY_NAME);
-        String propVal = properties.get(CommandProperty.PROPERTY_VALUE);
-        if (propVal == null) {
-            // Domibus does not permit setting a property value to null
-            // so, if it is null here, it means Weblogic transformed an empty value to null when propagating it via Oracle database;
-            // we need to correct it back
-            propVal = StringUtils.EMPTY;
-        }
-        final DomibusPropertyMetadata.Type propType = domibusPropertyProvider.getPropertyType(propName);
+        final String propVal = propertyCommandHelper.getPropertyValue(properties);
+        final String valueForLog = propertyCommandHelper.getPropertyValueForLog(propName, propVal);
 
         Domain domain = domainContextProvider.getCurrentDomainSafely();
         LOG.trace("Adding property [{}] on domain [{}], no broadcast", propName, domain);
         globalPropertyMetadataManager.materializeComposableChildrenForProperty(propName);
         propertyChangeManager.createPropertyValue(domain, propName, propVal, false);
-        LOG.info("Property [{}] added with value [{}]", propName,
-                propType == DomibusPropertyMetadata.Type.PASSWORD ? "******" : propVal);
+        LOG.info("Property [{}] added with value [{}]", propName, valueForLog);
     }
 }

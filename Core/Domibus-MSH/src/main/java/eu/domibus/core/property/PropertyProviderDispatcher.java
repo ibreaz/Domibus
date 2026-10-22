@@ -12,8 +12,8 @@ import eu.domibus.logging.DomibusLoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
- * Helper class involved in dispatching the calls of the domibus property provider to the core or external property managers
- * Responsible also for caching the values
+ * Dispatches property reads to Core or external property managers and caches their values.
+ * Write dispatch belongs to {@link PropertyChangeManager}, keeping startup readers independent of listeners.
  *
  * @author Ion Perpegel
  * @since 4.2
@@ -29,20 +29,17 @@ public class PropertyProviderDispatcher {
 
     private final PropertyRetrieveManager propertyRetrieveManager;
 
-    private final PropertyChangeManager propertyChangeManager;
-
     private final PropertyProviderHelper propertyProviderHelper;
 
     private final DomibusCacheService domibusCacheService;
 
     public PropertyProviderDispatcher(GlobalPropertyMetadataManager globalPropertyMetadataManager,
                                       PropertyRetrieveManager propertyRetrieveManager,
-                                      PropertyChangeManager propertyChangeManager, ClassUtil classUtil,
+                                      ClassUtil classUtil,
                                       PropertyProviderHelper propertyProviderHelper,
                                       DomibusCacheService domibusCacheService) {
         this.globalPropertyMetadataManager = globalPropertyMetadataManager;
         this.propertyRetrieveManager = propertyRetrieveManager;
-        this.propertyChangeManager = propertyChangeManager;
         this.classUtil = classUtil;
         this.propertyProviderHelper = propertyProviderHelper;
         this.domibusCacheService = domibusCacheService;
@@ -68,24 +65,6 @@ public class PropertyProviderDispatcher {
         return getExternalPropertyValue(propertyName, domain, manager);
     }
 
-    public void setInternalOrExternalProperty(Domain domain, String propertyName, String propertyValue, boolean broadcast) throws DomibusPropertyException {
-        DomibusCacheKey.Property cacheKey = new DomibusCacheKey.Property(getCacheKeyValue(domain, propertyName));
-        domibusCacheService.evictProperty(cacheKey);
-
-        DomibusPropertyMetadata propMeta = globalPropertyMetadataManager.getPropertyMetadata(propertyName);
-        if (propMeta.isStoredGlobally()) {
-            setInternalPropertyValue(domain, propertyName, propertyValue, broadcast);
-            return;
-        }
-
-        DomibusPropertyManagerExt manager = globalPropertyMetadataManager.getManagerForProperty(propertyName);
-        if (manager == null) {
-            throw new DomibusPropertyException("Could not find manager for not globally stored property " + propertyName);
-        }
-
-        setExternalPropertyValue(domain, propertyName, propertyValue, broadcast, manager);
-    }
-
     protected String getExternalPropertyValue(String propertyName, Domain domain, DomibusPropertyManagerExt manager) {
         if (domain == null) {
             LOG.debug("Getting property [{}] of manager [{}] without domain.", propertyName, manager);
@@ -93,21 +72,6 @@ public class PropertyProviderDispatcher {
         }
         LOG.debug("Getting property [{}] on domain [{}] of manager [{}].", propertyName, domain, manager);
         return manager.getKnownPropertyValue(domain.getCode(), propertyName);
-    }
-
-    protected void setExternalPropertyValue(Domain domain, String propertyName, String propertyValue, boolean broadcast, DomibusPropertyManagerExt manager) {
-        if (domain == null) {
-            LOG.debug("Setting property [{}] of manager [{}] without domain.", propertyName, manager);
-            manager.setKnownPropertyValue(propertyName, propertyValue);
-            return;
-        }
-        LOG.debug("Setting property [{}] of manager [{}] on domain [{}].", propertyName, manager, domain);
-        manager.setKnownPropertyValue(domain.getCode(), propertyName, propertyValue, broadcast);
-    }
-
-    protected void setInternalPropertyValue(Domain domain, String propertyName, String propertyValue, boolean broadcast) {
-        LOG.debug("Setting internal property [{}] on domain [{}] with value [{}].", propertyName, domain, propertyValue);
-        propertyChangeManager.setPropertyValue(domain, propertyName, propertyValue, broadcast);
     }
 
     protected String getInternalPropertyValue(Domain domain, String propertyName) {

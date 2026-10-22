@@ -4,7 +4,7 @@ import eu.domibus.api.ebms3.model.Ebms3Messaging;
 import eu.domibus.api.model.*;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.MessageStatus;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.api.security.SecurityProfileConfiguration;
 import eu.domibus.common.*;
 import eu.domibus.common.model.configuration.LegConfiguration;
@@ -63,7 +63,7 @@ public class BackendNotificationServiceIT extends DeleteMessageAbstractIT {
     protected ReliabilityChecker reliabilityChecker;
 
     @Autowired
-    protected DomibusPropertyProvider domibusPropertyProvider;
+    protected DomibusPropertyManager domibusPropertyManager;
 
     @Autowired
     NotificationStatusDao notificationStatusDao;
@@ -155,8 +155,8 @@ public class BackendNotificationServiceIT extends DeleteMessageAbstractIT {
 
     @Test
     public void testNotifyOfSendSuccess() throws MessagingProcessingException, EbMS3Exception {
-        domibusPropertyProvider.setBooleanProperty(DOMIBUS_RECEIVER_CERTIFICATE_VALIDATION_ONSENDING, false);
-        domibusPropertyProvider.setBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_VALIDATION_ONSENDING, false);
+        domibusPropertyManager.setBooleanProperty(DOMIBUS_RECEIVER_CERTIFICATE_VALIDATION_ONSENDING, false);
+        domibusPropertyManager.setBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_VALIDATION_ONSENDING, false);
 
         Mockito.when(mshDispatcher.dispatch(Mockito.any(SOAPMessage.class), Mockito.any(String.class), Mockito.any(Boolean.class), Mockito.any(SecurityProfileConfiguration.class), Mockito.any(LegConfiguration.class), Mockito.any(String.class)))
                 .thenReturn(Mockito.mock(SOAPMessage.class));
@@ -187,8 +187,8 @@ public class BackendNotificationServiceIT extends DeleteMessageAbstractIT {
 
     @Test
     public void testNotifyOfSendFailure() throws MessagingProcessingException, EbMS3Exception {
-        domibusPropertyProvider.setBooleanProperty(DOMIBUS_RECEIVER_CERTIFICATE_VALIDATION_ONSENDING, false);
-        domibusPropertyProvider.setBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_VALIDATION_ONSENDING, false);
+        domibusPropertyManager.setBooleanProperty(DOMIBUS_RECEIVER_CERTIFICATE_VALIDATION_ONSENDING, false);
+        domibusPropertyManager.setBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_VALIDATION_ONSENDING, false);
 
         Mockito.when(mshDispatcher.dispatch(Mockito.any(SOAPMessage.class), Mockito.any(String.class), Mockito.any(Boolean.class), Mockito.any(SecurityProfileConfiguration.class), Mockito.any(LegConfiguration.class), Mockito.any(String.class)))
                 .thenReturn(Mockito.mock(SOAPMessage.class));

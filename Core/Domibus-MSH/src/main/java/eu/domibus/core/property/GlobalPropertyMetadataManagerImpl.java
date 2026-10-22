@@ -55,8 +55,8 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
     @Autowired
     public GlobalPropertyMetadataManagerImpl(@Autowired(required = false) List<DomibusPropertyMetadataManagerSPI> propertyMetadataManagers,
                                              // needs to be lazy because we do have a conceptual cyclic dependency(and we do not control external modules):
-                                             // PropertyProvider->GlobalPropertyMetadataManager->DomibusPropertyManagerExtX
-                                             // ->DomibusPropertyExtServiceDelegateAbstract-DomibusPropertyServiceDelegate->DomibusPropertyProvider
+                                             // DomibusPropertyManagerImpl -> GlobalPropertyMetadataManager -> DomibusPropertyManagerExtX
+                                             // -> DomibusPropertyExtServiceDelegateAbstract -> DomibusPropertyServiceDelegate -> manager.
                                              @Autowired(required = false) @Lazy List<DomibusPropertyManagerExt> extPropertyManagers,
                                              NestedPropertiesManager nestedPropertiesManager,
                                              DomibusPropertyMetadataMapper domibusPropertyMetadataMapper,

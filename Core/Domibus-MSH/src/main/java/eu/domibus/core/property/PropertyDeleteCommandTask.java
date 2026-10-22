@@ -23,7 +23,7 @@ public class PropertyDeleteCommandTask implements CommandTask {
 
     private final PropertyChangeManager propertyChangeManager;
     private final GlobalPropertyMetadataManager globalPropertyMetadataManager;
-    protected final DomainContextProvider domainContextProvider;
+    private final DomainContextProvider domainContextProvider;
 
     public PropertyDeleteCommandTask(PropertyChangeManager propertyChangeManager,
                                      GlobalPropertyMetadataManager globalPropertyMetadataManager,

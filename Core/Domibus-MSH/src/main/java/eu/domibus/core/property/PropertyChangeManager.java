@@ -10,6 +10,8 @@ import eu.domibus.api.util.DomibusIOUtil;
 import eu.domibus.api.util.RegexUtil;
 import eu.domibus.configuration.spi.DomibusConfigurationManagerSpi;
 import eu.domibus.configuration.spi.DomibusResource;
+import eu.domibus.core.cache.DomibusCacheKey;
+import eu.domibus.core.cache.DomibusCacheService;
 import eu.domibus.core.configuration.DomibusConfigurationManagerSpiProvider;
 import eu.domibus.core.converter.DomibusCoreMapper;
 import eu.domibus.core.property.vault.DomibusVaultPropertyProvider;
@@ -32,7 +34,6 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -74,6 +75,8 @@ public class PropertyChangeManager {
 
     private final DomibusLocalCacheService domibusLocalCacheService;
 
+    private final DomibusCacheService domibusCacheService;
+
     private final DomibusConfigurationService domibusConfigurationService;
 
     private final BackupService backupService;
@@ -92,20 +95,22 @@ public class PropertyChangeManager {
                                  PropertyRetrieveManager propertyRetrieveManager,
                                  PropertyProviderHelper propertyProviderHelper,
                                  ConfigurableEnvironment environment,
-                                 // needs to be lazy because we do have a conceptual cyclic dependency:
-                                 // BeanX->PropertyProvider->PropertyChangeManager->PropertyChangeNotifier->PropertyChangeListenerX->BeanX
+                                 // The historical listener cycle remains: DomibusPropertyManagerImpl -> PropertyChangeManager
+                                 // -> notifier -> ConnectionMonitoring*ChangeListener -> ConnectionMonitoringHelper -> manager.
                                  @Lazy DomibusPropertyChangeNotifier propertyChangeNotifier, DomibusLocalCacheService domibusLocalCacheService,
                                  DomibusConfigurationService domibusConfigurationService, BackupService backupService, DomibusCoreMapper coreMapper, RegexUtil regexUtil,
                                  DomibusIOUtil domibusIoUtil,
                                  PropertyVaultHelper propertyVaultHelper,
                                  DomibusVaultPropertyProvider domibusVaultPropertyProvider,
-                                 @Lazy PasswordEncryptionService passwordEncryptionService) {
+                                 PasswordEncryptionService passwordEncryptionService,
+                                 DomibusCacheService domibusCacheService) {
+        this.domibusCacheService = domibusCacheService;
+        this.passwordEncryptionService = passwordEncryptionService;
         this.propertyRetrieveManager = propertyRetrieveManager;
         this.globalPropertyMetadataManager = globalPropertyMetadataManager;
         this.propertyProviderHelper = propertyProviderHelper;
         this.environment = environment;
         this.propertyChangeNotifier = propertyChangeNotifier;
-        this.passwordEncryptionService = passwordEncryptionService;
         this.domibusLocalCacheService = domibusLocalCacheService;
         this.domibusConfigurationService = domibusConfigurationService;
         this.backupService = backupService;
@@ -116,11 +121,40 @@ public class PropertyChangeManager {
         this.propertyVaultHelper = propertyVaultHelper;
     }
 
+    public void setInternalOrExternalProperty(Domain domain, String propertyName, String propertyValue, boolean broadcast) throws DomibusPropertyException {
+        DomibusPropertyMetadata propMeta = globalPropertyMetadataManager.getPropertyMetadata(propertyName);
+        DomibusCacheKey.Property cacheKey = new DomibusCacheKey.Property(
+                propertyProviderHelper.getCacheKeyValue(domain, propMeta));
+        domibusCacheService.evictProperty(cacheKey);
+
+        if (propMeta.isStoredGlobally()) {
+            setPropertyValue(domain, propertyName, propertyValue, broadcast);
+            return;
+        }
+
+        DomibusPropertyManagerExt manager = globalPropertyMetadataManager.getManagerForProperty(propertyName);
+        if (manager == null) {
+            throw new DomibusPropertyException("Could not find manager for not globally stored property " + propertyName);
+        }
+
+        setExternalPropertyValue(domain, propertyName, propertyValue, broadcast, manager);
+    }
+
+    protected void setExternalPropertyValue(Domain domain, String propertyName, String propertyValue, boolean broadcast, DomibusPropertyManagerExt manager) {
+        if (domain == null) {
+            LOG.debug("Setting property [{}] of manager [{}] without domain.", propertyName, manager);
+            manager.setKnownPropertyValue(propertyName, propertyValue);
+            return;
+        }
+        LOG.debug("Setting property [{}] of manager [{}] on domain [{}].", propertyName, manager, domain);
+        manager.setKnownPropertyValue(domain.getCode(), propertyName, propertyValue, broadcast);
+    }
+
     protected void setPropertyValue(Domain domain, String propertyName, String propertyValue, boolean broadcast) throws DomibusPropertyException {
         DomibusPropertyMetadata propMeta = globalPropertyMetadataManager.getPropertyMetadata(propertyName);
 
         // Snapshot the domain override, not its fallback, so rollback can restore absence.
-        String oldValue = propertyRetrieveManager.getPropertyValue(getPropertyKey(domain, propertyName), domain, propMeta);
+        String oldValue = getStoredPropertyValue(domain, propertyName, propMeta);
 
         //try to set the new value
         doSetPropertyValue(domain, propMeta, propertyName, propertyValue);
@@ -129,8 +163,17 @@ public class PropertyChangeManager {
         signalPropertyValueChanged(domain, propertyName, propertyValue, broadcast, propMeta, oldValue);
     }
 
+    /** Reads the stored override without inheriting a fallback value, so rollback can restore absence. */
+    private String getStoredPropertyValue(Domain domain, String propertyName, DomibusPropertyMetadata metadata) {
+        return propertyRetrieveManager.getPropertyValue(getPropertyKey(domain, propertyName), domain, metadata);
+    }
+
+    private String getDomainCode(Domain domain) {
+        return domain == null ? null : domain.getCode();
+    }
+
     protected void createPropertyValue(Domain domain, String propertyName, String propertyValue, boolean broadcast) throws DomibusPropertyException {
-        createPropertyValues(domain, List.of(new AbstractMap.SimpleImmutableEntry<>(propertyName, propertyValue)), broadcast);
+        createPropertyValues(domain, Collections.singletonMap(propertyName, propertyValue), broadcast);
     }
 
     /**
@@ -138,16 +181,16 @@ public class PropertyChangeManager {
      * On failure, attempts to restore every attempted write, including absence for new children.
      * This local restoration does not undo cluster commands that have already been sent.
      */
-    protected void createPropertyValues(Domain domain, List<Map.Entry<String, String>> properties, boolean broadcast) {
+    protected void createPropertyValues(Domain domain, Map<String, String> properties, boolean broadcast) {
         Map<String, String> previousValues = new LinkedHashMap<>();
         Map<String, String> storedValues = new LinkedHashMap<>();
         Set<String> propertiesToBroadcast = new LinkedHashSet<>();
         try {
-            for (Map.Entry<String, String> property : properties) {
+            for (Map.Entry<String, String> property : properties.entrySet()) {
                 String propertyName = property.getKey();
                 DomibusPropertyMetadata metadata = globalPropertyMetadataManager.getPropertyMetadata(propertyName);
                 // Child metadata already exists, so even encryption failure needs the same rollback cleanup.
-                previousValues.put(propertyName, propertyRetrieveManager.getPropertyValue(getPropertyKey(domain, propertyName), domain, metadata));
+                previousValues.put(propertyName, getStoredPropertyValue(domain, propertyName, metadata));
                 String storedValue = passwordEncryptionService.encryptPropertyIfApplicable(domain, propertyName, property.getValue());
                 doSetPropertyValue(domain, metadata, propertyName, storedValue);
                 storedValues.put(propertyName, storedValue);
@@ -155,7 +198,7 @@ public class PropertyChangeManager {
                     propertiesToBroadcast.add(propertyName);
                 }
             }
-            propertyChangeNotifier.signalPropertiesAdded(domain != null ? domain.getCode() : null, storedValues, propertiesToBroadcast);
+            propertyChangeNotifier.signalPropertiesAdded(getDomainCode(domain), storedValues, propertiesToBroadcast);
         } catch (RuntimeException failure) {
             restorePropertyValues(domain, previousValues, failure);
             throw failure;
@@ -177,18 +220,21 @@ public class PropertyChangeManager {
             }
         }
         for (String propertyName : restoredProperties) {
-            try {
-                if (previousValues.get(propertyName) == null) {
-                    globalPropertyMetadataManager.removeComposableChildrenForProperty(propertyName);
-                    propertyChangeNotifier.signalPropertyDeleted(domain != null ? domain.getCode() : null,
-                            propertyName, getInternalPropertyValue(domain, propertyName), false);
-                } else {
-                    propertyChangeNotifier.signalPropertyValueChanged(domain != null ? domain.getCode() : null,
-                            propertyName, previousValues.get(propertyName), false);
-                }
-            } catch (RuntimeException rollbackFailure) {
-                failure.addSuppressed(rollbackFailure);
+            notifyRestoredProperty(domain, propertyName, previousValues.get(propertyName), failure);
+        }
+    }
+
+    private void notifyRestoredProperty(Domain domain, String propertyName, String previousValue, RuntimeException failure) {
+        try {
+            if (previousValue == null) {
+                globalPropertyMetadataManager.removeComposableChildrenForProperty(propertyName);
+                propertyChangeNotifier.signalPropertyDeleted(getDomainCode(domain),
+                        propertyName, getInternalPropertyValue(domain, propertyName), false);
+            } else {
+                propertyChangeNotifier.signalPropertyValueChanged(getDomainCode(domain), propertyName, previousValue, false);
             }
+        } catch (RuntimeException rollbackFailure) {
+            failure.addSuppressed(rollbackFailure);
         }
     }
 
@@ -206,7 +252,7 @@ public class PropertyChangeManager {
         try {
             for (String propertyName : propertyNames) {
                 DomibusPropertyMetadata metadata = globalPropertyMetadataManager.getPropertyMetadata(propertyName);
-                String oldValue = propertyRetrieveManager.getPropertyValue(getPropertyKey(domain, propertyName), domain, metadata);
+                String oldValue = getStoredPropertyValue(domain, propertyName, metadata);
                 if (oldValue == null) {
                     LOG.debug("Skipping deletion of property [{}] on domain [{}] because it has no value.", propertyName, domain);
                     continue;
@@ -216,7 +262,7 @@ public class PropertyChangeManager {
             }
             for (String propertyName : previousValues.keySet()) {
                 DomibusPropertyMetadata metadata = globalPropertyMetadataManager.getPropertyMetadata(propertyName);
-                propertyChangeNotifier.signalPropertyDeleted(domain != null ? domain.getCode() : null,
+                propertyChangeNotifier.signalPropertyDeleted(getDomainCode(domain),
                         propertyName, getInternalPropertyValue(domain, propertyName), broadcast && metadata.isClusterAware());
             }
         } catch (RuntimeException failure) {
@@ -316,7 +362,7 @@ public class PropertyChangeManager {
 
     protected void signalPropertyValueChanged(Domain domain, String propertyName, String propertyValue,
                                               boolean broadcast, DomibusPropertyMetadata propMeta, String oldValue) {
-        String domainCode = domain != null ? domain.getCode() : null;
+        String domainCode = getDomainCode(domain);
         boolean shouldBroadcast = broadcast && propMeta.isClusterAware();
         LOG.debug("Property [{}] changed its value on domain [{}], broadcasting is [{}]", propMeta, domainCode, shouldBroadcast);
 
@@ -480,7 +526,6 @@ public class PropertyChangeManager {
             //we write the stacktrace in debug
             LOG.debug("Domain properties file for module [{}] and domain [{}] could not be found at the location [{}]", propMeta.getName(), domain, configurationFileName, e);
         }
-
 
         if (resource == null) {
             //we create an empty resource so that the property will be written into later on
@@ -658,6 +703,5 @@ public class PropertyChangeManager {
         }
         return timeout;
     }
-
 
 }

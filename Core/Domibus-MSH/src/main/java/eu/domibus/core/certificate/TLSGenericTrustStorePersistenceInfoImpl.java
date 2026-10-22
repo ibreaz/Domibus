@@ -3,7 +3,7 @@ package eu.domibus.core.certificate;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pki.KeystorePersistenceInfo;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.core.property.DomibusRawPropertyProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -17,16 +17,17 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 public class TLSGenericTrustStorePersistenceInfoImpl implements KeystorePersistenceInfo {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(TLSGenericTrustStorePersistenceInfoImpl.class);
 
-    protected final DomibusPropertyProvider domibusPropertyProvider;
+    protected final DomibusPropertyManager domibusPropertyManager;
+
     protected final DomibusRawPropertyProvider domibusRawPropertyProvider;
     protected final DomainContextProvider domainContextProvider;
     protected final CertificateHelper certificateHelper;
 
-    public TLSGenericTrustStorePersistenceInfoImpl(DomibusPropertyProvider domibusPropertyProvider,
+    public TLSGenericTrustStorePersistenceInfoImpl(DomibusPropertyManager domibusPropertyManager,
                                                    DomibusRawPropertyProvider domibusRawPropertyProvider,
                                                    DomainContextProvider domainContextProvider,
                                                    CertificateHelper certificateHelper) {
-        this.domibusPropertyProvider = domibusPropertyProvider;
+        this.domibusPropertyManager = domibusPropertyManager;
         this.domibusRawPropertyProvider = domibusRawPropertyProvider;
         this.domainContextProvider = domainContextProvider;
         this.certificateHelper = certificateHelper;
@@ -44,12 +45,12 @@ public class TLSGenericTrustStorePersistenceInfoImpl implements KeystorePersiste
 
     @Override
     public String getFileLocation() {
-        return domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_TLS_GENERIC_TRUSTSTORE_LOCATION);
+        return domibusPropertyManager.getProperty(DOMIBUS_SECURITY_TLS_GENERIC_TRUSTSTORE_LOCATION);
     }
 
     @Override
     public String getType() {
-        return domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_TLS_GENERIC_TRUSTSTORE_TYPE);
+        return domibusPropertyManager.getProperty(DOMIBUS_SECURITY_TLS_GENERIC_TRUSTSTORE_TYPE);
     }
 
     @Override
@@ -64,17 +65,17 @@ public class TLSGenericTrustStorePersistenceInfoImpl implements KeystorePersiste
 
     @Override
     public void updatePassword(String password) {
-        domibusPropertyProvider.setProperty(DOMIBUS_SECURITY_TLS_GENERIC_TRUSTSTORE_PASSWORD, password);
+        domibusPropertyManager.setProperty(DOMIBUS_SECURITY_TLS_GENERIC_TRUSTSTORE_PASSWORD, password);
     }
 
     @Override
     public void updateType(String type) {
-        domibusPropertyProvider.setProperty(DOMIBUS_SECURITY_TLS_GENERIC_TRUSTSTORE_TYPE, type);
+        domibusPropertyManager.setProperty(DOMIBUS_SECURITY_TLS_GENERIC_TRUSTSTORE_TYPE, type);
     }
 
     @Override
     public void updateFileLocation(String fileLocation) {
-        domibusPropertyProvider.setProperty(DOMIBUS_SECURITY_TLS_GENERIC_TRUSTSTORE_LOCATION, fileLocation);
+        domibusPropertyManager.setProperty(DOMIBUS_SECURITY_TLS_GENERIC_TRUSTSTORE_LOCATION, fileLocation);
     }
 
     @Override
@@ -91,10 +92,10 @@ public class TLSGenericTrustStorePersistenceInfoImpl implements KeystorePersiste
     public KeystorePersistenceInfo createDefault(String storeFileName, String password) {
         LOG.debug("Creating a default TLS Generic truststore with file name [{}].", storeFileName);
 
-        return new TLSGenericTrustStorePersistenceInfoImpl(domibusPropertyProvider, domibusRawPropertyProvider, domainContextProvider, certificateHelper) {
+        return new TLSGenericTrustStorePersistenceInfoImpl(domibusPropertyManager, domibusRawPropertyProvider, domainContextProvider, certificateHelper) {
             @Override
             public String getFileLocation() {
-                if (domibusPropertyProvider.isMultiTenantAware()) {
+                if (domibusPropertyManager.isMultiTenantAware()) {
                     Domain currentDomain = domainContextProvider.getCurrentDomain();
                     String storeFilePath = DOMAINS_HOME + "/" + currentDomain + "/keystores/" + storeFileName;
                     return storeFilePath;

@@ -307,8 +307,8 @@ public class MshWebServiceTestIT extends AbstractTomcatTestIT {
         final String messageProperties = "{'property1':'propertyValue1'}";
         soapMessage.setProperty(MessageConstants.HTTP_MESSAGE_PROPERTIES, messageProperties);
 
-        final String initialHttpHeaderMetadataActive = domibusPropertyProvider.getProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_HTTP_HEADER_METADATA_ACTIVE);
-    domibusPropertyProvider.setBooleanProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_HTTP_HEADER_METADATA_ACTIVE, true);
+        final String initialHttpHeaderMetadataActive = domibusPropertyManager.getProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_HTTP_HEADER_METADATA_ACTIVE);
+        domibusPropertyManager.setBooleanProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_HTTP_HEADER_METADATA_ACTIVE, true);
 
         Object savedField = ReflectionTestUtils.getField(mshWebserviceTest, "signalMessageSoapEnvelopeSpiDelegate");
 
@@ -334,7 +334,7 @@ public class MshWebServiceTestIT extends AbstractTomcatTestIT {
 
             final SOAPMessage soapResponse = mshWebserviceTest.invoke(soapMessage);
         } finally {
-            domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_HTTP_HEADER_METADATA_ACTIVE, initialHttpHeaderMetadataActive);
+            domibusPropertyManager.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_HTTP_HEADER_METADATA_ACTIVE, initialHttpHeaderMetadataActive);
             ReflectionTestUtils.setField(mshWebserviceTest, "signalMessageSoapEnvelopeSpiDelegate", savedField);
             itTestsService.deleteAllMessages(messageId);
         }

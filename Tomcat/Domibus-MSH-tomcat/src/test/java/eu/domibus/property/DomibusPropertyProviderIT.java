@@ -4,10 +4,14 @@ import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.cache.DomibusLocalCacheService;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
+import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.property.DomibusConfigurationService;
 import eu.domibus.api.property.DomibusPropertyException;
 import eu.domibus.api.property.DomibusPropertyMetadata;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.encryption.PasswordEncryptionService;
+import eu.domibus.core.property.DomibusPropertyProviderImpl;
 import eu.domibus.core.property.GlobalPropertyMetadataManager;
 import eu.domibus.core.property.PropertyChangeManager;
 import eu.domibus.core.property.PropertyProviderDispatcher;
@@ -18,6 +22,9 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.aop.support.AopUtils;
+import org.springframework.context.ApplicationContext;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.File;
 import java.io.IOException;
@@ -44,7 +51,7 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
     org.springframework.cache.CacheManager cacheManager;
 
     @Autowired
-    DomibusPropertyProvider domibusPropertyProvider;
+    DomibusPropertyManager domibusPropertyManager;
 
     @Autowired
     PropertyProviderDispatcher propertyProviderDispatcher;
@@ -60,6 +67,9 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
 
     @Autowired
     PropertyChangeManager propertyChangeManager;
+
+    @Autowired
+    ApplicationContext propertyApplicationContext;
 
     Domain defaultDomain = new Domain("default", "Default");
     File propertyFile;
@@ -88,23 +98,38 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
     }
 
     @Test
+    public void infrastructureReceivesTheReadOnlyProvider() {
+        DomibusPropertyProvider readOnlyProvider = propertyApplicationContext.getBean(DomibusPropertyProvider.class);
+        Assertions.assertSame(propertyApplicationContext.getBean(DomibusPropertyProvider.SPRING_BEAN_NAME), readOnlyProvider);
+        Assertions.assertEquals(DomibusPropertyProviderImpl.class, AopUtils.getTargetClass(readOnlyProvider));
+        Assertions.assertNotSame(domibusPropertyManager, readOnlyProvider);
+        Assertions.assertSame(domibusPropertyManager, propertyApplicationContext.getBean(DomibusPropertyManager.class));
+
+        Assertions.assertSame(readOnlyProvider, ReflectionTestUtils.getField(domainContextProvider, "domibusPropertyProvider"));
+        Assertions.assertSame(readOnlyProvider, ReflectionTestUtils.getField(
+                propertyApplicationContext.getBean(DomainService.class), "domibusPropertyProvider"));
+        Assertions.assertSame(readOnlyProvider, ReflectionTestUtils.getField(
+                propertyApplicationContext.getBean(PasswordEncryptionService.class), "domibusPropertyProvider"));
+    }
+
+    @Test
     public void testEncryptedPassword() {
-        String originalEncryptionActive = domibusPropertyProvider.getProperty(DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE);
-        String originalEncryptionProperties = domibusPropertyProvider.getProperty(DOMIBUS_PASSWORD_ENCRYPTION_PROPERTIES);
+        String originalEncryptionActive = domibusPropertyManager.getProperty(DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE);
+        String originalEncryptionProperties = domibusPropertyManager.getProperty(DOMIBUS_PASSWORD_ENCRYPTION_PROPERTIES);
 
-        propertyProviderDispatcher.setInternalOrExternalProperty(defaultDomain, DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE, "true", true);
-        propertyProviderDispatcher.setInternalOrExternalProperty(defaultDomain, DOMIBUS_PASSWORD_ENCRYPTION_PROPERTIES, DOMIBUS_SECURITY_KEYSTORE_PASSWORD, true);
+        propertyChangeManager.setInternalOrExternalProperty(defaultDomain, DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE, "true", true);
+        propertyChangeManager.setInternalOrExternalProperty(defaultDomain, DOMIBUS_PASSWORD_ENCRYPTION_PROPERTIES, DOMIBUS_SECURITY_KEYSTORE_PASSWORD, true);
 
-        String originalValue = domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_KEYSTORE_PASSWORD);
+        String originalValue = domibusPropertyManager.getProperty(DOMIBUS_SECURITY_KEYSTORE_PASSWORD);
 
-        domibusPropertyProvider.setProperty(DOMIBUS_SECURITY_KEYSTORE_PASSWORD, "test");
+        domibusPropertyManager.setProperty(DOMIBUS_SECURITY_KEYSTORE_PASSWORD, "test");
 
         String newValueNotDecrypted = propertyProviderDispatcher.getInternalOrExternalProperty(DOMIBUS_SECURITY_KEYSTORE_PASSWORD, defaultDomain);;
         assertThat(newValueNotDecrypted, CoreMatchers.containsString("ENC("));
 
-        domibusPropertyProvider.setProperty(DOMIBUS_SECURITY_KEYSTORE_PASSWORD, originalValue);
-        propertyProviderDispatcher.setInternalOrExternalProperty(defaultDomain, DOMIBUS_PASSWORD_ENCRYPTION_PROPERTIES, Objects.requireNonNullElse(originalEncryptionProperties, ""), true);
-        propertyProviderDispatcher.setInternalOrExternalProperty(defaultDomain, DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE, Objects.requireNonNullElse(originalEncryptionActive, "false"), true);
+        domibusPropertyManager.setProperty(DOMIBUS_SECURITY_KEYSTORE_PASSWORD, originalValue);
+        propertyChangeManager.setInternalOrExternalProperty(defaultDomain, DOMIBUS_PASSWORD_ENCRYPTION_PROPERTIES, Objects.requireNonNullElse(originalEncryptionProperties, ""), true);
+        propertyChangeManager.setInternalOrExternalProperty(defaultDomain, DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE, Objects.requireNonNullElse(originalEncryptionActive, "false"), true);
     }
     
     @Test
@@ -115,7 +140,7 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
         //not in cache now
         String cachedValue = getCachedValue(defaultDomain, propertyName);
         //add to cache
-        String actualValue = domibusPropertyProvider.getProperty(defaultDomain, propertyName);
+        String actualValue = domibusPropertyManager.getProperty(defaultDomain, propertyName);
         Assertions.assertNotEquals(actualValue, cachedValue);
 
         //gets the cached value now
@@ -133,7 +158,7 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
         //not in cache now
         String cachedValue = getCachedValue(propertyName);
         //add to cache
-        String actualValue = domibusPropertyProvider.getProperty(propertyName);
+        String actualValue = domibusPropertyManager.getProperty(propertyName);
         Assertions.assertNotEquals(actualValue, cachedValue);
 
         //gets the cached value now
@@ -148,7 +173,7 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
         String cachedValue = getCachedValue(defaultDomain, propertyName);
         Assertions.assertNull(cachedValue);
         //add to cache
-        String actualValue = domibusPropertyProvider.getProperty(defaultDomain, propertyName);
+        String actualValue = domibusPropertyManager.getProperty(defaultDomain, propertyName);
         //gets the cached value now
         cachedValue = getCachedValue(defaultDomain, propertyName);
         Assertions.assertNotNull(cachedValue);
@@ -156,16 +181,19 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
 
         String newValue = actualValue + "MODIFIED";
         //evicts from cache
-        domibusPropertyProvider.setProperty(defaultDomain, propertyName, newValue);
+        domibusPropertyManager.setProperty(defaultDomain, propertyName, newValue);
         //so not in cache
         cachedValue = getCachedValue(defaultDomain, propertyName);
         Assertions.assertNull(cachedValue);
 
         //add to cache again
-        actualValue = domibusPropertyProvider.getProperty(defaultDomain, propertyName);
+        actualValue = domibusPropertyManager.getProperty(defaultDomain, propertyName);
         //finds it there
         cachedValue = getCachedValue(defaultDomain, propertyName);
         Assertions.assertEquals(newValue, actualValue);
+        // The manager inherits reads, but both beans must observe the same cache eviction and stored value.
+        DomibusPropertyProvider readOnlyProvider = propertyApplicationContext.getBean(DomibusPropertyProvider.class);
+        Assertions.assertEquals(newValue, readOnlyProvider.getProperty(defaultDomain, propertyName));
     }
 
     @Test
@@ -175,7 +203,7 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
         String cachedValue = getCachedValue(propertyName);
         Assertions.assertNull(cachedValue);
         //add to cache
-        String originalValue = domibusPropertyProvider.getProperty(propertyName);
+        String originalValue = domibusPropertyManager.getProperty(propertyName);
         String actualValue = originalValue;
         //gets the cached value now
         cachedValue = getCachedValue(propertyName);
@@ -184,18 +212,18 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
 
         String newValue = actualValue + "MODIFIED";
         //evicts from cache
-        domibusPropertyProvider.setProperty(propertyName, newValue);
+        domibusPropertyManager.setProperty(propertyName, newValue);
         //so not in cache
         cachedValue = getCachedValue(propertyName);
         Assertions.assertNull(cachedValue);
 
         //add to cache again
-        actualValue = domibusPropertyProvider.getProperty(propertyName);
+        actualValue = domibusPropertyManager.getProperty(propertyName);
         //finds it there
         cachedValue = getCachedValue(propertyName);
         Assertions.assertEquals(newValue, actualValue);
 
-        domibusPropertyProvider.setProperty(propertyName, originalValue);
+        domibusPropertyManager.setProperty(propertyName, originalValue);
     }
 
     @Test
@@ -211,11 +239,11 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
         Domain currentDomain = domainContextProvider.getCurrentDomain();
         String propValue = "true";
 
-        String result = domibusPropertyProvider.getProperty(currentDomain, propName);
+        String result = domibusPropertyManager.getProperty(currentDomain, propName);
         Assertions.assertEquals(null, result);
 
-        domibusPropertyProvider.setProperty(currentDomain, propName, propValue);
-        String result2 = domibusPropertyProvider.getProperty(currentDomain, propName);
+        domibusPropertyManager.setProperty(currentDomain, propName, propValue);
+        String result2 = domibusPropertyManager.getProperty(currentDomain, propName);
         Assertions.assertEquals(null, result2);
     }
 
@@ -225,12 +253,12 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
         Domain currentDomain = domainContextProvider.getCurrentDomain();
         String propValue = propName + ".value";
 
-        String result = domibusPropertyProvider.getProperty(currentDomain, propName);
+        String result = domibusPropertyManager.getProperty(currentDomain, propName);
         Assertions.assertEquals(propValue, result);
 
         String newValue = "newValue";
-        domibusPropertyProvider.setProperty(currentDomain, propName, newValue);
-        String result2 = domibusPropertyProvider.getProperty(currentDomain, propName);
+        domibusPropertyManager.setProperty(currentDomain, propName, newValue);
+        String result2 = domibusPropertyManager.getProperty(currentDomain, propName);
         Assertions.assertEquals(newValue, result2);
     }
 
@@ -240,12 +268,12 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
         Domain currentDomain = domainContextProvider.getCurrentDomain();
         String propValue = null;
 
-        String result = domibusPropertyProvider.getProperty(currentDomain, propName);
+        String result = domibusPropertyManager.getProperty(currentDomain, propName);
         Assertions.assertEquals(propValue, result);
 
         String newValue = "newValue";
-        domibusPropertyProvider.setProperty(currentDomain, propName, newValue);
-        String result2 = domibusPropertyProvider.getProperty(currentDomain, propName);
+        domibusPropertyManager.setProperty(currentDomain, propName, newValue);
+        String result2 = domibusPropertyManager.getProperty(currentDomain, propName);
         Assertions.assertEquals(newValue, result2);
     }
 
@@ -263,12 +291,11 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
         Assertions.assertNotEquals(mailSubject, utf8String);
 
         Domain currentDomain = domainContextProvider.getCurrentDomain();
-        String uft8MailSubject = domibusPropertyProvider.getProperty(currentDomain, DOMIBUS_ALERT_MSG_COMMUNICATION_FAILURE_MAIL_SUBJECT);
+        String uft8MailSubject = domibusPropertyManager.getProperty(currentDomain, DOMIBUS_ALERT_MSG_COMMUNICATION_FAILURE_MAIL_SUBJECT);
 
         Assertions.assertEquals("Message status change", uft8MailSubject);
         input.close();
     }
-
 
     @Test
     public void testGetSetGlobalPropertyWhenCurrentDomain() {
@@ -276,16 +303,15 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
         Domain currentDomain = domainContextProvider.getCurrentDomain();
         Assertions.assertEquals("default", currentDomain.getCode());
 
-        String originalValue = domibusPropertyProvider.getProperty(propName);
+        String originalValue = domibusPropertyManager.getProperty(propName);
 
-        domibusPropertyProvider.setProperty(propName, "test");
-        Assertions.assertEquals("test", domibusPropertyProvider.getProperty(propName));
+        domibusPropertyManager.setProperty(propName, "test");
+        Assertions.assertEquals("test", domibusPropertyManager.getProperty(propName));
 
-        domibusPropertyProvider.setProperty(propName, Objects.requireNonNullElse(originalValue, ""));
-        Assertions.assertEquals(originalValue, domibusPropertyProvider.getProperty(propName));
+        domibusPropertyManager.setProperty(propName, Objects.requireNonNullElse(originalValue, ""));
+        Assertions.assertEquals(originalValue, domibusPropertyManager.getProperty(propName));
 
     }
-
 
     @Test
     public void testSetPropertyReplacesOK() throws IOException {
@@ -302,7 +328,7 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
     @Test
     public void testSetPropertyAddsAtTheEndOK() throws IOException {
         String propertyValue = "TeamA";
-        domibusPropertyProvider.setProperty(defaultDomain, DOMIBUS_UI_SUPPORT_TEAM_NAME, propertyValue);
+        domibusPropertyManager.setProperty(defaultDomain, DOMIBUS_UI_SUPPORT_TEAM_NAME, propertyValue);
 
         File propertyFile = getPropertyFile();
         List<String> lines = Files.readAllLines(propertyFile.toPath());
@@ -313,12 +339,12 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
     @Test
     void testCallInvalidTypeMethod() {
         Assertions.assertThrows(DomibusPropertyException.class,
-                () -> domibusPropertyProvider.getBooleanProperty(DOMIBUS_MESSAGE_DOWNLOAD_MAX_SIZE));
+                () -> domibusPropertyManager.getBooleanProperty(DOMIBUS_MESSAGE_DOWNLOAD_MAX_SIZE));
     }
 
     @Test
     void testCallInvalidTypeMethod2() {
-        Assertions.assertThrows(DomibusPropertyException.class, () -> domibusPropertyProvider.getIntegerProperty(DOMIBUS_UI_SUPPORT_TEAM_NAME));
+        Assertions.assertThrows(DomibusPropertyException.class, () -> domibusPropertyManager.getIntegerProperty(DOMIBUS_UI_SUPPORT_TEAM_NAME));
     }
 
     @Test
@@ -330,20 +356,20 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
         globalPropertyMetadataManager.getAllProperties().put(propertyName, propertyMetadata);
 
         //property added dynamically, no value set
-        String res = domibusPropertyProvider.getProperty(propertyName);
+        String res = domibusPropertyManager.getProperty(propertyName);
         Assertions.assertNull(res);
-        Assertions.assertThrows(IllegalStateException.class, () -> domibusPropertyProvider.getBooleanProperty(propertyName));
+        Assertions.assertThrows(IllegalStateException.class, () -> domibusPropertyManager.getBooleanProperty(propertyName));
 
         //setting an invalid value
         String invalidPropertyValue = "testValue";
-        Assertions.assertThrows(DomibusPropertyException.class, () -> domibusPropertyProvider.setProperty(propertyName, invalidPropertyValue));
-        Assertions.assertNull(domibusPropertyProvider.getProperty(propertyName));
+        Assertions.assertThrows(DomibusPropertyException.class, () -> domibusPropertyManager.setProperty(propertyName, invalidPropertyValue));
+        Assertions.assertNull(domibusPropertyManager.getProperty(propertyName));
 
         //setting a valid value, both return the same thing
         String goodPropertyValue = "true";
-        domibusPropertyProvider.setProperty(propertyName, goodPropertyValue);
-        res = domibusPropertyProvider.getProperty(propertyName);
-        Boolean typedRes = domibusPropertyProvider.getBooleanProperty(propertyName);
+        domibusPropertyManager.setProperty(propertyName, goodPropertyValue);
+        res = domibusPropertyManager.getProperty(propertyName);
+        Boolean typedRes = domibusPropertyManager.getBooleanProperty(propertyName);
         Assertions.assertEquals(res, typedRes.toString());
 
         globalPropertyMetadataManager.getAllProperties().remove(propertyName);
@@ -358,20 +384,20 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
         globalPropertyMetadataManager.getAllProperties().put(propertyName, propertyMetadata);
 
         //property added dynamically, no value set
-        String res = domibusPropertyProvider.getProperty(propertyName);
+        String res = domibusPropertyManager.getProperty(propertyName);
         Assertions.assertNull(res);
-        Assertions.assertThrows(IllegalStateException.class, () -> domibusPropertyProvider.getIntegerProperty(propertyName));
+        Assertions.assertThrows(IllegalStateException.class, () -> domibusPropertyManager.getIntegerProperty(propertyName));
 
         //setting an invalid value
         String invalidPropertyValue = "testValue";
-        Assertions.assertThrows(DomibusPropertyException.class, () -> domibusPropertyProvider.setProperty(propertyName, invalidPropertyValue));
-        Assertions.assertNull(domibusPropertyProvider.getProperty(propertyName));
+        Assertions.assertThrows(DomibusPropertyException.class, () -> domibusPropertyManager.setProperty(propertyName, invalidPropertyValue));
+        Assertions.assertNull(domibusPropertyManager.getProperty(propertyName));
 
         //setting a valid value, both return the same thing
         String goodPropertyValue = "23";
-        domibusPropertyProvider.setProperty(propertyName, goodPropertyValue);
-        res = domibusPropertyProvider.getProperty(propertyName);
-        Integer typedRes = domibusPropertyProvider.getIntegerProperty(propertyName);
+        domibusPropertyManager.setProperty(propertyName, goodPropertyValue);
+        res = domibusPropertyManager.getProperty(propertyName);
+        Integer typedRes = domibusPropertyManager.getIntegerProperty(propertyName);
         Assertions.assertEquals(res, typedRes.toString());
 
         globalPropertyMetadataManager.getAllProperties().remove(propertyName);
@@ -383,10 +409,10 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
         registerWritableProperty(propertyName, DomibusPropertyMetadata.Type.BOOLEAN);
 
         try {
-            domibusPropertyProvider.setBooleanProperty(propertyName, Boolean.TRUE);
+            domibusPropertyManager.setBooleanProperty(propertyName, Boolean.TRUE);
 
-            Assertions.assertEquals("true", domibusPropertyProvider.getProperty(propertyName));
-            Assertions.assertEquals(Boolean.TRUE, domibusPropertyProvider.getBooleanProperty(propertyName));
+            Assertions.assertEquals("true", domibusPropertyManager.getProperty(propertyName));
+            Assertions.assertEquals(Boolean.TRUE, domibusPropertyManager.getBooleanProperty(propertyName));
         } finally {
             globalPropertyMetadataManager.getAllProperties().remove(propertyName);
         }
@@ -398,10 +424,10 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
         registerWritableProperty(propertyName, DomibusPropertyMetadata.Type.POSITIVE_INTEGER);
 
         try {
-            domibusPropertyProvider.setIntegerProperty(propertyName, Integer.valueOf(23));
+            domibusPropertyManager.setIntegerProperty(propertyName, Integer.valueOf(23));
 
-            Assertions.assertEquals("23", domibusPropertyProvider.getProperty(propertyName));
-            Assertions.assertEquals(Integer.valueOf(23), domibusPropertyProvider.getIntegerProperty(propertyName));
+            Assertions.assertEquals("23", domibusPropertyManager.getProperty(propertyName));
+            Assertions.assertEquals(Integer.valueOf(23), domibusPropertyManager.getIntegerProperty(propertyName));
         } finally {
             globalPropertyMetadataManager.getAllProperties().remove(propertyName);
         }
@@ -413,10 +439,10 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
         registerWritableProperty(propertyName, DomibusPropertyMetadata.Type.NUMERIC);
 
         try {
-            domibusPropertyProvider.setLongProperty(defaultDomain, propertyName, Long.valueOf(42L));
+            domibusPropertyManager.setLongProperty(defaultDomain, propertyName, Long.valueOf(42L));
 
-            Assertions.assertEquals("42", domibusPropertyProvider.getProperty(defaultDomain, propertyName));
-            Assertions.assertEquals(Long.valueOf(42L), domibusPropertyProvider.getLongProperty(propertyName));
+            Assertions.assertEquals("42", domibusPropertyManager.getProperty(defaultDomain, propertyName));
+            Assertions.assertEquals(Long.valueOf(42L), domibusPropertyManager.getLongProperty(propertyName));
         } finally {
             globalPropertyMetadataManager.getAllProperties().remove(propertyName);
         }
@@ -428,10 +454,10 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
         registerWritableProperty(propertyName, DomibusPropertyMetadata.Type.POSITIVE_DECIMAL);
 
         try {
-            domibusPropertyProvider.setDecimalProperty(defaultDomain, propertyName, Double.valueOf(12.5));
+            domibusPropertyManager.setDecimalProperty(defaultDomain, propertyName, Double.valueOf(12.5));
 
-            Assertions.assertEquals("12.5", domibusPropertyProvider.getProperty(defaultDomain, propertyName));
-            Assertions.assertEquals(Double.valueOf(12.5), domibusPropertyProvider.getDecimalProperty(propertyName));
+            Assertions.assertEquals("12.5", domibusPropertyManager.getProperty(defaultDomain, propertyName));
+            Assertions.assertEquals(Double.valueOf(12.5), domibusPropertyManager.getDecimalProperty(propertyName));
         } finally {
             globalPropertyMetadataManager.getAllProperties().remove(propertyName);
         }
@@ -440,27 +466,27 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
     private void testSetPropertyWithName(String propertyName) throws IOException {
         File propertyFile = getPropertyFile();
 
-        String originalValue = domibusPropertyProvider.getProperty(defaultDomain, propertyName);
+        String originalValue = domibusPropertyManager.getProperty(defaultDomain, propertyName);
         String actualValue = originalValue;
 
         String persistedPropValue = findPropertyInFile(propertyName, propertyFile);
         Assertions.assertEquals(actualValue, persistedPropValue);
 
         String newValue = getValidReplacementValue(propertyName, actualValue);
-        domibusPropertyProvider.setProperty(defaultDomain, propertyName, newValue);
+        domibusPropertyManager.setProperty(defaultDomain, propertyName, newValue);
 
-        actualValue = domibusPropertyProvider.getProperty(defaultDomain, propertyName);
+        actualValue = domibusPropertyManager.getProperty(defaultDomain, propertyName);
 
         persistedPropValue = findPropertyInFile(propertyName, propertyFile);
         Assertions.assertEquals(actualValue, persistedPropValue);
 
         Assertions.assertEquals(newValue, persistedPropValue);
 
-        domibusPropertyProvider.setProperty(defaultDomain, propertyName, originalValue);
+        domibusPropertyManager.setProperty(defaultDomain, propertyName, originalValue);
     }
 
     private String getValidReplacementValue(String propertyName, String actualValue) {
-        DomibusPropertyMetadata.Type propertyType = domibusPropertyProvider.getPropertyType(propertyName);
+        DomibusPropertyMetadata.Type propertyType = domibusPropertyManager.getPropertyType(propertyName);
         if (propertyType == DomibusPropertyMetadata.Type.NUMERIC
                 || propertyType == DomibusPropertyMetadata.Type.POSITIVE_INTEGER) {
             return String.valueOf(Integer.parseInt(actualValue) + 1);

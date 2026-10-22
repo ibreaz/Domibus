@@ -5,7 +5,7 @@ import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomibusTaskExecutor;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.api.user.UserManagementException;
 import eu.domibus.common.JPAConstants;
 import eu.domibus.core.multitenancy.dao.UserDomainDao;
@@ -43,7 +43,7 @@ public class ConsoleUserSecurityPolicyManagerTestIT extends AbstractTomcatTestIT
     UserDomainDao userDomainDao;
 
     @Autowired
-    DomibusPropertyProvider domibusPropertyProvider;
+    DomibusPropertyManager domibusPropertyManager;
 
     @Autowired
     protected DomainContextProvider domainContextProvider;
@@ -97,14 +97,14 @@ public class ConsoleUserSecurityPolicyManagerTestIT extends AbstractTomcatTestIT
     @Transactional
     @Rollback
     public void testPasswordComplexity_shortPasswordShouldFail() {
-        final String initialValue = domibusPropertyProvider.getProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_PASSWORD_POLICY_PATTERN);
+        final String initialValue = domibusPropertyManager.getProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_PASSWORD_POLICY_PATTERN);
 
         try {
-            domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_PASSWORD_POLICY_PATTERN, "^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=.*[~`!@#$%^&+=\\\\-_<>.,?:;*/()|\\\\[\\\\]{}'\"\\\\\\\\]).{16,32}$");
+            domibusPropertyManager.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_PASSWORD_POLICY_PATTERN, "^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=.*[~`!@#$%^&+=\\\\-_<>.,?:;*/()|\\\\[\\\\]{}'\"\\\\\\\\]).{16,32}$");
             User user = initTestUser("testUser4");
             Assertions.assertThrows(DomibusCoreException. class,() -> userSecurityPolicyManager.changePassword(user, "Aa-1"));
         } finally {
-            domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_PASSWORD_POLICY_PATTERN, initialValue);
+            domibusPropertyManager.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_PASSWORD_POLICY_PATTERN, initialValue);
         }
 
     }
@@ -131,7 +131,7 @@ public class ConsoleUserSecurityPolicyManagerTestIT extends AbstractTomcatTestIT
         user.setActive(true);
         userDao.create(user);
 
-        if (domibusPropertyProvider.isMultiTenantAware()) {
+        if (domibusPropertyManager.isMultiTenantAware()) {
             String domainCode = domainContextProvider.getCurrentDomainSafely().getCode();
             domainTaskExecutor.submit(() -> userDomainDao.updateOrCreateUserDomain(userName, domainCode));
         }

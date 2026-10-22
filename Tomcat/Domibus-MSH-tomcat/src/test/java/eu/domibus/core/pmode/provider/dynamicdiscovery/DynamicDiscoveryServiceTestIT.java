@@ -26,7 +26,7 @@ import eu.domibus.api.pmode.PModeArchiveInfo;
 import eu.domibus.api.pmode.PModeService;
 import eu.domibus.api.pmode.PModeValidationException;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.api.scheduler.DomibusQuartzStatusService;
 import eu.domibus.api.security.AuthenticationException;
 import eu.domibus.api.security.CertificatePurpose;
@@ -159,7 +159,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     protected DomainContextProvider domainContextProvider;
 
     @Autowired
-    DomibusPropertyProvider domibusPropertyProvider;
+    DomibusPropertyManager domibusPropertyManager;
 
     @Autowired
     MultiDomainCryptoService multiDomainCertificateProvider;
@@ -266,20 +266,20 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     private void initializePmodeAndProperties(String pmodeFilePath) throws XmlProcessingException, IOException {
         uploadPMode(SERVICE_PORT, pmodeFilePath, null);
 
-        domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, true);
+        domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, true);
         setClusteredProperty(true);
 
-        domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_CLIENT_SPECIFICATION, DynamicDiscoveryClientSpecification.PEPPOL.getName());
-        domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_TRANSPORTPROFILEAS_4, "peppol-transport-as4-v2_0");
+        domibusPropertyManager.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_CLIENT_SPECIFICATION, DynamicDiscoveryClientSpecification.PEPPOL.getName());
+        domibusPropertyManager.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_TRANSPORTPROFILEAS_4, "peppol-transport-as4-v2_0");
     }
 
     @AfterEach
     public void clean() {
         try {
-            domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_CLIENT_SPECIFICATION, DynamicDiscoveryClientSpecification.OASIS.getName());
-            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, false);
+            domibusPropertyManager.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_CLIENT_SPECIFICATION, DynamicDiscoveryClientSpecification.OASIS.getName());
+            domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, false);
             setClusteredProperty(false);
-            domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_TRANSPORTPROFILEAS_4, "bdxr-transport-ebms3-as4-v1p0");
+            domibusPropertyManager.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_TRANSPORTPROFILEAS_4, "bdxr-transport-ebms3-as4-v1p0");
         } finally {
             restoreMultiTenantTestState();
         }
@@ -300,7 +300,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         final KeyStoreContentInfo redTruststore = multiDomainCertificateProvider.getTrustStoreContent(red);
         redTruststore.setFileName("gateway_truststore.p12");
         domainContextProvider.setCurrentDomain(DOMAIN);
-        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        final boolean originalProfilesActive = domibusPropertyManager.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
         final String defaultAlias = "reference_report_default";
         final String redAlias = "reference_report_red";
         final Logger logger = (Logger) LoggerFactory.getLogger(TruststoreReferenceReporter.class);
@@ -316,7 +316,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             domainContextProvider.setCurrentDomain(DOMAIN);
             initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
             cleanBeforeLookup();
-            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, profilesActive);
+            domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, profilesActive);
             final String transportProfile = profilesActive ? "bdxr-transport-ebms3-as4-v1p0" : TRANSPORT_PROFILE;
             addParticipantConfiguration(finalRecipient, PARTY_NAME_20, transportProfile, PROCESS_IDENTIFIER,
                     participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint().getCertificates());
@@ -380,7 +380,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                 lookupCounter.remove(finalRecipient);
                 participantConfigurations.remove(finalRecipient);
             } finally {
-                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+                domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
                 try {
                     domainContextProvider.setCurrentDomain(red);
                     multiDomainCertificateProvider.replaceTrustStore(red, redTruststore);
@@ -512,11 +512,11 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         originalRedKeystore.setFileName("gateway_keystore.p12");
         final KeyStoreContentInfo sharedKeystore = multiDomainCertificateProvider.getKeyStoreContent(DOMAIN);
         sharedKeystore.setFileName("gateway_keystore.p12");
-        originalRedPrivateKeyAlias = domibusPropertyProvider.getProperty(red, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS);
+        originalRedPrivateKeyAlias = domibusPropertyManager.getProperty(red, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS);
 
         try {
             domainContextProvider.setCurrentDomain(red);
-            domibusPropertyProvider.setProperty(red, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS, partyName);
+            domibusPropertyManager.setProperty(red, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS, partyName);
             multiDomainCertificateProvider.replaceKeyStore(red, sharedKeystore);
             redKeystoreReplaced = true;
             uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
@@ -559,8 +559,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             assertNotNull(multiDomainCertificateProvider.getPrivateKey(DOMAIN, partyName, "test123"));
             assertArrayEquals(multiDomainCertificateProvider.getPrivateKey(DOMAIN, partyName, "test123").getEncoded(),
                     multiDomainCertificateProvider.getPrivateKey(red, partyName, "test123").getEncoded());
-            assertNotEquals(domibusPropertyProvider.getProperty(DOMAIN, DOMIBUS_DATABASE_SCHEMA),
-                    domibusPropertyProvider.getProperty(red, DOMIBUS_DATABASE_SCHEMA));
+            assertNotEquals(domibusPropertyManager.getProperty(DOMAIN, DOMIBUS_DATABASE_SCHEMA),
+                    domibusPropertyManager.getProperty(red, DOMIBUS_DATABASE_SCHEMA));
 
             participantConfigurations.put(finalRecipient, new FinalRecipientConfiguration(sharedCertificate,
                     DynamicDiscoveryFactoryTest.buildEndpoint(PROCESS_IDENTIFIER, TRANSPORT_PROFILE, redEndpoint, sharedCertificate), partyName));
@@ -689,11 +689,11 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         originalRedKeystore.setFileName("gateway_keystore.p12");
         final KeyStoreContentInfo sharedKeystore = multiDomainCertificateProvider.getKeyStoreContent(DOMAIN);
         sharedKeystore.setFileName("gateway_keystore.p12");
-        originalRedPrivateKeyAlias = domibusPropertyProvider.getProperty(red, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS);
+        originalRedPrivateKeyAlias = domibusPropertyManager.getProperty(red, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS);
 
         try {
             domainContextProvider.setCurrentDomain(red);
-            domibusPropertyProvider.setProperty(red, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS, receiverPartyName);
+            domibusPropertyManager.setProperty(red, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS, receiverPartyName);
             multiDomainCertificateProvider.replaceKeyStore(red, sharedKeystore);
             redKeystoreReplaced = true;
             uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
@@ -727,8 +727,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             final X509Certificate sharedReceiverCertificate = multiDomainCertificateProvider.getCertificateFromKeystore(DOMAIN, receiverPartyName);
             assertNotNull(sharedReceiverCertificate);
             assertEquals(sharedReceiverCertificate, multiDomainCertificateProvider.getCertificateFromKeystore(red, receiverPartyName));
-            assertNotEquals(domibusPropertyProvider.getProperty(DOMAIN, DOMIBUS_DATABASE_SCHEMA),
-                    domibusPropertyProvider.getProperty(red, DOMIBUS_DATABASE_SCHEMA));
+            assertNotEquals(domibusPropertyManager.getProperty(DOMAIN, DOMIBUS_DATABASE_SCHEMA),
+                    domibusPropertyManager.getProperty(red, DOMIBUS_DATABASE_SCHEMA));
 
             participantConfigurations.put(finalRecipient, new FinalRecipientConfiguration(sharedReceiverCertificate,
                     DynamicDiscoveryFactoryTest.buildEndpoint(PROCESS_IDENTIFIER, TRANSPORT_PROFILE,
@@ -820,11 +820,11 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         originalRedKeystore.setFileName("gateway_keystore.p12");
         final KeyStoreContentInfo sharedKeystore = multiDomainCertificateProvider.getKeyStoreContent(DOMAIN);
         sharedKeystore.setFileName("gateway_keystore.p12");
-        originalRedPrivateKeyAlias = domibusPropertyProvider.getProperty(red, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS);
+        originalRedPrivateKeyAlias = domibusPropertyManager.getProperty(red, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS);
 
         try {
             domainContextProvider.setCurrentDomain(red);
-            domibusPropertyProvider.setProperty(red, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS, certificateCn);
+            domibusPropertyManager.setProperty(red, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS, certificateCn);
             multiDomainCertificateProvider.replaceKeyStore(red, sharedKeystore);
             redKeystoreReplaced = true;
             uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
@@ -1159,7 +1159,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     @CsvSource({"true", "false"})
     public void incomingGeneratedNameChecksPersistedDynamicIdentity(boolean sameIdentity) throws Exception {
         capturePartyToLookupTestState();
-        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        final boolean originalProfilesActive = domibusPropertyManager.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
         final String senderIdentifier = "persisted-dynamic-step12";
         final String generatedName = dynamicPartyNameGenerator.generatePartyName(senderIdentifier, AP_PARTY_ID_TYPE);
         try {
@@ -1167,7 +1167,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
                     Map.of("<initiatorParties>", "<responderParties>", "</initiatorParties>", "</responderParties>",
                             "<initiatorParty name=\"blue_gw\"/>", "<responderParty name=\"blue_gw\"/>"));
-            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
+            domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
             final DynamicDiscoveryPModeProvider provider = (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
             final Party originalParty = provider.createOrUpdateParty(senderIdentifier, AP_PARTY_ID_TYPE, "https://persisted.example.test/msh", "rsa");
             originalParty.setUserName("persisted-user");
@@ -1220,7 +1220,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             assertEquals(countersBefore, lookupCounter, "Incoming restoration must not perform SMP lookup");
         } finally {
             multiDomainPModeProvider.removePartiesAndPersist(List.of(generatedName));
-            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+            domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
         }
     }
 
@@ -1290,20 +1290,20 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     public void cleanupPreservesStaticSecurityProfileAliases(String profileCode, String purposeName) throws Exception {
         final Domain red = new Domain("red", "red");
         originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN, red));
-        originalRedPrivateKeyAlias = domibusPropertyProvider.getProperty(red, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS);
+        originalRedPrivateKeyAlias = domibusPropertyManager.getProperty(red, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS);
         originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
         originalDefaultTruststore.setFileName("gateway_truststore.p12");
-        final String originalProfilesActive = domibusPropertyProvider.getProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        final String originalProfilesActive = domibusPropertyManager.getProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
         final String rsaBstEnabledProperty = "domibus.security.profile.rsa_bst.enabled";
-        final String originalRsaBstEnabled = domibusPropertyProvider.getProperty(DOMAIN, rsaBstEnabledProperty);
+        final String originalRsaBstEnabled = domibusPropertyManager.getProperty(DOMAIN, rsaBstEnabledProperty);
         final String protectedRecipient = "cleanup-static-" + UUID.randomUUID();
         final String unrelatedRecipient = "cleanup-unrelated-" + UUID.randomUUID();
 
         try {
             initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
             // Follow the security-profile IT setup: enable profiles before activating them.
-            domibusPropertyProvider.setBooleanProperty(DOMAIN, rsaBstEnabledProperty, true);
-            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
+            domibusPropertyManager.setBooleanProperty(DOMAIN, rsaBstEnabledProperty, true);
+            domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
             final SecurityProfileConfiguration configuration = securityProfileProvider.getSecurityProfileConfiguration(profileCode);
             assertNotNull(configuration);
             assertFalse(configuration.isLegacyConfiguration());
@@ -1359,9 +1359,9 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                         securityProfileService.getCertificateAliasForPurpose(multiDomainPModeProvider.getGatewayParty().getName(), configuration, purpose),
                         securityProfileService.getCertificateAliasForPurpose("cleanup_unrelated", configuration, purpose)));
             } finally {
-                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, false);
-                domibusPropertyProvider.setProperty(DOMAIN, rsaBstEnabledProperty, originalRsaBstEnabled);
-                domibusPropertyProvider.setProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+                domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, false);
+                domibusPropertyManager.setProperty(DOMAIN, rsaBstEnabledProperty, originalRsaBstEnabled);
+                domibusPropertyManager.setProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
             }
         }
     }
@@ -1466,7 +1466,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         }
         final Domain red = new Domain("red", "red");
         domainContextProvider.setCurrentDomain(red);
-        domibusPropertyProvider.setProperty(red, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS, originalRedPrivateKeyAlias);
+        domibusPropertyManager.setProperty(red, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS, originalRedPrivateKeyAlias);
     }
 
     private void restoreRedKeystore() {
@@ -1561,7 +1561,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     @Test
     public void rejectedStaticPullReceiverPreservesProcessAssociations() throws Exception {
         originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
-        final boolean originalRolesValidation = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_PARTYINFO_ROLES_VALIDATION_ENABLED);
+        final boolean originalRolesValidation = domibusPropertyManager.getBooleanProperty(DOMAIN, DOMIBUS_PARTYINFO_ROLES_VALIDATION_ENABLED);
         try {
             initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
             uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION, Map.of(
@@ -1576,7 +1576,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                                 <identifier partyId="domibus-red" partyIdType="partyTypeUrn"/>
                             </party></parties>
                             """));
-            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_PARTYINFO_ROLES_VALIDATION_ENABLED, true);
+            domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_PARTYINFO_ROLES_VALIDATION_ENABLED, true);
             final Process process = multiDomainPModeProvider.findAllProcesses().stream()
                     .filter(candidate -> "tc1Process".equals(candidate.getName())).findFirst().orElseThrow();
             final Set<Party> initiatorsBefore = new HashSet<>(process.getInitiatorParties());
@@ -1604,7 +1604,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             assertEquals(respondersBefore, new HashSet<>(process.getResponderParties()),
                     "Rejected PULL must not add the static receiver to the process responder parties");
         } finally {
-            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_PARTYINFO_ROLES_VALIDATION_ENABLED, originalRolesValidation);
+            domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_PARTYINFO_ROLES_VALIDATION_ENABLED, originalRolesValidation);
         }
     }
 
@@ -1647,7 +1647,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     public void lookupFinalRecipientRegisteredOnSmp20() throws EbMS3Exception, XmlProcessingException, IOException {
         initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
 
-        domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_TRANSPORTPROFILEAS_4, BDXR_TRANSPORT_PROFILE_AS4_20);
+        domibusPropertyManager.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_TRANSPORTPROFILEAS_4, BDXR_TRANSPORT_PROFILE_AS4_20);
 
         certificateTestUtils.resetTruststore(KEYSTORES_GATEWAY_TRUSTSTORE_DYN_DISC_PKCS12, KEYSTORES_GATEWAY_TRUSTSTORE_DYN_DISC_PKCS12_PASSWORD);
 
@@ -1695,7 +1695,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         final String signatureTypeCode = "http://www.w3.org/2002/03/xkms#Signature";
         final String unsupportedTypeCode = "urn:example:unsupported-certificate-purpose";
         final String transportProfile = "bdxr-transport-ebms3-as4-v1p0";
-        final boolean originalSecurityProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        final boolean originalSecurityProfilesActive = domibusPropertyManager.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
         originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
         originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
         originalDefaultTruststore.setFileName("gateway_truststore.p12");
@@ -1703,7 +1703,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         try {
             initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
             cleanBeforeLookup();
-            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
+            domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
 
             final SecurityProfileConfiguration securityProfileConfiguration =
                     securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault("rsa");
@@ -1746,7 +1746,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             domainContextProvider.setCurrentDomain(DOMAIN);
             domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT,
                     getFinalRecipientCacheKey(finalRecipient));
-            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE,
+            domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE,
                     originalSecurityProfilesActive);
         }
     }
@@ -1764,7 +1764,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     public void lookupWithSupportedCertificatesWritesRequiredProfileAliases(String encryptionTypeCode) throws Exception {
         final String finalRecipient = "0208:2002";
         final String signatureTypeCode = "http://www.w3.org/2002/03/xkms#Signature";
-        final boolean originalSecurityProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        final boolean originalSecurityProfilesActive = domibusPropertyManager.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
         originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
         originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
         originalDefaultTruststore.setFileName("gateway_truststore.p12");
@@ -1772,7 +1772,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         try {
             initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
             cleanBeforeLookup();
-            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
+            domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
             final SecurityProfileConfiguration configuration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault("rsa");
             assertFalse(configuration.isLegacyConfiguration());
             assertTrue(configuration.isEncryptionEnabled());
@@ -1807,7 +1807,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             try {
                 deleteAllFinalRecipients();
             } finally {
-                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalSecurityProfilesActive);
+                domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalSecurityProfilesActive);
             }
         }
     }
@@ -1820,13 +1820,13 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     @CsvSource({"false", "true"})
     public void expiredDiscoveryRemovesActualSecurityProfileAliases(boolean sharedCertificate) throws Exception {
         final String finalRecipient = "0208:step10-cleanup";
-        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        final boolean originalProfilesActive = domibusPropertyManager.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
         capturePartyToLookupTestState();
 
         try {
             initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
             cleanBeforeLookup();
-            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
+            domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
             final SecurityProfileConfiguration configuration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault("rsa");
             assertFalse(configuration.isLegacyConfiguration());
             assertTrue(configuration.isEncryptionEnabled());
@@ -1882,7 +1882,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                 multiDomainPModeProvider.removePartiesAndPersist(List.of(expectedDynamicPartyName(PARTY_NAME_20)));
                 deleteAllFinalRecipients();
             } finally {
-                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+                domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
             }
         }
     }
@@ -1894,7 +1894,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     @Test
     public void cleanupJobPreservesDynamicPartyWithActiveLookup() throws Exception {
         final String finalRecipient = "0208:step10-active-cleanup";
-        final String originalRetention = domibusPropertyProvider.getProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_CLEAN_RETENTION_HOURS);
+        final String originalRetention = domibusPropertyManager.getProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_CLEAN_RETENTION_HOURS);
         capturePartyToLookupTestState();
         try {
             initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
@@ -1916,7 +1916,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             final X509Certificate expectedCertificate = multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, expectedDynamicPartyName(PARTY_NAME1));
             assertNotNull(expectedCertificate);
 
-            domibusPropertyProvider.setProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_CLEAN_RETENTION_HOURS, "24");
+            domibusPropertyManager.setProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_CLEAN_RETENTION_HOURS, "24");
             executeDiscoveryCleanupJob();
 
             assertAll("Both cleanup phases must preserve a party with an active lookup",
@@ -1935,7 +1935,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                 multiDomainPModeProvider.removePartiesAndPersist(List.of(expectedDynamicPartyName(PARTY_NAME1)));
                 deleteAllFinalRecipients();
             } finally {
-                domibusPropertyProvider.setProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_CLEAN_RETENTION_HOURS, originalRetention);
+                domibusPropertyManager.setProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_CLEAN_RETENTION_HOURS, originalRetention);
             }
         }
     }
@@ -2124,8 +2124,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             this.profilesActive = profilesActive;
             partyIdentifier = profilesActive ? PARTY_NAME_20 : PARTY_NAME1;
             partyName = expectedDynamicPartyName(partyIdentifier);
-            originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
-            originalRetention = domibusPropertyProvider.getProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_CLEAN_RETENTION_HOURS);
+            originalProfilesActive = domibusPropertyManager.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+            originalRetention = domibusPropertyManager.getProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_CLEAN_RETENTION_HOURS);
             originalPartyFixture = participantConfigurations.get(partyIdentifier);
             capturePartyToLookupTestState();
         }
@@ -2133,8 +2133,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         private void discoverBothSources(boolean sharedCertificate) throws Exception {
             initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
             cleanBeforeLookup();
-            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, profilesActive);
-            domibusPropertyProvider.setProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_CLEAN_RETENTION_HOURS, "24");
+            domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, profilesActive);
+            domibusPropertyManager.setProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_CLEAN_RETENTION_HOURS, "24");
             registerEndpoints(sharedCertificate);
             final UserMessage partyToMessage = buildPartyToMessage();
             partyToLookupKey = dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(partyToMessage, DynamicDiscoveryValueSource.PARTY_TO);
@@ -2326,8 +2326,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                 multiDomainPModeProvider.removePartiesAndPersist(List.of(partyName));
                 deleteAllFinalRecipients();
             } finally {
-                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
-                domibusPropertyProvider.setProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_CLEAN_RETENTION_HOURS, originalRetention);
+                domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+                domibusPropertyManager.setProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_CLEAN_RETENTION_HOURS, originalRetention);
             }
         }
     }
@@ -2340,8 +2340,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     public void lookupUsesDynamicPartySecurityProfileBeforeLegProfile() throws Exception {
         final String finalRecipient = "0208:2003";
         final String rsaBstEnabledProperty = "domibus.security.profile.rsa_bst.enabled";
-        final String originalRsaBstEnabled = domibusPropertyProvider.getProperty(DOMAIN, rsaBstEnabledProperty);
-        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        final String originalRsaBstEnabled = domibusPropertyManager.getProperty(DOMAIN, rsaBstEnabledProperty);
+        final boolean originalProfilesActive = domibusPropertyManager.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
         originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
         originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
         originalDefaultTruststore.setFileName("gateway_truststore.p12");
@@ -2349,8 +2349,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         try {
             initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
             cleanBeforeLookup();
-            domibusPropertyProvider.setBooleanProperty(DOMAIN, rsaBstEnabledProperty, true);
-            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
+            domibusPropertyManager.setBooleanProperty(DOMAIN, rsaBstEnabledProperty, true);
+            domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
             uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
                     Map.of("profile=\"rsa\"", "profile=\"rsa_bst\""));
 
@@ -2407,9 +2407,9 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             try {
                 deleteAllFinalRecipients();
             } finally {
-                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, false);
-                domibusPropertyProvider.setProperty(DOMAIN, rsaBstEnabledProperty, originalRsaBstEnabled);
-                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+                domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, false);
+                domibusPropertyManager.setProperty(DOMAIN, rsaBstEnabledProperty, originalRsaBstEnabled);
+                domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
             }
         }
     }
@@ -2417,7 +2417,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     @Test
     public void dynamicPartySecurityProfileIsPersistedBeforePmodeReload() throws Exception {
         final String finalRecipient = "0208:2005";
-        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        final boolean originalProfilesActive = domibusPropertyManager.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
         originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
         originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
         originalDefaultTruststore.setFileName("gateway_truststore.p12");
@@ -2425,7 +2425,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         try {
             initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
             cleanBeforeLookup();
-            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
+            domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
             final Map<String, X509Certificate> certificates = participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint().getCertificates();
             addParticipantConfiguration(finalRecipient, PARTY_NAME_20, "bdxr-transport-ebms3-as4-v1p0", PROCESS_IDENTIFIER, certificates);
 
@@ -2456,7 +2456,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             try {
                 deleteAllFinalRecipients();
             } finally {
-                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+                domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
             }
         }
     }
@@ -2465,7 +2465,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     @CsvSource({"false", "true"})
     public void dynamicPartyInitiatorAndResponderAssociationsSurvivePmodeReload(boolean sameProcess) throws Exception {
         final String finalRecipient = "0208:2006";
-        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        final boolean originalProfilesActive = domibusPropertyManager.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
         originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
         originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
         originalDefaultTruststore.setFileName("gateway_truststore.p12");
@@ -2482,7 +2482,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION, processChanges);
             final byte[] uploadedPmode = pModeService.getPModeFile(pModeService.getCurrentPMode().getId());
             cleanBeforeLookup();
-            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
+            domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
 
             final UserMessage incomingMessage = buildStaticUserMessage(null, PARTY_NAME_20, "blue_gw");
             final MessageExchangeConfiguration incomingExchange = multiDomainPModeProvider.findUserMessageExchangeContext(
@@ -2544,7 +2544,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             try {
                 deleteAllFinalRecipients();
             } finally {
-                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+                domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
             }
         }
     }
@@ -2553,8 +2553,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     public void incomingRejectedKnownDynamicSenderPreservesConfiguration() throws Exception {
         final String finalRecipient = "0208:2008";
         final String secondaryPartyIdentifier = "incoming-existing-sender-secondary";
-        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
-        final boolean originalRolesValidation = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_PARTYINFO_ROLES_VALIDATION_ENABLED);
+        final boolean originalProfilesActive = domibusPropertyManager.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        final boolean originalRolesValidation = domibusPropertyManager.getBooleanProperty(DOMAIN, DOMIBUS_PARTYINFO_ROLES_VALIDATION_ENABLED);
         originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
         originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
         originalDefaultTruststore.setFileName("gateway_truststore.p12");
@@ -2570,8 +2570,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                             </process></businessProcesses>
                             """));
             cleanBeforeLookup();
-            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
-            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_PARTYINFO_ROLES_VALIDATION_ENABLED, true);
+            domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
+            domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_PARTYINFO_ROLES_VALIDATION_ENABLED, true);
 
             // Use real discovery registration and persistence; only the external SMP result is simulated.
             final Map<String, X509Certificate> certificates = participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint().getCertificates();
@@ -2657,8 +2657,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                 deleteAllFinalRecipients();
                 multiDomainPModeProvider.removePartiesAndPersist(List.of(expectedDynamicPartyName(PARTY_NAME_20)));
             } finally {
-                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
-                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_PARTYINFO_ROLES_VALIDATION_ENABLED, originalRolesValidation);
+                domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+                domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_PARTYINFO_ROLES_VALIDATION_ENABLED, originalRolesValidation);
             }
         }
     }
@@ -2818,14 +2818,14 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         final String missingProfile = "missing-ddc-test-profile";
         final String finalRecipient = "0208:2004";
         String lookupCacheKey = null;
-        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        final boolean originalProfilesActive = domibusPropertyManager.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
         originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
         originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
         originalDefaultTruststore.setFileName("gateway_truststore.p12");
         try {
             initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
             cleanBeforeLookup();
-            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
+            domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
             final Map<String, X509Certificate> certificates = participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint().getCertificates();
             addParticipantConfiguration(finalRecipient, PARTY_NAME_20, "bdxr-transport-ebms3-as4-v1p0", PROCESS_IDENTIFIER, certificates);
             final UserMessage userMessage = buildUserMessage(finalRecipient);
@@ -2880,7 +2880,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             try {
                 deleteAllFinalRecipients();
             } finally {
-                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+                domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
             }
         }
     }
@@ -2924,7 +2924,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     public void cachedProfileCertificatesAreCheckedByPurpose(boolean removeRequiredCertificate,
                                                               CertificatePurpose certificatePurpose) throws Exception {
         final String finalRecipient = "0208:2005";
-        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        final boolean originalProfilesActive = domibusPropertyManager.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
         originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
         originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
         originalDefaultTruststore.setFileName("gateway_truststore.p12");
@@ -2932,7 +2932,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         try {
             initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
             cleanBeforeLookup();
-            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
+            domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
             final SecurityProfileConfiguration configuration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault("rsa");
             assertFalse(configuration.isLegacyConfiguration());
             assertTrue(configuration.isEncryptionEnabled());
@@ -3015,7 +3015,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             try {
                 deleteAllFinalRecipients();
             } finally {
-                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+                domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
             }
         }
     }
@@ -3033,11 +3033,11 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     })
     public void legacyStaticCertificateComparisonUsesEnabledPurposes(boolean signatureEnabled,
             boolean encryptionEnabled, boolean sameCertificate) throws Exception {
-        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        final boolean originalProfilesActive = domibusPropertyManager.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
         originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
         try {
             initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
-            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, false);
+            domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, false);
             final SecurityProfileConfiguration configuration = securityProfileProvider
                     .getSecurityProfileConfigurationWithRSAAsDefault(null).copy()
                     .signatureEnabled(signatureEnabled).encryptionEnabled(encryptionEnabled);
@@ -3075,7 +3075,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             }
             assertEquals(originalCertificates, multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
         } finally {
-            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+            domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
         }
     }
 
@@ -3103,7 +3103,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         final String staticPartyName = "static_twenty";
         final String discoveredUrl = DynamicDiscoveryFactoryTest.getAccessPointUrl(PARTY_NAME_20);
         final String staticUrl = sameUrl ? discoveredUrl : "http://static.example.test/other-msh";
-        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        final boolean originalProfilesActive = domibusPropertyManager.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
         originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
         originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
         originalDefaultTruststore.setFileName("gateway_truststore.p12");
@@ -3111,7 +3111,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         try {
             initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
             cleanBeforeLookup();
-            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
+            domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
             uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
                     Map.of("</parties>", "<party name=\"" + staticPartyName + "\" endpoint=\"" + staticUrl + "\" allowChunking=\"false\">"
                             + "<identifier partyId=\"" + PARTY_NAME_20 + "\" partyIdType=\"partyTypeUrn\"/>"
@@ -3199,7 +3199,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             try {
                 deleteAllFinalRecipients();
             } finally {
-                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+                domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
             }
         }
     }
@@ -3700,7 +3700,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
         originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
         originalDefaultTruststore.setFileName("gateway_truststore.p12");
-        originalRedPrivateKeyAlias = domibusPropertyProvider.getProperty(new Domain("red", "red"), DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS);
+        originalRedPrivateKeyAlias = domibusPropertyManager.getProperty(new Domain("red", "red"), DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS);
 
         try {
             initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
@@ -3805,7 +3805,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     @CsvSource({"party", "alias", "orphan"})
     public void generatedDynamicNameAndAliasOccupancyIsRejectedBeforeMutation(String occupiedResource) throws Exception {
         capturePartyToLookupTestState();
-        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        final boolean originalProfilesActive = domibusPropertyManager.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
         final String partyIdentifier = "step12-occupied-destination";
         final String generatedName = dynamicPartyNameGenerator.generatePartyName(partyIdentifier, AP_PARTY_ID_TYPE);
         final String occupiedName = "party".equals(occupiedResource) ? generatedName : generatedName + "_rsa_encrypt";
@@ -3814,7 +3814,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         try {
             initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
             cleanBeforeLookup();
-            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
+            domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
             addParticipantConfiguration(partyIdentifier, partyIdentifier, "bdxr-transport-ebms3-as4-v1p0", PROCESS_IDENTIFIER, certificate);
             if (!"orphan".equals(occupiedResource)) {
                 uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
@@ -3841,7 +3841,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             assertEquals(certificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, occupiedName));
             assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, generatedName + "_rsa_sign"));
         } finally {
-            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+            domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
             if (lookupKey != null) {
                 domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, lookupKey);
             }
@@ -3855,8 +3855,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     @CsvSource({"false", "true"})
     public void generatedIncomingNamePreservesEnabledCertificateSubjectCheck(boolean profilesActive) throws Exception {
         capturePartyToLookupTestState();
-        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
-        final boolean originalSubjectCheck = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SENDER_CERTIFICATE_SUBJECT_CHECK);
+        final boolean originalProfilesActive = domibusPropertyManager.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        final boolean originalSubjectCheck = domibusPropertyManager.getBooleanProperty(DOMAIN, DOMIBUS_SENDER_CERTIFICATE_SUBJECT_CHECK);
         final String senderIdentifier = "sender-subject-step12";
         final String generatedName = dynamicPartyNameGenerator.generatePartyName(senderIdentifier, AP_PARTY_ID_TYPE);
         try {
@@ -3864,8 +3864,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
                     Map.of("<initiatorParties>", "<responderParties>", "</initiatorParties>", "</responderParties>",
                             "<initiatorParty name=\"blue_gw\"/>", "<responderParty name=\"blue_gw\"/>"));
-            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, profilesActive);
-            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SENDER_CERTIFICATE_SUBJECT_CHECK, true);
+            domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, profilesActive);
+            domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SENDER_CERTIFICATE_SUBJECT_CHECK, true);
             final Map<String, Integer> countersBefore = new HashMap<>(lookupCounter);
             final UserMessage message = buildStaticUserMessage(null, senderIdentifier, "blue_gw");
             final MessageExchangeConfiguration exchange = multiDomainPModeProvider.findUserMessageExchangeContext(
@@ -3885,8 +3885,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             assertEquals(countersBefore, lookupCounter, "Incoming registration and authorization must not query SMP");
         } finally {
             multiDomainPModeProvider.removePartiesAndPersist(List.of(generatedName));
-            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
-            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SENDER_CERTIFICATE_SUBJECT_CHECK, originalSubjectCheck);
+            domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+            domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SENDER_CERTIFICATE_SUBJECT_CHECK, originalSubjectCheck);
         }
     }
 
@@ -3979,7 +3979,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_ONLY);
 
         try {
-            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_ENCRYPTION_ENABLED, false);
+            domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_ENCRYPTION_ENABLED, false);
 
             //clean up
             cleanBeforeLookup();
@@ -4003,7 +4003,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             assertNotNull(exchangeConfig);
 
         } finally {
-            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_ENCRYPTION_ENABLED, true);
+            domibusPropertyManager.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_ENCRYPTION_ENABLED, true);
         }
     }
 
@@ -4333,15 +4333,15 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
         final Domain currentDomain = domainContextProvider.getCurrentDomain();
 
-        final String initialValue = domibusPropertyProvider.getProperty(currentDomain, DOMIBUS_DYNAMICDISCOVERY_CLIENT_CERTIFICATE_POLICY_OID_VALIDATION);
+        final String initialValue = domibusPropertyManager.getProperty(currentDomain, DOMIBUS_DYNAMICDISCOVERY_CLIENT_CERTIFICATE_POLICY_OID_VALIDATION);
 
-        domibusPropertyProvider.setProperty(currentDomain,
+        domibusPropertyManager.setProperty(currentDomain,
                 DOMIBUS_DYNAMICDISCOVERY_CLIENT_CERTIFICATE_POLICY_OID_VALIDATION,
                 "");
 
         assertTrue(CollectionUtils.isEmpty(dynamicDiscoveryService.getAllowedSMPCertificatePolicyOIDs()));
 
-        domibusPropertyProvider.setProperty(currentDomain,
+        domibusPropertyManager.setProperty(currentDomain,
                 DOMIBUS_DYNAMICDISCOVERY_CLIENT_CERTIFICATE_POLICY_OID_VALIDATION,
                 initialValue);
     }
@@ -4350,9 +4350,9 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     public void testGetAllowedSMPCertificatePolicyOIDsPropertyWithOne() {
         final Domain currentDomain = domainContextProvider.getCurrentDomain();
 
-        final String initialValue = domibusPropertyProvider.getProperty(currentDomain, DOMIBUS_DYNAMICDISCOVERY_CLIENT_CERTIFICATE_POLICY_OID_VALIDATION);
+        final String initialValue = domibusPropertyManager.getProperty(currentDomain, DOMIBUS_DYNAMICDISCOVERY_CLIENT_CERTIFICATE_POLICY_OID_VALIDATION);
 
-        domibusPropertyProvider.setProperty(currentDomain,
+        domibusPropertyManager.setProperty(currentDomain,
                 DOMIBUS_DYNAMICDISCOVERY_CLIENT_CERTIFICATE_POLICY_OID_VALIDATION,
                 CERTIFICATE_POLICY_QCP_NATURAL);
 
@@ -4360,7 +4360,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         assertEquals(1, allowedSMPCertificatePolicyOIDs.size());
         assertTrue(allowedSMPCertificatePolicyOIDs.contains(CERTIFICATE_POLICY_QCP_NATURAL));
 
-        domibusPropertyProvider.setProperty(currentDomain,
+        domibusPropertyManager.setProperty(currentDomain,
                 DOMIBUS_DYNAMICDISCOVERY_CLIENT_CERTIFICATE_POLICY_OID_VALIDATION,
                 initialValue);
     }
@@ -4370,13 +4370,13 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     public void testGetAllowedSMPCertificatePolicyOIDsPropertyWithMultipleAndSpaces() {
         final Domain currentDomain = domainContextProvider.getCurrentDomain();
 
-        final String initialValue = domibusPropertyProvider.getProperty(currentDomain, DOMIBUS_DYNAMICDISCOVERY_CLIENT_CERTIFICATE_POLICY_OID_VALIDATION);
+        final String initialValue = domibusPropertyManager.getProperty(currentDomain, DOMIBUS_DYNAMICDISCOVERY_CLIENT_CERTIFICATE_POLICY_OID_VALIDATION);
 
         String newValue = CERTIFICATE_POLICY_QCP_NATURAL
                 + "," + CERTIFICATE_POLICY_QCP_LEGAL
                 + ", " + CERTIFICATE_POLICY_QCP_NATURAL_QSCD
                 + " ,     " + CERTIFICATE_POLICY_QCP_LEGAL_QSCD;
-        domibusPropertyProvider.setProperty(currentDomain,
+        domibusPropertyManager.setProperty(currentDomain,
                 DOMIBUS_DYNAMICDISCOVERY_CLIENT_CERTIFICATE_POLICY_OID_VALIDATION,
                 newValue);
 
@@ -4387,7 +4387,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         assertEquals(CERTIFICATE_POLICY_QCP_NATURAL_QSCD, allowedSMPCertificatePolicyOIDs.get(2));
         assertEquals(CERTIFICATE_POLICY_QCP_LEGAL_QSCD, allowedSMPCertificatePolicyOIDs.get(3));
 
-        domibusPropertyProvider.setProperty(currentDomain,
+        domibusPropertyManager.setProperty(currentDomain,
                 DOMIBUS_DYNAMICDISCOVERY_CLIENT_CERTIFICATE_POLICY_OID_VALIDATION,
                 initialValue);
     }
@@ -4438,9 +4438,9 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     public void testSmlZoneEmpty() {
         final Domain currentDomain = domainContextProvider.getCurrentDomain();
 
-        final String initialValue = domibusPropertyProvider.getProperty(currentDomain, DOMIBUS_SMLZONE);
+        final String initialValue = domibusPropertyManager.getProperty(currentDomain, DOMIBUS_SMLZONE);
 
-        domibusPropertyProvider.setProperty(currentDomain, DOMIBUS_SMLZONE, "");
+        domibusPropertyManager.setProperty(currentDomain, DOMIBUS_SMLZONE, "");
 
         Assertions.assertThrows(DomibusCoreException.class, () -> {
             dynamicDiscoveryService.lookupInformation("domain",
@@ -4451,7 +4451,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                     "ehealth-procid-qns");
         });
 
-        domibusPropertyProvider.setProperty(currentDomain, DOMIBUS_SMLZONE, initialValue);
+        domibusPropertyManager.setProperty(currentDomain, DOMIBUS_SMLZONE, initialValue);
     }
 
     @Test
@@ -4468,11 +4468,11 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 
     @Test
     public void createDynamicDiscoveryClientWithMultipleSmlZones() {
-        final String initialSmlZoneValue = domibusPropertyProvider.getProperty(DOMIBUS_SMLZONE);
+        final String initialSmlZoneValue = domibusPropertyManager.getProperty(DOMIBUS_SMLZONE);
         String smlZone1 = "zone1.edelivery.tech.ec.europa.eu";
         String smlZone2 = "zone2.edelivery.tech.ec.europa.eu";
         String smlZonePropertyValueWithMultipleSmlZones = smlZone1 + "," + smlZone2;
-        domibusPropertyProvider.setProperty(DOMIBUS_SMLZONE, smlZonePropertyValueWithMultipleSmlZones);
+        domibusPropertyManager.setProperty(DOMIBUS_SMLZONE, smlZonePropertyValueWithMultipleSmlZones);
 
         try {
             final DynamicDiscoveryService dynamicDiscoveryClient = dynamicDiscoveryServiceRealInstance.createDynamicDiscoveryClient();
@@ -4485,7 +4485,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             assertTrue(topDnsDomains.contains(smlZone1));
             assertTrue(topDnsDomains.contains(smlZone2));
         } finally {
-            domibusPropertyProvider.setProperty(DOMIBUS_SMLZONE, initialSmlZoneValue);
+            domibusPropertyManager.setProperty(DOMIBUS_SMLZONE, initialSmlZoneValue);
         }
     }
 
@@ -4535,7 +4535,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         Assertions.assertInstanceOf(DynamicDiscoveryPModeProvider.class, currentPModeProvider);
         DynamicDiscoveryPModeProvider dynamicDiscoveryPModeProvider = (DynamicDiscoveryPModeProvider) currentPModeProvider;
 
-        final String initialValue = domibusPropertyProvider.getProperty(propertyName);
+        final String initialValue = domibusPropertyManager.getProperty(propertyName);
         try {
             final eu.domibus.core.pmode.provider.dynamicdiscovery.AbstractDynamicDiscoveryService dynamicDiscoveryService = (eu.domibus.core.pmode.provider.dynamicdiscovery.AbstractDynamicDiscoveryService) dynamicDiscoveryPModeProvider.getDynamicDiscoveryService();
             eu.europa.ec.dynamicdiscovery.service.impl.DynamicDiscoveryService firstInstanceDynamicDiscoveryService = dynamicDiscoveryService.getDynamicDiscoveryClient();
@@ -4545,13 +4545,13 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             Assertions.assertEquals(firstInstanceDynamicDiscoveryService, secondInstanceDynamicDiscoveryService);
 
             //updating the dynamic discovery property should clear the cache
-            domibusPropertyProvider.setProperty(propertyName, propertyValue);
+            domibusPropertyManager.setProperty(propertyName, propertyValue);
 
             //check that after the property update a new instance of the dynamic discovery client is created
             eu.europa.ec.dynamicdiscovery.service.impl.DynamicDiscoveryService thirdInstanceDynamicDiscoveryService = dynamicDiscoveryService.getDynamicDiscoveryClient();
             Assertions.assertNotEquals(firstInstanceDynamicDiscoveryService, thirdInstanceDynamicDiscoveryService);
         } finally {
-            domibusPropertyProvider.setProperty(propertyName, StringUtils.defaultString(initialValue));
+            domibusPropertyManager.setProperty(propertyName, StringUtils.defaultString(initialValue));
         }
     }
 
@@ -4583,9 +4583,9 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 
     @Test
     public void createOasisDynamicDiscoveryClientWithMultipleExtensions() {
-        final String oasisDocumentExtensions = domibusPropertyProvider.getProperty(DOMIBUS_DYNAMICDISCOVERY_OASISCLIENT_DOCUMENT_EXTENSIONS);
+        final String oasisDocumentExtensions = domibusPropertyManager.getProperty(DOMIBUS_DYNAMICDISCOVERY_OASISCLIENT_DOCUMENT_EXTENSIONS);
         String smlZonePropertyValueWithMultipleSmlZones = "oasisSMP20Extension=oasis-bdxr-smp-2,meta:service1;oasisSMP10Extension=meta:smp";
-        domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_OASISCLIENT_DOCUMENT_EXTENSIONS, smlZonePropertyValueWithMultipleSmlZones);
+        domibusPropertyManager.setProperty(DOMIBUS_DYNAMICDISCOVERY_OASISCLIENT_DOCUMENT_EXTENSIONS, smlZonePropertyValueWithMultipleSmlZones);
 
         try {
             final DynamicDiscoveryService dynamicDiscoveryClient = dynamicDiscoveryServiceRealInstance.createDynamicDiscoveryClient();
@@ -4605,30 +4605,29 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             Assertions.assertEquals(1, oasisSmp10LookupServices.size());
             Assertions.assertEquals("meta:smp", oasisSmp10LookupServices.get(0));
         } finally {
-            domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_OASISCLIENT_DOCUMENT_EXTENSIONS, oasisDocumentExtensions);
+            domibusPropertyManager.setProperty(DOMIBUS_DYNAMICDISCOVERY_OASISCLIENT_DOCUMENT_EXTENSIONS, oasisDocumentExtensions);
         }
     }
 
     @Test
     public void createOasisDynamicDiscoveryClientWithJWTAuthorizationAndMtls() {
-        final Boolean smpMtlsActive = domibusPropertyProvider.getBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_SMP_MTLS_ACTIVE);
-        final String mTlsPrivateCertificateAlias = domibusPropertyProvider.getProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_SMP_MTLS_PRIVATE_CERTIFICATE_ALIAS);
-        final String mTlsPrivateCertificatePassword = domibusPropertyProvider.getProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_SMP_MTLS_PRIVATE_CERTIFICATE_PASSWORD);
-        final Boolean jwtAuthorization = domibusPropertyProvider.getBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_ACTIVE);
-        String clientId = domibusPropertyProvider.getProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_CLIENT_ID);
-        String scope = domibusPropertyProvider.getProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_SCOPE);
-        String authorizationUrl = domibusPropertyProvider.getProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_SERVER_URL);
-        final Boolean jwtAuthorizationMtlsActive = domibusPropertyProvider.getBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_MTLS_ACTIVE);
+        final Boolean smpMtlsActive = domibusPropertyManager.getBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_SMP_MTLS_ACTIVE);
+        final String mTlsPrivateCertificateAlias = domibusPropertyManager.getProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_SMP_MTLS_PRIVATE_CERTIFICATE_ALIAS);
+        final String mTlsPrivateCertificatePassword = domibusPropertyManager.getProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_SMP_MTLS_PRIVATE_CERTIFICATE_PASSWORD);
+        final Boolean jwtAuthorization = domibusPropertyManager.getBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_ACTIVE);
+        String clientId = domibusPropertyManager.getProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_CLIENT_ID);
+        String scope = domibusPropertyManager.getProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_SCOPE);
+        String authorizationUrl = domibusPropertyManager.getProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_SERVER_URL);
+        final Boolean jwtAuthorizationMtlsActive = domibusPropertyManager.getBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_MTLS_ACTIVE);
 
-        domibusPropertyProvider.setBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_SMP_MTLS_ACTIVE, true);
-        domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_SMP_MTLS_PRIVATE_CERTIFICATE_ALIAS, "blue_tls");
-        domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_SMP_MTLS_PRIVATE_CERTIFICATE_PASSWORD, "test1234");
-        domibusPropertyProvider.setBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_ACTIVE, true);
-        domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_CLIENT_ID, "myClientId");
-        domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_SCOPE, "myScope");
-        domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_SERVER_URL, "http://localhost:8080/auth");
-        domibusPropertyProvider.setBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_MTLS_ACTIVE, true);
-
+        domibusPropertyManager.setBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_SMP_MTLS_ACTIVE, true);
+        domibusPropertyManager.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_SMP_MTLS_PRIVATE_CERTIFICATE_ALIAS, "blue_tls");
+        domibusPropertyManager.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_SMP_MTLS_PRIVATE_CERTIFICATE_PASSWORD, "test1234");
+        domibusPropertyManager.setBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_ACTIVE, true);
+        domibusPropertyManager.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_CLIENT_ID, "myClientId");
+        domibusPropertyManager.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_SCOPE, "myScope");
+        domibusPropertyManager.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_SERVER_URL, "http://localhost:8080/auth");
+        domibusPropertyManager.setBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_MTLS_ACTIVE, true);
 
         try {
             final DynamicDiscoveryService dynamicDiscoveryClient = dynamicDiscoveryServiceRealInstance.createDynamicDiscoveryClient();
@@ -4638,14 +4637,14 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             final DefaultURLFetcher defaultUrlFetcher = (DefaultURLFetcher) documentFetcher;
             //if we got here it means that the URL fetcher was created with mtls and jwt authorization
         } finally {
-            domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_SMP_MTLS_ACTIVE, BooleanUtils.toStringTrueFalse(smpMtlsActive));
-            domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_SMP_MTLS_PRIVATE_CERTIFICATE_ALIAS, StringUtils.defaultString(mTlsPrivateCertificateAlias));
-            domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_SMP_MTLS_PRIVATE_CERTIFICATE_PASSWORD, StringUtils.defaultString(mTlsPrivateCertificatePassword));
-            domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_ACTIVE, BooleanUtils.toStringTrueFalse(jwtAuthorization));
-            domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_CLIENT_ID, StringUtils.defaultString(clientId));
-            domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_SCOPE, StringUtils.defaultString(scope));
-            domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_SERVER_URL, StringUtils.defaultString(authorizationUrl));
-            domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_MTLS_ACTIVE, BooleanUtils.toStringTrueFalse(jwtAuthorizationMtlsActive));
+            domibusPropertyManager.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_SMP_MTLS_ACTIVE, BooleanUtils.toStringTrueFalse(smpMtlsActive));
+            domibusPropertyManager.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_SMP_MTLS_PRIVATE_CERTIFICATE_ALIAS, StringUtils.defaultString(mTlsPrivateCertificateAlias));
+            domibusPropertyManager.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_SMP_MTLS_PRIVATE_CERTIFICATE_PASSWORD, StringUtils.defaultString(mTlsPrivateCertificatePassword));
+            domibusPropertyManager.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_ACTIVE, BooleanUtils.toStringTrueFalse(jwtAuthorization));
+            domibusPropertyManager.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_CLIENT_ID, StringUtils.defaultString(clientId));
+            domibusPropertyManager.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_SCOPE, StringUtils.defaultString(scope));
+            domibusPropertyManager.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_SERVER_URL, StringUtils.defaultString(authorizationUrl));
+            domibusPropertyManager.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_MTLS_ACTIVE, BooleanUtils.toStringTrueFalse(jwtAuthorizationMtlsActive));
         }
     }
 
@@ -4665,7 +4664,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     @Test
     public void createDynamicDiscoveryClientWithStaticSmpUrl() throws TechnicalException {
         String staticSmpUrl = "http://localhost:8080/staticSmp";
-        domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_SMP_URL, staticSmpUrl);
+        domibusPropertyManager.setProperty(DOMIBUS_DYNAMICDISCOVERY_SMP_URL, staticSmpUrl);
 
         try {
             final DynamicDiscoveryService dynamicDiscoveryClient = dynamicDiscoveryServiceRealInstance.createDynamicDiscoveryClient();
@@ -4675,7 +4674,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             final List<PublisherLookupResult> lookedUpSmpUrl = staticMapMetadataLocator.lookup("partId", "partScheme");
             assertEquals(staticSmpUrl, lookedUpSmpUrl.getFirst().getUrl().toString());
         } finally {
-            domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_SMP_URL, "");
+            domibusPropertyManager.setProperty(DOMIBUS_DYNAMICDISCOVERY_SMP_URL, "");
         }
     }
 

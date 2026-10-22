@@ -44,9 +44,9 @@ class DynamicDiscoveryServiceDefaultWireMockServerIT extends AbstractTomcatTestI
 
         String mockedSmpUrl = "https://localhost:" + wmRuntimeInfo.getHttpsPort();
 
-        String previousSmpUrl = domibusPropertyProvider.getProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_SMP_URL);
+        String previousSmpUrl = domibusPropertyManager.getProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_SMP_URL);
         try {
-            domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_SMP_URL, mockedSmpUrl);
+            domibusPropertyManager.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_SMP_URL, mockedSmpUrl);
 
             final DynamicDiscovery dynamicDiscoveryClient = dynamicDiscoveryServiceRealInstance.createDynamicDiscoveryClient();
             SMPParticipantIdentifier resourceId = Mockito.mock(SMPParticipantIdentifier.class);
@@ -56,7 +56,7 @@ class DynamicDiscoveryServiceDefaultWireMockServerIT extends AbstractTomcatTestI
             LOG.info("Exception: {}", connectionException.toString());
             Assertions.assertTrue(connectionException.getMessage().contains("SunCertPathBuilderException: unable to find valid certification path to requested target"));
         } finally {
-            domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_SMP_URL, Objects.requireNonNullElse(previousSmpUrl, "") );
+            domibusPropertyManager.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_SMP_URL, Objects.requireNonNullElse(previousSmpUrl, "") );
         }
     }
 }

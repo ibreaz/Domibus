@@ -27,10 +27,12 @@
 /subsystem=messaging-activemq/server=default/jms-queue=DomibusEArchiveNotificationDLQ:add(durable=true,entries=[java:/jms/domibus.internal.earchive.notification.dlq,java:/jms/queue/DomibusEArchiveNotificationDLQ])
 /subsystem=messaging-activemq/server=default/jms-queue=DomibusNotifyBackendWebServiceQueue:add(durable=true,entries=[java:/jms/domibus.notification.webservice,java:/jms/queue/DomibusNotifyBackendWebServiceQueue])
 /subsystem=messaging-activemq/server=default/jms-queue=DomibusNotifyBackendFileSystemQueue:add(durable=true,entries=[java:/jms/domibus.notification.filesystem,java:/jms/queue/DomibusNotifyBackendFileSystemQueue])
+/subsystem=messaging-activemq/server=default/jms-queue=DomibusNotifyBackendRestQueue:add(durable=true,entries=[java:/jms/domibus.notification.rest,java:/jms/queue/DomibusNotifyBackendRestQueue])
 /subsystem=messaging-activemq/server=default/jms-queue=DomibusUnknownReceiverQueue:add(durable=true,entries=[java:/jms/domibus.internal.notification.unknown,java:/jms/queue/DomibusUnknownReceiverQueue])
 /subsystem=messaging-activemq/server=default/jms-queue=DomibusNotifyBackendQueue:add(durable=true,entries=[java:/jms/domibus.internal.notification.queue,java:/jms/queue/DomibusNotifyBackendQueue])
 /subsystem=messaging-activemq/server=default/jms-queue=DomibusFSPluginSendQueue:add(durable=true,entries=[java:/jms/domibus.fsplugin.send.queue,java:/jms/queue/DomibusFSPluginSendQueue])
 /subsystem=messaging-activemq/server=default/jms-queue=DomibusWSPluginSendQueue:add(durable=true,entries=[java:/jms/domibus.wsplugin.send.queue,java:/jms/queue/DomibusWSPluginSendQueue])
+/subsystem=messaging-activemq/server=default/jms-queue=DomibusRestPluginSendQueue:add(durable=true,entries=[java:/jms/domibus.rest.plugin.send.queue,java:/jms/queue/DomibusRestPluginSendQueue])
 /subsystem=messaging-activemq/server=default/jms-queue=DomibusDLQ:add(durable=true,entries=[java:/jms/domibus.DLQ,java:/jms/queue/DomibusDLQ])
 
 /subsystem=messaging-activemq/server=default/address-setting=jms.queue.DomibusSendMessageQueue/:add(expiry-address=jms.queue.ExpiryQueue,redelivery-delay=1000,max-delivery-attempts=0)
@@ -51,10 +53,12 @@
 /subsystem=messaging-activemq/server=default/address-setting=jms.queue.DomibusPluginToBackendQueue/:add(dead-letter-address=jms.queue.DomibusDLQ,expiry-address=jms.queue.ExpiryQueue,redelivery-delay=300000,max-delivery-attempts=10)
 /subsystem=messaging-activemq/server=default/address-setting=jms.queue.DomibusNotifyBackendWebServiceQueue/:add(dead-letter-address=jms.queue.DomibusDLQ,expiry-address=jms.queue.ExpiryQueue,redelivery-delay=300000,max-delivery-attempts=10)
 /subsystem=messaging-activemq/server=default/address-setting=jms.queue.DomibusNotifyBackendFileSystemQueue/:add(dead-letter-address=jms.queue.DomibusDLQ,expiry-address=jms.queue.ExpiryQueue,redelivery-delay=300000,max-delivery-attempts=10)
+/subsystem=messaging-activemq/server=default/address-setting=jms.queue.DomibusNotifyBackendRestQueue/:add(dead-letter-address=jms.queue.DomibusDLQ,expiry-address=jms.queue.ExpiryQueue,redelivery-delay=300000,max-delivery-attempts=10)
 /subsystem=messaging-activemq/server=default/address-setting=jms.queue.DomibusUnknownReceiverQueue/:add(dead-letter-address=jms.queue.DomibusDLQ,expiry-address=jms.queue.ExpiryQueue,redelivery-delay=300000,max-delivery-attempts=10)
 /subsystem=messaging-activemq/server=default/address-setting=jms.queue.DomibusNotifyBackendQueue/:add(dead-letter-address=jms.queue.DomibusDLQ,expiry-address=jms.queue.ExpiryQueue,redelivery-delay=300000,max-delivery-attempts=10)
 /subsystem=messaging-activemq/server=default/address-setting=jms.queue.DomibusFSPluginSendQueue/:add(expiry-address=jms.queue.ExpiryQueue,max-delivery-attempts=0)
 /subsystem=messaging-activemq/server=default/address-setting=jms.queue.DomibusWSPluginSendQueue/:add(expiry-address=jms.queue.ExpiryQueue,max-delivery-attempts=0)
+/subsystem=messaging-activemq/server=default/address-setting=jms.queue.DomibusRestPluginSendQueue/:add(expiry-address=jms.queue.ExpiryQueue,max-delivery-attempts=0)
 /subsystem=messaging-activemq/server=default/address-setting=jms.queue.DomibusClusterCommandTopic/:add(dead-letter-address=jms.queue.DomibusDLQ,expiry-address=jms.queue.ExpiryQueue,redelivery-delay=10000,max-delivery-attempts=3)
 
 jms-topic add --topic-address=DomibusClusterCommandTopic --entries=[java:/jms/domibus.internal.command,java:/jms/topic/DomibusClusterCommandTopic]

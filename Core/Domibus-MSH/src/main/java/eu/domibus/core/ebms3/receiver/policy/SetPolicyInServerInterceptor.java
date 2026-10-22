@@ -2,11 +2,14 @@ package eu.domibus.core.ebms3.receiver.policy;
 
 import eu.domibus.api.ebms3.model.Ebms3Messaging;
 import eu.domibus.api.ebms3.model.Ebms3MessagingWithSecurityProfileMetadata;
+import eu.domibus.api.ebms3.model.Ebms3PartInfo;
+import eu.domibus.api.ebms3.model.Ebms3PayloadInfo;
 import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pmode.PModeConstants;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.security.*;
 import eu.domibus.api.ebms3.model.Ebms3SignalMessage;
 import eu.domibus.api.ebms3.model.Ebms3UserMessage;
@@ -31,6 +34,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
 import eu.domibus.messaging.MessageConstants;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.io.IOUtils;
 import org.apache.cxf.binding.soap.SoapMessage;
 import org.apache.cxf.interceptor.Fault;
@@ -118,6 +122,9 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
             messageId = getMessageId(ebms3Messaging);
             if (messageId != null) {
                 LOG.putMDC(DomibusLogger.MDC_MESSAGE_ID, messageId);
+            }
+            if (domibusPropertyProvider.getBooleanProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_PAYLOAD_ID_VALIDATION_ACTIVE)) {
+                validatePayloadIds(ebms3Messaging);
             }
             //validate Soap Body
             soapEnvelopeValidator.validateIfSoapBodyIsEmpty(soapEnvelopeElement, ebms3Messaging != null ? messageId : "unknown");
@@ -217,6 +224,35 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
             LOG.error("EbMS3Exception [{}] caused by incoming message: [{}]", ex, xml);
         } catch (ConverterException | IOException | EbMS3Exception | TransformerException e) {
             LOG.error("Error while getting Soap Envelope", e);
+        }
+    }
+
+    protected void validatePayloadIds(Ebms3Messaging ebms3Messaging) throws EbMS3Exception {
+        if (ebms3Messaging == null || ebms3Messaging.getUserMessage() == null || ebms3Messaging.getUserMessage().getPayloadInfo() == null) {
+            return;
+        }
+        for (Ebms3PartInfo partInfo : ebms3Messaging.getUserMessage().getPayloadInfo().getPartInfo()) {
+            String href = partInfo.getHref();
+            if (StringUtils.isBlank(href)) {
+                continue;
+            }
+            LOG.debug("Validating payload href [{}]", href);
+            if (StringUtils.containsAny(href, '/', '\\')) {
+                throw EbMS3ExceptionBuilder.getInstance()
+                        .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0009)
+                        .message("Payload href [" + href + "] contains unsafe characters (path separators)")
+                        .refToMessageId(getMessageId(ebms3Messaging))
+                        .mshRole(MSHRole.RECEIVING)
+                        .build();
+            }
+            if (StringUtils.contains(href, "..")) {
+                throw EbMS3ExceptionBuilder.getInstance()
+                        .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0009)
+                        .message("Payload href [" + href + "] contains unsafe characters (..)")
+                        .refToMessageId(getMessageId(ebms3Messaging))
+                        .mshRole(MSHRole.RECEIVING)
+                        .build();
+            }
         }
     }
 

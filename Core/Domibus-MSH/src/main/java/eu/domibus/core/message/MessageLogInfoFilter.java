@@ -44,6 +44,7 @@ public abstract class MessageLogInfoFilter {
     public static final String ORIGINAL_SENDER = "originalSender";
     public static final String PROPS_TO_VALUE = "propsTo.value";
     public static final String FINAL_RECIPIENT = "finalRecipient";
+    public static final String ROLE_USER_OWNERSHIP = "roleUserOriginalUser";
     private static final String MESSAGE_COLLABORATION_INFO_CONVERSATION_ID = "message.conversationId";
     private static final String LOG_FAILED = "log.failed";
     private static final String LOG_RESTORED = "log.restored";
@@ -192,6 +193,17 @@ public abstract class MessageLogInfoFilter {
             LOG.trace("Filter value for key [{}] is empty; exit", filter.getKey());
             return;
         }
+
+        if (ROLE_USER_OWNERSHIP.equals(filter.getKey())) {
+            setSeparator(query, result);
+            result.append("(")
+                    .append(PROPS_FROM_VALUE).append(" = :").append(ROLE_USER_OWNERSHIP)
+                    .append(" or ")
+                    .append(PROPS_TO_VALUE).append(" = :").append(ROLE_USER_OWNERSHIP)
+                    .append(")");
+            return;
+        }
+
         String fieldName = getHQLKey(filter.getKey());
         if (StringUtils.isBlank(fieldName)) {
             LOG.info("HQLKey for filter param [{}] is empty; exit", filter.getKey());
@@ -370,23 +382,25 @@ public abstract class MessageLogInfoFilter {
      */
     public String getQueryBody(Map<String, Object> filters, List<String> fields) {
         String query = getBaseQueryBody();
+        boolean roleUserOwnership = filters.get(ROLE_USER_OWNERSHIP) != null;
 
         if (!fields.contains(ORIGINAL_SENDER) && !fields.contains(FINAL_RECIPIENT)
-                && filters.get(ORIGINAL_SENDER) == null && filters.get(FINAL_RECIPIENT) == null) {
+                && filters.get(ORIGINAL_SENDER) == null && filters.get(FINAL_RECIPIENT) == null
+                && !roleUserOwnership) {
             return query;
         }
 
-        if (fields.contains(ORIGINAL_SENDER) || filters.containsKey(ORIGINAL_SENDER)) {
+        if (fields.contains(ORIGINAL_SENDER) || filters.containsKey(ORIGINAL_SENDER) || roleUserOwnership) {
             query += "left join message.messageProperties propsFrom ";
         }
-        if (fields.contains(FINAL_RECIPIENT) || filters.containsKey(FINAL_RECIPIENT)) {
+        if (fields.contains(FINAL_RECIPIENT) || filters.containsKey(FINAL_RECIPIENT) || roleUserOwnership) {
             query += "left join message.messageProperties propsTo ";
         }
         query += "where ";
-        if (fields.contains(ORIGINAL_SENDER) || filters.containsKey(ORIGINAL_SENDER)) {
+        if (fields.contains(ORIGINAL_SENDER) || filters.containsKey(ORIGINAL_SENDER) || roleUserOwnership) {
             query += "propsFrom.name = '" + ORIGINAL_SENDER + "' ";
         }
-        if (fields.contains(FINAL_RECIPIENT) || filters.containsKey(FINAL_RECIPIENT)) {
+        if (fields.contains(FINAL_RECIPIENT) || filters.containsKey(FINAL_RECIPIENT) || roleUserOwnership) {
             if (query.contains(ORIGINAL_SENDER)) {
                 query += "and ";
             }
@@ -437,6 +451,19 @@ public abstract class MessageLogInfoFilter {
         Set<String> added = new HashSet<>();
 
         filters.keySet().stream().forEach(filterParam -> {
+            if (ROLE_USER_OWNERSHIP.equals(filterParam)) {
+                Stream.of("propsFrom", "propsTo").forEach(table -> {
+                    if (added.add(table) && fromMappings.containsKey(table)) {
+                        fromMappings.get(table).forEach(mapping -> {
+                            if (query.indexOf(mapping) < 0) {
+                                query.append(mapping);
+                            }
+                        });
+                    }
+                });
+                return;
+            }
+
             String hqlKey = getHQLKey(filterParam);
             if (StringUtils.isEmpty(hqlKey)) {
                 LOG.info("HQLKey for filter param [{}] is empty; exit", filterParam);

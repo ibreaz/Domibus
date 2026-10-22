@@ -13,7 +13,6 @@ import eu.domibus.ext.services.MessageRetrieverExtService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.DuplicateMessageException;
-import eu.domibus.messaging.MessageConstants;
 import eu.domibus.messaging.MessageNotFoundException;
 import eu.domibus.plugin.Submission;
 import eu.domibus.plugin.handler.MessageRetriever;
@@ -174,7 +173,7 @@ public class MessageRetrieverServiceDelegate implements MessageRetrieverExtServi
 
     protected void checkMessageAuthorization(UserMessage userMessage) {
         try {
-            userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(userMessage, MessageConstants.FINAL_RECIPIENT);
+            userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(userMessage);
         } catch (OutOfScopeMessageAccessException e) {
             throw new OutOfScopeMessageAccessExtException(e.getMessage(), e);
         }

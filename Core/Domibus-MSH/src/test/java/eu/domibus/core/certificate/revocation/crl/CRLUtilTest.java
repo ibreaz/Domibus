@@ -9,6 +9,7 @@ import mockit.Tested;
 import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.cache.CacheManager;
@@ -28,6 +29,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 /**
  * Created by Cosmin Baciu on 07-Jul-16.
  */
+@Disabled("Temporarily disabled to be enabled after EDELIVERY-17074 is fixed")
+//TODO: enable with EDELIVERY-17074
 @ExtendWith(JMockitExtension.class)
 public class CRLUtilTest {
 

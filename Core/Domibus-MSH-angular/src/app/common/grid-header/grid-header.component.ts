@@ -15,11 +15,20 @@ export class GridHeaderComponent implements OnInit {
   @Input()
   parent: BaseListComponent<any> & IPageableList;
 
+  @Input()
+  gridId: string;
+
   ngOnInit() {
   }
 
   onSelectedColumnsChanged($event: Array<any>) {
     this.parent.columnPicker.changeSelectedColumns($event);
+  }
+
+  onResetColumns() {
+    if (this.parent && this.parent.columnPicker) {
+      this.parent.columnPicker.resetColumns();
+    }
   }
 
 }

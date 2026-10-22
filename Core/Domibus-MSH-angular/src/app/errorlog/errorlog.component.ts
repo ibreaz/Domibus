@@ -1,4 +1,4 @@
-﻿import {
+import {
   AfterViewChecked,
   AfterViewInit,
   ChangeDetectorRef,
@@ -129,9 +129,10 @@ export class ErrorLogComponent extends mix(BaseListComponent)
 
     ];
 
-    this.columnPicker.selectedColumns = this.columnPicker.allColumns.filter(col => {
-      return ['Message Id', 'Error Code', 'Timestamp'].indexOf(col.name) != -1
+    const defaultColumns = this.columnPicker.allColumns.filter(col => {
+      return ['Message Id', 'Error Code', 'Timestamp'].indexOf(col.name) != -1;
     });
+    this.columnPicker.initColumns(this.columnPicker.allColumns, defaultColumns, this.name);
   }
 
   ngAfterViewChecked() {

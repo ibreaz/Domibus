@@ -45,10 +45,17 @@ export default class BaseListComponent<T> implements IBaseList<T>, OnInit {
     this.count = 0;
     this.isLoading = false;
     this.hasDownloadButton = true;
+    if (this.name && !this.columnPicker.gridId) {
+      this.columnPicker.gridId = this.name;
+    }
   }
 
   public get name(): string {
     return undefined;
+  }
+
+  public get gridId(): string {
+    return this.name;
   }
 
   protected get GETUrl(): string {

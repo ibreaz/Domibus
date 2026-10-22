@@ -164,8 +164,16 @@ export class PluginUserComponent extends mix(BaseListComponent)
       }
     ];
 
-    this.columnPickerBasic.selectedColumns = this.columnPickerBasic.allColumns.filter(col => col.showInitially);
-    this.columnPickerCert.selectedColumns = this.columnPickerCert.allColumns.filter(col => col.showInitially);
+    this.columnPickerBasic.initColumns(
+      this.columnPickerBasic.allColumns,
+      this.columnPickerBasic.allColumns.filter(col => col.showInitially),
+      'Plugin Users_basic'
+    );
+    this.columnPickerCert.initColumns(
+      this.columnPickerCert.allColumns,
+      this.columnPickerCert.allColumns.filter(col => col.showInitially),
+      'Plugin Users_certificate'
+    );
 
     this.setColumnPicker();
   }

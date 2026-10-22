@@ -83,7 +83,7 @@ export class CacheManagementComponent extends mix(BaseListComponent)
         minWidth: 340
       }
     ];
-    this.columnPicker.selectedColumns = this.columnPicker.allColumns;
+    this.columnPicker.initColumns(this.columnPicker.allColumns, this.columnPicker.allColumns, this.name);
     super.hasDownloadButton = false;
   }
 

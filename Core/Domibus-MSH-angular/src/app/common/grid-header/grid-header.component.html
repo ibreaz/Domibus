@@ -13,6 +13,8 @@
   </div>
   <span class="column-filter-button">
       <app-column-picker [allColumns]="parent.columnPicker.allColumns" [selectedColumns]="parent.columnPicker.selectedColumns"
-                         (onSelectedColumnsChanged)="onSelectedColumnsChanged($event)"></app-column-picker>
+                         [gridId]="gridId || parent?.columnPicker?.gridId || parent?.name"
+                         (onSelectedColumnsChanged)="onSelectedColumnsChanged($event)"
+                         (onResetColumns)="onResetColumns()"></app-column-picker>
     </span>
 </div>

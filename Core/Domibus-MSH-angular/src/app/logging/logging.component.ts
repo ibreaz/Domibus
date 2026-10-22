@@ -63,9 +63,10 @@ export class LoggingComponent extends mix(BaseListComponent)
         sortable: false
       }
     ];
-    this.columnPicker.selectedColumns = this.columnPicker.allColumns.filter(col => {
-      return ['Logger Name', 'Logger Level'].indexOf(col.name) != -1
+    const defaultColumns = this.columnPicker.allColumns.filter(col => {
+      return ['Logger Name', 'Logger Level'].indexOf(col.name) != -1;
     });
+    this.columnPicker.initColumns(this.columnPicker.allColumns, defaultColumns, this.name);
   }
 
   ngAfterViewChecked() {

@@ -71,6 +71,13 @@ dependency_scanning:
   tags:
     - cq-sans-dind
 
+# Domibus-MSH-test-common depends on domibus-msh-jms-activemq (Tomcat) and
+# domibus-msh-db (database profile). Without these profiles they are not in the
+# reactor and the analyzer's Maven run fails resolving their SNAPSHOT artifacts.
+gemnasium-maven-dependency_scanning:
+  variables:
+    MAVEN_CLI_OPTS: "-DskipTests --batch-mode -Ptomcat,wildfly,default-plugins,database"
+
 .secret-analyzer:
   stage: security-scanning
   tags:

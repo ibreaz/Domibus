@@ -21,6 +21,7 @@ import eu.domibus.common.model.configuration.*;
 import eu.domibus.core.converter.PartyCoreMapper;
 import eu.domibus.core.pmode.ConfigurationDAO;
 import eu.domibus.core.pmode.provider.PModeProvider;
+import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryCertificateCleanupService;
 import eu.domibus.core.pmode.validation.PModeValidationHelper;
 import eu.domibus.messaging.XmlProcessingException;
 import org.junit.jupiter.api.BeforeEach;
@@ -109,6 +110,9 @@ public class PartyServiceImplTest {
 
     @Mock
     DynamicPartyDao dynamicPartyDao;
+
+    @Mock
+    DynamicDiscoveryCertificateCleanupService dynamicDiscoveryCertificateCleanupService;
 
     @BeforeEach
     public void setUp() {

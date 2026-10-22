@@ -12,7 +12,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.persistence.TypedQuery;
 import java.util.Date;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * @author Cosmin Baciu
@@ -25,6 +29,42 @@ public class DynamicDiscoveryLookupDao extends BasicDao<DynamicDiscoveryLookupEn
 
     public DynamicDiscoveryLookupDao() {
         super(DynamicDiscoveryLookupEntity.class);
+    }
+
+    /** Reads only internal party names and recorded SIGN fingerprints, from both discovery sources. */
+    @Transactional(readOnly = true)
+    public Map<String, Set<String>> findCertificateFingerprintsByPartyNames(List<String> partyNames) {
+        if (partyNames.isEmpty()) {
+            LOG.debug("No party names supplied for discovery lookup selection");
+            return Map.of();
+        }
+        final List<Object[]> rows = em.createNamedQuery("DynamicDiscoveryLookupEntity.findCertificateFingerprintsByPartyNames", Object[].class)
+                .setParameter("PARTY_NAMES", partyNames).getResultList();
+        return groupCertificateFingerprintsByPartyName(rows);
+    }
+
+    /** Keeps the expiry cutoff when selecting SIGN evidence; an undated lookup cannot authorize expiry cleanup. */
+    @Transactional(readOnly = true)
+    public Map<String, Set<String>> findExpiredCertificateFingerprints(List<String> partyNames, Date dateLimit) {
+        if (partyNames.isEmpty()) {
+            LOG.debug("No party names supplied for expired discovery fingerprint selection");
+            return Map.of();
+        }
+        final List<Object[]> rows = em.createNamedQuery("DynamicDiscoveryLookupEntity.findExpiredCertificateFingerprints", Object[].class)
+                .setParameter("PARTY_NAMES", partyNames).setParameter("DDC_TIME", dateLimit).getResultList();
+        return groupCertificateFingerprintsByPartyName(rows);
+    }
+
+    private Map<String, Set<String>> groupCertificateFingerprintsByPartyName(List<Object[]> rows) {
+        final Map<String, Set<String>> fingerprintsByPartyName = new HashMap<>();
+        for (Object[] row : rows) {
+            final String partyName = (String) row[0];
+            final String fingerprint = (String) row[1];
+            if (StringUtils.isNotBlank(fingerprint)) {
+                fingerprintsByPartyName.computeIfAbsent(partyName, key -> new HashSet<>()).add(fingerprint);
+            }
+        }
+        return fingerprintsByPartyName;
     }
 
     /**

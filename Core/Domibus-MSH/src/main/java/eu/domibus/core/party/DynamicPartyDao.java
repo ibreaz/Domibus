@@ -54,6 +54,13 @@ public class DynamicPartyDao extends BasicDao<DynamicParty> {
         return em.createNamedQuery("DynamicParty.findNames", String.class).getResultList();
     }
 
+    /** Checks persisted dynamic-party existence without loading identifiers or process associations. */
+    @Transactional(readOnly = true)
+    public boolean existsDynamicParty(String partyName) {
+        return em.createQuery("select count(p) from DynamicParty p where p.isDynamic = true and p.name = :partyName", Long.class)
+                .setParameter("partyName", partyName).getSingleResult() > 0;
+    }
+
     @Transactional
     public DynamicParty findDynamicParty(String partyName) {
         return getResultsOfQuery("DynamicParty.findByName", partyName);

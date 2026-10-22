@@ -1,6 +1,5 @@
 package eu.domibus.core.pmode.provider.dynamicdiscovery;
 
-import eu.domibus.api.dynamicdyscovery.DynamicDiscoveryLookupEntity;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pki.MultiDomainCryptoService;
@@ -27,7 +26,8 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 
 /**
- * Selects and removes expired discovery certificates while protecting required party and local-key aliases.
+ * Selects and removes discovery certificates during expiry and manual party deletion,
+ * while protecting required party and local-key aliases.
  * Extracted from {@link DynamicDiscoveryLookupService} to separate certificate alias checks and
  * security-profile checks from lookup URL management. The lookup service still coordinates
  * cleanup in certificate, party and lookup order.
@@ -84,7 +84,8 @@ public class DynamicDiscoveryCertificateCleanupService {
 
         final List<SecurityProfileConfiguration> configurations = securityProfileProvider.getSecurityProfileConfigurations(domainProvider.getCurrentDomain());
         final Set<String> protectedAliases = dynamicPartyCertificateAliases.getProtectedAliases(expiredPartyNames, configurations);
-        final Set<String> aliasesToDelete = getExpiredDiscoveryCertificateAliases(expiredPartyNames, configurations, dateLimit);
+        final Set<String> aliasesToDelete = getDiscoveryCertificateAliases(expiredPartyNames, configurations,
+                dynamicDiscoveryLookupDao.findExpiredCertificateFingerprints(expiredPartyNames, dateLimit), getTruststoreEntriesByAlias());
         for (String protectedAlias : protectedAliases) {
             if (aliasesToDelete.remove(protectedAlias)) {
                 LOG.info("Keeping expired DDC certificate alias [{}] because it is reserved by remaining configuration or a local key", protectedAlias);
@@ -100,28 +101,89 @@ public class DynamicDiscoveryCertificateCleanupService {
     }
 
     /**
-     * Collects existing legacy and configured-profile aliases belonging to eligible expired dynamic
-     * parties. Each profile requires a stored SIGN fingerprint matching an expired discovery record;
-     * the caller must still subtract aliases protected by remaining configuration before deletion.
+     * Captures aliases and certificate fingerprints while the manually removed parties still exist.
+     * Uses the same discovery SIGN evidence and legacy/profile aliases as expiry, without an age cutoff.
+     * Does not delete entries; the caller must first save the updated PMode successfully.
+     *
+     * @return truststore alias to current certificate fingerprint, for rechecking before deletion
      */
-    private Set<String> getExpiredDiscoveryCertificateAliases(List<String> expiredPartyNames,
-                                                              List<SecurityProfileConfiguration> configurations, Date dateLimit) {
+    public Map<String, String> getCertificateFingerprintsForDynamicPartyRemoval(List<String> partyNames) {
+        final Map<String, String> certificateFingerprintsByAlias = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        if (partyNames.isEmpty()) {
+            LOG.debug("No dynamic parties selected for manual certificate removal");
+            return certificateFingerprintsByAlias;
+        }
+        final List<SecurityProfileConfiguration> configurations = securityProfileProvider.getSecurityProfileConfigurations(domainProvider.getCurrentDomain());
+        final Map<String, StoreEntry> truststoreEntries = getTruststoreEntriesByAlias();
+        final Set<String> aliases = getDiscoveryCertificateAliases(partyNames, configurations,
+                dynamicDiscoveryLookupDao.findCertificateFingerprintsByPartyNames(partyNames), truststoreEntries);
+        aliases.removeAll(dynamicPartyCertificateAliases.getProtectedAliases(partyNames, configurations));
+        for (String alias : aliases) {
+            certificateFingerprintsByAlias.put(alias, truststoreEntries.get(alias).getFingerprints());
+        }
+        return certificateFingerprintsByAlias;
+    }
+
+    /**
+     * Removes captured certificates after a successful party-list update. Rechecks the new PMode,
+     * persisted parties and local keys, and retains an entry if its certificate changed since selection.
+     * This does not make the PMode/DB/truststore operations atomic across nodes.
+     *
+     * @param certificateFingerprintsByAlias aliases and fingerprints captured before party removal
+     */
+    public void deleteCertificatesForRemovedDynamicParties(Map<String, String> certificateFingerprintsByAlias) {
+        if (certificateFingerprintsByAlias.isEmpty()) {
+            LOG.debug("No discovered certificates eligible for manual party removal");
+            return;
+        }
+        final Set<String> protectedAliases = dynamicPartyCertificateAliases.getProtectedAliases(List.of());
+        final Map<String, StoreEntry> currentEntries = getTruststoreEntriesByAlias();
+        final List<String> aliasesToDelete = new ArrayList<>();
+        for (Map.Entry<String, String> certificateFingerprint : certificateFingerprintsByAlias.entrySet()) {
+            final String alias = certificateFingerprint.getKey();
+            if (protectedAliases.contains(alias)) {
+                LOG.info("Keeping certificate alias [{}] after party removal: required by remaining configuration or a local key", alias);
+                continue;
+            }
+            final StoreEntry current = currentEntries.get(alias);
+            if (current == null || !StringUtils.equals(certificateFingerprint.getValue(), current.getFingerprints())) {
+                LOG.debug("Skipping certificate alias [{}] after party removal: entry is absent or its certificate changed", alias);
+                continue;
+            }
+            aliasesToDelete.add(alias);
+        }
+        if (aliasesToDelete.isEmpty()) {
+            LOG.debug("No certificates remain eligible after checking the updated PMode and truststore");
+            return;
+        }
+        LOG.info("Deleting discovery certificate aliases [{}] for manually removed dynamic parties", aliasesToDelete);
+        deleteCertificatesFromTruststore(aliasesToDelete);
+    }
+
+    private Map<String, StoreEntry> getTruststoreEntriesByAlias() {
         final Map<String, StoreEntry> truststoreEntries = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         for (StoreEntry entry : multiDomainCryptoService.getTrustStoreEntries(domainProvider.getCurrentDomain())) {
             truststoreEntries.put(entry.getName(), entry);
         }
-        final List<DynamicDiscoveryLookupEntity> expiredLookups = dynamicDiscoveryLookupDao.findLookupsNotDiscoveredInTheLastPeriod(dateLimit);
+        return truststoreEntries;
+    }
+
+    /** Selects legacy/profile aliases using SIGN fingerprints recorded for the same dynamic party. */
+    private Set<String> getDiscoveryCertificateAliases(List<String> partyNames,
+                                                       List<SecurityProfileConfiguration> configurations,
+                                                       Map<String, Set<String>> fingerprintsByPartyName,
+                                                       Map<String, StoreEntry> truststoreEntries) {
         final Set<String> aliasesToDelete = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-        for (String partyName : expiredPartyNames) {
+        for (String partyName : partyNames) {
             if (!canRemoveDynamicPartyCertificates(partyName)) {
                 LOG.debug("Skipping certificate cleanup for party [{}]: dynamic ownership is not established or the party is protected", partyName);
                 continue;
             }
             // Include legacy and configured profiles: the effective profile can come from a leg.
             // A matching discovery fingerprint is required for each profile's SIGN alias.
-            addDiscoveredCertificateAliases(partyName, null, expiredLookups, truststoreEntries, aliasesToDelete);
+            addDiscoveredCertificateAliases(partyName, null, fingerprintsByPartyName, truststoreEntries, aliasesToDelete);
             for (SecurityProfileConfiguration configuration : configurations) {
-                addDiscoveredCertificateAliases(partyName, configuration, expiredLookups, truststoreEntries, aliasesToDelete);
+                addDiscoveredCertificateAliases(partyName, configuration, fingerprintsByPartyName, truststoreEntries, aliasesToDelete);
             }
         }
         return aliasesToDelete;
@@ -134,15 +196,15 @@ public class DynamicDiscoveryCertificateCleanupService {
     private boolean canRemoveDynamicPartyCertificates(String partyName) {
         final Party party = pModeProvider.getPartyByName(partyName);
         if (party != null && !party.isDynamic()) {
-            LOG.debug("Keeping certificates for static party [{}] referenced by expired discovery lookups", partyName);
+            LOG.debug("Keeping certificates for static party [{}] referenced by discovery lookups", partyName);
             return false;
         }
         if (StringUtils.equalsIgnoreCase(partyName, pModeProvider.getGatewayParty().getName())) {
             LOG.debug("Keeping certificates for the local access point [{}]", partyName);
             return false;
         }
-        if (party == null && dynamicPartyDao.findDynamicParty(partyName) == null) {
-            LOG.info("Keeping certificates referenced by expired lookup for [{}]: no dynamic party remains to establish alias ownership", partyName);
+        if (party == null && !dynamicPartyDao.existsDynamicParty(partyName)) {
+            LOG.info("Keeping certificates referenced by discovery lookup for [{}]: no corresponding dynamic party remains", partyName);
             return false;
         }
         return true;
@@ -154,12 +216,12 @@ public class DynamicDiscoveryCertificateCleanupService {
      * fingerprint check here; protected aliases are filtered by the caller before deletion.
      */
     private void addDiscoveredCertificateAliases(String partyName, SecurityProfileConfiguration configuration,
-                                                List<DynamicDiscoveryLookupEntity> expiredLookups,
+                                                Map<String, Set<String>> fingerprintsByPartyName,
                                                 Map<String, StoreEntry> truststoreEntries, Set<String> aliases) {
         final String signatureAlias = securityProfileService.getCertificateAliasForPurpose(partyName, configuration, CertificatePurpose.SIGN);
         final StoreEntry signatureEntry = truststoreEntries.get(signatureAlias);
-        if (signatureEntry == null || !hasDiscoveredSigningCertificate(partyName, signatureEntry, expiredLookups)) {
-            LOG.debug("Keeping aliases for party [{}] and SIGN alias [{}]: no stored signing certificate matches its expired discovery records", partyName, signatureAlias);
+        if (signatureEntry == null || !hasDiscoveredSigningCertificate(partyName, signatureEntry, fingerprintsByPartyName)) {
+            LOG.debug("Keeping aliases for party [{}] and SIGN alias [{}]: no stored signing certificate matches its discovery records", partyName, signatureAlias);
             return;
         }
         final Set<String> discoveredAliases = dynamicPartyCertificateAliases.getAliasesForProfile(partyName, configuration);
@@ -167,15 +229,12 @@ public class DynamicDiscoveryCertificateCleanupService {
         aliases.addAll(discoveredAliases);
     }
 
-    /** Matches the current SIGN fingerprint to an expired record for the same internal party name, not merely the same CN. */
+    /** Matches the current SIGN fingerprint to a discovery record for the same internal party name, not merely the same CN. */
     private boolean hasDiscoveredSigningCertificate(String partyName, StoreEntry signatureEntry,
-                                                    List<DynamicDiscoveryLookupEntity> expiredLookups) {
-        for (DynamicDiscoveryLookupEntity lookup : expiredLookups) {
-            if (StringUtils.equals(partyName, lookup.getPartyName())
-                    && StringUtils.isNotBlank(lookup.getFingerprint())
-                    && StringUtils.equals(lookup.getFingerprint(), signatureEntry.getFingerprints())) {
-                return true;
-            }
+                                                    Map<String, Set<String>> fingerprintsByPartyName) {
+        final Set<String> discoveredFingerprints = fingerprintsByPartyName.get(partyName);
+        if (discoveredFingerprints != null && discoveredFingerprints.contains(signatureEntry.getFingerprints())) {
+            return true;
         }
         LOG.debug("Certificate alias [{}] has no matching discovery fingerprint for party [{}]", signatureEntry.getName(), partyName);
         return false;

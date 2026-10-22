@@ -34,7 +34,7 @@ public class DomibusPropertyServiceDelegateTest {
     DomibusPropertyServiceDelegate domibusPropertyServiceDelegate;
 
     @Mock
-    protected DomibusPropertyManager domibusPropertyManager;
+    protected DomibusPropertyManager domibusPropertyProvider;
 
     @Mock
     protected DomainService domainService;

@@ -17,15 +17,15 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 public class TLSMshTrustStorePersistenceInfoImpl implements KeystorePersistenceInfo {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(TLSMshTrustStorePersistenceInfoImpl.class);
 
-    protected final DomibusPropertyManager domibusPropertyManager;
+    protected final DomibusPropertyManager domibusPropertyProvider;
 
     protected final DomainContextProvider domainContextProvider;
     protected final CertificateHelper certificateHelper;
 
-    public TLSMshTrustStorePersistenceInfoImpl(DomibusPropertyManager domibusPropertyManager,
+    public TLSMshTrustStorePersistenceInfoImpl(DomibusPropertyManager domibusPropertyProvider,
                                                DomainContextProvider domainContextProvider,
                                                CertificateHelper certificateHelper) {
-        this.domibusPropertyManager = domibusPropertyManager;
+        this.domibusPropertyProvider = domibusPropertyProvider;
         this.domainContextProvider = domainContextProvider;
         this.certificateHelper = certificateHelper;
     }
@@ -34,10 +34,10 @@ public class TLSMshTrustStorePersistenceInfoImpl implements KeystorePersistenceI
     public KeystorePersistenceInfo createDefault(String storeFileName, String password) {
         LOG.debug("Creating a default TLS truststore with file name [{}].", storeFileName);
 
-        return new TLSMshTrustStorePersistenceInfoImpl(domibusPropertyManager, domainContextProvider, certificateHelper) {
+        return new TLSMshTrustStorePersistenceInfoImpl(domibusPropertyProvider, domainContextProvider, certificateHelper) {
             @Override
             public String getFileLocation() {
-                if (domibusPropertyManager.isMultiTenantAware()) {
+                if (domibusPropertyProvider.isMultiTenantAware()) {
                     final Domain domainCode = getDomainCode();
                     String storeFilePath = DOMAINS_HOME + "/" + domainCode + "/keystores/" + storeFileName;
                     return storeFilePath;
@@ -64,7 +64,7 @@ public class TLSMshTrustStorePersistenceInfoImpl implements KeystorePersistenceI
 
     @Override
     public String getFileLocation() {
-        return domibusPropertyManager.getProperty(getDomainCode(), DOMIBUS_SECURITY_TLS_TRUSTSTORE_LOCATION);
+        return domibusPropertyProvider.getProperty(getDomainCode(), DOMIBUS_SECURITY_TLS_TRUSTSTORE_LOCATION);
     }
 
     @Override
@@ -74,27 +74,27 @@ public class TLSMshTrustStorePersistenceInfoImpl implements KeystorePersistenceI
 
     @Override
     public String getType() {
-        return domibusPropertyManager.getProperty(getDomainCode(), DOMIBUS_SECURITY_TLS_TRUSTSTORE_TYPE);
+        return domibusPropertyProvider.getProperty(getDomainCode(), DOMIBUS_SECURITY_TLS_TRUSTSTORE_TYPE);
     }
 
     @Override
     public String getPassword() {
-        return domibusPropertyManager.getProperty(getDomainCode(), DOMIBUS_SECURITY_TLS_TRUSTSTORE_PASSWORD);
+        return domibusPropertyProvider.getProperty(getDomainCode(), DOMIBUS_SECURITY_TLS_TRUSTSTORE_PASSWORD);
     }
 
     @Override
     public void updatePassword(String password) {
-        domibusPropertyManager.setProperty(getDomainCode(), DOMIBUS_SECURITY_TLS_TRUSTSTORE_PASSWORD, password);
+        domibusPropertyProvider.setProperty(getDomainCode(), DOMIBUS_SECURITY_TLS_TRUSTSTORE_PASSWORD, password);
     }
 
     @Override
     public void updateType(String type) {
-        domibusPropertyManager.setProperty(getDomainCode(), DOMIBUS_SECURITY_TLS_TRUSTSTORE_TYPE, type);
+        domibusPropertyProvider.setProperty(getDomainCode(), DOMIBUS_SECURITY_TLS_TRUSTSTORE_TYPE, type);
     }
 
     @Override
     public void updateFileLocation(String fileLocation) {
-        domibusPropertyManager.setProperty(getDomainCode(), DOMIBUS_SECURITY_TLS_TRUSTSTORE_LOCATION, fileLocation);
+        domibusPropertyProvider.setProperty(getDomainCode(), DOMIBUS_SECURITY_TLS_TRUSTSTORE_LOCATION, fileLocation);
     }
 
     @Override

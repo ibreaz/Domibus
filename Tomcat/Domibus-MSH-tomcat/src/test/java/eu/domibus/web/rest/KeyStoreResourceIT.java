@@ -44,7 +44,7 @@ public class KeyStoreResourceIT extends BaseResourceIT {
     private KeystoreResource storeResource;
 
     @Autowired
-    DomibusPropertyManager domibusPropertyManager;
+    DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     DomibusConfigurationService domibusConfigurationService;
@@ -135,10 +135,10 @@ public class KeyStoreResourceIT extends BaseResourceIT {
     @Test
     public void testUploadWithMaxSize() throws IOException {
         Domain defaultDomain = new Domain("default", "default");
-        String previousFileUploadMaxSize = domibusPropertyManager.getProperty(defaultDomain, DOMIBUS_FILE_UPLOAD_MAX_SIZE);
+        String previousFileUploadMaxSize = domibusPropertyProvider.getProperty(defaultDomain, DOMIBUS_FILE_UPLOAD_MAX_SIZE);
 
         try {
-            domibusPropertyManager.setProperty(defaultDomain, DOMIBUS_FILE_UPLOAD_MAX_SIZE, "100", false);
+            domibusPropertyProvider.setProperty(defaultDomain, DOMIBUS_FILE_UPLOAD_MAX_SIZE, "100", false);
             String fileName = "gateway_keystore2.p12";
             Path path = Paths.get(domibusConfigurationService.getConfigLocation(), KEYSTORES, fileName);
             byte[] content = Files.readAllBytes(path);
@@ -150,7 +150,7 @@ public class KeyStoreResourceIT extends BaseResourceIT {
             Assertions.assertTrue(ex.getMessage().contains("exceeds the maximum size limit"));
         }
         finally {
-            domibusPropertyManager.setProperty(defaultDomain, DOMIBUS_FILE_UPLOAD_MAX_SIZE, previousFileUploadMaxSize, false);
+            domibusPropertyProvider.setProperty(defaultDomain, DOMIBUS_FILE_UPLOAD_MAX_SIZE, previousFileUploadMaxSize, false);
         }
     }
 
@@ -173,19 +173,19 @@ public class KeyStoreResourceIT extends BaseResourceIT {
     public void replaceKeyStoreWithWarningsRelatedToSecurityProfiles2() throws IOException {
         List<StoreEntryRO> initialEntries = storeResource.listEntries().getStoreEntries();
 
-        domibusPropertyManager.setProperty("domibus.security.profiles.active", "true");
-        domibusPropertyManager.setProperty("domibus.security.profile.rsa.enabled", "true");
-        domibusPropertyManager.setProperty("domibus.security.profile.rsa.transportProfile", "bdxr-transport-ebms3-as4-v1p0");
+        domibusPropertyProvider.setProperty("domibus.security.profiles.active", "true");
+        domibusPropertyProvider.setProperty("domibus.security.profile.rsa.enabled", "true");
+        domibusPropertyProvider.setProperty("domibus.security.profile.rsa.transportProfile", "bdxr-transport-ebms3-as4-v1p0");
 
-        domibusPropertyManager.setProperty("domibus.security.profile.rsa.signature.enabled", "true");
-        domibusPropertyManager.setProperty("domibus.security.profile.rsa.key.private.sign.alias", "blue_gw2_rsa_sign");
-        domibusPropertyManager.setProperty("domibus.security.profile.rsa.key.private.sign.password", "test123");
-        domibusPropertyManager.setProperty("domibus.security.profile.rsa.key.private.sign.type", "RSA");
+        domibusPropertyProvider.setProperty("domibus.security.profile.rsa.signature.enabled", "true");
+        domibusPropertyProvider.setProperty("domibus.security.profile.rsa.key.private.sign.alias", "blue_gw2_rsa_sign");
+        domibusPropertyProvider.setProperty("domibus.security.profile.rsa.key.private.sign.password", "test123");
+        domibusPropertyProvider.setProperty("domibus.security.profile.rsa.key.private.sign.type", "RSA");
 
-        domibusPropertyManager.setProperty("domibus.security.profile.rsa.encryption.enabled", "true");
-        domibusPropertyManager.setProperty("domibus.security.profile.rsa.key.private.decrypt.alias", "blue_gw3_rsa_decrypt");
-        domibusPropertyManager.setProperty("domibus.security.profile.rsa.key.private.decrypt.password", "123456");
-        domibusPropertyManager.setProperty("domibus.security.profile.rsa.key.private.decrypt.type", "ECD");
+        domibusPropertyProvider.setProperty("domibus.security.profile.rsa.encryption.enabled", "true");
+        domibusPropertyProvider.setProperty("domibus.security.profile.rsa.key.private.decrypt.alias", "blue_gw3_rsa_decrypt");
+        domibusPropertyProvider.setProperty("domibus.security.profile.rsa.key.private.decrypt.password", "123456");
+        domibusPropertyProvider.setProperty("domibus.security.profile.rsa.key.private.decrypt.type", "ECD");
 
         String fileName = "keystore_security_profiles_3.p12";
         Path path = getPath(fileName);
@@ -205,19 +205,19 @@ public class KeyStoreResourceIT extends BaseResourceIT {
     public void replaceKeyStoreWithErrorRelatedToSecurityProfiles() throws IOException {
         List<StoreEntryRO> initialEntries = storeResource.listEntries().getStoreEntries();
 
-        domibusPropertyManager.setProperty("domibus.security.profiles.active", "true");
-        domibusPropertyManager.setProperty("domibus.security.profile.rsa.enabled", "true");
-        domibusPropertyManager.setProperty("domibus.security.profile.rsa.transportProfile", "bdxr-transport-ebms3-as4-v1p0");
+        domibusPropertyProvider.setProperty("domibus.security.profiles.active", "true");
+        domibusPropertyProvider.setProperty("domibus.security.profile.rsa.enabled", "true");
+        domibusPropertyProvider.setProperty("domibus.security.profile.rsa.transportProfile", "bdxr-transport-ebms3-as4-v1p0");
 
-        domibusPropertyManager.setProperty("domibus.security.profile.rsa.signature.enabled", "true");
-        domibusPropertyManager.setProperty("domibus.security.profile.rsa.key.private.sign.alias", "blue_gw_rsa_sign");
-        domibusPropertyManager.setProperty("domibus.security.profile.rsa.key.private.sign.password", "test123");
-        domibusPropertyManager.setProperty("domibus.security.profile.rsa.key.private.sign.type", "RSA2");
+        domibusPropertyProvider.setProperty("domibus.security.profile.rsa.signature.enabled", "true");
+        domibusPropertyProvider.setProperty("domibus.security.profile.rsa.key.private.sign.alias", "blue_gw_rsa_sign");
+        domibusPropertyProvider.setProperty("domibus.security.profile.rsa.key.private.sign.password", "test123");
+        domibusPropertyProvider.setProperty("domibus.security.profile.rsa.key.private.sign.type", "RSA2");
 
-        domibusPropertyManager.setProperty("domibus.security.profile.rsa.encryption.enabled", "true");
-        domibusPropertyManager.setProperty("domibus.security.profile.rsa.key.private.decrypt.alias", "blue_gw_rsa_decrypt");
-        domibusPropertyManager.setProperty("domibus.security.profile.rsa.key.private.decrypt.password", "123456");
-        domibusPropertyManager.setProperty("domibus.security.profile.rsa.key.private.decrypt.type", "RSA");
+        domibusPropertyProvider.setProperty("domibus.security.profile.rsa.encryption.enabled", "true");
+        domibusPropertyProvider.setProperty("domibus.security.profile.rsa.key.private.decrypt.alias", "blue_gw_rsa_decrypt");
+        domibusPropertyProvider.setProperty("domibus.security.profile.rsa.key.private.decrypt.password", "123456");
+        domibusPropertyProvider.setProperty("domibus.security.profile.rsa.key.private.decrypt.type", "RSA");
 
         String fileName = "keystore_security_profiles_3.p12";
         Path path = getPath(fileName);
@@ -238,15 +238,15 @@ public class KeyStoreResourceIT extends BaseResourceIT {
     public void replaceKeyStoreRejectsAliasWithoutSecurityProfileNamingConvention() throws IOException {
         List<StoreEntryRO> initialEntries = storeResource.listEntries().getStoreEntries();
 
-        domibusPropertyManager.setProperty("domibus.security.profiles.active", "true");
-        domibusPropertyManager.setProperty("domibus.security.profile.rsa.enabled", "true");
-        domibusPropertyManager.setProperty("domibus.security.profile.rsa.transportProfile", "bdxr-transport-ebms3-as4-v1p0");
+        domibusPropertyProvider.setProperty("domibus.security.profiles.active", "true");
+        domibusPropertyProvider.setProperty("domibus.security.profile.rsa.enabled", "true");
+        domibusPropertyProvider.setProperty("domibus.security.profile.rsa.transportProfile", "bdxr-transport-ebms3-as4-v1p0");
 
-        domibusPropertyManager.setProperty("domibus.security.profile.rsa.signature.enabled", "true");
+        domibusPropertyProvider.setProperty("domibus.security.profile.rsa.signature.enabled", "true");
 //        domibusPropertyProvider.setProperty("domibus.security.profile.rsa.out.signature.keyIdentifier", "IssuerSerial");
-        domibusPropertyManager.setProperty("domibus.security.profile.rsa.key.private.sign.alias", "blue_gw");
-        domibusPropertyManager.setProperty("domibus.security.profile.rsa.key.private.sign.password", "test123");
-        domibusPropertyManager.setProperty("domibus.security.profile.rsa.key.private.sign.type", "RSA");
+        domibusPropertyProvider.setProperty("domibus.security.profile.rsa.key.private.sign.alias", "blue_gw");
+        domibusPropertyProvider.setProperty("domibus.security.profile.rsa.key.private.sign.password", "test123");
+        domibusPropertyProvider.setProperty("domibus.security.profile.rsa.key.private.sign.type", "RSA");
 
         String fileName = "keystore_security_profiles_3.p12";
         Path path = getPath(fileName);
@@ -276,9 +276,9 @@ public class KeyStoreResourceIT extends BaseResourceIT {
     }
 
     private void resetSecurityProfiles() {
-        domibusPropertyManager.setProperty("domibus.security.profiles.active", "false");
-        domibusPropertyManager.setProperty("domibus.security.profile.rsa.enabled", "false");
-        domibusPropertyManager.setProperty("domibus.security.profile.rsa.signature.enabled", "false");
-        domibusPropertyManager.setProperty("domibus.security.profile.rsa.encryption.enabled", "false");
+        domibusPropertyProvider.setProperty("domibus.security.profiles.active", "false");
+        domibusPropertyProvider.setProperty("domibus.security.profile.rsa.enabled", "false");
+        domibusPropertyProvider.setProperty("domibus.security.profile.rsa.signature.enabled", "false");
+        domibusPropertyProvider.setProperty("domibus.security.profile.rsa.encryption.enabled", "false");
     }
 }

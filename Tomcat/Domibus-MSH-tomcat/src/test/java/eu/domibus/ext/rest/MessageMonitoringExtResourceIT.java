@@ -85,7 +85,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
     MessageDaoTestUtil messageDaoTestUtil;
 
     @Autowired
-    protected DomibusPropertyManager domibusPropertyManager;
+    protected DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     protected UserMessageLogDao userMessageLogDao;
@@ -428,10 +428,10 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
         });
 
         Date initialScheduled = uml2_enqueued.getScheduled();
-        String previousDelayValue = domibusPropertyManager.getProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES);
+        String previousDelayValue = domibusPropertyProvider.getProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES);
         try {
             // Delay is considered from the last modification, which is actually now
-            domibusPropertyManager.setIntegerProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, 0);
+            domibusPropertyProvider.setIntegerProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, 0);
 
             // when
             MvcResult result = mockMvc.perform(put(TEST_ENDPOINT_ENQUEUED_RESEND, uml2_enqueued.getUserMessage().getMessageId())
@@ -447,7 +447,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
 
             itTestsService.resetBackJmsManager(originalJmsManager);
         } finally {
-            domibusPropertyManager.setProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, previousDelayValue);
+            domibusPropertyProvider.setProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, previousDelayValue);
         }
     }
 
@@ -463,10 +463,10 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
         });
 
         Date initialScheduled = uml5_waiting_for_retry.getScheduled();
-        String previousDelayValue = domibusPropertyManager.getProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES);
+        String previousDelayValue = domibusPropertyProvider.getProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES);
         try {
             // Delay is considered from the last modification, which is actually now
-            domibusPropertyManager.setIntegerProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, 0);
+            domibusPropertyProvider.setIntegerProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, 0);
 
             // when
             MvcResult result = mockMvc.perform(put(TEST_ENDPOINT_WFR_RESEND, uml5_waiting_for_retry.getUserMessage().getMessageId())
@@ -482,7 +482,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
 
             itTestsService.resetBackJmsManager(originalJmsManager);
         } finally {
-            domibusPropertyManager.setProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, previousDelayValue);
+            domibusPropertyProvider.setProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, previousDelayValue);
         }
     }
 
@@ -605,9 +605,9 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
 
             }
         });
-        String prevPullMpcInitiatorSeparator = domibusPropertyManager.getProperty(DOMIBUS_PULL_MPC_INITIATOR_SEPARATOR);
+        String prevPullMpcInitiatorSeparator = domibusPropertyProvider.getProperty(DOMIBUS_PULL_MPC_INITIATOR_SEPARATOR);
         try {
-            domibusPropertyManager.setProperty(DOMIBUS_PULL_MPC_INITIATOR_SEPARATOR, "#");
+            domibusPropertyProvider.setProperty(DOMIBUS_PULL_MPC_INITIATOR_SEPARATOR, "#");
             assertEquals(MessageStatus.SEND_FAILURE, uml6_pull_failed.getMessageStatus());
 
             // when
@@ -621,7 +621,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
             MessageStatus newStatus = userMessageLogDao.findByMessageId(uml6_pull_failed.getUserMessage().getMessageId()).getMessageStatus();
             assertEquals(MessageStatus.READY_TO_PULL, newStatus);
         } finally {
-            domibusPropertyManager.setProperty(DOMIBUS_PULL_MPC_INITIATOR_SEPARATOR, prevPullMpcInitiatorSeparator);
+            domibusPropertyProvider.setProperty(DOMIBUS_PULL_MPC_INITIATOR_SEPARATOR, prevPullMpcInitiatorSeparator);
             itTestsService.resetBackJmsManager(originalJmsManager);
         }
     }

@@ -72,7 +72,7 @@ public class MultiDomainCryptoServiceBase extends AbstractTomcatTestIT {
     KeystorePersistenceService keystorePersistenceService;
 
     @Autowired
-    DomibusPropertyManager domibusPropertyManager;
+    DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     KeystorePersistenceService getKeystorePersistenceService;
@@ -100,9 +100,9 @@ public class MultiDomainCryptoServiceBase extends AbstractTomcatTestIT {
 
         // back-up initial trust file
         if (backUpTruststoreLocation == null) {
-            backUpTruststoreLocation = domibusPropertyManager.getProperty(DOMIBUS_SECURITY_TRUSTSTORE_LOCATION);
+            backUpTruststoreLocation = domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_TRUSTSTORE_LOCATION);
         } else {
-            domibusPropertyManager.setProperty(DOMIBUS_SECURITY_TRUSTSTORE_LOCATION, backUpTruststoreLocation);
+            domibusPropertyProvider.setProperty(DOMIBUS_SECURITY_TRUSTSTORE_LOCATION, backUpTruststoreLocation);
         }
     }
 
@@ -131,7 +131,7 @@ public class MultiDomainCryptoServiceBase extends AbstractTomcatTestIT {
         try {
             String storePassword = "test123";
             //make sure we set the password in the properties file; other tests might have changed it
-            domibusPropertyManager.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, storePassword);
+            domibusPropertyProvider.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, storePassword);
 
             byte[] content = getResourceFromClasspath("keystores/gateway_truststore_original.p12");
             KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(DOMIBUS_TRUSTSTORE_NAME, "gateway_truststore.p12", content, storePassword);

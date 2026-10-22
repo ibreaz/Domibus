@@ -156,7 +156,7 @@ public abstract class AbstractIT {
     protected BackendConnectorProvider backendConnectorProvider;
 
     @Autowired
-    public DomibusPropertyManager domibusPropertyManager;
+    public DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     public PropertyProviderDispatcher propertyProviderDispatcher;
@@ -256,7 +256,7 @@ public abstract class AbstractIT {
                     waitUntilDatabaseIsInitialized(() ->
                             domainTaskExecutor.submitCallable(databaseIsInitialized(), domain, null, ExecutorWaitPolicy.WAIT, 3L, TimeUnit.MINUTES, null));
                 }
-                final String generalSchema = domibusPropertyManager.getProperty(DomainService.GENERAL_SCHEMA_PROPERTY);
+                final String generalSchema = domibusPropertyProvider.getProperty(DomainService.GENERAL_SCHEMA_PROPERTY);
                 waitUntilDatabaseIsInitialized(() -> domainTaskExecutor.submitCallable(databaseIsInitialized(), new Domain(generalSchema, generalSchema), null, ExecutorWaitPolicy.WAIT, 3L, TimeUnit.MINUTES, null));
                 LOG.info("Finished waiting for database initialization");
 

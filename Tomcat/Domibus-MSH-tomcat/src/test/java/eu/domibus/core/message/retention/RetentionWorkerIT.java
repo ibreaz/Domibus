@@ -51,7 +51,7 @@ public class RetentionWorkerIT extends AbstractTomcatTestIT {
     private DateUtil dateUtil;
 
     @Autowired
-    protected DomibusPropertyManager domibusPropertyManager;
+    protected DomibusPropertyManager domibusPropertyProvider;
 
     private RetentionWorker retentionWorker;
 
@@ -76,7 +76,7 @@ public class RetentionWorkerIT extends AbstractTomcatTestIT {
 
         itQuartzService.initDomibusQuartzJobBean(retentionWorker);
 
-        ReflectionTestUtils.setField(retentionWorker, "domibusPropertyProvider", domibusPropertyManager);
+        ReflectionTestUtils.setField(retentionWorker, "domibusPropertyProvider", domibusPropertyProvider);
         ReflectionTestUtils.setField(retentionWorker, "messageRetentionServices", messageRetentionServices);
         ReflectionTestUtils.setField(retentionWorker, "configurationDAO", configurationDAO);
 
@@ -99,8 +99,8 @@ public class RetentionWorkerIT extends AbstractTomcatTestIT {
         ackNow = sendMessage(ACKNOWLEDGED, Date.from(ZonedDateTime.now(ZoneOffset.UTC).toInstant()));
         ackBefore = sendMessage(ACKNOWLEDGED, Date.from(ZonedDateTime.now(ZoneOffset.UTC).minusMinutes(1500).toInstant()));
 
-        domibusPropertyManager.setBooleanProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_EARCHIVE_ACTIVE, false);
-        domibusPropertyManager.setBooleanProperty(DOMIBUS_EARCHIVE_ACTIVE, false);
+        domibusPropertyProvider.setBooleanProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_EARCHIVE_ACTIVE, false);
+        domibusPropertyProvider.setBooleanProperty(DOMIBUS_EARCHIVE_ACTIVE, false);
     }
 
     @AfterEach

@@ -84,14 +84,14 @@ public class MultiDomainCryptoServiceIT extends MultiDomainCryptoServiceBase {
 
     @Test
     public void replaceTrustStoreWithDifferentTypeAndPassword() throws IOException {
-        String initialPassword = domibusPropertyManager.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD);
+        String initialPassword = domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD);
 
         try {
-            domibusPropertyManager.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, "test123");
+            domibusPropertyProvider.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, "test123");
 
             Domain domain = DomainService.DEFAULT_DOMAIN;
-            String initialLocation = domibusPropertyManager.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_LOCATION);
-            String initialType = domibusPropertyManager.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_TYPE);
+            String initialLocation = domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_LOCATION);
+            String initialType = domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_TYPE);
 
             String newStoreName = "gateway_truststore_diffPass.p12";
             String newStorePassword = "test1234";
@@ -106,9 +106,9 @@ public class MultiDomainCryptoServiceIT extends MultiDomainCryptoServiceBase {
 
             multiDomainCryptoService.replaceTrustStore(domain, storeInfo);
 
-            String newLocation = domibusPropertyManager.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_LOCATION);
-            String newType = domibusPropertyManager.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_TYPE);
-            String newPassword = domibusPropertyManager.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD);
+            String newLocation = domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_LOCATION);
+            String newType = domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_TYPE);
+            String newPassword = domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD);
 
             // initial properties didn't change
             Assertions.assertEquals(initialLocation, newLocation);
@@ -125,19 +125,19 @@ public class MultiDomainCryptoServiceIT extends MultiDomainCryptoServiceBase {
             Assertions.assertNotEquals(initialStoreEntries.size(), newStoreEntries.size());
 
         } finally {
-            domibusPropertyManager.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, initialPassword);
+            domibusPropertyProvider.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, initialPassword);
         }
     }
 
     @Test
     public void replaceTrustStoreWithDifferentTypeAndPasswordWhenCurrentStoreIsBroken() throws IOException {
         Domain domain = DomainService.DEFAULT_DOMAIN;
-        String initialLocation = domibusPropertyManager.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_LOCATION);
-        String initialType = domibusPropertyManager.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_TYPE);
-        String initialPassword = domibusPropertyManager.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD);
+        String initialLocation = domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_LOCATION);
+        String initialType = domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_TYPE);
+        String initialPassword = domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD);
         //change the password domibus property to incur error when trying to get it
-        domibusPropertyManager.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, "test111");
-        String modifiedInitialPassword = domibusPropertyManager.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD);
+        domibusPropertyProvider.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, "test111");
+        String modifiedInitialPassword = domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD);
 
         String newStoreName = "gateway_truststore_diffPass.p12";
         String newStorePassword = "test1234";
@@ -153,9 +153,9 @@ public class MultiDomainCryptoServiceIT extends MultiDomainCryptoServiceBase {
         // still can replace it
         multiDomainCryptoService.replaceTrustStore(domain, storeInfo);
 
-        String newLocation = domibusPropertyManager.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_LOCATION);
-        String newType = domibusPropertyManager.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_TYPE);
-        String newPassword = domibusPropertyManager.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD);
+        String newLocation = domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_LOCATION);
+        String newType = domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_TYPE);
+        String newPassword = domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD);
 
         // initial properties didn't change
         Assertions.assertEquals(initialLocation, newLocation);
@@ -170,10 +170,10 @@ public class MultiDomainCryptoServiceIT extends MultiDomainCryptoServiceBase {
 
     @Test
     public void getTrustStoreEntries() {
-        String initialPassword = domibusPropertyManager.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD);
+        String initialPassword = domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD);
 
         try {
-            domibusPropertyManager.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, "test123");
+            domibusPropertyProvider.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, "test123");
             List<StoreEntry> trustStoreEntries = multiDomainCryptoService.getTrustStoreEntries(DomainService.DEFAULT_DOMAIN);
 
             KeystorePersistenceInfo trustPersistInfo = keystorePersistenceService.getTrustStorePersistenceInfo();
@@ -184,14 +184,14 @@ public class MultiDomainCryptoServiceIT extends MultiDomainCryptoServiceBase {
 
             Assertions.assertEquals(2, trustStoreEntries.size());
         } finally {
-            domibusPropertyManager.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, initialPassword);
+            domibusPropertyProvider.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, initialPassword);
         }
     }
 
     @Test
     public void getTrustStoreEntriesWithEncryptedTruststorePassword() {
-        String initialPassword = domibusPropertyManager.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD);
-        String initialEncryptionActive = domibusPropertyManager.getProperty(domain, DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE);
+        String initialPassword = domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD);
+        String initialEncryptionActive = domibusPropertyProvider.getProperty(domain, DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE);
 
         try {
             propertyChangeManager.setInternalOrExternalProperty(domain, DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE, "true", true);
@@ -209,7 +209,7 @@ public class MultiDomainCryptoServiceIT extends MultiDomainCryptoServiceBase {
             Assertions.assertEquals(trustStoreEntries2.get(0), trustStoreEntries.get(0));
             Assertions.assertEquals(2, trustStoreEntries.size());
         } finally {
-            domibusPropertyManager.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, initialPassword);
+            domibusPropertyProvider.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, initialPassword);
             propertyChangeManager.setInternalOrExternalProperty(domain, DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE, initialEncryptionActive, true);
         }
     }
@@ -266,10 +266,10 @@ public class MultiDomainCryptoServiceIT extends MultiDomainCryptoServiceBase {
 
     @Test
     public void getCertificateFromTruststore() throws KeyStoreException {
-        String initialPassword = domibusPropertyManager.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD);
+        String initialPassword = domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD);
 
         try {
-            domibusPropertyManager.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, "test123");
+            domibusPropertyProvider.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, "test123");
 
             List<StoreEntry> initialStoreEntries = multiDomainCryptoService.getTrustStoreEntries(domain);
 
@@ -281,7 +281,7 @@ public class MultiDomainCryptoServiceIT extends MultiDomainCryptoServiceBase {
             Assertions.assertTrue(certificateFromTruststore.getIssuerDN().getName().contains(blue_gw));
 
         } finally {
-            domibusPropertyManager.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, initialPassword);
+            domibusPropertyProvider.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, initialPassword);
         }
     }
 
@@ -308,23 +308,23 @@ public class MultiDomainCryptoServiceIT extends MultiDomainCryptoServiceBase {
     public void isCertificateChainValid() {
         String blue_gw = "blue_gw";
 
-        String initialPassword = domibusPropertyManager.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD);
+        String initialPassword = domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD);
 
         try {
-            domibusPropertyManager.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, "test123");
+            domibusPropertyProvider.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, "test123");
             boolean certificateChainValid = multiDomainCryptoService.isCertificateChainValid(domainContextProvider.getCurrentDomain(), blue_gw);
             Assertions.assertTrue(certificateChainValid);
         } finally {
-            domibusPropertyManager.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, initialPassword);
+            domibusPropertyProvider.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, initialPassword);
         }
     }
 
     @Test
     public void removeCertificate() {
-        String initialPassword = domibusPropertyManager.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD);
+        String initialPassword = domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD);
 
         try {
-            domibusPropertyManager.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, "test123");
+            domibusPropertyProvider.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, "test123");
 
             List<StoreEntry> trustStoreEntries = multiDomainCryptoService.getTrustStoreEntries(domain);
             Assertions.assertEquals(2, trustStoreEntries.size());
@@ -337,16 +337,16 @@ public class MultiDomainCryptoServiceIT extends MultiDomainCryptoServiceBase {
             Assertions.assertEquals(1, trustStoreEntries.size());
             Assertions.assertTrue(trustStoreEntries.stream().noneMatch(entry -> entry.getName().equals(red_gw)));
         } finally {
-            domibusPropertyManager.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, initialPassword);
+            domibusPropertyProvider.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, initialPassword);
         }
     }
 
     @Test
     public void removeSameCertificate() {
-        String initialPassword = domibusPropertyManager.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD);
+        String initialPassword = domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD);
 
         try {
-            domibusPropertyManager.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, "test123");
+            domibusPropertyProvider.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, "test123");
 
             List<StoreEntry> trustStoreEntries = multiDomainCryptoService.getTrustStoreEntries(domain);
             Assertions.assertEquals(2, trustStoreEntries.size());
@@ -367,17 +367,17 @@ public class MultiDomainCryptoServiceIT extends MultiDomainCryptoServiceBase {
             Assertions.assertTrue(trustStoreEntries.stream().noneMatch(entry -> entry.getName().equals(red_gw)));
 
         } finally {
-            domibusPropertyManager.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, initialPassword);
+            domibusPropertyProvider.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, initialPassword);
         }
     }
 
     @Test
     public void isChangedOnDisk() throws KeyStoreException, IOException, CertificateException, NoSuchAlgorithmException {
-        String initialPassword = domibusPropertyManager.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD);
+        String initialPassword = domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD);
         String newCertificateAlias = "tmp_cert";
         char[] password = "test123".toCharArray();
         try {
-            domibusPropertyManager.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, "test123");
+            domibusPropertyProvider.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, "test123");
 
             KeyStore trustStore = multiDomainCryptoService.getTrustStore(domain);
             Assertions.assertTrue(trustStore.containsAlias("blue_gw"));
@@ -385,7 +385,7 @@ public class MultiDomainCryptoServiceIT extends MultiDomainCryptoServiceBase {
             List<StoreEntry> initialStoreEntries = multiDomainCryptoService.getTrustStoreEntries(domain);
             Assertions.assertEquals(2, initialStoreEntries.size());
 
-            String truststorePath = domibusPropertyManager.getProperty(DOMIBUS_SECURITY_TRUSTSTORE_LOCATION);
+            String truststorePath = domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_TRUSTSTORE_LOCATION);
             addCertificateAndPersist(newCertificateAlias, password, truststorePath);
 
             boolean isChangedOnDisk = multiDomainCryptoService.isTrustStoreChangedOnDisk(domain);
@@ -399,8 +399,8 @@ public class MultiDomainCryptoServiceIT extends MultiDomainCryptoServiceBase {
             trustStore = multiDomainCryptoService.getTrustStore(domain);
             Assertions.assertTrue(trustStore.containsAlias(newCertificateAlias));
         } finally {
-            domibusPropertyManager.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, initialPassword);
-            String truststorePath = domibusPropertyManager.getProperty(DOMIBUS_SECURITY_TRUSTSTORE_LOCATION);
+            domibusPropertyProvider.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, initialPassword);
+            String truststorePath = domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_TRUSTSTORE_LOCATION);
             deleteCertificateAndPersist(newCertificateAlias, password, truststorePath);
         }
     }

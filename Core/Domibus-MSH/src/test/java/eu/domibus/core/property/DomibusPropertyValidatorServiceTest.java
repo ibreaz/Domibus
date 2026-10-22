@@ -33,7 +33,7 @@ class DomibusPropertyValidatorServiceTest {
     private DomibusPropertyValidatorService domibusPropertyValidatorService;
 
     @Mock
-    private DomibusPropertyManager domibusPropertyManager;
+    private DomibusPropertyManager domibusPropertyProvider;
 
     @Mock
     private DomainService domainService;
@@ -57,17 +57,17 @@ class DomibusPropertyValidatorServiceTest {
         properties.put("wsplugin.push.rules.[ruleName].password", passwordProperty("wsplugin.push.rules.[ruleName].password"));
         properties.put("wsplugin.push.rules.]ruleName[.password", passwordProperty("wsplugin.push.rules.]ruleName[.password"));
 
-        when(domibusPropertyManager.getProperty(DOMIBUS_PROPERTIES_PASSWORD_POLICY_PATTERN)).thenReturn(regex);
-        when(domibusPropertyManager.getBooleanProperty(DOMIBUS_PROPERTIES_PASSWORD_POLICY_ENFORCE)).thenReturn(false);
+        when(domibusPropertyProvider.getProperty(DOMIBUS_PROPERTIES_PASSWORD_POLICY_PATTERN)).thenReturn(regex);
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_PROPERTIES_PASSWORD_POLICY_ENFORCE)).thenReturn(false);
         when(globalPropertyMetadataManager.getAllProperties()).thenReturn(properties);
         when(composablePropertyMetadataResolver.containsComposableSegmentPlaceholder("wsplugin.push.rules.[ruleName].password")).thenReturn(true);
         when(composablePropertyMetadataResolver.containsComposableSegmentPlaceholder("wsplugin.push.rules.]ruleName[.password")).thenReturn(false);
-        when(domibusPropertyManager.getProperty("wsplugin.push.rules.]ruleName[.password")).thenReturn("invalid-password");
+        when(domibusPropertyProvider.getProperty("wsplugin.push.rules.]ruleName[.password")).thenReturn("invalid-password");
 
         domibusPropertyValidatorService.validatePropertiesPasswordPolicy();
 
-        verify(domibusPropertyManager, never()).getProperty("wsplugin.push.rules.[ruleName].password");
-        verify(domibusPropertyManager).getProperty("wsplugin.push.rules.]ruleName[.password");
+        verify(domibusPropertyProvider, never()).getProperty("wsplugin.push.rules.[ruleName].password");
+        verify(domibusPropertyProvider).getProperty("wsplugin.push.rules.]ruleName[.password");
     }
 
     @Test

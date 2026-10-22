@@ -98,7 +98,7 @@ public class DomibusEArchiveExtResourceIT extends AbstractTomcatTestIT {
     EArchiveBatchUserMessageDao eArchiveBatchUserMessageDao;
 
     @Autowired
-    DomibusPropertyManager domibusPropertyManager;
+    DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     MessageDaoTestUtil messageDaoTestUtil;
@@ -204,10 +204,10 @@ public class DomibusEArchiveExtResourceIT extends AbstractTomcatTestIT {
         });
 
         File temp = Files.createTempDirectory(Paths.get("target"), "tmpDirPrefix").toFile();
-        domibusPropertyManager.setProperty(domainContextProvider.getCurrentDomain(), DOMIBUS_EARCHIVE_STORAGE_LOCATION, temp.getAbsolutePath());
-        domibusPropertyManager.setProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_EARCHIVE_ACTIVE, "true");
-        domibusPropertyManager.setProperty(DOMIBUS_EARCHIVE_ACTIVE, "true");
-        domibusPropertyManager.setProperty(DOMIBUS_EARCHIVE_RETENTION_DELETE_DB, "false");
+        domibusPropertyProvider.setProperty(domainContextProvider.getCurrentDomain(), DOMIBUS_EARCHIVE_STORAGE_LOCATION, temp.getAbsolutePath());
+        domibusPropertyProvider.setProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_EARCHIVE_ACTIVE, "true");
+        domibusPropertyProvider.setProperty(DOMIBUS_EARCHIVE_ACTIVE, "true");
+        domibusPropertyProvider.setProperty(DOMIBUS_EARCHIVE_RETENTION_DELETE_DB, "false");
 
         eArchiveFileStorageProvider.initialize();
     }
@@ -350,7 +350,7 @@ public class DomibusEArchiveExtResourceIT extends AbstractTomcatTestIT {
 
     @Test
     void testClose_ARCHIVED_DELETED() throws Exception {
-        domibusPropertyManager.setProperty(DOMIBUS_EARCHIVE_RETENTION_DELETE_DB, "true");
+        domibusPropertyProvider.setProperty(DOMIBUS_EARCHIVE_RETENTION_DELETE_DB, "true");
         // when
         MvcResult result = mockMvc.perform(put(TEST_ENDPOINT_BATCH_CLOSE, batch4.getBatchId())
                         .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
@@ -367,7 +367,7 @@ public class DomibusEArchiveExtResourceIT extends AbstractTomcatTestIT {
 
         assertNull(eArchiveBatchByBatchId);
 
-        domibusPropertyManager.setProperty(DOMIBUS_EARCHIVE_RETENTION_DELETE_DB, "false");
+        domibusPropertyProvider.setProperty(DOMIBUS_EARCHIVE_RETENTION_DELETE_DB, "false");
     }
 
     @Test

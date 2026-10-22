@@ -60,7 +60,7 @@ public class TruststoreResourceIT extends BaseResourceIT {
     private TruststoreResource truststoreResource;
 
     @Autowired
-    DomibusPropertyManager domibusPropertyManager;
+    DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     DomibusConfigurationService domibusConfigurationService;
@@ -128,11 +128,11 @@ public class TruststoreResourceIT extends BaseResourceIT {
         Assertions.assertEquals(1, newEntries.size());
         Assertions.assertEquals("blue_gw", newEntries.get(0).getName());
 
-        String type = domibusPropertyManager.getProperty(DOMIBUS_SECURITY_TRUSTSTORE_TYPE);
+        String type = domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_TRUSTSTORE_TYPE);
         Assertions.assertEquals("pkcs12", type);
-        String location = domibusPropertyManager.getProperty(DOMIBUS_SECURITY_TRUSTSTORE_LOCATION);
+        String location = domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_TRUSTSTORE_LOCATION);
         Assertions.assertTrue(location.endsWith(fileName));
-        String password = domibusPropertyManager.getProperty(DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD);
+        String password = domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD);
         Assertions.assertEquals(uploadedTrustPass, password);
     }
 
@@ -163,7 +163,7 @@ public class TruststoreResourceIT extends BaseResourceIT {
         boolean changedOnDisk = truststoreResource.isChangedOnDisk();
         Assertions.assertFalse(changedOnDisk);
 
-        String location = domibusPropertyManager.getProperty(DOMIBUS_SECURITY_TRUSTSTORE_LOCATION);
+        String location = domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_TRUSTSTORE_LOCATION);
         String back = location.replace("gateway_truststore.p12", "gateway_truststore_back.p12");
         String newLoc = location.replace("gateway_truststore.p12", "gateway_truststore2.p12");
         retryTemplate().execute(retryContext -> {
@@ -281,10 +281,10 @@ public class TruststoreResourceIT extends BaseResourceIT {
     @Test
     void testUploadWithMaxSize() throws IOException {
         Domain defaultDomain = new Domain("default", "default");
-        String previousFileUploadMaxSize = domibusPropertyManager.getProperty(defaultDomain, DOMIBUS_FILE_UPLOAD_MAX_SIZE);
+        String previousFileUploadMaxSize = domibusPropertyProvider.getProperty(defaultDomain, DOMIBUS_FILE_UPLOAD_MAX_SIZE);
 
         try {
-            domibusPropertyManager.setProperty(defaultDomain, DOMIBUS_FILE_UPLOAD_MAX_SIZE, "100", false);
+            domibusPropertyProvider.setProperty(defaultDomain, DOMIBUS_FILE_UPLOAD_MAX_SIZE, "100", false);
             String fileName = "gateway_truststore2.p12";
             Path path = Paths.get(domibusConfigurationService.getConfigLocation(), KEYSTORES, fileName);
             byte[] content = Files.readAllBytes(path);
@@ -295,7 +295,7 @@ public class TruststoreResourceIT extends BaseResourceIT {
         } catch (RequestValidationException ex) {
             Assertions.assertTrue(ex.getMessage().contains("exceeds the maximum size limit"));
         } finally {
-            domibusPropertyManager.setProperty(defaultDomain, DOMIBUS_FILE_UPLOAD_MAX_SIZE, previousFileUploadMaxSize, false);
+            domibusPropertyProvider.setProperty(defaultDomain, DOMIBUS_FILE_UPLOAD_MAX_SIZE, previousFileUploadMaxSize, false);
         }
     }
 

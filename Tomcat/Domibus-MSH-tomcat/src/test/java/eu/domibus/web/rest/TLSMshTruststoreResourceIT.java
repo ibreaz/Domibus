@@ -136,11 +136,11 @@ public class TLSMshTruststoreResourceIT extends BaseResourceIT {
 
     @Test
     public void uploadStoreWhenNoTrustStoreIsConfigured() throws IOException {
-        final String initialTruststoreLocation = domibusPropertyManager.getProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_LOCATION);
+        final String initialTruststoreLocation = domibusPropertyProvider.getProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_LOCATION);
 
         //change the truststore location to a non-existing one
         String nonExistingTruststore = "keystores/non_existent_gateway_truststore_" + UUID.randomUUID() + ".p12";
-        domibusPropertyManager.setProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_LOCATION, nonExistingTruststore);
+        domibusPropertyProvider.setProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_LOCATION, nonExistingTruststore);
 
         try (InputStream resourceAsStream = this.getClass().getClassLoader().getResourceAsStream("keystores/gateway_truststore2.p12")) {
             MultipartFile multiPartFile = new MockMultipartFile("gateway_truststore2.p12", "gateway_truststore2.p12",
@@ -152,7 +152,7 @@ public class TLSMshTruststoreResourceIT extends BaseResourceIT {
             Assertions.assertEquals(9, newEntries.size());
         } finally {
             if (StringUtils.isNotBlank(initialTruststoreLocation)) {
-                domibusPropertyManager.setProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_LOCATION, initialTruststoreLocation);
+                domibusPropertyProvider.setProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_LOCATION, initialTruststoreLocation);
             }
 
         }
@@ -271,9 +271,9 @@ public class TLSMshTruststoreResourceIT extends BaseResourceIT {
             Path path = Paths.get(domibusConfigurationService.getConfigLocation(), relativePath);
             byte[] content = Files.readAllBytes(path);
 
-            domibusPropertyManager.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_LOCATION, KEYSTORES + "/mykeystore.p12");
-            domibusPropertyManager.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_TYPE, "pkcs12");
-            domibusPropertyManager.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_PASSWORD, "test123");
+            domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_LOCATION, KEYSTORES + "/mykeystore.p12");
+            domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_TYPE, "pkcs12");
+            domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_PASSWORD, "test123");
 
             KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(TLS_MSH_TRUSTSTORE_NAME, KEYSTORES + "/mykeystore.p12", content, storePassword);
             tlsMshTruststoreResource.doUploadStore(storeInfo);

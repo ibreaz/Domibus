@@ -60,7 +60,7 @@ public class DynamicDiscoveryPModeProviderTestIT extends AbstractTomcatTestIT {
     private DomainContextProvider domainContextProvider;
 
     @Autowired
-    private DomibusPropertyManager domibusPropertyManager;
+    private DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     private DataSource dataSource;
@@ -86,12 +86,12 @@ public class DynamicDiscoveryPModeProviderTestIT extends AbstractTomcatTestIT {
 
     @BeforeEach
     public void setUp() throws Exception {
-        domibusPropertyManager.setProperty(domainContextProvider.getCurrentDomain(), DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, "true");
+        domibusPropertyProvider.setProperty(domainContextProvider.getCurrentDomain(), DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, "true");
     }
 
     @AfterEach
     public void clean() {
-        domibusPropertyManager.setProperty(domainContextProvider.getCurrentDomain(), DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, "false");
+        domibusPropertyProvider.setProperty(domainContextProvider.getCurrentDomain(), DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, "false");
     }
 
     @Test

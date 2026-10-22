@@ -21,14 +21,14 @@ public class PropertyChangeCommandTask implements CommandTask {
 
     private static final DomibusLogger LOGGER = DomibusLoggerFactory.getLogger(PropertyChangeCommandTask.class);
 
-    private final DomibusPropertyManagerImpl domibusPropertyManager;
+    private final DomibusPropertyManagerImpl domibusPropertyProvider;
     private final DomainContextProvider domainContextProvider;
     private final PropertyCommandHelper propertyCommandHelper;
 
-    public PropertyChangeCommandTask(DomibusPropertyManagerImpl domibusPropertyManager,
+    public PropertyChangeCommandTask(DomibusPropertyManagerImpl domibusPropertyProvider,
                                      DomainContextProvider domainContextProvider,
                                      PropertyCommandHelper propertyCommandHelper) {
-        this.domibusPropertyManager = domibusPropertyManager;
+        this.domibusPropertyProvider = domibusPropertyProvider;
         this.domainContextProvider = domainContextProvider;
         this.propertyCommandHelper = propertyCommandHelper;
     }
@@ -49,7 +49,7 @@ public class PropertyChangeCommandTask implements CommandTask {
         Domain domain = domainContextProvider.getCurrentDomainSafely();
         LOGGER.trace("Updating the value of [{}] property on domain [{}], no broadcast", propName, domain);
         // Super commands have a null domain context; the explicit-domain update API rejects null.
-        domibusPropertyManager.setProperty(propName, propVal, false);
+        domibusPropertyProvider.setProperty(propName, propVal, false);
         LOGGER.info("Property [{}] updated to [{}]", propName, valueForLog);
     }
 }

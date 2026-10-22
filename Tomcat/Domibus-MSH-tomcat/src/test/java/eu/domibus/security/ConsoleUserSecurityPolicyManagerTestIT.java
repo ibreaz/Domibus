@@ -43,7 +43,7 @@ public class ConsoleUserSecurityPolicyManagerTestIT extends AbstractTomcatTestIT
     UserDomainDao userDomainDao;
 
     @Autowired
-    DomibusPropertyManager domibusPropertyManager;
+    DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     protected DomainContextProvider domainContextProvider;
@@ -97,14 +97,14 @@ public class ConsoleUserSecurityPolicyManagerTestIT extends AbstractTomcatTestIT
     @Transactional
     @Rollback
     public void testPasswordComplexity_shortPasswordShouldFail() {
-        final String initialValue = domibusPropertyManager.getProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_PASSWORD_POLICY_PATTERN);
+        final String initialValue = domibusPropertyProvider.getProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_PASSWORD_POLICY_PATTERN);
 
         try {
-            domibusPropertyManager.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_PASSWORD_POLICY_PATTERN, "^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=.*[~`!@#$%^&+=\\\\-_<>.,?:;*/()|\\\\[\\\\]{}'\"\\\\\\\\]).{16,32}$");
+            domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_PASSWORD_POLICY_PATTERN, "^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=.*[~`!@#$%^&+=\\\\-_<>.,?:;*/()|\\\\[\\\\]{}'\"\\\\\\\\]).{16,32}$");
             User user = initTestUser("testUser4");
             Assertions.assertThrows(DomibusCoreException. class,() -> userSecurityPolicyManager.changePassword(user, "Aa-1"));
         } finally {
-            domibusPropertyManager.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_PASSWORD_POLICY_PATTERN, initialValue);
+            domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_PASSWORD_POLICY_PATTERN, initialValue);
         }
 
     }
@@ -131,7 +131,7 @@ public class ConsoleUserSecurityPolicyManagerTestIT extends AbstractTomcatTestIT
         user.setActive(true);
         userDao.create(user);
 
-        if (domibusPropertyManager.isMultiTenantAware()) {
+        if (domibusPropertyProvider.isMultiTenantAware()) {
             String domainCode = domainContextProvider.getCurrentDomainSafely().getCode();
             domainTaskExecutor.submit(() -> userDomainDao.updateOrCreateUserDomain(userName, domainCode));
         }

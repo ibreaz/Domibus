@@ -75,7 +75,7 @@ public class ComposablePropertyLifecycleIT extends AbstractPropertyResourceIT {
             Assertions.assertEquals(profileSuffix + "." + DOMIBUS_SECURITY_PROFILE_ENABLED, enabledProperty.getMetadata().getChildName());
             Assertions.assertEquals(Boolean.TRUE.toString(), enabledProperty.getValue());
             Assertions.assertEquals(Boolean.TRUE.toString(), enabledProperty.getUsedValue());
-            Assertions.assertEquals(Boolean.TRUE.toString(), domibusPropertyManager.getProperty(enabledPropertyName));
+            Assertions.assertEquals(Boolean.TRUE.toString(), domibusPropertyProvider.getProperty(enabledPropertyName));
             assertPropertyValuePersistedOnDisk(enabledPropertyName, Boolean.TRUE.toString());
 
             DomibusProperty orderProperty = configurationPropertyResourceHelper.getProperty(orderPropertyName);
@@ -85,7 +85,7 @@ public class ComposablePropertyLifecycleIT extends AbstractPropertyResourceIT {
             Assertions.assertEquals(profileSuffix + "." + DOMIBUS_SECURITY_PROFILE_ORDER, orderProperty.getMetadata().getChildName());
             Assertions.assertEquals("17", orderProperty.getValue());
             Assertions.assertEquals("17", orderProperty.getUsedValue());
-            Assertions.assertEquals("17", domibusPropertyManager.getProperty(orderPropertyName));
+            Assertions.assertEquals("17", domibusPropertyProvider.getProperty(orderPropertyName));
             assertPropertyValuePersistedOnDisk(orderPropertyName, "17");
 
             DomibusPropertiesFilter filter = new DomibusPropertiesFilter();
@@ -161,10 +161,10 @@ public class ComposablePropertyLifecycleIT extends AbstractPropertyResourceIT {
             Assertions.assertTrue(listedPropertyNames.contains(keptEnabledPropertyName));
             Assertions.assertTrue(listedPropertyNames.contains(keptOrderPropertyName));
 
-            Assertions.assertNull(domibusPropertyManager.getProperty(deletedEnabledPropertyName));
-            Assertions.assertNull(domibusPropertyManager.getProperty(deletedOrderPropertyName));
-            Assertions.assertEquals(Boolean.FALSE.toString(), domibusPropertyManager.getProperty(keptEnabledPropertyName));
-            Assertions.assertEquals("27", domibusPropertyManager.getProperty(keptOrderPropertyName));
+            Assertions.assertNull(domibusPropertyProvider.getProperty(deletedEnabledPropertyName));
+            Assertions.assertNull(domibusPropertyProvider.getProperty(deletedOrderPropertyName));
+            Assertions.assertEquals(Boolean.FALSE.toString(), domibusPropertyProvider.getProperty(keptEnabledPropertyName));
+            Assertions.assertEquals("27", domibusPropertyProvider.getProperty(keptOrderPropertyName));
 
             assertPropertyMissingOnDisk(deletedEnabledPropertyName);
             assertPropertyMissingOnDisk(deletedOrderPropertyName);
@@ -476,7 +476,7 @@ public class ComposablePropertyLifecycleIT extends AbstractPropertyResourceIT {
 
             assertDomainPropertyMissingOnDisk(defaultDomain, enabledPropertyName);
             assertDomainPropertyMissingOnDisk(defaultDomain, orderPropertyName);
-            Assertions.assertNull(domibusPropertyManager.getProperty(enabledPropertyName));
+            Assertions.assertNull(domibusPropertyProvider.getProperty(enabledPropertyName));
             Assertions.assertFalse(globalPropertyMetadataManager.hasKnownProperty(enabledPropertyName));
             Assertions.assertFalse(globalPropertyMetadataManager.hasKnownProperty(expressionPropertyName));
             Assertions.assertTrue(configurationPropertyResourceHelper.getAllProperties(filter).isEmpty());
@@ -667,10 +667,10 @@ public class ComposablePropertyLifecycleIT extends AbstractPropertyResourceIT {
             domibusPropertyChangeNotifier.addListener(contextListener);
 
             if (existsOnTargetDomain) {
-                Assertions.assertDoesNotThrow(() -> domibusPropertyManager.setProperty(targetDomain, propertyName, "7", false));
+                Assertions.assertDoesNotThrow(() -> domibusPropertyProvider.setProperty(targetDomain, propertyName, "7", false));
             } else {
                 DomibusPropertyException failure = Assertions.assertThrows(DomibusPropertyException.class,
-                        () -> domibusPropertyManager.setProperty(targetDomain, propertyName, "7", false));
+                        () -> domibusPropertyProvider.setProperty(targetDomain, propertyName, "7", false));
                 LOG.info("Expected rejection of Update for absent property [{}] on domain [{}]", propertyName, targetDomain, failure);
                 Assertions.assertTrue(failure.getMessage().contains("does not exist"));
             }
@@ -681,7 +681,7 @@ public class ComposablePropertyLifecycleIT extends AbstractPropertyResourceIT {
             Assertions.assertEquals(existsOnTargetDomain ? List.of(callerAuthentication) : List.of(), listenerAuthentications);
             String expectedDefaultValue = existsOnTargetDomain ? "7" : "5";
             assertDomainPropertyValuePersistedOnDisk(defaultDomain, propertyName, expectedDefaultValue);
-            Assertions.assertEquals(expectedDefaultValue, domibusPropertyManager.getProperty(defaultDomain, propertyName));
+            Assertions.assertEquals(expectedDefaultValue, domibusPropertyProvider.getProperty(defaultDomain, propertyName));
             assertDomainPropertyMissingOnDisk(RED_DOMAIN, propertyName);
             domainContextProvider.setCurrentDomain(RED_DOMAIN);
             Assertions.assertFalse(globalPropertyMetadataManager.hasKnownProperty(propertyName));
@@ -805,10 +805,10 @@ public class ComposablePropertyLifecycleIT extends AbstractPropertyResourceIT {
             Assertions.assertTrue(listedPropertyNames.contains(keptServicePropertyName));
             Assertions.assertTrue(listedPropertyNames.contains(keptValuePropertyName));
 
-            Assertions.assertNull(domibusPropertyManager.getProperty(deletedServicePropertyName));
-            Assertions.assertNull(domibusPropertyManager.getProperty(deletedValuePropertyName));
-            Assertions.assertEquals("service.kept", domibusPropertyManager.getProperty(keptServicePropertyName));
-            Assertions.assertEquals("7", domibusPropertyManager.getProperty(keptValuePropertyName));
+            Assertions.assertNull(domibusPropertyProvider.getProperty(deletedServicePropertyName));
+            Assertions.assertNull(domibusPropertyProvider.getProperty(deletedValuePropertyName));
+            Assertions.assertEquals("service.kept", domibusPropertyProvider.getProperty(keptServicePropertyName));
+            Assertions.assertEquals("7", domibusPropertyProvider.getProperty(keptValuePropertyName));
 
             assertPropertyMissingOnDisk(deletedServicePropertyName);
             assertPropertyMissingOnDisk(deletedValuePropertyName);
@@ -924,7 +924,7 @@ public class ComposablePropertyLifecycleIT extends AbstractPropertyResourceIT {
         Assertions.assertEquals(expectedChildName, property.getMetadata().getChildName());
         Assertions.assertEquals(expectedValue, property.getValue());
         Assertions.assertEquals(expectedValue, property.getUsedValue());
-        Assertions.assertEquals(expectedValue, domibusPropertyManager.getProperty(propertyName));
+        Assertions.assertEquals(expectedValue, domibusPropertyProvider.getProperty(propertyName));
         assertPropertyValuePersistedOnDisk(propertyName, expectedValue);
     }
 
@@ -952,7 +952,7 @@ public class ComposablePropertyLifecycleIT extends AbstractPropertyResourceIT {
             Assertions.assertEquals(suffix, createdProperty.getMetadata().getChildName());
             Assertions.assertEquals(expectedValue, createdProperty.getValue());
             Assertions.assertEquals(expectedValue, createdProperty.getUsedValue());
-            Assertions.assertEquals(expectedValue, domibusPropertyManager.getProperty(concretePropertyName));
+            Assertions.assertEquals(expectedValue, domibusPropertyProvider.getProperty(concretePropertyName));
 
             DomibusPropertiesFilter filter = new DomibusPropertiesFilter();
             filter.setName(parentPropertyName);
@@ -998,8 +998,8 @@ public class ComposablePropertyLifecycleIT extends AbstractPropertyResourceIT {
             Assertions.assertFalse(listedPropertyNames.contains(deletedPropertyName));
             Assertions.assertTrue(listedPropertyNames.contains(keptPropertyName));
 
-            Assertions.assertNull(domibusPropertyManager.getProperty(deletedPropertyName));
-            Assertions.assertEquals(keptValue, domibusPropertyManager.getProperty(keptPropertyName));
+            Assertions.assertNull(domibusPropertyProvider.getProperty(deletedPropertyName));
+            Assertions.assertEquals(keptValue, domibusPropertyProvider.getProperty(keptPropertyName));
 
             if (isDomain) {
                 assertPropertyMissingOnDisk(deletedPropertyName);

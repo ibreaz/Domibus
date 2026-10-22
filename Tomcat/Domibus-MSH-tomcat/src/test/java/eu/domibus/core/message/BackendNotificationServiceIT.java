@@ -63,7 +63,7 @@ public class BackendNotificationServiceIT extends DeleteMessageAbstractIT {
     protected ReliabilityChecker reliabilityChecker;
 
     @Autowired
-    protected DomibusPropertyManager domibusPropertyManager;
+    protected DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     NotificationStatusDao notificationStatusDao;
@@ -155,8 +155,8 @@ public class BackendNotificationServiceIT extends DeleteMessageAbstractIT {
 
     @Test
     public void testNotifyOfSendSuccess() throws MessagingProcessingException, EbMS3Exception {
-        domibusPropertyManager.setBooleanProperty(DOMIBUS_RECEIVER_CERTIFICATE_VALIDATION_ONSENDING, false);
-        domibusPropertyManager.setBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_VALIDATION_ONSENDING, false);
+        domibusPropertyProvider.setBooleanProperty(DOMIBUS_RECEIVER_CERTIFICATE_VALIDATION_ONSENDING, false);
+        domibusPropertyProvider.setBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_VALIDATION_ONSENDING, false);
 
         Mockito.when(mshDispatcher.dispatch(Mockito.any(SOAPMessage.class), Mockito.any(String.class), Mockito.any(Boolean.class), Mockito.any(SecurityProfileConfiguration.class), Mockito.any(LegConfiguration.class), Mockito.any(String.class)))
                 .thenReturn(Mockito.mock(SOAPMessage.class));
@@ -187,8 +187,8 @@ public class BackendNotificationServiceIT extends DeleteMessageAbstractIT {
 
     @Test
     public void testNotifyOfSendFailure() throws MessagingProcessingException, EbMS3Exception {
-        domibusPropertyManager.setBooleanProperty(DOMIBUS_RECEIVER_CERTIFICATE_VALIDATION_ONSENDING, false);
-        domibusPropertyManager.setBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_VALIDATION_ONSENDING, false);
+        domibusPropertyProvider.setBooleanProperty(DOMIBUS_RECEIVER_CERTIFICATE_VALIDATION_ONSENDING, false);
+        domibusPropertyProvider.setBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_VALIDATION_ONSENDING, false);
 
         Mockito.when(mshDispatcher.dispatch(Mockito.any(SOAPMessage.class), Mockito.any(String.class), Mockito.any(Boolean.class), Mockito.any(SecurityProfileConfiguration.class), Mockito.any(LegConfiguration.class), Mockito.any(String.class)))
                 .thenReturn(Mockito.mock(SOAPMessage.class));

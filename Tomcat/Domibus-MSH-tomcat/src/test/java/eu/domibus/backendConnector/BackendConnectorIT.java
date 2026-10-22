@@ -50,7 +50,7 @@ public class BackendConnectorIT extends DeleteMessageAbstractIT {
     MessageUtil messageUtil;
 
     @Autowired
-    protected DomibusPropertyManager domibusPropertyManager;
+    protected DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     TestWSPluginMock testWSPluginMock;
@@ -133,7 +133,7 @@ public class BackendConnectorIT extends DeleteMessageAbstractIT {
     @Test
     public void testNotifySingleEnabledPlugin() throws SOAPException, IOException, ParserConfigurationException, SAXException, EbMS3Exception {
         // ws plugin not enabled so the FS will receive the message
-        domibusPropertyManager.setProperty(TEST_WSPLUGIN_DOMAIN_ENABLED, "false");
+        domibusPropertyProvider.setProperty(TEST_WSPLUGIN_DOMAIN_ENABLED, "false");
 
         SOAPMessage soapResponse = itTestsService.receiveMessage(filename, messageId);
 
@@ -147,7 +147,7 @@ public class BackendConnectorIT extends DeleteMessageAbstractIT {
 
         testWSPluginMock.clear();
         testFSPluginMock.clear();
-        domibusPropertyManager.setProperty(TEST_WSPLUGIN_DOMAIN_ENABLED, "true");
+        domibusPropertyProvider.setProperty(TEST_WSPLUGIN_DOMAIN_ENABLED, "true");
         messageId = getMessageId();
         // now ws plugin is re-enabled, so it should receive the message this time
         soapResponse = itTestsService.receiveMessage(filename, messageId);
@@ -172,21 +172,21 @@ public class BackendConnectorIT extends DeleteMessageAbstractIT {
 
     @Test
     public void testTryDisableAllPlugins() {
-        domibusPropertyManager.setProperty(TEST_WSPLUGIN_DOMAIN_ENABLED, "false");
-        Assertions.assertFalse(domibusPropertyManager.getBooleanProperty(TEST_WSPLUGIN_DOMAIN_ENABLED));
+        domibusPropertyProvider.setProperty(TEST_WSPLUGIN_DOMAIN_ENABLED, "false");
+        Assertions.assertFalse(domibusPropertyProvider.getBooleanProperty(TEST_WSPLUGIN_DOMAIN_ENABLED));
         try {
-            domibusPropertyManager.setProperty(TEST_FSPLUGIN_DOMAIN_ENABLED, "false");
+            domibusPropertyProvider.setProperty(TEST_FSPLUGIN_DOMAIN_ENABLED, "false");
             Assertions.fail();
         } catch (DomibusPropertyException ex) {
-            Assertions.assertTrue(domibusPropertyManager.getBooleanProperty(TEST_FSPLUGIN_DOMAIN_ENABLED));
+            Assertions.assertTrue(domibusPropertyProvider.getBooleanProperty(TEST_FSPLUGIN_DOMAIN_ENABLED));
             Assertions.assertTrue(ex.getCause().getMessage().contains("Cannot disable the plugin [fsPlugin] on domain [default] because there won't remain any enabled plugins"));
         }
     }
 
     @Test
     public void testTrySubmitWithDisabledPlugin() {
-        domibusPropertyManager.setProperty(TEST_FSPLUGIN_DOMAIN_ENABLED, "false");
-        Assertions.assertFalse(domibusPropertyManager.getBooleanProperty(TEST_FSPLUGIN_DOMAIN_ENABLED));
+        domibusPropertyProvider.setProperty(TEST_FSPLUGIN_DOMAIN_ENABLED, "false");
+        Assertions.assertFalse(domibusPropertyProvider.getBooleanProperty(TEST_FSPLUGIN_DOMAIN_ENABLED));
         DomibusCoreException domibusCoreException = assertThrows(DomibusCoreException.class, () -> testFSPluginMock.submit(new Object()));
         Assertions.assertTrue(domibusCoreException.getMessage().contains("Backend connector [fsPlugin] is not enabled; Cancelling submit"));
     }

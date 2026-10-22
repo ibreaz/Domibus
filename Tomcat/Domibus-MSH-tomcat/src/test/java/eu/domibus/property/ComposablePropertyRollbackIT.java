@@ -125,7 +125,7 @@ public class ComposablePropertyRollbackIT extends AbstractPropertyResourceIT {
         String suffix = "MPC_NAME";
         String propertyName = DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC + "." + suffix;
         List<String> redSnapshot = readDomainPropertiesFileLines(RED_DOMAIN);
-        String defaultValue = domibusPropertyManager.getProperty(defaultDomain, propertyName);
+        String defaultValue = domibusPropertyProvider.getProperty(defaultDomain, propertyName);
         DomibusPropertyChangeListener rejectingListener = rejectingPropertyListener(propertyName);
         List<String> observedValues = new ArrayList<>();
         DomibusPropertyChangeListener observer = new SinglePropertyListener(propertyName) {
@@ -133,13 +133,13 @@ public class ComposablePropertyRollbackIT extends AbstractPropertyResourceIT {
             @Override
             public void propertyValueChanged(String domainCode, String name, String value) {
                 observedValues.add(value);
-                Assertions.assertEquals(value, domibusPropertyManager.getProperty(name));
+                Assertions.assertEquals(value, domibusPropertyProvider.getProperty(name));
             }
         };
         try {
             domainContextProvider.setCurrentDomain(RED_DOMAIN);
             assertDomainPropertyMissingOnDisk(RED_DOMAIN, propertyName);
-            Assertions.assertEquals("1", domibusPropertyManager.getProperty(propertyName));
+            Assertions.assertEquals("1", domibusPropertyProvider.getProperty(propertyName));
             domibusPropertyChangeNotifier.addListener(observer);
             domibusPropertyChangeNotifier.addListener(rejectingListener);
             if (deleting) {
@@ -153,10 +153,10 @@ public class ComposablePropertyRollbackIT extends AbstractPropertyResourceIT {
                 Assertions.assertEquals("IT listener rejected " + propertyName, failure.getMessage());
             }
             assertDomainPropertyMissingOnDisk(RED_DOMAIN, propertyName);
-            Assertions.assertEquals("1", domibusPropertyManager.getProperty(propertyName));
+            Assertions.assertEquals("1", domibusPropertyProvider.getProperty(propertyName));
             Assertions.assertTrue(globalPropertyMetadataManager.hasKnownProperty(propertyName));
             Assertions.assertEquals(deleting ? List.of() : List.of("7", "1"), observedValues);
-            Assertions.assertEquals(defaultValue, domibusPropertyManager.getProperty(defaultDomain, propertyName));
+            Assertions.assertEquals(defaultValue, domibusPropertyProvider.getProperty(defaultDomain, propertyName));
         } finally {
             removeTestPropertyListener(observer);
             removeTestPropertyListener(rejectingListener);
@@ -181,7 +181,7 @@ public class ComposablePropertyRollbackIT extends AbstractPropertyResourceIT {
         String templateChildInputName = getTemplateChildInputName(DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC);
         List<String> originalFileContent = readDomainPropertiesFileLines(defaultDomain);
         DomibusPropertyChangeListener rejectingListener = rejectingPropertyListener(propertyName);
-        boolean originallyClustered = domibusPropertyManager.getBooleanProperty(DOMIBUS_DEPLOYMENT_CLUSTERED);
+        boolean originallyClustered = domibusPropertyProvider.getBooleanProperty(DOMIBUS_DEPLOYMENT_CLUSTERED);
         Object originalTransport = ReflectionTestUtils.getField(jmsManager, "internalJmsManager");
         InternalJMSManager transport = Mockito.mock(InternalJMSManager.class);
         IllegalStateException transportFailure = new IllegalStateException("IT broker rejected property addition");
@@ -329,7 +329,7 @@ public class ComposablePropertyRollbackIT extends AbstractPropertyResourceIT {
 
             @Override
             public void propertyValueChanged(String domainCode, String propertyName, String propertyValue) {
-                observedEnabledValues.add(domibusPropertyManager.getProperty(propertyName));
+                observedEnabledValues.add(domibusPropertyProvider.getProperty(propertyName));
             }
         };
         DomibusPropertiesFilter filter = new DomibusPropertiesFilter();
@@ -506,12 +506,12 @@ public class ComposablePropertyRollbackIT extends AbstractPropertyResourceIT {
             @Override
             public void propertyValueChanged(String domainCode, String name, String value) {
                 observedValues.add(value);
-                Assertions.assertEquals(value, domibusPropertyManager.getProperty(name),
+                Assertions.assertEquals(value, domibusPropertyProvider.getProperty(name),
                         "Listeners must observe the restored provider state during rollback");
             }
         };
         DomibusPropertyChangeListener rejectingListener = rejectingPropertyListener(propertyName);
-        boolean originallyClustered = domibusPropertyManager.getBooleanProperty(DOMIBUS_DEPLOYMENT_CLUSTERED);
+        boolean originallyClustered = domibusPropertyProvider.getBooleanProperty(DOMIBUS_DEPLOYMENT_CLUSTERED);
         Object originalTransport = ReflectionTestUtils.getField(jmsManager, "internalJmsManager");
         InternalJMSManager transport = Mockito.mock(InternalJMSManager.class);
         IllegalStateException transportFailure = new IllegalStateException("IT broker rejected property change");
@@ -542,7 +542,7 @@ public class ComposablePropertyRollbackIT extends AbstractPropertyResourceIT {
                 Assertions.assertEquals("IT listener rejected " + propertyName, failure.getMessage());
             }
             assertDomainPropertyValuePersistedOnDisk(defaultDomain, propertyName, "5");
-            Assertions.assertEquals("5", domibusPropertyManager.getProperty(propertyName));
+            Assertions.assertEquals("5", domibusPropertyProvider.getProperty(propertyName));
             Assertions.assertEquals(Arrays.asList(deleting ? null : "7", "5"), observedValues,
                     "Listeners that applied a rejected change must receive the restored value");
             Mockito.verify(transport, Mockito.times(rejectBroadcast ? 1 : 0)).sendMessageToTopic(
@@ -577,7 +577,7 @@ public class ComposablePropertyRollbackIT extends AbstractPropertyResourceIT {
         try {
             configurationPropertyResourceHelper.createChildProperties(
                     DOMIBUS_SECURITY_PROFILE, suffix, Map.of(DOMIBUS_SECURITY_PROFILE_ENABLED, "false"), true);
-            Assertions.assertNull(domibusPropertyManager.getProperty(orderProperty));
+            Assertions.assertNull(domibusPropertyProvider.getProperty(orderProperty));
             domibusPropertyChangeNotifier.addListener(rejectingListener);
 
             DomibusPropertyException failure = Assertions.assertThrows(DomibusPropertyException.class,
@@ -585,12 +585,12 @@ public class ComposablePropertyRollbackIT extends AbstractPropertyResourceIT {
             LOG.info("Expected rejection while setting previously unset sibling [{}]", orderProperty, failure);
             Assertions.assertEquals("IT listener rejected " + orderProperty, failure.getMessage());
             assertDomainPropertyMissingOnDisk(defaultDomain, orderProperty);
-            Assertions.assertNull(domibusPropertyManager.getProperty(orderProperty));
-            Assertions.assertEquals("false", domibusPropertyManager.getProperty(enabledProperty));
+            Assertions.assertNull(domibusPropertyProvider.getProperty(orderProperty));
+            Assertions.assertEquals("false", domibusPropertyProvider.getProperty(enabledProperty));
 
             removeTestPropertyListener(rejectingListener);
             configurationPropertyResourceHelper.setPropertyValue(orderProperty, true, "17");
-            Assertions.assertEquals("17", domibusPropertyManager.getProperty(orderProperty));
+            Assertions.assertEquals("17", domibusPropertyProvider.getProperty(orderProperty));
         } finally {
             removeTestPropertyListener(rejectingListener);
             try {

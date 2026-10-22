@@ -90,16 +90,16 @@ class FSPluginTestIT extends AbstractFSPluginTestIT {
         //set the property for the directory location for the default domain
         currentDomain = domainContextProvider.getCurrentDomain();
         String absolutePath = domainDefaultFSPluginLocation.getAbsolutePath();
-        domibusPropertyManager.setProperty(currentDomain, LOCATION, absolutePath);
+        domibusPropertyProvider.setProperty(currentDomain, LOCATION, absolutePath);
     }
 
     @AfterEach
     public void clean() {
         deleteAllMessages();
         // reset default values
-        domibusPropertyManager.setProperty(currentDomain, LOCATION, "/tmp/fs_plugin_data/default");
-        domibusPropertyManager.setProperty(currentDomain, SENT_ACTION, "delete");
-        domibusPropertyManager.setLongProperty(currentDomain, SEND_DELAY, 2000L);
+        domibusPropertyProvider.setProperty(currentDomain, LOCATION, "/tmp/fs_plugin_data/default");
+        domibusPropertyProvider.setProperty(currentDomain, SENT_ACTION, "delete");
+        domibusPropertyProvider.setLongProperty(currentDomain, SEND_DELAY, 2000L);
 
         if(pluginUser != null) {
             itTestsService.removePluginUser(pluginUser);
@@ -129,7 +129,7 @@ class FSPluginTestIT extends AbstractFSPluginTestIT {
         FileUtils.writeByteArrayToFile(file, "hello".getBytes(StandardCharsets.UTF_8));
 
         //disable the timestamp verification
-        domibusPropertyManager.setLongProperty(currentDomain, SEND_DELAY, 0L);
+        domibusPropertyProvider.setLongProperty(currentDomain, SEND_DELAY, 0L);
 
         //modify the JMS manager to process the file directly
         Object savedJmsManager = null;
@@ -157,7 +157,7 @@ class FSPluginTestIT extends AbstractFSPluginTestIT {
         assertTrue(expectedFileNameAfterSubmission.exists());
 
         //we change the 'sent action' to archive so that the file is not deleted from the OUT folder
-        domibusPropertyManager.setProperty(currentDomain, SENT_ACTION, "archive");
+        domibusPropertyProvider.setProperty(currentDomain, SENT_ACTION, "archive");
 
         MessageStatusChangeEvent sentStatusChange = new MessageStatusChangeEvent();
         sentStatusChange.setFromStatus(MessageStatus.SEND_ENQUEUED);

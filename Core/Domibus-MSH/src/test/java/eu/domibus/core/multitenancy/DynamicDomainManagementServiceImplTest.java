@@ -43,7 +43,7 @@ public class DynamicDomainManagementServiceImplTest {
     private DomainService domainService;
 
     @Mock
-    private DomibusPropertyManager domibusPropertyManager;
+    private DomibusPropertyManager domibusPropertyProvider;
 
     @Mock
     private DomainDao domainDao;
@@ -93,7 +93,7 @@ public class DynamicDomainManagementServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        dynamicDomainManagementService = new DynamicDomainManagementServiceImpl(domainService, domibusPropertyManager, domainDao, signalService, domainsAwareList, externalDomainsAwareList, coreMapper, backendConnectorService);
+        dynamicDomainManagementService = new DynamicDomainManagementServiceImpl(domainService, domibusPropertyProvider, domainDao, signalService, domainsAwareList, externalDomainsAwareList, coreMapper, backendConnectorService);
     }
 
     @Test
@@ -120,7 +120,7 @@ public class DynamicDomainManagementServiceImplTest {
         dynamicDomainManagementService.internalAddDomain(domain2);
         dynamicDomainManagementService.notifyInternalBeansOfAddition(domain2);
         verify(domainService).addDomain(domain2);
-        verify(domibusPropertyManager).loadProperties(any(Domain.class));
+        verify(domibusPropertyProvider).loadProperties(any(Domain.class));
     }
 
     @SuppressWarnings("unchecked")
@@ -141,7 +141,7 @@ public class DynamicDomainManagementServiceImplTest {
         Assertions.assertThrows(DomibusDomainException. class, () -> dynamicDomainManagementService.internalAddDomain(domain2));
 
         Assertions.assertFalse(domainService.getDomains().contains(domain2));
-        verify(domibusPropertyManager).loadProperties(any(Domain.class));
+        verify(domibusPropertyProvider).loadProperties(any(Domain.class));
     }
 
     @Test

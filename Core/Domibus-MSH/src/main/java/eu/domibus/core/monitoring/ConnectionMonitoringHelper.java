@@ -38,12 +38,12 @@ public class ConnectionMonitoringHelper {
 
     protected final PModeProvider pModeProvider;
 
-    private final DomibusPropertyManager domibusPropertyManager;
+    private final DomibusPropertyManager domibusPropertyProvider;
 
-    public ConnectionMonitoringHelper(PartyService partyService, PModeProvider pModeProvider, DomibusPropertyManager domibusPropertyManager) {
+    public ConnectionMonitoringHelper(PartyService partyService, PModeProvider pModeProvider, DomibusPropertyManager domibusPropertyProvider) {
         this.partyService = partyService;
         this.pModeProvider = pModeProvider;
-        this.domibusPropertyManager = domibusPropertyManager;
+        this.domibusPropertyProvider = domibusPropertyProvider;
     }
 
     public void validateReceiver(String receiverParty, ProcessingType processingType) {
@@ -104,7 +104,7 @@ public class ConnectionMonitoringHelper {
     }
 
     public void ensureCorrectValueForProperty(String propertyName) {
-        String propValue = domibusPropertyManager.getProperty(propertyName);
+        String propValue = domibusPropertyProvider.getProperty(propertyName);
 
         if (StringUtils.isEmpty(propValue)) {
             LOG.trace("Property [{}] is empty.", propertyName);
@@ -116,14 +116,14 @@ public class ConnectionMonitoringHelper {
             return;
         }
 
-        List<String> monitoredParties = domibusPropertyManager.getCommaSeparatedPropertyValues(propertyName);
+        List<String> monitoredParties = domibusPropertyProvider.getCommaSeparatedPropertyValues(propertyName);
         String newValue = fixParties(monitoredParties);
         if (Strings.CS.equals(propValue, newValue)) {
             LOG.debug("Nothing to fix for property [{}]", propertyName);
             return;
         }
 
-        domibusPropertyManager.setProperty(propertyName, newValue);
+        domibusPropertyProvider.setProperty(propertyName, newValue);
     }
 
     protected String fixParties(List<String> monitoredParties) {
@@ -237,10 +237,10 @@ public class ConnectionMonitoringHelper {
     }
 
     private List<String> getCleanEnabledProperty(String propertyName) {
-        if (Strings.CI.contains(domibusPropertyManager.getProperty(propertyName), ALL_PARTIES)) {
+        if (Strings.CI.contains(domibusPropertyProvider.getProperty(propertyName), ALL_PARTIES)) {
             return getTestableParties();
         }
         ensureCorrectValueForProperty(propertyName);
-        return domibusPropertyManager.getCommaSeparatedPropertyValues(propertyName);
+        return domibusPropertyProvider.getCommaSeparatedPropertyValues(propertyName);
     }
 }

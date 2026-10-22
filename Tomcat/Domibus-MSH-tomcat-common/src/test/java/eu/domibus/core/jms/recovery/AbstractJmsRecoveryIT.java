@@ -70,7 +70,7 @@ abstract class AbstractJmsRecoveryIT extends AbstractTomcatTestIT {
             for (Map.Entry<Domain, Map<String, String>> domainProperties : originalProperties.entrySet()) {
                 domainContextProvider.setCurrentDomain(domainProperties.getKey());
                 for (Map.Entry<String, String> property : domainProperties.getValue().entrySet()) {
-                    domibusPropertyManager.setProperty(domainProperties.getKey(), property.getKey(), property.getValue(), false);
+                    domibusPropertyProvider.setProperty(domainProperties.getKey(), property.getKey(), property.getValue(), false);
                 }
             }
         } finally {
@@ -114,9 +114,9 @@ abstract class AbstractJmsRecoveryIT extends AbstractTomcatTestIT {
         Domain domain = domainContextProvider.getCurrentDomain();
         Map<String, String> domainProperties = originalProperties.computeIfAbsent(domain, ignored -> new LinkedHashMap<>());
         if (!domainProperties.containsKey(name)) {
-            domainProperties.put(name, domibusPropertyManager.getProperty(domain, name));
+            domainProperties.put(name, domibusPropertyProvider.getProperty(domain, name));
         }
-        domibusPropertyManager.setProperty(domain, name, value, false);
+        domibusPropertyProvider.setProperty(domain, name, value, false);
     }
 
     private void clearRecoveryData() {

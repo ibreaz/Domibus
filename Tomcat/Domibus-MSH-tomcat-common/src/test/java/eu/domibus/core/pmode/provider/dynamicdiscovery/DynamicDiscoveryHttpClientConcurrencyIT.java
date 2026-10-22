@@ -69,9 +69,9 @@ public class DynamicDiscoveryHttpClientConcurrencyIT extends AbstractTomcatTestI
     @Test
     @Timeout(30)
     void shouldFetchConcurrentlyUsingTheConfiguredConnectionPool() throws Exception {
-        int maxConnectionsTotal = domibusPropertyManager.getIntegerProperty(
+        int maxConnectionsTotal = domibusPropertyProvider.getIntegerProperty(
                 DOMIBUS_DYNAMICDISCOVERY_HTTP_CLIENT_MAX_CONNECTIONS_TOTAL);
-        int maxConnectionsPerRoute = domibusPropertyManager.getIntegerProperty(
+        int maxConnectionsPerRoute = domibusPropertyProvider.getIntegerProperty(
                 DOMIBUS_DYNAMICDISCOVERY_HTTP_CLIENT_MAX_CONNECTIONS_PER_ROUTE);
 
         // Use the values loaded by the real Spring property provider instead of changing global test state.

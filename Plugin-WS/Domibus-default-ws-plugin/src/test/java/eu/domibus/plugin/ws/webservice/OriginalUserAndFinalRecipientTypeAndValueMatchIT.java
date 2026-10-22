@@ -60,7 +60,7 @@ public class OriginalUserAndFinalRecipientTypeAndValueMatchIT extends AbstractWS
     public void before(WireMockRuntimeInfo wmRuntimeInfo) throws IOException, XmlProcessingException {
         uploadPmode(wmRuntimeInfo.getHttpPort());
         originalStrictMatchValue = Objects.requireNonNullElse(
-                domibusPropertyManager.getProperty(STRICT_ORIGINAL_USER_MATCH_PROPERTY), "");
+                domibusPropertyProvider.getProperty(STRICT_ORIGINAL_USER_MATCH_PROPERTY), "");
         setStrictOriginalUserMatchProperty("true");
     }
 

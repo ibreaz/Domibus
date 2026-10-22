@@ -45,7 +45,7 @@ public abstract class AbstractPropertyResourceIT extends AbstractTomcatTestIT {
     protected GlobalPropertyMetadataManager globalPropertyMetadataManager;
 
     @Autowired
-    protected DomibusPropertyManager domibusPropertyManager;
+    protected DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     protected DomibusConfigurationService domibusConfigurationService;
@@ -113,12 +113,12 @@ public abstract class AbstractPropertyResourceIT extends AbstractTomcatTestIT {
     }
 
     protected void reloadDefaultDomainProperties() {
-        domibusPropertyManager.loadProperties(domainContextProvider.getCurrentDomain());
+        domibusPropertyProvider.loadProperties(domainContextProvider.getCurrentDomain());
     }
 
     protected void reloadDefaultDomainPropertiesFromDisk() {
-        domibusPropertyManager.removeProperties(domainContextProvider.getCurrentDomain());
-        domibusPropertyManager.loadProperties(domainContextProvider.getCurrentDomain());
+        domibusPropertyProvider.removeProperties(domainContextProvider.getCurrentDomain());
+        domibusPropertyProvider.loadProperties(domainContextProvider.getCurrentDomain());
     }
 
     protected Path getDefaultDomainPropertiesPath() {
@@ -175,8 +175,8 @@ public abstract class AbstractPropertyResourceIT extends AbstractTomcatTestIT {
     protected void restoreDomainPropertiesFile(Domain domain, List<String> originalFileContent) {
         try {
             Files.write(getDomainPropertiesFile(domain).toPath(), originalFileContent);
-            domibusPropertyManager.removeProperties(domain);
-            domibusPropertyManager.loadProperties(domain);
+            domibusPropertyProvider.removeProperties(domain);
+            domibusPropertyProvider.loadProperties(domain);
         } catch (IOException e) {
             throw new IllegalStateException("Could not restore domain properties on disk for domain " + domain, e);
         }

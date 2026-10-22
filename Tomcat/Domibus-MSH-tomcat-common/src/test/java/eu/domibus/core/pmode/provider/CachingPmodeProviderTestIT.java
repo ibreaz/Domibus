@@ -49,19 +49,19 @@ public class CachingPmodeProviderTestIT extends AbstractTomcatTestIT {
     DomibusPropertyResourceHelperImpl configurationPropertyResourceHelper;
 
     @Autowired
-    DomibusPropertyManager domibusPropertyManager;
+    DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     PModeResource adminGui;
 
     @BeforeEach
     public void setUp() throws Exception {
-        domibusPropertyManager.setBooleanProperty(domainContextProvider.getCurrentDomain(), DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, true);
+        domibusPropertyProvider.setBooleanProperty(domainContextProvider.getCurrentDomain(), DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, true);
     }
 
     @AfterEach
     public void clean() {
-        domibusPropertyManager.setBooleanProperty(domainContextProvider.getCurrentDomain(), DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, false);
+        domibusPropertyProvider.setBooleanProperty(domainContextProvider.getCurrentDomain(), DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, false);
     }
 
     @Test

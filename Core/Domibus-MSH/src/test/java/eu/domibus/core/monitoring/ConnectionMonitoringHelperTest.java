@@ -26,7 +26,7 @@ public class ConnectionMonitoringHelperTest {
     ConnectionMonitoringHelper connectionMonitoringHelper;
 
     @Mock
-    DomibusPropertyManager domibusPropertyManager;
+    DomibusPropertyManager domibusPropertyProvider;
 
     @Mock
     PartyService partyService;

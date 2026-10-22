@@ -93,9 +93,9 @@ class OriginalUserAndFinalRecipientTypeAndValueFSIT extends AbstractFSPluginTest
         FileUtils.forceMkdir(domainDefaultFSPluginLocation);
 
         currentDomain = domainContextProvider.getCurrentDomain();
-        domibusPropertyManager.setProperty(currentDomain, LOCATION, domainDefaultFSPluginLocation.getAbsolutePath());
+        domibusPropertyProvider.setProperty(currentDomain, LOCATION, domainDefaultFSPluginLocation.getAbsolutePath());
         originalStrictMatchValue = java.util.Objects.requireNonNullElse(
-            domibusPropertyManager.getProperty(STRICT_ORIGINAL_USER_MATCH_PROPERTY), "");
+            domibusPropertyProvider.getProperty(STRICT_ORIGINAL_USER_MATCH_PROPERTY), "");
         setStrictOriginalUserMatchProperty("true");
     }
 
@@ -103,9 +103,9 @@ class OriginalUserAndFinalRecipientTypeAndValueFSIT extends AbstractFSPluginTest
     public void clean() {
         deleteAllMessages();
         setStrictOriginalUserMatchProperty(originalStrictMatchValue);
-        domibusPropertyManager.setProperty(currentDomain, LOCATION, "/tmp/fs_plugin_data/default");
-        domibusPropertyManager.setProperty(currentDomain, SENT_ACTION, "delete");
-        domibusPropertyManager.setLongProperty(currentDomain, SEND_DELAY, 2000L);
+        domibusPropertyProvider.setProperty(currentDomain, LOCATION, "/tmp/fs_plugin_data/default");
+        domibusPropertyProvider.setProperty(currentDomain, SENT_ACTION, "delete");
+        domibusPropertyProvider.setLongProperty(currentDomain, SEND_DELAY, 2000L);
         SecurityContextHolder.clearContext();
 
         itTestsService.resetBackJmsManager(itTestsService.getOriginalJmsManager());
@@ -219,7 +219,7 @@ class OriginalUserAndFinalRecipientTypeAndValueFSIT extends AbstractFSPluginTest
         File testRootFolder = new File("target/fsPlugin/" + testName);
         FileUtils.deleteDirectory(testRootFolder);
         FileUtils.forceMkdir(testRootFolder);
-        domibusPropertyManager.setProperty(currentDomain, LOCATION, testRootFolder.getAbsolutePath());
+        domibusPropertyProvider.setProperty(currentDomain, LOCATION, testRootFolder.getAbsolutePath());
 
         final File outFolder = new File(testRootFolder, "OUT");
         FileUtils.forceMkdir(outFolder);
@@ -234,7 +234,7 @@ class OriginalUserAndFinalRecipientTypeAndValueFSIT extends AbstractFSPluginTest
         file.setLastModified(DateUtils.addMinutes(new java.util.Date(), -10).getTime());
         FileUtils.writeByteArrayToFile(file, "hello".getBytes(StandardCharsets.UTF_8));
 
-        domibusPropertyManager.setLongProperty(currentDomain, SEND_DELAY, 0L);
+        domibusPropertyProvider.setLongProperty(currentDomain, SEND_DELAY, 0L);
 
         Object savedExtJmsManager = null;
         Object savedCoreJmsManager = null;

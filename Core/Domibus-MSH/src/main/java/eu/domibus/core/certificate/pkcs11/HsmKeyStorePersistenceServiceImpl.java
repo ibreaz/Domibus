@@ -44,17 +44,17 @@ public class HsmKeyStorePersistenceServiceImpl extends KeyStorePersistenceServic
     public HsmKeyStorePersistenceServiceImpl(CertificateHelper certificateHelper,
                                              PasswordDecryptionService passwordDecryptionService,
                                              DomainContextProvider domainContextProvider,
-                                             DomibusPropertyManager domibusPropertyManager,
+                                             DomibusPropertyManager domibusPropertyProvider,
                                              DomibusRawPropertyProvider domibusRawPropertyProvider,
                                              BackupService backupService) {
-        super(certificateHelper, passwordDecryptionService, domainContextProvider, domibusPropertyManager, domibusRawPropertyProvider, backupService);
+        super(certificateHelper, passwordDecryptionService, domainContextProvider, domibusPropertyProvider, domibusRawPropertyProvider, backupService);
     }
 
     public void init() {
-        String providerName = domibusPropertyManager.getProperty(DOMIBUS_EXTENSION_IAM_PKCS11_PROVIDER_NAME);
+        String providerName = domibusPropertyProvider.getProperty(DOMIBUS_EXTENSION_IAM_PKCS11_PROVIDER_NAME);
         provider = Security.getProvider(providerName);
         if (provider == null) {
-            String pkcs11Enabled = domibusPropertyManager.getProperty(DOMIBUS_EXTENSION_IAM_PKCS11_ENABLED);
+            String pkcs11Enabled = domibusPropertyProvider.getProperty(DOMIBUS_EXTENSION_IAM_PKCS11_ENABLED);
             if (!Boolean.parseBoolean(pkcs11Enabled)) {
                 LOG.error("The PKCS11 security provider is not enabled. See property [{}]", DOMIBUS_EXTENSION_IAM_PKCS11_ENABLED);
                 throw new DomibusPropertyException(String.format("The PKCS11 security provider is not enabled. See property [%s]", DOMIBUS_EXTENSION_IAM_PKCS11_ENABLED));
@@ -65,7 +65,7 @@ public class HsmKeyStorePersistenceServiceImpl extends KeyStorePersistenceServic
                     providerName, DOMIBUS_EXTENSION_IAM_PKCS11_PROVIDER_NAME, providerNames);
             throw new DomibusPropertyException(String.format("Security provider defined by the property [%s] for PKCS11 was not found, see the logs for details", DOMIBUS_EXTENSION_IAM_PKCS11_PROVIDER_NAME));
         }
-        pin = domibusPropertyManager.getProperty(DOMIBUS_SECURITY_KEYSTORE_PASSWORD);
+        pin = domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_KEYSTORE_PASSWORD);
         if (StringUtils.isBlank(pin)) {
             throw new DomibusPropertyException(String.format("The property [%s] cannot be empty", DOMIBUS_SECURITY_KEYSTORE_PASSWORD));
         }
@@ -107,8 +107,8 @@ public class HsmKeyStorePersistenceServiceImpl extends KeyStorePersistenceServic
 
     public KeyStoreContentInfo loadStore(KeystorePersistenceInfo persistenceInfo) {
         if (!persistenceInfo.isDownloadable()) {
-            String pkcsKeystoreType = domibusPropertyManager.getProperty(DOMIBUS_EXTENSION_IAM_PKCS11_KEYSTORE_TYPE);
-            String keystoreInitString = domibusPropertyManager.getProperty(DOMIBUS_EXTENSION_IAM_PKCS11_KEYSTORE_INIT_STRING);
+            String pkcsKeystoreType = domibusPropertyProvider.getProperty(DOMIBUS_EXTENSION_IAM_PKCS11_KEYSTORE_TYPE);
+            String keystoreInitString = domibusPropertyProvider.getProperty(DOMIBUS_EXTENSION_IAM_PKCS11_KEYSTORE_INIT_STRING);
 
             try (InputStream initStream = StringUtils.isEmpty(keystoreInitString) ? null : new ByteArrayInputStream(keystoreInitString.getBytes())) {
                 KeyStore ks = KeyStore.getInstance(pkcsKeystoreType, provider);
@@ -140,12 +140,12 @@ public class HsmKeyStorePersistenceServiceImpl extends KeyStorePersistenceServic
 
         @Override
         public String getFileLocation() {
-            return domibusPropertyManager.getProperty(DOMIBUS_EXTENSION_IAM_PKCS11_PROVIDER_NAME);
+            return domibusPropertyProvider.getProperty(DOMIBUS_EXTENSION_IAM_PKCS11_PROVIDER_NAME);
         }
 
         @Override
         public String getType() {
-            return domibusPropertyManager.getProperty(DOMIBUS_SECURITY_KEYSTORE_TYPE);
+            return domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_KEYSTORE_TYPE);
         }
 
         @Override
@@ -155,17 +155,17 @@ public class HsmKeyStorePersistenceServiceImpl extends KeyStorePersistenceServic
 
         @Override
         public void updatePassword(String password) {
-            domibusPropertyManager.setProperty(DOMIBUS_SECURITY_KEYSTORE_PASSWORD, password);
+            domibusPropertyProvider.setProperty(DOMIBUS_SECURITY_KEYSTORE_PASSWORD, password);
         }
 
         @Override
         public void updateType(String type) {
-            domibusPropertyManager.setProperty(DOMIBUS_SECURITY_KEYSTORE_TYPE, type);
+            domibusPropertyProvider.setProperty(DOMIBUS_SECURITY_KEYSTORE_TYPE, type);
         }
 
         @Override
         public void updateFileLocation(String fileLocation) {
-            domibusPropertyManager.setProperty(DOMIBUS_EXTENSION_IAM_PKCS11_PROVIDER_NAME, fileLocation);
+            domibusPropertyProvider.setProperty(DOMIBUS_EXTENSION_IAM_PKCS11_PROVIDER_NAME, fileLocation);
         }
 
         @Override

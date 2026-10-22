@@ -84,7 +84,7 @@ public class ComposablePropertyClusterIT extends AbstractPropertyResourceIT {
             Assertions.assertTrue(configurationPropertyResourceHelper.getAllProperties(filter).isEmpty());
             Assertions.assertFalse(globalPropertyMetadataManager.hasKnownProperty(enabledPropertyName));
             Assertions.assertThrows(DomibusPropertyException.class,
-                    () -> domibusPropertyManager.setProperty(RED_DOMAIN, enabledPropertyName, Boolean.FALSE.toString(), true));
+                    () -> domibusPropertyProvider.setProperty(RED_DOMAIN, enabledPropertyName, Boolean.FALSE.toString(), true));
 
             domainContextProvider.setCurrentDomain(defaultDomain);
             propertyDeleteCommandTask.execute(Map.of(CommandProperty.PROPERTY_NAME, enabledPropertyName));
@@ -92,7 +92,7 @@ public class ComposablePropertyClusterIT extends AbstractPropertyResourceIT {
 
             assertDomainPropertyMissingOnDisk(defaultDomain, enabledPropertyName);
             assertDomainPropertyMissingOnDisk(defaultDomain, expressionPropertyName);
-            Assertions.assertNull(domibusPropertyManager.getProperty(expressionPropertyName));
+            Assertions.assertNull(domibusPropertyProvider.getProperty(expressionPropertyName));
             Assertions.assertFalse(globalPropertyMetadataManager.hasKnownProperty(expressionPropertyName));
             Assertions.assertTrue(configurationPropertyResourceHelper.getAllProperties(filter).isEmpty());
 
@@ -190,7 +190,7 @@ public class ComposablePropertyClusterIT extends AbstractPropertyResourceIT {
         String templateChildInputName = getTemplateChildInputName(DOMIBUS_ALERT_MAIL);
         String profileSuffix = "it-no-cluster-emission";
         List<String> targetSnapshot = readDomainPropertiesFileLines(targetDomain);
-        boolean originallyClustered = domibusPropertyManager.getBooleanProperty(DOMIBUS_DEPLOYMENT_CLUSTERED);
+        boolean originallyClustered = domibusPropertyProvider.getBooleanProperty(DOMIBUS_DEPLOYMENT_CLUSTERED);
         Object originalTransport = ReflectionTestUtils.getField(jmsManager, "internalJmsManager");
         InternalJMSManager transport = Mockito.mock(InternalJMSManager.class);
         authWithSuper();
@@ -204,7 +204,7 @@ public class ComposablePropertyClusterIT extends AbstractPropertyResourceIT {
                     DOMIBUS_ALERT_MAIL, suffix, Map.of(templateChildInputName, "initial"), domainScope);
             if (domainScope) {
                 domainContextProvider.setCurrentDomain(targetDomain.equals(defaultDomain) ? RED_DOMAIN : defaultDomain);
-                domibusPropertyManager.setProperty(targetDomain, propertyName, "updated", true);
+                domibusPropertyProvider.setProperty(targetDomain, propertyName, "updated", true);
                 domainContextProvider.setCurrentDomain(targetDomain);
             } else {
                 configurationPropertyResourceHelper.setPropertyValue(propertyName, false, "updated");
@@ -228,22 +228,22 @@ public class ComposablePropertyClusterIT extends AbstractPropertyResourceIT {
             Mockito.clearInvocations(transport);
             domainTaskExecutor.submit(() -> {
                 propertyAddCommandTask.execute(emitted.get(0).getProperties());
-                Assertions.assertEquals("initial", domibusPropertyManager.getProperty(propertyName));
+                Assertions.assertEquals("initial", domibusPropertyProvider.getProperty(propertyName));
                 propertyChangeCommandTask.execute(emitted.get(1).getProperties());
-                Assertions.assertEquals("updated", domibusPropertyManager.getProperty(propertyName));
+                Assertions.assertEquals("updated", domibusPropertyProvider.getProperty(propertyName));
 
                 Map<String, String> emptyValueCommand = new HashMap<>(emitted.get(1).getProperties());
                 emptyValueCommand.put(CommandProperty.PROPERTY_VALUE, null);
                 propertyChangeCommandTask.execute(emptyValueCommand);
-                Assertions.assertEquals("", domibusPropertyManager.getProperty(propertyName),
+                Assertions.assertEquals("", domibusPropertyProvider.getProperty(propertyName),
                         "A null command value from Oracle must restore the empty property value");
                 propertyDeleteCommandTask.execute(emitted.get(2).getProperties());
-                Assertions.assertNull(domibusPropertyManager.getProperty(propertyName));
+                Assertions.assertNull(domibusPropertyProvider.getProperty(propertyName));
                 Assertions.assertFalse(globalPropertyMetadataManager.hasKnownProperty(propertyName));
 
                 emptyValueCommand.put(Command.COMMAND, Command.DOMIBUS_PROPERTY_ADD);
                 propertyAddCommandTask.execute(emptyValueCommand);
-                Assertions.assertEquals("", domibusPropertyManager.getProperty(propertyName));
+                Assertions.assertEquals("", domibusPropertyProvider.getProperty(propertyName));
                 Assertions.assertTrue(globalPropertyMetadataManager.hasKnownProperty(propertyName),
                         "An empty child value must still create the property in the receiving scope");
                 propertyDeleteCommandTask.execute(emitted.get(2).getProperties());

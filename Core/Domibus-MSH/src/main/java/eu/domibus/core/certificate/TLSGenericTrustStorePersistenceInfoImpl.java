@@ -17,17 +17,17 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 public class TLSGenericTrustStorePersistenceInfoImpl implements KeystorePersistenceInfo {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(TLSGenericTrustStorePersistenceInfoImpl.class);
 
-    protected final DomibusPropertyManager domibusPropertyManager;
+    protected final DomibusPropertyManager domibusPropertyProvider;
 
     protected final DomibusRawPropertyProvider domibusRawPropertyProvider;
     protected final DomainContextProvider domainContextProvider;
     protected final CertificateHelper certificateHelper;
 
-    public TLSGenericTrustStorePersistenceInfoImpl(DomibusPropertyManager domibusPropertyManager,
+    public TLSGenericTrustStorePersistenceInfoImpl(DomibusPropertyManager domibusPropertyProvider,
                                                    DomibusRawPropertyProvider domibusRawPropertyProvider,
                                                    DomainContextProvider domainContextProvider,
                                                    CertificateHelper certificateHelper) {
-        this.domibusPropertyManager = domibusPropertyManager;
+        this.domibusPropertyProvider = domibusPropertyProvider;
         this.domibusRawPropertyProvider = domibusRawPropertyProvider;
         this.domainContextProvider = domainContextProvider;
         this.certificateHelper = certificateHelper;
@@ -45,12 +45,12 @@ public class TLSGenericTrustStorePersistenceInfoImpl implements KeystorePersiste
 
     @Override
     public String getFileLocation() {
-        return domibusPropertyManager.getProperty(DOMIBUS_SECURITY_TLS_GENERIC_TRUSTSTORE_LOCATION);
+        return domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_TLS_GENERIC_TRUSTSTORE_LOCATION);
     }
 
     @Override
     public String getType() {
-        return domibusPropertyManager.getProperty(DOMIBUS_SECURITY_TLS_GENERIC_TRUSTSTORE_TYPE);
+        return domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_TLS_GENERIC_TRUSTSTORE_TYPE);
     }
 
     @Override
@@ -65,17 +65,17 @@ public class TLSGenericTrustStorePersistenceInfoImpl implements KeystorePersiste
 
     @Override
     public void updatePassword(String password) {
-        domibusPropertyManager.setProperty(DOMIBUS_SECURITY_TLS_GENERIC_TRUSTSTORE_PASSWORD, password);
+        domibusPropertyProvider.setProperty(DOMIBUS_SECURITY_TLS_GENERIC_TRUSTSTORE_PASSWORD, password);
     }
 
     @Override
     public void updateType(String type) {
-        domibusPropertyManager.setProperty(DOMIBUS_SECURITY_TLS_GENERIC_TRUSTSTORE_TYPE, type);
+        domibusPropertyProvider.setProperty(DOMIBUS_SECURITY_TLS_GENERIC_TRUSTSTORE_TYPE, type);
     }
 
     @Override
     public void updateFileLocation(String fileLocation) {
-        domibusPropertyManager.setProperty(DOMIBUS_SECURITY_TLS_GENERIC_TRUSTSTORE_LOCATION, fileLocation);
+        domibusPropertyProvider.setProperty(DOMIBUS_SECURITY_TLS_GENERIC_TRUSTSTORE_LOCATION, fileLocation);
     }
 
     @Override
@@ -92,10 +92,10 @@ public class TLSGenericTrustStorePersistenceInfoImpl implements KeystorePersiste
     public KeystorePersistenceInfo createDefault(String storeFileName, String password) {
         LOG.debug("Creating a default TLS Generic truststore with file name [{}].", storeFileName);
 
-        return new TLSGenericTrustStorePersistenceInfoImpl(domibusPropertyManager, domibusRawPropertyProvider, domainContextProvider, certificateHelper) {
+        return new TLSGenericTrustStorePersistenceInfoImpl(domibusPropertyProvider, domibusRawPropertyProvider, domainContextProvider, certificateHelper) {
             @Override
             public String getFileLocation() {
-                if (domibusPropertyManager.isMultiTenantAware()) {
+                if (domibusPropertyProvider.isMultiTenantAware()) {
                     Domain currentDomain = domainContextProvider.getCurrentDomain();
                     String storeFilePath = DOMAINS_HOME + "/" + currentDomain + "/keystores/" + storeFileName;
                     return storeFilePath;

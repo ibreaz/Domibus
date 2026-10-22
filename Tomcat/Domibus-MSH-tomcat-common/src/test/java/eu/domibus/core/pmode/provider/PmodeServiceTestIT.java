@@ -48,7 +48,7 @@ public class PmodeServiceTestIT extends AbstractTomcatTestIT {
     protected DynamicDiscoveryLookupHelper dynamicDiscoveryLookupHelper;
 
     @Autowired
-    DomibusPropertyManager domibusPropertyManager;
+    DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     PModeService pModeService;
@@ -58,9 +58,9 @@ public class PmodeServiceTestIT extends AbstractTomcatTestIT {
         assertEquals(DomibusMTTestDatasourceConfiguration.SCHEMA_DEFAULT,
                 em.createNativeQuery("SELECT CURRENT_SCHEMA").getSingleResult(),
                 "The test must use the default tenant schema");
-        originalDynamicDiscoveryEnabled = domibusPropertyManager.getProperty(
+        originalDynamicDiscoveryEnabled = domibusPropertyProvider.getProperty(
                 domainContextProvider.getCurrentDomain(), DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY);
-        domibusPropertyManager.setProperty(domainContextProvider.getCurrentDomain(), DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, "true");
+        domibusPropertyProvider.setProperty(domainContextProvider.getCurrentDomain(), DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, "true");
     }
 
     @AfterEach
@@ -74,7 +74,7 @@ public class PmodeServiceTestIT extends AbstractTomcatTestIT {
                     assertNull(dynamicDiscoveryLookupDao.findByFinalRecipient(FINAL_RECIPIENT));
                 },
                 () -> dynamicDiscoveryLookupService.clearFinalRecipientAccessPointUrlsCache(),
-                () -> domibusPropertyManager.setProperty(domainContextProvider.getCurrentDomain(),
+                () -> domibusPropertyProvider.setProperty(domainContextProvider.getCurrentDomain(),
                         DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, originalDynamicDiscoveryEnabled));
     }
 

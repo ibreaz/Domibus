@@ -80,22 +80,22 @@ public class AlertMethodEmailTestIT extends AbstractTomcatTestIT {
         ReflectionTestUtils.setField(target, "emailService", emailService);
 
         Domain currentDomain = domainContextProvider.getCurrentDomain();
-        prevMailSendingActive = domibusPropertyManager.getProperty(currentDomain, DOMIBUS_ALERT_MAIL_SENDING_ACTIVE);
-        prevSenderEmail = domibusPropertyManager.getProperty(currentDomain, DOMIBUS_ALERT_SENDER_EMAIL);
-        prevReceiverEmail = domibusPropertyManager.getProperty(currentDomain, DOMIBUS_ALERT_RECEIVER_EMAIL);
-        domibusPropertyManager.setProperty(currentDomain, DOMIBUS_ALERT_MAIL_SENDING_ACTIVE, "true");
-        domibusPropertyManager.setProperty(currentDomain, DOMIBUS_ALERT_SENDER_EMAIL, "office@domibus.eu");
-        domibusPropertyManager.setProperty(currentDomain, DOMIBUS_ALERT_RECEIVER_EMAIL, "peppol@peppol.eu");
+        prevMailSendingActive = domibusPropertyProvider.getProperty(currentDomain, DOMIBUS_ALERT_MAIL_SENDING_ACTIVE);
+        prevSenderEmail = domibusPropertyProvider.getProperty(currentDomain, DOMIBUS_ALERT_SENDER_EMAIL);
+        prevReceiverEmail = domibusPropertyProvider.getProperty(currentDomain, DOMIBUS_ALERT_RECEIVER_EMAIL);
+        domibusPropertyProvider.setProperty(currentDomain, DOMIBUS_ALERT_MAIL_SENDING_ACTIVE, "true");
+        domibusPropertyProvider.setProperty(currentDomain, DOMIBUS_ALERT_SENDER_EMAIL, "office@domibus.eu");
+        domibusPropertyProvider.setProperty(currentDomain, DOMIBUS_ALERT_RECEIVER_EMAIL, "peppol@peppol.eu");
         commonConfigurationManager.reset();
     }
 
     @AfterEach
     public void cleanup() {
         Domain currentDomain = domainContextProvider.getCurrentDomain();
-        domibusPropertyManager.setProperty(currentDomain, DOMIBUS_ALERT_MAIL_SENDING_ACTIVE,
+        domibusPropertyProvider.setProperty(currentDomain, DOMIBUS_ALERT_MAIL_SENDING_ACTIVE,
                 prevMailSendingActive != null ? prevMailSendingActive : "false");
-        domibusPropertyManager.setProperty(currentDomain, DOMIBUS_ALERT_SENDER_EMAIL, prevSenderEmail);
-        domibusPropertyManager.setProperty(currentDomain, DOMIBUS_ALERT_RECEIVER_EMAIL, prevReceiverEmail);
+        domibusPropertyProvider.setProperty(currentDomain, DOMIBUS_ALERT_SENDER_EMAIL, prevSenderEmail);
+        domibusPropertyProvider.setProperty(currentDomain, DOMIBUS_ALERT_RECEIVER_EMAIL, prevReceiverEmail);
         commonConfigurationManager.reset();
 
         AlertMethodEmail target = AopTestUtils.getUltimateTargetObject(alertMethodEmail);

@@ -88,7 +88,7 @@ public class DecompressionValidationIT extends AbstractTomcatTestIT {
     protected SoapSampleUtil soapSampleUtil;
 
     @Autowired
-    protected DomibusPropertyManager domibusPropertyManager;
+    protected DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     protected CompressionService compressionService;
@@ -125,7 +125,7 @@ public class DecompressionValidationIT extends AbstractTomcatTestIT {
      */
     @Test
     public void testValidateDecompression_AttachmentPayloadRemainsReadableAfterValidation() throws Exception {
-        domibusPropertyManager.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_PAYLOAD_DECOMPRESSION_VALIDATION_ACTIVE, "true");
+        domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_PAYLOAD_DECOMPRESSION_VALIDATION_ACTIVE, "true");
 
         byte[] payload = new byte[200 * 1024];
         new Random(42).nextBytes(payload);
@@ -152,7 +152,7 @@ public class DecompressionValidationIT extends AbstractTomcatTestIT {
      */
     @Test
     public void testValidateDecompression_CorruptPayload_ThrowsDecompressionException() {
-        domibusPropertyManager.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_PAYLOAD_DECOMPRESSION_VALIDATION_ACTIVE, "true");
+        domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_PAYLOAD_DECOMPRESSION_VALIDATION_ACTIVE, "true");
 
         byte[] corruptPayload = new byte[1024];
         new Random(42).nextBytes(corruptPayload);
@@ -309,7 +309,7 @@ public class DecompressionValidationIT extends AbstractTomcatTestIT {
      */
     @Test
     public void testMshWebservice_DecompressionValidation_ReproduceIssue() throws Exception {
-        domibusPropertyManager.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_PAYLOAD_DECOMPRESSION_VALIDATION_ACTIVE, "true");
+        domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_PAYLOAD_DECOMPRESSION_VALIDATION_ACTIVE, "true");
 
         BackendConnector backendConnector = Mockito.mock(BackendConnector.class);
         when(backendConnectorProvider.getBackendConnector(any(String.class))).thenReturn(backendConnector);
@@ -354,7 +354,7 @@ public class DecompressionValidationIT extends AbstractTomcatTestIT {
      */
     @Test
     public void testMshWebservice_DecompressionValidationDisabled_Success() throws Exception {
-        domibusPropertyManager.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_PAYLOAD_DECOMPRESSION_VALIDATION_ACTIVE, "false");
+        domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_PAYLOAD_DECOMPRESSION_VALIDATION_ACTIVE, "false");
 
         BackendConnector backendConnector = Mockito.mock(BackendConnector.class);
         when(backendConnectorProvider.getBackendConnector(any(String.class))).thenReturn(backendConnector);
@@ -387,7 +387,7 @@ public class DecompressionValidationIT extends AbstractTomcatTestIT {
      */
     @Test
     public void testMshWebservice_DecompressionValidation_CorruptPayload_ThrowsEbms0303() throws Exception {
-        domibusPropertyManager.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_PAYLOAD_DECOMPRESSION_VALIDATION_ACTIVE, "true");
+        domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_PAYLOAD_DECOMPRESSION_VALIDATION_ACTIVE, "true");
 
         BackendConnector backendConnector = Mockito.mock(BackendConnector.class);
         when(backendConnectorProvider.getBackendConnector(any(String.class))).thenReturn(backendConnector);

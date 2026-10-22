@@ -31,7 +31,7 @@ public class GlobalPropertyMetadataManagerIT extends AbstractTomcatTestIT {
     private GlobalPropertyMetadataManager globalPropertyMetadataManager;
 
     @Autowired
-    private DomibusPropertyManager domibusPropertyManager;
+    private DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     private DomibusPropertyResourceHelperImpl configurationPropertyResourceHelper;
@@ -175,13 +175,13 @@ public class GlobalPropertyMetadataManagerIT extends AbstractTomcatTestIT {
         configuredValues.put(valueProperty, "5");
         configuredValues.put(concurrencyProperty, "2-5");
 
-        configuredValues.forEach(domibusPropertyManager::setProperty);
+        configuredValues.forEach(domibusPropertyProvider::setProperty);
 
-        Assertions.assertEquals("Priority rule 1", domibusPropertyManager.getProperty(ruleProperty));
-        Assertions.assertEquals("service1", domibusPropertyManager.getProperty(serviceProperty));
-        Assertions.assertEquals("action1,action2", domibusPropertyManager.getProperty(actionProperty));
-        Assertions.assertEquals("5", domibusPropertyManager.getProperty(valueProperty));
-        Assertions.assertEquals("2-5", domibusPropertyManager.getProperty(concurrencyProperty));
+        Assertions.assertEquals("Priority rule 1", domibusPropertyProvider.getProperty(ruleProperty));
+        Assertions.assertEquals("service1", domibusPropertyProvider.getProperty(serviceProperty));
+        Assertions.assertEquals("action1,action2", domibusPropertyProvider.getProperty(actionProperty));
+        Assertions.assertEquals("5", domibusPropertyProvider.getProperty(valueProperty));
+        Assertions.assertEquals("2-5", domibusPropertyProvider.getProperty(concurrencyProperty));
 
         DomibusPropertyMetadata valueMetadata = globalPropertyMetadataManager.getPropertyMetadata(valueProperty);
         DomibusPropertyMetadata concurrencyMetadata = globalPropertyMetadataManager.getPropertyMetadata(concurrencyProperty);

@@ -101,7 +101,7 @@ public class DomibusPropertyResourceHelperIT extends AbstractPropertyResourceIT 
     public void setProperty_nestedSecurityProfilePassword() {
         String propertyName = DOMIBUS_SECURITY_PROFILE + ".rsa.key.private.sign.password";
         boolean isDomain = true;
-        String originalValue = domibusPropertyManager.getProperty(propertyName);
+        String originalValue = domibusPropertyProvider.getProperty(propertyName);
         String newValue = originalValue + "_updated";
 
         try {
@@ -114,7 +114,7 @@ public class DomibusPropertyResourceHelperIT extends AbstractPropertyResourceIT 
             Assertions.assertEquals(DomibusPropertyResourceHelperImpl.PASSWORD_MASK, result.getValue());
             Assertions.assertEquals(DomibusPropertyResourceHelperImpl.PASSWORD_MASK, result.getUsedValue());
             Assertions.assertEquals(newValue, configurationPropertyResourceHelper.getPasswordProperty(propertyName));
-            Assertions.assertEquals(newValue, domibusPropertyManager.getProperty(propertyName));
+            Assertions.assertEquals(newValue, domibusPropertyProvider.getProperty(propertyName));
             assertPropertyValuePersistedOnDisk(propertyName, newValue);
         } finally {
             configurationPropertyResourceHelper.setPropertyValue(propertyName, isDomain, originalValue);
@@ -126,7 +126,7 @@ public class DomibusPropertyResourceHelperIT extends AbstractPropertyResourceIT 
     public void setProperty_nestedSecurityProfileBoolean() {
         String propertyName = DOMIBUS_SECURITY_PROFILE + ".rsa.enabled";
         boolean isDomain = true;
-        String originalValue = domibusPropertyManager.getProperty(propertyName);
+        String originalValue = domibusPropertyProvider.getProperty(propertyName);
         String newValue = Boolean.toString(!Boolean.parseBoolean(originalValue));
 
         try {
@@ -138,7 +138,7 @@ public class DomibusPropertyResourceHelperIT extends AbstractPropertyResourceIT 
             Assertions.assertEquals(DomibusPropertyMetadata.Type.BOOLEAN.name(), result.getMetadata().getType());
             Assertions.assertEquals(newValue, result.getValue());
             Assertions.assertEquals(newValue, result.getUsedValue());
-            Assertions.assertEquals(newValue, domibusPropertyManager.getProperty(propertyName));
+            Assertions.assertEquals(newValue, domibusPropertyProvider.getProperty(propertyName));
             assertPropertyValuePersistedOnDisk(propertyName, newValue);
         } finally {
             configurationPropertyResourceHelper.setPropertyValue(propertyName, isDomain, originalValue);
@@ -221,7 +221,7 @@ public class DomibusPropertyResourceHelperIT extends AbstractPropertyResourceIT 
     @WithMockUser(username = "admin", roles={"AP_ADMIN"})
     public void dispatcherPriorityNestedProperties_areListedOnFirstFilter_withoutPriorMetadataLookup() {
         Map<String, String> defaultValues = getDispatcherPriorityDefaultValues();
-        defaultValues.forEach(domibusPropertyManager::setProperty);
+        defaultValues.forEach(domibusPropertyProvider::setProperty);
 
         DomibusPropertiesFilter filter = new DomibusPropertiesFilter();
         filter.setName(DOMIBUS_DISPATCHER_PRIORITY);
@@ -283,7 +283,7 @@ public class DomibusPropertyResourceHelperIT extends AbstractPropertyResourceIT 
 
                 assertDispatcherPriorityRuleProperties(DISPATCHER_PRIORITY_RULE_NAMES, updatedValues);
         } finally {
-                initialValues.forEach((propertyName, propertyValue) -> domibusPropertyManager.setProperty(propertyName, propertyValue));
+                initialValues.forEach((propertyName, propertyValue) -> domibusPropertyProvider.setProperty(propertyName, propertyValue));
         }
     }
 
@@ -378,14 +378,14 @@ public class DomibusPropertyResourceHelperIT extends AbstractPropertyResourceIT 
     @WithMockUser(username = "admin", roles={"AP_ADMIN"})
     public void setProperty_dispatcherPriorityValue_rejectsInvalidNumericValue() {
             String propertyName = getDispatcherPriorityPropertyName("rule1", DOMIBUS_DISPATCHER_PRIORITY_VALUE);
-            String initialValue = domibusPropertyManager.getProperty(propertyName);
+            String initialValue = domibusPropertyProvider.getProperty(propertyName);
 
             DomibusPropertyException exception = Assertions.assertThrows(DomibusPropertyException.class,
                 () -> configurationPropertyResourceHelper.setPropertyValue(propertyName, true, "invalid-number"));
 
             Assertions.assertEquals("Property value [invalid-number] of property [" + propertyName + "] does not match property type [NUMERIC].",
                 exception.getMessage());
-            Assertions.assertEquals(initialValue, domibusPropertyManager.getProperty(propertyName));
+            Assertions.assertEquals(initialValue, domibusPropertyProvider.getProperty(propertyName));
             assertPropertyValuePersistedOnDisk(propertyName, initialValue);
     }
 
@@ -393,14 +393,14 @@ public class DomibusPropertyResourceHelperIT extends AbstractPropertyResourceIT 
     @WithMockUser(username = "admin", roles={"AP_ADMIN"})
     public void setProperty_dispatcherPriorityConcurrency_rejectsInvalidConcurrencyValue() {
             String propertyName = getDispatcherPriorityPropertyName("rule1", DOMIBUS_DISPATCHER_PRIORITY_CONCURRENCY);
-            String initialValue = domibusPropertyManager.getProperty(propertyName);
+            String initialValue = domibusPropertyProvider.getProperty(propertyName);
 
             DomibusPropertyException exception = Assertions.assertThrows(DomibusPropertyException.class,
                 () -> configurationPropertyResourceHelper.setPropertyValue(propertyName, true, "?"));
 
             Assertions.assertEquals("Property value [?] of property [" + propertyName + "] does not match property type [CONCURRENCY].",
                 exception.getMessage());
-            Assertions.assertEquals(initialValue, domibusPropertyManager.getProperty(propertyName));
+            Assertions.assertEquals(initialValue, domibusPropertyProvider.getProperty(propertyName));
             assertPropertyValuePersistedOnDisk(propertyName, initialValue);
     }
 
@@ -508,7 +508,7 @@ public class DomibusPropertyResourceHelperIT extends AbstractPropertyResourceIT 
         Assertions.assertEquals(type.name(), property.getMetadata().getType());
         Assertions.assertEquals(expectedValues.get(propertyName), property.getValue());
         Assertions.assertEquals(expectedValues.get(propertyName), property.getUsedValue());
-        Assertions.assertEquals(expectedValues.get(propertyName), domibusPropertyManager.getProperty(propertyName));
+        Assertions.assertEquals(expectedValues.get(propertyName), domibusPropertyProvider.getProperty(propertyName));
         assertPropertyValuePersistedOnDisk(propertyName, expectedValues.get(propertyName));
 
         return propertyName;
@@ -552,9 +552,9 @@ public class DomibusPropertyResourceHelperIT extends AbstractPropertyResourceIT 
 
     private void materializeDispatcherPriorityRuntimeMetadataFromDefaults() {
         Map<String, String> defaultValues = getDispatcherPriorityDefaultValues();
-        defaultValues.forEach(domibusPropertyManager::setProperty);
+        defaultValues.forEach(domibusPropertyProvider::setProperty);
         defaultValues.forEach((propertyName, expectedValue) -> {
-            Assertions.assertEquals(expectedValue, domibusPropertyManager.getProperty(propertyName));
+            Assertions.assertEquals(expectedValue, domibusPropertyProvider.getProperty(propertyName));
             if (StringUtils.countMatches(propertyName, ".") > StringUtils.countMatches(DOMIBUS_DISPATCHER_PRIORITY, ".") + 1) {
                 Assertions.assertNotNull(globalPropertyMetadataManager.getPropertyMetadata(propertyName));
             }
@@ -564,7 +564,7 @@ public class DomibusPropertyResourceHelperIT extends AbstractPropertyResourceIT 
     @Disabled
     @Test
     public void testGetDecimalProperty() {
-        Double propVal = domibusPropertyManager.getDecimalProperty(DOMIBUS_UI_MESSAGE_LOGS_DEFAULT_INTERVAL);
+        Double propVal = domibusPropertyProvider.getDecimalProperty(DOMIBUS_UI_MESSAGE_LOGS_DEFAULT_INTERVAL);
         DomibusProperty result = configurationPropertyResourceHelper.getProperty(DOMIBUS_UI_MESSAGE_LOGS_DEFAULT_INTERVAL);
         Assertions.assertEquals(propVal.toString(), result.getValue());
         Assertions.assertEquals(propVal.toString(), result.getUsedValue());

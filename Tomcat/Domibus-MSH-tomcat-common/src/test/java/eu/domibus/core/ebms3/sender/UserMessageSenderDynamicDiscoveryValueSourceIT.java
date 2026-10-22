@@ -25,27 +25,27 @@ class UserMessageSenderDynamicDiscoveryValueSourceIT extends AbstractTomcatTestI
     private UserMessageSender userMessageSender;
 
     @Autowired
-    private DomibusPropertyManager domibusPropertyManager;
+    private DomibusPropertyManager domibusPropertyProvider;
 
     private String originalDynamicDiscoveryEnabled;
     private String originalLookupSource;
 
     @BeforeEach
     void saveProperties() {
-        originalDynamicDiscoveryEnabled = domibusPropertyManager.getProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY);
-        originalLookupSource = domibusPropertyManager.getProperty(DOMIBUS_DYNAMICDISCOVERY_LOOKUP_SOURCE);
+        originalDynamicDiscoveryEnabled = domibusPropertyProvider.getProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY);
+        originalLookupSource = domibusPropertyProvider.getProperty(DOMIBUS_DYNAMICDISCOVERY_LOOKUP_SOURCE);
     }
 
     @AfterEach
     void restoreProperties() {
-        domibusPropertyManager.setProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, originalDynamicDiscoveryEnabled);
-        domibusPropertyManager.setProperty(DOMIBUS_DYNAMICDISCOVERY_LOOKUP_SOURCE, originalLookupSource);
+        domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, originalDynamicDiscoveryEnabled);
+        domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_LOOKUP_SOURCE, originalLookupSource);
     }
 
     @Test
     void explicitPartyToOverridesFinalRecipientDomainDefault() {
-        domibusPropertyManager.setProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, "true");
-        domibusPropertyManager.setProperty(DOMIBUS_DYNAMICDISCOVERY_LOOKUP_SOURCE, DynamicDiscoveryValueSource.FINAL_RECIPIENT.name());
+        domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, "true");
+        domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_LOOKUP_SOURCE, DynamicDiscoveryValueSource.FINAL_RECIPIENT.name());
 
         assertEquals(DynamicDiscoveryValueSource.PARTY_TO,
                 userMessageSender.getDynamicDiscoveryValueSource(DynamicDiscoveryValueSource.PARTY_TO));
@@ -53,8 +53,8 @@ class UserMessageSenderDynamicDiscoveryValueSourceIT extends AbstractTomcatTestI
 
     @Test
     void explicitFinalRecipientOverridesPartyToDomainDefault() {
-        domibusPropertyManager.setProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, "true");
-        domibusPropertyManager.setProperty(DOMIBUS_DYNAMICDISCOVERY_LOOKUP_SOURCE, DynamicDiscoveryValueSource.PARTY_TO.name());
+        domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, "true");
+        domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_LOOKUP_SOURCE, DynamicDiscoveryValueSource.PARTY_TO.name());
 
         assertEquals(DynamicDiscoveryValueSource.FINAL_RECIPIENT,
                 userMessageSender.getDynamicDiscoveryValueSource(DynamicDiscoveryValueSource.FINAL_RECIPIENT));
@@ -62,16 +62,16 @@ class UserMessageSenderDynamicDiscoveryValueSourceIT extends AbstractTomcatTestI
 
     @Test
     void omittedSourceUsesDomainDefault() {
-        domibusPropertyManager.setProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, "true");
-        domibusPropertyManager.setProperty(DOMIBUS_DYNAMICDISCOVERY_LOOKUP_SOURCE, DynamicDiscoveryValueSource.PARTY_TO.name());
+        domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, "true");
+        domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_LOOKUP_SOURCE, DynamicDiscoveryValueSource.PARTY_TO.name());
 
         assertEquals(DynamicDiscoveryValueSource.PARTY_TO, userMessageSender.getDynamicDiscoveryValueSource(null));
     }
 
     @Test
     void disabledDiscoveryIgnoresExplicitSource() {
-        domibusPropertyManager.setProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, "false");
-        domibusPropertyManager.setProperty(DOMIBUS_DYNAMICDISCOVERY_LOOKUP_SOURCE, DynamicDiscoveryValueSource.PARTY_TO.name());
+        domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, "false");
+        domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_LOOKUP_SOURCE, DynamicDiscoveryValueSource.PARTY_TO.name());
 
         assertNull(userMessageSender.getDynamicDiscoveryValueSource(DynamicDiscoveryValueSource.FINAL_RECIPIENT));
     }

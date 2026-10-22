@@ -33,7 +33,7 @@ public class DynamicDomainManagementServiceImpl implements DynamicDomainManageme
 
     private final DomainService domainService;
 
-    private final DomibusPropertyManager domibusPropertyManager;
+    private final DomibusPropertyManager domibusPropertyProvider;
 
     private final DomainDao domainDao;
 
@@ -48,7 +48,7 @@ public class DynamicDomainManagementServiceImpl implements DynamicDomainManageme
     private final BackendConnectorService backendConnectorService;
 
     public DynamicDomainManagementServiceImpl(DomainService domainService,
-                                              DomibusPropertyManager domibusPropertyManager,
+                                              DomibusPropertyManager domibusPropertyProvider,
                                               DomainDao domainDao,
                                               SignalService signalService,
                                               List<DomainsAware> domainsAwareList,
@@ -57,7 +57,7 @@ public class DynamicDomainManagementServiceImpl implements DynamicDomainManageme
                                               BackendConnectorService backendConnectorService) {
 
         this.domainService = domainService;
-        this.domibusPropertyManager = domibusPropertyManager;
+        this.domibusPropertyProvider = domibusPropertyProvider;
         this.domainDao = domainDao;
         this.signalService = signalService;
         this.domainsAwareList = domainsAwareList;
@@ -95,7 +95,7 @@ public class DynamicDomainManagementServiceImpl implements DynamicDomainManageme
 
         notifyExternalModulesOfRemoval(domain);
 
-        if (notifyClusterNodes && domibusPropertyManager.getBooleanProperty(DOMIBUS_DEPLOYMENT_CLUSTERED)) {
+        if (notifyClusterNodes && domibusPropertyProvider.getBooleanProperty(DOMIBUS_DEPLOYMENT_CLUSTERED)) {
             notifyClusterNodesOfRemoval(domainCode);
         }
 
@@ -103,7 +103,7 @@ public class DynamicDomainManagementServiceImpl implements DynamicDomainManageme
     }
 
     protected void validateRemoval(String domainCode) {
-        if (domibusPropertyManager.isSingleTenantAware()) {
+        if (domibusPropertyProvider.isSingleTenantAware()) {
             throw new DomibusDomainException(String.format("Cannot remove domain [%s] in single tenancy mode.", domainCode));
         }
 
@@ -117,7 +117,7 @@ public class DynamicDomainManagementServiceImpl implements DynamicDomainManageme
     }
 
     protected void internalRemoveDomain(Domain domain) {
-        domibusPropertyManager.removeProperties(domain);
+        domibusPropertyProvider.removeProperties(domain);
 
         try {
             notifyInternalBeansOfRemoval(domain);
@@ -127,7 +127,7 @@ public class DynamicDomainManagementServiceImpl implements DynamicDomainManageme
         }
 
         domainService.removeDomain(domain.getCode());
-        domibusPropertyManager.removeProperties(domain);
+        domibusPropertyProvider.removeProperties(domain);
     }
 
     protected void notifyInternalBeansOfRemoval(Domain domain) throws Exception {
@@ -178,7 +178,7 @@ public class DynamicDomainManagementServiceImpl implements DynamicDomainManageme
 
 
     protected void validateAddition(String domainCode) {
-        if (domibusPropertyManager.isSingleTenantAware()) {
+        if (domibusPropertyProvider.isSingleTenantAware()) {
             throw new DomibusDomainException(String.format("Cannot add [%s] domain in single tenancy mode.", domainCode));
         }
 
@@ -194,7 +194,7 @@ public class DynamicDomainManagementServiceImpl implements DynamicDomainManageme
     protected void internalAddDomain(Domain domain) {
         domainService.addDomain(domain);
 
-        domibusPropertyManager.loadProperties(domain);
+        domibusPropertyProvider.loadProperties(domain);
 
         // we need to notify plugins so early because they will load their properties, including Enabled,
         // which will tell domibus to create or not the resources for these plugins( queues and cron jobs)

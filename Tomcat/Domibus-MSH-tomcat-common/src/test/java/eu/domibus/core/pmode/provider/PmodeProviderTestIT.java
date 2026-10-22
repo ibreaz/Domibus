@@ -92,12 +92,12 @@ public class PmodeProviderTestIT extends AbstractTomcatTestIT {
             processingType = pModeProvider.findProcessingType(um);
             Assertions.fail("Expected EbMS3Exception when MPC split separator is not defined (property: " + DOMIBUS_PULL_MPC_INITIATOR_SEPARATOR + ")");
         } catch (EbMS3Exception ex) {
-            domibusPropertyManager.setProperty(DOMIBUS_PULL_MPC_INITIATOR_SEPARATOR, "EORI");
+            domibusPropertyProvider.setProperty(DOMIBUS_PULL_MPC_INITIATOR_SEPARATOR, "EORI");
 
             processingType = pModeProvider.findProcessingType(um);
             Assertions.assertEquals(ProcessingType.PULL, processingType);
 
-            domibusPropertyManager.setProperty(DOMIBUS_PULL_MPC_INITIATOR_SEPARATOR, "");
+            domibusPropertyProvider.setProperty(DOMIBUS_PULL_MPC_INITIATOR_SEPARATOR, "");
         }
     }
 

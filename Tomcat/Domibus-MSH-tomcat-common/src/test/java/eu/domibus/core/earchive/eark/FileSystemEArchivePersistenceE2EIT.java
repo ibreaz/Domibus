@@ -64,7 +64,7 @@ public class FileSystemEArchivePersistenceE2EIT extends AbstractTomcatTestIT {
     protected EArchiveFileStorageProvider storageProvider;
 
     @Autowired
-    protected DomibusPropertyManager domibusPropertyManager;
+    protected DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     private BackendConnectorProvider backendConnectorProvider;
@@ -109,10 +109,10 @@ public class FileSystemEArchivePersistenceE2EIT extends AbstractTomcatTestIT {
         itTestsService.receiveMessage("SOAPMessage4_compressed.xml", messageId2, true);
         itTestsService.receiveMessage("SOAPMessage4_noPropertyPart.xml", messageId3, false);
 
-        domibusPropertyManager.setProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_EARCHIVE_STORAGE_LOCATION, temp.getAbsolutePath());
-        domibusPropertyManager.setProperty(DOMIBUS_EARCHIVE_STORAGE_LOCATION, temp.getAbsolutePath());
-        domibusPropertyManager.setProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_EARCHIVE_ACTIVE, "true");
-        domibusPropertyManager.setProperty(DOMIBUS_EARCHIVE_ACTIVE, "true");
+        domibusPropertyProvider.setProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_EARCHIVE_STORAGE_LOCATION, temp.getAbsolutePath());
+        domibusPropertyProvider.setProperty(DOMIBUS_EARCHIVE_STORAGE_LOCATION, temp.getAbsolutePath());
+        domibusPropertyProvider.setProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_EARCHIVE_ACTIVE, "true");
+        domibusPropertyProvider.setProperty(DOMIBUS_EARCHIVE_ACTIVE, "true");
 
         eArchiveFileStorageProvider.initialize();
 

@@ -16,6 +16,10 @@ import java.util.*;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 
+/**
+ * @author Ion Perpegel
+ * @since 5.0
+ */
 public class DomibusPropertyResourceHelperIT extends AbstractPropertyResourceIT {
 
     @Test

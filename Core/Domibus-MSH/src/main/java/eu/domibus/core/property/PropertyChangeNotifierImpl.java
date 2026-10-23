@@ -99,6 +99,7 @@ public class PropertyChangeNotifierImpl implements DomibusPropertyChangeNotifier
     }
 
     protected void notifyListeners(String domainCode, String propertyName, String propertyValue) {
+        //notify all interested listeners(core or external) that the property changed
         List<DomibusPropertyChangeListener> listenersToNotify = allPropertyChangeListeners.stream()
                 .filter(listener -> listener.handlesProperty(propertyName))
                 .collect(Collectors.toList());

@@ -623,10 +623,10 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
                             attempt.getError() != null &&
                             attempt.getError().contains("Payload in body must be valid XML")));
 
-                Mockito.verify(backendConnector, Mockito.atLeastOnce()).messageStatusChanged(Mockito.argThat(event ->
+            Mockito.verify(backendConnector, Mockito.atLeastOnce()).messageStatusChanged(Mockito.argThat(event ->
                     event != null &&
-                        submitResult.getAs4MessageId().equals(event.getMessageId()) &&
-                        event.getToStatus() == eu.domibus.common.MessageStatus.WAITING_FOR_RETRY));
+                            submitResult.getAs4MessageId().equals(event.getMessageId()) &&
+                            event.getToStatus() == eu.domibus.common.MessageStatus.WAITING_FOR_RETRY));
         } finally {
             itTestsService.deleteAllMessages(submitResult.getAs4MessageId());
         }

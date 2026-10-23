@@ -159,9 +159,9 @@ public class ComposablePropertyHelper {
     }
 
     public Map<String, String> buildChildPropertiesToCreate(Map<String, DomibusPropertyMetadata> allPropertyMetadataMap,
-                                                          DomibusPropertyMetadata parentMetadata,
-                                                          String suffix,
-                                                          Map<String, String> propertyValues) {
+                                                            DomibusPropertyMetadata parentMetadata,
+                                                            String suffix,
+                                                            Map<String, String> propertyValues) {
         if (parentMetadata == null) {
             LOG.debug("Cannot create nested properties because parent metadata is null.");
             throw new DomibusPropertyException("Composable parent metadata cannot be null");

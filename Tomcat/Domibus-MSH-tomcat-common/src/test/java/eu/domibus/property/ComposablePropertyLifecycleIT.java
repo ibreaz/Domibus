@@ -22,7 +22,7 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 public class ComposablePropertyLifecycleIT extends AbstractPropertyResourceIT {
 
     @Test
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void createChildProperties_securityProfile_arePersistedAndReadable() {
         Domain defaultDomain = domainContextProvider.getCurrentDomainSafely();
         String profileSuffix = "it-created-profile-readable";
@@ -124,7 +124,7 @@ public class ComposablePropertyLifecycleIT extends AbstractPropertyResourceIT {
     }
 
     @Test
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void deleteChildProperties_securityProfile_deletesOnlyRequestedGroup() {
         String deletedProfileSuffix = "it-deleted-profile";
         String keptProfileSuffix = "it-kept-profile";
@@ -177,7 +177,7 @@ public class ComposablePropertyLifecycleIT extends AbstractPropertyResourceIT {
     }
 
     @Test
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void createAndDeleteChildProperties_securityProfile_isolatedPerDomain() {
         Domain defaultDomain = domainContextProvider.getCurrentDomainSafely();
         String profileSuffix = "admin1";
@@ -285,7 +285,7 @@ public class ComposablePropertyLifecycleIT extends AbstractPropertyResourceIT {
     }
 
     @Test
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void createAndDeleteChildProperties_directLeafTemplate_isolatedPerDomain() {
         Domain defaultDomain = domainContextProvider.getCurrentDomainSafely();
         String mpcSuffix = "mpc-admin1";
@@ -349,7 +349,7 @@ public class ComposablePropertyLifecycleIT extends AbstractPropertyResourceIT {
     }
 
     @Test
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void createAndDeleteChildProperties_dispatcherPriority_isolatedPerDomain() {
         Domain defaultDomain = domainContextProvider.getCurrentDomainSafely();
         String ruleName = "rule-admin1";
@@ -449,7 +449,7 @@ public class ComposablePropertyLifecycleIT extends AbstractPropertyResourceIT {
     }
 
     @Test
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void createChildProperties_invalidChildValueOrKey_isAtomicAndPersistsNothing() {
         Domain defaultDomain = domainContextProvider.getCurrentDomainSafely();
         String profileSuffix = "it-invalid-atomic-profile";
@@ -508,7 +508,7 @@ public class ComposablePropertyLifecycleIT extends AbstractPropertyResourceIT {
 
     @ParameterizedTest
     @CsvSource({"false,false", "false,true", "true,false", "true,true"})
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void deleteDirectLeaf_preservesLongerKey(boolean clusterCommand, boolean otherDomain) {
         authWithSuper();
         Domain defaultDomain = domainContextProvider.getCurrentDomainSafely();
@@ -537,7 +537,7 @@ public class ComposablePropertyLifecycleIT extends AbstractPropertyResourceIT {
             assertDomainPropertyValuePersistedOnDisk(keptDomain, keptPropertyName, "kept");
             domainContextProvider.setCurrentDomain(keptDomain);
             Assertions.assertEquals(List.of(keptPropertyName), configurationPropertyResourceHelper.getAllProperties(filter).stream()
-                    .map(property -> property.getMetadata().getName()).toList(),
+                            .map(property -> property.getMetadata().getName()).toList(),
                     "Delete must retain the independent longer key before any metadata lookup can recreate it");
             Assertions.assertEquals("kept", configurationPropertyResourceHelper.getProperty(keptPropertyName).getValue());
         } finally {
@@ -557,7 +557,7 @@ public class ComposablePropertyLifecycleIT extends AbstractPropertyResourceIT {
     }
 
     @Test
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void createChildProperties_duplicateAliases_rejectedBeforeWriting() {
         Domain defaultDomain = domainContextProvider.getCurrentDomainSafely();
         String parent = DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC;
@@ -596,7 +596,7 @@ public class ComposablePropertyLifecycleIT extends AbstractPropertyResourceIT {
 
     @ParameterizedTest
     @ValueSource(strings = {DOMIBUS_ALERT_MAIL, DOMIBUS_PROPERTY_VAULT_PROPERTY})
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void createAndDeleteChildProperties_nonDomainScope_isolatedFromDomain(String parentPropertyName) {
         authWithSuper();
         Domain defaultDomain = domainContextProvider.getCurrentDomainSafely();
@@ -638,7 +638,7 @@ public class ComposablePropertyLifecycleIT extends AbstractPropertyResourceIT {
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void setProperty_explicitDomain_validatesExistenceOnTargetDomain(boolean existsOnTargetDomain) {
         Domain defaultDomain = domainContextProvider.getCurrentDomainSafely();
         String suffix = "it-explicit-domain";
@@ -703,7 +703,7 @@ public class ComposablePropertyLifecycleIT extends AbstractPropertyResourceIT {
     }
 
     @Test
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void createChildProperties_dispatcherPriority_arePersistedAndReadable() {
         String ruleName = "it-created-rule-readable";
         String servicePropertyName = getDispatcherPriorityPropertyName(ruleName, DOMIBUS_DISPATCHER_PRIORITY_SERVICE);
@@ -734,8 +734,8 @@ public class ComposablePropertyLifecycleIT extends AbstractPropertyResourceIT {
 
             List<DomibusProperty> listedProperties = configurationPropertyResourceHelper.getAllProperties(filter);
             List<String> listedPropertyNames = listedProperties.stream()
-                .map(property -> property.getMetadata().getName())
-                .toList();
+                    .map(property -> property.getMetadata().getName())
+                    .toList();
 
             Assertions.assertTrue(listedPropertyNames.contains(servicePropertyName));
             Assertions.assertTrue(listedPropertyNames.contains(actionPropertyName));
@@ -743,13 +743,13 @@ public class ComposablePropertyLifecycleIT extends AbstractPropertyResourceIT {
             Assertions.assertTrue(listedPropertyNames.contains(concurrencyPropertyName));
 
             DomibusProperty missingActionProperty = listedProperties.stream()
-                .filter(property -> actionPropertyName.equals(property.getMetadata().getName()))
-                .findFirst()
-                .orElseThrow();
+                    .filter(property -> actionPropertyName.equals(property.getMetadata().getName()))
+                    .findFirst()
+                    .orElseThrow();
             DomibusProperty missingConcurrencyProperty = listedProperties.stream()
-                .filter(property -> concurrencyPropertyName.equals(property.getMetadata().getName()))
-                .findFirst()
-                .orElseThrow();
+                    .filter(property -> concurrencyPropertyName.equals(property.getMetadata().getName()))
+                    .findFirst()
+                    .orElseThrow();
 
             Assertions.assertNull(missingActionProperty.getValue());
             Assertions.assertNull(missingActionProperty.getUsedValue());
@@ -768,7 +768,7 @@ public class ComposablePropertyLifecycleIT extends AbstractPropertyResourceIT {
     }
 
     @Test
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void deleteChildProperties_dispatcherPriority_deletesOnlyRequestedGroup() {
         String deletedRuleName = "it-deleted-rule";
         String keptRuleName = "it-kept-rule";
@@ -821,7 +821,7 @@ public class ComposablePropertyLifecycleIT extends AbstractPropertyResourceIT {
     }
 
     @Test
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void createChildProperties_directLeafTemplateParents_arePersistedAndReadable() {
         authWithSuper();
 
@@ -831,7 +831,7 @@ public class ComposablePropertyLifecycleIT extends AbstractPropertyResourceIT {
     }
 
     @Test
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void deleteChildProperties_directLeafTemplateParents_deleteOnlyRequestedSuffix() {
         authWithSuper();
 
@@ -841,7 +841,7 @@ public class ComposablePropertyLifecycleIT extends AbstractPropertyResourceIT {
     }
 
     @Test
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void createChildProperties_securityProfile_materializesAllChildrenForCreatedSuffix() {
         String profileSuffix = "it-created-profile-materialized";
         String enabledPropertyName = DOMIBUS_SECURITY_PROFILE + "." + profileSuffix + "." + DOMIBUS_SECURITY_PROFILE_ENABLED;
@@ -875,7 +875,7 @@ public class ComposablePropertyLifecycleIT extends AbstractPropertyResourceIT {
     }
 
     @Test
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void createChildProperties_dispatcherPriority_materializesAllChildrenForCreatedRule() {
         String ruleName = "it-created-rule-materialized";
         String servicePropertyName = getDispatcherPriorityPropertyName(ruleName, DOMIBUS_DISPATCHER_PRIORITY_SERVICE);

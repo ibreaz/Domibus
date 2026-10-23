@@ -18,7 +18,9 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.util.function.Supplier;
 
-/** Verifies property-operation context and exception contracts through the real domain executor. */
+/**
+ * Verifies property-operation context and exception contracts through the real domain executor.
+ */
 public class PropertyOperationExecutorIT extends AbstractTomcatTestIT {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(PropertyOperationExecutorIT.class);
@@ -62,7 +64,9 @@ public class PropertyOperationExecutorIT extends AbstractTomcatTestIT {
         DomibusPropertyException original = new DomibusPropertyException("IT property operation rejected");
 
         DomibusPropertyException failure = Assertions.assertThrows(DomibusPropertyException.class,
-                () -> propertyOperationExecutor.execute(targetDomain(scope), (Runnable) () -> { throw original; }));
+                () -> propertyOperationExecutor.execute(targetDomain(scope), (Runnable) () -> {
+                    throw original;
+                }));
 
         LOG.info("Expected property failure in scope [{}]", scope, failure);
         Assertions.assertSame(original, failure);
@@ -78,7 +82,9 @@ public class PropertyOperationExecutorIT extends AbstractTomcatTestIT {
         DomainTaskException wrapped = new DomainTaskException("IT task wrapper", new IllegalStateException(original));
 
         DomibusPropertyException failure = Assertions.assertThrows(DomibusPropertyException.class,
-                () -> propertyOperationExecutor.execute(targetDomain(scope), (Supplier<String>) () -> { throw wrapped; }));
+                () -> propertyOperationExecutor.execute(targetDomain(scope), (Supplier<String>) () -> {
+                    throw wrapped;
+                }));
 
         LOG.info("Expected wrapped property failure in scope [{}]", scope, failure);
         Assertions.assertSame(original, failure);
@@ -94,7 +100,9 @@ public class PropertyOperationExecutorIT extends AbstractTomcatTestIT {
         Domain targetDomain = targetDomain(scope);
 
         RuntimeException failure = Assertions.assertThrows(RuntimeException.class,
-                () -> propertyOperationExecutor.execute(targetDomain, (Runnable) () -> { throw original; }));
+                () -> propertyOperationExecutor.execute(targetDomain, (Runnable) () -> {
+                    throw original;
+                }));
 
         LOG.info("Expected non-property failure in scope [{}]", scope, failure);
         if (callerDomain.equals(targetDomain)) {

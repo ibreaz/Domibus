@@ -7,7 +7,9 @@ import org.springframework.stereotype.Component;
 
 import java.util.Map;
 
-/** Shared value decoding and password masking for Add and Change cluster commands. */
+/**
+ * Shared value decoding and password masking for Add and Change cluster commands.
+ */
 @Component
 public class PropertyCommandHelper {
 

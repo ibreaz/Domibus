@@ -187,6 +187,7 @@ public abstract class AbstractPropertyResourceIT extends AbstractTomcatTestIT {
         Path fullName = Paths.get(domibusConfigurationService.getConfigLocation(), configurationFileName);
         return fullName.toFile();
     }
+
     protected abstract static class SinglePropertyListener implements DomibusPropertyChangeListener {
         private final String propertyName;
 

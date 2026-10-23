@@ -213,7 +213,7 @@ public class DomibusPropertyManagerImpl extends DomibusPropertyProviderImpl impl
         }
         if ((StringUtils.length(domainTitle) > DOMAIN_TITLE_MAX_LENGTH)) {
             LOG.warn("Cannot change domain title to [{}] because it is greater than the maximum allowed length [{}].", domainTitle, DOMAIN_TITLE_MAX_LENGTH);
-            return StringUtils.left(domainTitle,50);
+            return StringUtils.left(domainTitle, 50);
         }
 
         return domainTitle;

@@ -63,8 +63,8 @@ public class NestedPropertiesManager {
     /**
      * Resolves child names in one scope, including fallback names only when the metadata allows it.
      *
-     * @param domain the explicit domain, or {@code null} to use the current context; an empty context
-     *               selects global/super usage rather than aggregating all domains
+     * @param domain           the explicit domain, or {@code null} to use the current context; an empty context
+     *                         selects global/super usage rather than aggregating all domains
      * @param propertyMetadata the composable parent metadata
      * @return names relative to the parent property
      */

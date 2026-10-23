@@ -95,8 +95,8 @@ public class PropertyChangeManager {
                                  PropertyRetrieveManager propertyRetrieveManager,
                                  PropertyProviderHelper propertyProviderHelper,
                                  ConfigurableEnvironment environment,
-                                 // The historical listener cycle remains: DomibusPropertyManagerImpl -> PropertyChangeManager
-                                 // -> notifier -> ConnectionMonitoring*ChangeListener -> ConnectionMonitoringHelper -> manager.
+                                 // needs to be lazy because we do have a conceptual cyclic dependency:
+                                 // BeanX->PropertyProvider->PropertyChangeManager->PropertyChangeNotifier->PropertyChangeListenerX->BeanX
                                  @Lazy DomibusPropertyChangeNotifier propertyChangeNotifier, DomibusLocalCacheService domibusLocalCacheService,
                                  DomibusConfigurationService domibusConfigurationService, BackupService backupService, DomibusCoreMapper coreMapper, RegexUtil regexUtil,
                                  DomibusIOUtil domibusIoUtil,

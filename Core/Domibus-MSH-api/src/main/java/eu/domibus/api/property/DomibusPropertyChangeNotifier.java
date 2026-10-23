@@ -25,8 +25,8 @@ public interface DomibusPropertyChangeNotifier {
      * A listener rejection prevents cluster emission; separate command sends do not form a
      * distributed transaction.
      *
-     * @param domainCode the target domain, or {@code null} for global/super properties
-     * @param propertyValues concrete child names and their stored values, encrypted where applicable
+     * @param domainCode            the target domain, or {@code null} for global/super properties
+     * @param propertyValues        concrete child names and their stored values, encrypted where applicable
      * @param propertiesToBroadcast the subset of names requiring cluster notification
      */
     void signalPropertiesAdded(String domainCode, Map<String, String> propertyValues, Set<String> propertiesToBroadcast) throws DomibusPropertyException;
@@ -34,10 +34,10 @@ public interface DomibusPropertyChangeNotifier {
     /**
      * Notifies local listeners after removal and optionally sends a dedicated Delete command.
      *
-     * @param domainCode the target domain, or {@code null} for global/super properties
-     * @param propertyName the removed property
+     * @param domainCode    the target domain, or {@code null} for global/super properties
+     * @param propertyName  the removed property
      * @param propertyValue the value visible after removal, possibly a fallback or {@code null}
-     * @param broadcast whether other cluster nodes need to perform the deletion
+     * @param broadcast     whether other cluster nodes need to perform the deletion
      */
     void signalPropertyDeleted(String domainCode, String propertyName, String propertyValue, boolean broadcast) throws DomibusPropertyException;
 

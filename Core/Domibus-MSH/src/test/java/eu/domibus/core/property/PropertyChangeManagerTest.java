@@ -241,6 +241,7 @@ public class PropertyChangeManagerTest {
         Integer propIntValue = propertyChangeManager.getPropertyValueAsInteger(domain, propertyName, defaultValue);
         assertEquals(defaultValue, propIntValue);
     }
+
     @Test
     void setInternalOrExternalProperty_external_error() {
         DomibusPropertyMetadata metadata = mock(DomibusPropertyMetadata.class);

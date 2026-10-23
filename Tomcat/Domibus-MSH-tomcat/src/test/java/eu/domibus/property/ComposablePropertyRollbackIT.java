@@ -32,7 +32,7 @@ public class ComposablePropertyRollbackIT extends AbstractPropertyResourceIT {
 
     @ParameterizedTest
     @CsvSource({"false,false", "false,true", "true,false", "true,true"})
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void createChildProperties_encryptionFailure_cleansMetadataAndPreservesOtherDomain(boolean otherDomain, boolean decryptPassword) {
         Domain defaultDomain = domainContextProvider.getCurrentDomainSafely();
         String suffix = "it-encryption-failure";
@@ -119,7 +119,7 @@ public class ComposablePropertyRollbackIT extends AbstractPropertyResourceIT {
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void propertyChange_inheritedValue_preservesAbsentDomainOverride(boolean deleting) {
         Domain defaultDomain = domainContextProvider.getCurrentDomainSafely();
         String suffix = "MPC_NAME";
@@ -144,7 +144,7 @@ public class ComposablePropertyRollbackIT extends AbstractPropertyResourceIT {
             domibusPropertyChangeNotifier.addListener(rejectingListener);
             if (deleting) {
                 Assertions.assertDoesNotThrow(() -> configurationPropertyResourceHelper.deleteChildProperties(
-                        DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC, suffix, true),
+                                DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC, suffix, true),
                         "A fallback value is not a domain override to delete or notify");
             } else {
                 DomibusPropertyException failure = Assertions.assertThrows(DomibusPropertyException.class,
@@ -173,7 +173,7 @@ public class ComposablePropertyRollbackIT extends AbstractPropertyResourceIT {
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void createChildProperties_failure_leavesNoPropertyAndAllowsRetry(boolean rejectBroadcast) {
         Domain defaultDomain = domainContextProvider.getCurrentDomainSafely();
         String suffix = "it-rejected-mpc";
@@ -236,7 +236,7 @@ public class ComposablePropertyRollbackIT extends AbstractPropertyResourceIT {
 
     @ParameterizedTest
     @ValueSource(strings = {Command.DOMIBUS_PROPERTY_ADD, Command.DOMIBUS_PROPERTY_DELETE, Command.DOMIBUS_PROPERTY_CHANGE})
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void propertyClusterCommand_listenerFailure_retainsCommandForRetry(String commandName) {
         Domain defaultDomain = domainContextProvider.getCurrentDomainSafely();
         String suffix = "it-retry-mpc";
@@ -306,7 +306,7 @@ public class ComposablePropertyRollbackIT extends AbstractPropertyResourceIT {
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void createChildProperties_failure_restoresWholeGroupAndAllowsRetry(boolean rejectPersistence) {
         Domain defaultDomain = domainContextProvider.getCurrentDomainSafely();
         String suffix = "it-rejected-profile-group";
@@ -400,7 +400,7 @@ public class ComposablePropertyRollbackIT extends AbstractPropertyResourceIT {
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void deleteChildProperties_failure_restoresWholeGroupAndAllowsRetry(boolean rejectPersistence) {
         Domain defaultDomain = domainContextProvider.getCurrentDomainSafely();
         String suffix = "it-rejected-delete-group";
@@ -493,7 +493,7 @@ public class ComposablePropertyRollbackIT extends AbstractPropertyResourceIT {
 
     @ParameterizedTest
     @CsvSource({"false,false", "false,true", "true,false", "true,true"})
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void propertyChange_failure_restoresListenerState(boolean deleting, boolean rejectBroadcast) {
         Domain defaultDomain = domainContextProvider.getCurrentDomainSafely();
         String parent = DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC;
@@ -565,7 +565,7 @@ public class ComposablePropertyRollbackIT extends AbstractPropertyResourceIT {
     }
 
     @Test
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void setProperty_listenerFailure_restoresAbsentSibling() {
         Domain defaultDomain = domainContextProvider.getCurrentDomainSafely();
         String suffix = "it-rejected-sibling";

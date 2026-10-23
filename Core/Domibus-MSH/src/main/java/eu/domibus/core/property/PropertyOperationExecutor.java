@@ -12,7 +12,9 @@ import org.springframework.stereotype.Service;
 import java.util.Objects;
 import java.util.function.Supplier;
 
-/** Executes complete property operations in one domain while preserving their exception contract. */
+/**
+ * Executes complete property operations in one domain while preserving their exception contract.
+ */
 @Service
 public class PropertyOperationExecutor {
     private final DomibusTaskExecutor taskExecutor;

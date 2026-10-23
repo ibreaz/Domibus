@@ -163,7 +163,9 @@ public class PropertyChangeManager {
         signalPropertyValueChanged(domain, propertyName, propertyValue, broadcast, propMeta, oldValue);
     }
 
-    /** Reads the stored override without inheriting a fallback value, so rollback can restore absence. */
+    /**
+     * Reads the stored override without inheriting a fallback value, so rollback can restore absence.
+     */
     private String getStoredPropertyValue(Domain domain, String propertyName, DomibusPropertyMetadata metadata) {
         return propertyRetrieveManager.getPropertyValue(getPropertyKey(domain, propertyName), domain, metadata);
     }
@@ -292,8 +294,8 @@ public class PropertyChangeManager {
      * Reads the effective internal property value without the property cache, including the
      * configured fallback. Rollback snapshots must instead read the target property key directly.
      *
-     * @param domain the target domain, or {@code null} to use the current domain context;
-     *               a null current context selects global or super properties
+     * @param domain       the target domain, or {@code null} to use the current domain context;
+     *                     a null current context selects global or super properties
      * @param propertyName the concrete property name
      * @return the effective internal value, or {@code null} when no value is available
      */

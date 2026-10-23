@@ -25,7 +25,7 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 public class ComposablePropertyClusterIT extends AbstractPropertyResourceIT {
 
     @Test
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void propertyClusterCommandTasks_addChangeAndDeleteComposableChild_isolatedPerDomain() {
         Domain defaultDomain = domainContextProvider.getCurrentDomainSafely();
         String profileSuffix = "cluster-admin1";
@@ -117,7 +117,7 @@ public class ComposablePropertyClusterIT extends AbstractPropertyResourceIT {
     }
 
     @Test
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void propertyClusterCommandTasks_deleteDirectLeafWithDottedSuffix_preservesOtherProperties() {
         authWithSuper();
         Domain defaultDomain = domainContextProvider.getCurrentDomainSafely();
@@ -180,7 +180,7 @@ public class ComposablePropertyClusterIT extends AbstractPropertyResourceIT {
 
     @ParameterizedTest
     @ValueSource(strings = {"default", "red", "super"})
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void childPropertyLifecycle_emitsDistinctClusterCommandsForTargetScope(String scope) {
         Domain defaultDomain = domainContextProvider.getCurrentDomainSafely();
         Domain targetDomain = "red".equals(scope) ? RED_DOMAIN : defaultDomain;

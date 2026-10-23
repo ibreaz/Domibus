@@ -26,7 +26,7 @@ public interface DomibusPropertyManager extends DomibusPropertyProvider {
     /**
      * Replaces/Sets the current boolean property value in the current domain.
      *
-     * @param propertyName the property name whose value is set
+     * @param propertyName  the property name whose value is set
      * @param propertyValue the new property value
      * @throws DomibusPropertyException in case the value cannot be set because the property change listener fails
      */
@@ -35,7 +35,7 @@ public interface DomibusPropertyManager extends DomibusPropertyProvider {
     /**
      * Replaces/Sets the current integer property value in the current domain.
      *
-     * @param propertyName the property name whose value is set
+     * @param propertyName  the property name whose value is set
      * @param propertyValue the new property value
      * @throws DomibusPropertyException in case the value cannot be set because the property change listener fails
      */
@@ -44,7 +44,7 @@ public interface DomibusPropertyManager extends DomibusPropertyProvider {
     /**
      * Replaces/Sets the current long property value in the current domain.
      *
-     * @param propertyName the property name whose value is set
+     * @param propertyName  the property name whose value is set
      * @param propertyValue the new property value
      * @throws DomibusPropertyException in case the value cannot be set because the property change listener fails
      */
@@ -53,7 +53,7 @@ public interface DomibusPropertyManager extends DomibusPropertyProvider {
     /**
      * Replaces/Sets the current decimal property value in the current domain.
      *
-     * @param propertyName the property name whose value is set
+     * @param propertyName  the property name whose value is set
      * @param propertyValue the new property value
      * @throws DomibusPropertyException in case the value cannot be set because the property change listener fails
      */
@@ -73,8 +73,8 @@ public interface DomibusPropertyManager extends DomibusPropertyProvider {
     /**
      * Sets a new boolean property value for the given property, in the given domain.
      *
-     * @param domain the domain of the property
-     * @param propertyName the name of the property
+     * @param domain        the domain of the property
+     * @param propertyName  the name of the property
      * @param propertyValue the new value of the property
      * @throws DomibusPropertyException in case the value cannot be set because the property change listener fails
      */
@@ -83,8 +83,8 @@ public interface DomibusPropertyManager extends DomibusPropertyProvider {
     /**
      * Sets a new integer property value for the given property, in the given domain.
      *
-     * @param domain the domain of the property
-     * @param propertyName the name of the property
+     * @param domain        the domain of the property
+     * @param propertyName  the name of the property
      * @param propertyValue the new value of the property
      * @throws DomibusPropertyException in case the value cannot be set because the property change listener fails
      */
@@ -93,8 +93,8 @@ public interface DomibusPropertyManager extends DomibusPropertyProvider {
     /**
      * Sets a new long property value for the given property, in the given domain.
      *
-     * @param domain the domain of the property
-     * @param propertyName the name of the property
+     * @param domain        the domain of the property
+     * @param propertyName  the name of the property
      * @param propertyValue the new value of the property
      * @throws DomibusPropertyException in case the value cannot be set because the property change listener fails
      */
@@ -103,8 +103,8 @@ public interface DomibusPropertyManager extends DomibusPropertyProvider {
     /**
      * Sets a new decimal property value for the given property, in the given domain.
      *
-     * @param domain the domain of the property
-     * @param propertyName the name of the property
+     * @param domain        the domain of the property
+     * @param propertyName  the name of the property
      * @param propertyValue the new value of the property
      * @throws DomibusPropertyException in case the value cannot be set because the property change listener fails
      */

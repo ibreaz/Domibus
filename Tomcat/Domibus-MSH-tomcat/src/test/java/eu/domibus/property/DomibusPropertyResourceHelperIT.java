@@ -50,7 +50,7 @@ public class DomibusPropertyResourceHelperIT extends AbstractPropertyResourceIT 
     }
 
     @Test
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void setProperty_composable() {
         String propertyName = "composable_property_name";
         boolean isDomain = true;
@@ -95,13 +95,13 @@ public class DomibusPropertyResourceHelperIT extends AbstractPropertyResourceIT 
     }
 
     @Test
-        @Disabled("Synthetic on-the-fly composable parents are no longer a supported exact-key read contract")
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @Disabled("Synthetic on-the-fly composable parents are no longer a supported exact-key read contract")
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void setProperty_nested() {
     }
 
     @Test
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void setProperty_nestedSecurityProfilePassword() {
         String propertyName = DOMIBUS_SECURITY_PROFILE + ".rsa.key.private.sign.password";
         boolean isDomain = true;
@@ -126,7 +126,7 @@ public class DomibusPropertyResourceHelperIT extends AbstractPropertyResourceIT 
     }
 
     @Test
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void setProperty_nestedSecurityProfileBoolean() {
         String propertyName = DOMIBUS_SECURITY_PROFILE + ".rsa.enabled";
         boolean isDomain = true;
@@ -150,7 +150,7 @@ public class DomibusPropertyResourceHelperIT extends AbstractPropertyResourceIT 
     }
 
     @Test
-    @WithMockUser(username = "admin", roles={"ADMIN"})
+    @WithMockUser(username = "admin", roles = {"ADMIN"})
     public void globalWritesDenied_preserveOperationMessagesAndCallerContext() {
         Domain callerDomain = domainContextProvider.getCurrentDomainSafely();
         Authentication callerAuthentication = SecurityContextHolder.getContext().getAuthentication();
@@ -179,7 +179,7 @@ public class DomibusPropertyResourceHelperIT extends AbstractPropertyResourceIT 
     }
 
     @Test
-    @WithMockUser(username = "admin", roles={"ADMIN"})
+    @WithMockUser(username = "admin", roles = {"ADMIN"})
     public void getAllProperties_globalDenied_preservesPropertyException() {
         Domain callerDomain = domainContextProvider.getCurrentDomainSafely();
         Authentication callerAuthentication = SecurityContextHolder.getContext().getAuthentication();
@@ -199,7 +199,7 @@ public class DomibusPropertyResourceHelperIT extends AbstractPropertyResourceIT 
     }
 
     @Test
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void dispatcherPriorityNestedProperties_areListedForAllRuntimeRules() {
         materializeDispatcherPriorityRuntimeMetadataFromDefaults();
 
@@ -222,7 +222,7 @@ public class DomibusPropertyResourceHelperIT extends AbstractPropertyResourceIT 
     }
 
     @Test
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void dispatcherPriorityNestedProperties_areListedOnFirstFilter_withoutPriorMetadataLookup() {
         Map<String, String> defaultValues = getDispatcherPriorityDefaultValues();
         defaultValues.forEach(domibusPropertyProvider::setProperty);
@@ -246,7 +246,7 @@ public class DomibusPropertyResourceHelperIT extends AbstractPropertyResourceIT 
     }
 
     @Test
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void writableDomainFilter_includesComposableParentRows() {
         DomibusPropertiesFilter filter = new DomibusPropertiesFilter();
         filter.setShowDomain(true);
@@ -261,7 +261,7 @@ public class DomibusPropertyResourceHelperIT extends AbstractPropertyResourceIT 
     }
 
     @Test
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void dispatcherPriorityNestedProperties_existForAllRulesAndCanBeReadAndWritten() {
         boolean isDomain = true;
         Map<String, String> initialValues = getDispatcherPriorityDefaultValues();
@@ -277,41 +277,41 @@ public class DomibusPropertyResourceHelperIT extends AbstractPropertyResourceIT 
 
             for (Map.Entry<String, String> updatedProperty : updatedValues.entrySet()) {
                 if (!updatedProperty.getKey().contains("." + DOMIBUS_DISPATCHER_PRIORITY_SERVICE)
-                    && !updatedProperty.getKey().contains("." + DOMIBUS_DISPATCHER_PRIORITY_ACTION)
-                    && !updatedProperty.getKey().contains("." + DOMIBUS_DISPATCHER_PRIORITY_VALUE)
-                    && !updatedProperty.getKey().contains("." + DOMIBUS_DISPATCHER_PRIORITY_CONCURRENCY)) {
+                        && !updatedProperty.getKey().contains("." + DOMIBUS_DISPATCHER_PRIORITY_ACTION)
+                        && !updatedProperty.getKey().contains("." + DOMIBUS_DISPATCHER_PRIORITY_VALUE)
+                        && !updatedProperty.getKey().contains("." + DOMIBUS_DISPATCHER_PRIORITY_CONCURRENCY)) {
                     continue;
                 }
                 configurationPropertyResourceHelper.setPropertyValue(updatedProperty.getKey(), isDomain, updatedProperty.getValue());
             }
 
-                assertDispatcherPriorityRuleProperties(DISPATCHER_PRIORITY_RULE_NAMES, updatedValues);
+            assertDispatcherPriorityRuleProperties(DISPATCHER_PRIORITY_RULE_NAMES, updatedValues);
         } finally {
-                initialValues.forEach((propertyName, propertyValue) -> domibusPropertyProvider.setProperty(propertyName, propertyValue));
+            initialValues.forEach((propertyName, propertyValue) -> domibusPropertyProvider.setProperty(propertyName, propertyValue));
         }
     }
 
     @Test
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void getChildrenPropertyMetadata_securityProfile_returnsAllDeclaredChildFields() {
         assertChildrenPropertyMetadataMatchesDeclaredPrototypes(DOMIBUS_SECURITY_PROFILE);
     }
 
     @Test
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void getChildrenPropertyMetadata_dispatcherPriority_returnsAllDeclaredChildFields() {
         assertChildrenPropertyMetadataMatchesDeclaredPrototypes(DOMIBUS_DISPATCHER_PRIORITY);
     }
 
     @Test
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void getChildrenPropertyMetadata_entityManagerFactoryJpaProperty_returnsAllDeclaredChildFields() {
         authWithSuper();
         assertChildrenPropertyMetadataMatchesDeclaredPrototypes(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY);
     }
 
     @Test
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void loadProperties_securityProfile_materializesAllChildrenForExistingSuffixFromDisk() {
         Domain defaultDomain = domainContextProvider.getCurrentDomainSafely();
         String profileSuffix = "it-loaded-profile";
@@ -379,33 +379,33 @@ public class DomibusPropertyResourceHelperIT extends AbstractPropertyResourceIT 
     }
 
     @Test
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void setProperty_dispatcherPriorityValue_rejectsInvalidNumericValue() {
-            String propertyName = getDispatcherPriorityPropertyName("rule1", DOMIBUS_DISPATCHER_PRIORITY_VALUE);
-            String initialValue = domibusPropertyProvider.getProperty(propertyName);
+        String propertyName = getDispatcherPriorityPropertyName("rule1", DOMIBUS_DISPATCHER_PRIORITY_VALUE);
+        String initialValue = domibusPropertyProvider.getProperty(propertyName);
 
-            DomibusPropertyException exception = Assertions.assertThrows(DomibusPropertyException.class,
+        DomibusPropertyException exception = Assertions.assertThrows(DomibusPropertyException.class,
                 () -> configurationPropertyResourceHelper.setPropertyValue(propertyName, true, "invalid-number"));
 
-            Assertions.assertEquals("Property value [invalid-number] of property [" + propertyName + "] does not match property type [NUMERIC].",
+        Assertions.assertEquals("Property value [invalid-number] of property [" + propertyName + "] does not match property type [NUMERIC].",
                 exception.getMessage());
-            Assertions.assertEquals(initialValue, domibusPropertyProvider.getProperty(propertyName));
-            assertPropertyValuePersistedOnDisk(propertyName, initialValue);
+        Assertions.assertEquals(initialValue, domibusPropertyProvider.getProperty(propertyName));
+        assertPropertyValuePersistedOnDisk(propertyName, initialValue);
     }
 
     @Test
-    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    @WithMockUser(username = "admin", roles = {"AP_ADMIN"})
     public void setProperty_dispatcherPriorityConcurrency_rejectsInvalidConcurrencyValue() {
-            String propertyName = getDispatcherPriorityPropertyName("rule1", DOMIBUS_DISPATCHER_PRIORITY_CONCURRENCY);
-            String initialValue = domibusPropertyProvider.getProperty(propertyName);
+        String propertyName = getDispatcherPriorityPropertyName("rule1", DOMIBUS_DISPATCHER_PRIORITY_CONCURRENCY);
+        String initialValue = domibusPropertyProvider.getProperty(propertyName);
 
-            DomibusPropertyException exception = Assertions.assertThrows(DomibusPropertyException.class,
+        DomibusPropertyException exception = Assertions.assertThrows(DomibusPropertyException.class,
                 () -> configurationPropertyResourceHelper.setPropertyValue(propertyName, true, "?"));
 
-            Assertions.assertEquals("Property value [?] of property [" + propertyName + "] does not match property type [CONCURRENCY].",
+        Assertions.assertEquals("Property value [?] of property [" + propertyName + "] does not match property type [CONCURRENCY].",
                 exception.getMessage());
-            Assertions.assertEquals(initialValue, domibusPropertyProvider.getProperty(propertyName));
-            assertPropertyValuePersistedOnDisk(propertyName, initialValue);
+        Assertions.assertEquals(initialValue, domibusPropertyProvider.getProperty(propertyName));
+        assertPropertyValuePersistedOnDisk(propertyName, initialValue);
     }
 
     @Test
@@ -530,7 +530,7 @@ public class DomibusPropertyResourceHelperIT extends AbstractPropertyResourceIT 
                 .filter(Objects::nonNull)
                 .filter(DomibusPropertyMetadata::isChildProperty)
                 .filter(propertyMetadata -> StringUtils.equals(parentPropertyName, propertyMetadata.getParentName()))
-            .filter(propertyMetadata -> propertyMetadata.getName().contains("["))
+                .filter(propertyMetadata -> propertyMetadata.getName().contains("["))
                 .map(DomibusPropertyMetadata::getName)
                 .sorted()
                 .toList();

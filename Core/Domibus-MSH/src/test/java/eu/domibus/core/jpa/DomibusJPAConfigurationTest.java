@@ -110,20 +110,20 @@ public class DomibusJPAConfigurationTest {
         Assertions.assertEquals("org.hibernate.dialect.Oracle10gDialect", jpaProps.getProperty(Environment.DIALECT));
         Assertions.assertEquals(DomibusJPAConfiguration.JPA_PROPERTY_TIMEZONE_UTC, jpaProps.getProperty(Environment.JDBC_TIME_ZONE));
         String expectedWarning = "The configured dialect [org.hibernate.dialect.Oracle10gDialect] is prone to Oracle timestamp binding issues (EDELIVERY-17017). Please configure ["
-                + DomibusOracle10gDialect.class.getName() + "] instead.";
+                + DomibusOracleDialect.class.getName() + "] instead.";
         assertTrue(listAppender.list.stream()
                 .anyMatch(event -> event.getLevel() == Level.WARN && expectedWarning.equals(event.getFormattedMessage())));
     }
 
     @Test
-    public void testJpaPropertiesPreservesDomibusOracle10gDialect() {
+    public void testJpaPropertiesPreservesDomibusOracleDialect() {
         String propName = "domibus.entityManagerFactory.jpaProperty.hibernate.dialect";
         when(domibusPropertyProvider.filterPropertyNames(any())).thenReturn(Collections.singleton(propName));
-        when(domibusPropertyProvider.getProperty(propName)).thenReturn(DomibusOracle10gDialect.class.getName());
+        when(domibusPropertyProvider.getProperty(propName)).thenReturn(DomibusOracleDialect.class.getName());
 
         PrefixedProperties jpaProps = domibusJPAConfiguration.jpaProperties(domibusPropertyProvider);
 
-        Assertions.assertEquals(DomibusOracle10gDialect.class.getName(), jpaProps.getProperty(Environment.DIALECT));
+        Assertions.assertEquals(DomibusOracleDialect.class.getName(), jpaProps.getProperty(Environment.DIALECT));
         assertTrue(listAppender.list.stream().noneMatch(event -> event.getLevel() == Level.WARN));
     }
 

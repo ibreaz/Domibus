@@ -12,9 +12,9 @@ import java.sql.Types;
  * @author Ioana Dragusanu
  * @since 5.2.4
  */
-public class DomibusOracle10gDialect extends Oracle10gDialect {
+public class DomibusOracleDialect extends Oracle10gDialect {
 
-    public DomibusOracle10gDialect() {
+    public DomibusOracleDialect() {
         super();
     }
 

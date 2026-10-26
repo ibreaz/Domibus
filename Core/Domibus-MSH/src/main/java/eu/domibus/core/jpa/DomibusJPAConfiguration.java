@@ -120,7 +120,7 @@ public class DomibusJPAConfiguration {
         final String dialect = result.getProperty(Environment.DIALECT);
         if (StringUtils.equals(dialect, "org.hibernate.dialect.Oracle10gDialect")) {
             LOG.warn("The configured dialect [{}] is prone to Oracle timestamp binding issues (EDELIVERY-17017). Please configure [{}] instead.",
-                    dialect, DomibusOracle10gDialect.class.getName());
+                    dialect, DomibusOracleDialect.class.getName());
         }
 
         return result;

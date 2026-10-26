@@ -12,18 +12,18 @@ import org.junit.jupiter.api.Test;
 import java.sql.Types;
 
 /**
- * Unit tests for {@link DomibusOracle10gDialect}.
+ * Unit tests for {@link DomibusOracleDialect}.
  *
  * @author Ioana Dragusanu
  * @since 5.2.4
  */
-public class DomibusOracle10gDialectTest {
+public class DomibusOracleDialectTest {
 
-    private DomibusOracle10gDialect dialect;
+    private DomibusOracleDialect dialect;
 
     @BeforeEach
     public void setUp() {
-        dialect = new DomibusOracle10gDialect();
+        dialect = new DomibusOracleDialect();
     }
 
     @Test
@@ -52,7 +52,7 @@ public class DomibusOracle10gDialectTest {
 
     @Test
     public void testDataBaseEngineResolution() {
-        DataBaseEngine engine = DataBaseEngine.getDatabaseEngine(DomibusOracle10gDialect.class.getName());
+        DataBaseEngine engine = DataBaseEngine.getDatabaseEngine(DomibusOracleDialect.class.getName());
         Assertions.assertEquals(DataBaseEngine.ORACLE, engine);
     }
 }

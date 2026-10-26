@@ -4,7 +4,7 @@ import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.property.DataBaseEngine;
-import eu.domibus.core.jpa.DomibusOracle10gDialect;
+import eu.domibus.core.jpa.DomibusOracleDialect;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -76,9 +76,9 @@ public class DefaultDomibusConfigurationServiceTest {
     }
 
     @Test
-    public void testGetDataBaseEngineWithDomibusOracle10gDialect() {
+    public void testGetDataBaseEngineWithDomibusOracleDialect() {
         when(propertyRetrieveManager.getInternalProperty(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_HIBERNATE_DIALECT))
-                .thenReturn(DomibusOracle10gDialect.class.getName());
+                .thenReturn(DomibusOracleDialect.class.getName());
 
         DataBaseEngine result = defaultDomibusConfigurationService.getDataBaseEngine();
         Assertions.assertEquals(DataBaseEngine.ORACLE, result);

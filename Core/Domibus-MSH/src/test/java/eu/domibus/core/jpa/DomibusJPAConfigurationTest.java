@@ -1,8 +1,13 @@
 package eu.domibus.core.jpa;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.property.PrefixedProperties;
 import org.hibernate.cfg.Environment;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -11,6 +16,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.io.Resource;
 
 import java.io.IOException;
@@ -20,6 +26,7 @@ import java.util.Collections;
 import static eu.domibus.core.jpa.DomibusJPAConfiguration.CONFIG_DOMIBUS_ORM;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
@@ -37,9 +44,24 @@ public class DomibusJPAConfigurationTest {
     @Mock
     private DomibusPropertyProvider domibusPropertyProvider;
 
+    private Logger logger;
+    private ListAppender<ILoggingEvent> listAppender;
+
     @BeforeEach
     public void setUp() throws Exception {
         domibusJPAConfiguration = new DomibusJPAConfiguration();
+        logger = (Logger) LoggerFactory.getLogger(DomibusJPAConfiguration.class);
+        listAppender = new ListAppender<>();
+        listAppender.start();
+        logger.addAppender(listAppender);
+    }
+
+    @AfterEach
+    public void tearDown() {
+        if (logger != null && listAppender != null) {
+            logger.detachAppender(listAppender);
+            listAppender.stop();
+        }
     }
 
     @Test
@@ -87,6 +109,10 @@ public class DomibusJPAConfigurationTest {
 
         Assertions.assertEquals("org.hibernate.dialect.Oracle10gDialect", jpaProps.getProperty(Environment.DIALECT));
         Assertions.assertEquals(DomibusJPAConfiguration.JPA_PROPERTY_TIMEZONE_UTC, jpaProps.getProperty(Environment.JDBC_TIME_ZONE));
+        String expectedWarning = "The configured dialect [org.hibernate.dialect.Oracle10gDialect] is prone to Oracle timestamp binding issues (EDELIVERY-17017). Please configure ["
+                + DomibusOracle10gDialect.class.getName() + "] instead.";
+        assertTrue(listAppender.list.stream()
+                .anyMatch(event -> event.getLevel() == Level.WARN && expectedWarning.equals(event.getFormattedMessage())));
     }
 
     @Test
@@ -98,6 +124,7 @@ public class DomibusJPAConfigurationTest {
         PrefixedProperties jpaProps = domibusJPAConfiguration.jpaProperties(domibusPropertyProvider);
 
         Assertions.assertEquals(DomibusOracle10gDialect.class.getName(), jpaProps.getProperty(Environment.DIALECT));
+        assertTrue(listAppender.list.stream().noneMatch(event -> event.getLevel() == Level.WARN));
     }
 
     @Test
@@ -109,6 +136,7 @@ public class DomibusJPAConfigurationTest {
         PrefixedProperties jpaProps = domibusJPAConfiguration.jpaProperties(domibusPropertyProvider);
 
         Assertions.assertEquals("org.hibernate.dialect.MySQL8Dialect", jpaProps.getProperty(Environment.DIALECT));
+        assertTrue(listAppender.list.stream().noneMatch(event -> event.getLevel() == Level.WARN));
     }
 
     @Test
@@ -120,5 +148,6 @@ public class DomibusJPAConfigurationTest {
         PrefixedProperties jpaProps = domibusJPAConfiguration.jpaProperties(domibusPropertyProvider);
 
         Assertions.assertEquals("org.hibernate.dialect.H2Dialect", jpaProps.getProperty(Environment.DIALECT));
+        assertTrue(listAppender.list.stream().noneMatch(event -> event.getLevel() == Level.WARN));
     }
 }

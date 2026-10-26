@@ -32,7 +32,9 @@ import static eu.domibus.core.crypto.spi.AbstractCryptoServiceSpi.KEYSTORE_PERSI
  * @author Ion Perpegel
  * @since 4.0
  */
+// Preserve the bean name used by callers that resolve the provider explicitly.
 @Service(SPRING_BEAN_NAME)
+// The manager also implements DomibusPropertyProvider; default read injections to this bean.
 @Primary
 public class DomibusPropertyProviderImpl implements DomibusPropertyProvider {
 

@@ -326,6 +326,11 @@ public class PropertyChangeManager {
                 LOG.info("Property [{}] is a secret and will be stored in the Vault.", propertyName);
 
                 vaultApi.storeSecret(propertyKey, propertyValue);
+                if (propMeta.isDynamicChild()) {
+                    // Nested-property discovery needs a domain-scoped key, also after reloading the configuration.
+                    // Persist only an empty declaration; the child property's value remains in the Vault.
+                    persistValueInDomibusEnvironmentAndInFileOrExternalRepository(domain, propertyName, "", propertyKey);
+                }
             } else {
                 LOG.info("Property [{}] will be stored as non-secret.", propertyName);
                 persistValueInDomibusEnvironmentAndInFileOrExternalRepository(domain, propertyName, propertyValue, propertyKey);

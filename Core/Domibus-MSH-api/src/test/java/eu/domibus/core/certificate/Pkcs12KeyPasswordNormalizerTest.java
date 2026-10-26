@@ -37,8 +37,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * @author G. Maier
- * @since 5.2.4
+ * @author maierga
+ * @since 6.0.0
  */
 class Pkcs12KeyPasswordNormalizerTest {
 

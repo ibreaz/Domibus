@@ -576,24 +576,16 @@ public class CertificateServiceImpl implements CertificateService {
     }
 
     @Override
-    public boolean copyStoreContent(KeyStore srcStore, KeyStore destStore, String srcStorePassword, String destKeyEntryPassword) {
-        return copyStoreContent(srcStore, destStore, srcStorePassword, Collections::emptyList, destKeyEntryPassword);
-    }
-
-    private boolean copyStoreContent(KeyStore srcStore, KeyStore destStore, String srcStorePassword, PrivateKeyPasswordProvider srcPrivateKeyPasswordProvider,
-                                     String destKeyEntryPassword) {
+    public boolean copyStoreContent(KeyStore srcStore, KeyStore destStore, String srcStorePassword, PrivateKeyPasswordProvider srcPrivateKeyPasswordProvider,
+                                    String destKeyEntryPassword) {
         boolean keyEntriesResult = copyKeyEntries(srcStore, destStore, srcStorePassword, srcPrivateKeyPasswordProvider, destKeyEntryPassword);
         boolean certificateEntriesResult = copyCertificateEntries(srcStore, destStore);
         return keyEntriesResult || certificateEntriesResult;
     }
 
     @Override
-    public boolean copyKeyEntries(KeyStore srcStore, KeyStore destStore, String srcStorePassword, String destKeyEntryPassword, String... aliases) {
-        return copyKeyEntries(srcStore, destStore, srcStorePassword, Collections::emptyList, destKeyEntryPassword, aliases);
-    }
-
-    private boolean copyKeyEntries(KeyStore srcStore, KeyStore destStore, String srcStorePassword, PrivateKeyPasswordProvider srcPrivateKeyPasswordProvider,
-                                   String destKeyEntryPassword, String... aliases) {
+    public boolean copyKeyEntries(KeyStore srcStore, KeyStore destStore, String srcStorePassword, PrivateKeyPasswordProvider srcPrivateKeyPasswordProvider,
+                                  String destKeyEntryPassword, String... aliases) {
         Set<String> aliasesToCopy = getAliasesForCopying(srcStore, aliases).stream()
                 .filter(alias -> isKeyEntry(srcStore, alias))
                 .peek(alias -> LOG.debug("Alias [{}] is present in the source keystore", alias))
@@ -634,7 +626,14 @@ public class CertificateServiceImpl implements CertificateService {
                 return;
             }
         }
-        throw new UnrecoverableKeyException("Could not read the key entry [" + alias + "] with the store password or with any of the configured private key passwords");
+        throw new UnrecoverableKeyException(getUnreadableKeyEntryMessage(alias, srcPrivateKeyPasswords));
+    }
+
+    private String getUnreadableKeyEntryMessage(String alias, List<String> privateKeyPasswords) {
+        if (privateKeyPasswords.isEmpty()) {
+            return "Could not read the key entry [" + alias + "] with the store password and there are no configured private key passwords to try";
+        }
+        return "Could not read the key entry [" + alias + "] with the store password or with any of the configured private key passwords";
     }
 
     /**

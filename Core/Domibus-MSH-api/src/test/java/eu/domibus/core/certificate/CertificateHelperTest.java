@@ -135,7 +135,7 @@ public class CertificateHelperTest {
         Mockito.doThrow(new IOException()).when(certificateHelper).getNewKeystoreInternally(any(), eq(BouncyCastleProvider.PROVIDER_NAME), any(), any());
 
         // When
-        CryptoException cryptoException = assertThrows(CryptoException.class, () -> certificateHelper.getNewKeystore(PKCS12.name(), new byte[0], ""));
+        CryptoException cryptoException = assertThrows(CryptoException.class, () -> certificateHelper.getNewKeystore(PKCS12.name(), new byte[0], "", Collections::emptyList));
         assertTrue(cryptoException.getMessage().contains("[DOM_001]:Could not load store having type PKCS12"));
     }
 

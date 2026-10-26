@@ -32,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * depending on the position of BouncyCastle in the provider list.
  *
  * @author maierga
- * @since 5.2.4
+ * @since 6.0.0
  */
 class Pkcs12KeyPasswordTest {
 

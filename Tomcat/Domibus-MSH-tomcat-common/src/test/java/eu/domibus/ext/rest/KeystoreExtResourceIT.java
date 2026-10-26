@@ -26,6 +26,7 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.security.KeyStore;
 
 import static eu.domibus.core.crypto.MultiDomainCryptoServiceImpl.DOMIBUS_KEYSTORE_NAME;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
@@ -50,6 +51,8 @@ public class KeystoreExtResourceIT extends StoreExtResourceBaseIT {
     public static final String TEST_ENDPOINT_DELETE = TEST_ENDPOINT_RESOURCE + "/entries/{alias}";
 
     private static final String KEYSTORES = "keystores";
+
+    private static final String RSA_DECRYPT_PASSWORD = "domibus.security.profile.rsa.key.private.decrypt.password";
 
     @Autowired
     private MultiDomainCryptoService multiDomainCryptoService;
@@ -196,6 +199,27 @@ public class KeystoreExtResourceIT extends StoreExtResourceBaseIT {
         //then
         String content = result.getResponse().getContentAsString();
         Assertions.assertEquals("\"Entry [ec_expired_test123] has been successfully added to the keystore.\"", content);
+    }
+
+    @Test
+    public void addKeystoreEntry_keyHavingItsOwnPassword_keepsItsPassword() throws Exception {
+        //given
+        String initialDecryptPassword = domibusPropertyProvider.getProperty(RSA_DECRYPT_PASSWORD);
+        domibusPropertyProvider.setProperty(RSA_DECRYPT_PASSWORD, "123456");
+        InputStream sourceKeystore = CertificateTestUtils.getKeystoreContent("domains/default/keystores/gateway_keystore_secProf_difPass.p12");
+
+        try {
+            //when
+            MvcResult result = legacyRestUtil.addEntryToStore(TEST_ENDPOINT_ADD, sourceKeystore, "gateway_keystore_secProf_difPass.p12", "test123", "blue_gw_rsa_decrypt");
+
+            //then
+            String content = result.getResponse().getContentAsString();
+            Assertions.assertEquals("\"Entry [blue_gw_rsa_decrypt] has been successfully added to the keystore.\"", content);
+            KeyStore keyStore = multiDomainCryptoService.getKeyStore(DomainService.DEFAULT_DOMAIN);
+            Assertions.assertNotNull(keyStore.getKey("blue_gw_rsa_decrypt", "123456".toCharArray()));
+        } finally {
+            domibusPropertyProvider.setProperty(RSA_DECRYPT_PASSWORD, initialDecryptPassword);
+        }
     }
 
     @Test

@@ -170,33 +170,37 @@ public interface CertificateService {
     /**
      * Copies all the entries from the source keystore to the destination one.
      *
-     * <p>All the entries being copied are protected using the password of the destination keystore. The source keystore
-     * password is optional.</p>
+     * <p>The key entries readable with the source keystore password are protected using the password of the destination keystore;
+     * the other key entries keep their own password. The source keystore password is optional.</p>
      *
      * @param srcStore the source keytore
      * @param destStore the destination keystore
      * @param srcStorePassword optional source keystore password; may be {@code null}, when the source is not password
      *                         protected (e.g a runtime temporary keystore created while using the EXT API)
+     * @param srcPrivateKeyPasswordProvider provides the passwords to try for the source key entries not readable with the source keystore password
      * @param destKeyEntryPassword the keystore password used to protect the destination entries
      * @return {@code true} if any entries have been copied into the destination keystore; otherwise, {@code false}
      */
-    boolean copyStoreContent(KeyStore srcStore, KeyStore destStore, String srcStorePassword, String destKeyEntryPassword);
+    boolean copyStoreContent(KeyStore srcStore, KeyStore destStore, String srcStorePassword, PrivateKeyPasswordProvider srcPrivateKeyPasswordProvider,
+                             String destKeyEntryPassword);
 
     /**
      * Copies all the key entries present under the provided aliases from the source keystore to the destination one. If
      * no aliases are provided, all of the aliases present in the source keystore are considered when copying.
      *
-     * <p>All the entries being copied are protected using the password of the destination keystore. The source keystore
-     * password is optional.</p>
+     * <p>The key entries readable with the source keystore password are protected using the password of the destination keystore;
+     * the other key entries keep their own password. The source keystore password is optional.</p>
      *
      * @param srcStore the source keytore
      * @param destStore the destination keystore
      * @param srcStorePassword optional source keystore password; may be {@code null}, when the source is not password
      *                         protected (e.g a runtime temporary keystore created while using the EXT API)
+     * @param srcPrivateKeyPasswordProvider provides the passwords to try for the source key entries not readable with the source keystore password
      * @param destKeyEntryPassword the keystore password used to protect the destination entries
      * @return {@code true} if any key entries have been copied into the destination keystore; otherwise, {@code false}
      */
-    boolean copyKeyEntries(KeyStore srcStore, KeyStore destStore, String srcStorePassword, String destKeyEntryPassword, String... aliases);
+    boolean copyKeyEntries(KeyStore srcStore, KeyStore destStore, String srcStorePassword, PrivateKeyPasswordProvider srcPrivateKeyPasswordProvider,
+                           String destKeyEntryPassword, String... aliases);
 
     /**
      * Copies all the certificate entries present under the provided aliases from the source keystore to the destination

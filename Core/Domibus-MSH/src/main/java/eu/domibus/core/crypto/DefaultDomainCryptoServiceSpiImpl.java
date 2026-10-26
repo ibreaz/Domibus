@@ -521,7 +521,8 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
     public boolean addKeyEntriesToKeystore(KeyStore sourceStore, String password, String... aliases) {
         return executeWithLock(() -> {
             BiFunction<KeystorePersistenceInfo, KeyStore, Boolean> storeChanger =
-                            (persistenceInfo, diskStore) -> certificateService.copyKeyEntries(sourceStore, diskStore, password, persistenceInfo.getPassword(), aliases);
+                            (persistenceInfo, diskStore) -> certificateService.copyKeyEntries(sourceStore, diskStore, password,
+                                    persistenceInfo::getPrivateKeyPasswords, persistenceInfo.getPassword(), aliases);
             Consumer<KeystorePersistenceInfo> auditer = persistenceInfo -> auditService.addCertificateAddedAudit(persistenceInfo.getName());
             return updateStore(keystorePersistenceService::getKeyStorePersistenceInfo, this::getKeyStore, this::reloadKeyStore, storeChanger, auditer);
         });

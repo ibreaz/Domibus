@@ -111,7 +111,7 @@ public class CertificateHelper {
         return getNewKeystoreInternally(type, provider, null, null);
     }
 
-    public KeyStore getNewKeystore(String type, byte[] content, String storePassword) {
+    private KeyStore loadWithFallbackToBouncyCastle(String type, byte[] content, String storePassword) {
         // Try the default provider first (which respects domibus.security.provider.bouncyCastle.position),
         // falling back to BouncyCastle if the default provider cannot load the store:
         // - PKCS#12: Supports both Oracle/SUN stores (UTF-16BE password encoding, loaded directly by
@@ -144,14 +144,14 @@ public class CertificateHelper {
     }
 
     /**
-     * Loads a store like {@link #getNewKeystore(String, byte[], String)}. When a PKCS12 store cannot be loaded, its private keys
+     * Loads a store with the default provider, falling back to BouncyCastle. When a PKCS12 store still cannot be loaded, its private keys
      * having their own password are re-encrypted with the store password and the store is loaded again with BouncyCastle.
      *
      * @param privateKeyPasswordProvider provides the passwords to try for the private keys; called only when the store cannot be loaded
      */
     public KeyStore getNewKeystore(String type, byte[] content, String storePassword, PrivateKeyPasswordProvider privateKeyPasswordProvider) {
         try {
-            return getNewKeystore(type, content, storePassword);
+            return loadWithFallbackToBouncyCastle(type, content, storePassword);
         } catch (CryptoException loadError) {
             if (!isPkcs12(type)) {
                 throw loadError;

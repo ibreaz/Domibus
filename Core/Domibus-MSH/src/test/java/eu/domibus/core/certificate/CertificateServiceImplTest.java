@@ -896,7 +896,7 @@ public class CertificateServiceImplTest {
             KeyStore srcStore = certificateService.loadStore(storeInfo);
 
             KeyStore destStore = realCertificateHelper.getNewKeystore("PKCS12");
-            certificateService.copyStoreContent(srcStore, destStore, storePassword, storePassword);
+            certificateService.copyStoreContent(srcStore, destStore, storePassword, Collections::emptyList, storePassword);
             Assertions.assertEquals(2, Collections.list(destStore.aliases()).size());
         }
     }
@@ -925,6 +925,33 @@ public class CertificateServiceImplTest {
         verify(keystorePersistenceService).saveStore(destStore, persistenceInfo);
         assertNotNull(destStore.getKey("blue_gw_rsa_sign", "test123".toCharArray()));
         assertNotNull(destStore.getKey("blue_gw_rsa_decrypt", "123456".toCharArray()));
+    }
+
+    @Test
+    void copyKeyEntries_keyHavingItsOwnPassword_keepsItsPassword() throws Exception {
+        // given
+        KeyStore srcStore = createJksStore(Map.of("blue_gw_rsa_decrypt", "123456"));
+        KeyStore destStore = createJksStore(Collections.emptyMap());
+
+        // when
+        certificateService.copyKeyEntries(srcStore, destStore, "test123", () -> List.of("wrongPassword", "123456"), "test123", "blue_gw_rsa_decrypt");
+
+        // then
+        assertNotNull(destStore.getKey("blue_gw_rsa_decrypt", "123456".toCharArray()));
+    }
+
+    @Test
+    void copyKeyEntries_keyHavingItsOwnPasswordWithoutConfiguredPasswords_failsSayingThereAreNoPasswordsToTry() throws Exception {
+        // given
+        KeyStore srcStore = createJksStore(Map.of("blue_gw_rsa_decrypt", "123456"));
+        KeyStore destStore = createJksStore(Collections.emptyMap());
+
+        // when
+        DomibusCertificateException exception = assertThrows(DomibusCertificateException.class,
+                () -> certificateService.copyKeyEntries(srcStore, destStore, "test123", Collections::emptyList, "test123", "blue_gw_rsa_decrypt"));
+
+        // then
+        assertThat(exception.getCause().getMessage(), containsString("[blue_gw_rsa_decrypt] with the store password and there are no configured private key passwords to try"));
     }
 
     private KeyStore createJksStore(Map<String, String> keyPasswords) throws Exception {

@@ -43,8 +43,8 @@ import java.util.Optional;
  * What: rebuilds the store in memory with these keys decrypted using the configured private key passwords and
  * re-encrypted with the store password; aliases and certificates are kept. The result is loaded with BouncyCastle.
  *
- * @author G. Maier
- * @since 5.2.4
+ * @author maierga
+ * @since 6.0.0
  */
 public class Pkcs12KeyPasswordNormalizer {
 

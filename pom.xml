@@ -41,7 +41,7 @@
         <commons-collections4.version>4.5.0</commons-collections4.version>
         <commons-beanutils.version>1.11.0</commons-beanutils.version>
         <commons-codec.version>1.22.0</commons-codec.version>
-        <bouncycastle.version>1.85</bouncycastle.version>
+        <bouncycastle.version>1.86</bouncycastle.version>
         <quartz.version>2.5.2</quartz.version>
         <org.mapstruct.version>1.6.3</org.mapstruct.version>
         <jackson.version>2.21.7</jackson.version>
@@ -142,7 +142,7 @@
         <!--Uumds properties-->
         <maven-compiler-plugin.version>3.15.0</maven-compiler-plugin.version>
         <java-uuid-generator.version>5.2.0</java-uuid-generator.version>
-        <guava.version>33.6.0-jre</guava.version>
+        <guava.version>33.7.2-jre</guava.version>
         <opencsv.version>5.12.0</opencsv.version>
         <javaee-api.version>8.0.1</javaee-api.version>
         <awaitility.version>4.3.0</awaitility.version>

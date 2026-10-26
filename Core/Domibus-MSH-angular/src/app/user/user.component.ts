@@ -159,7 +159,8 @@ export class UserComponent extends mix(BaseListComponent)
         });
     }
 
-    this.columnPicker.selectedColumns = this.columnPicker.allColumns.filter(col => col.showInitially);
+    const defaultColumns = this.columnPicker.allColumns.filter(col => col.showInitially);
+    this.columnPicker.initColumns(this.columnPicker.allColumns, defaultColumns, this.name);
   }
 
   ngAfterViewChecked() {

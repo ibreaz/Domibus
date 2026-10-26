@@ -412,9 +412,10 @@ export class MessageLogComponent extends mix(BaseListComponent)
       }
     );
 
-    this.columnPicker.selectedColumns = this.columnPicker.allColumns.filter(col => {
-      return ['Message Id', 'From Party Id', 'To Party Id', 'Message Status', 'Received', 'AP Role', 'Message Type', 'Processing Type', 'Security Profile', 'Actions'].indexOf(col.name) != -1
+    const defaultColumns = this.columnPicker.allColumns.filter(col => {
+      return ['Message Id', 'From Party Id', 'To Party Id', 'Message Status', 'Received', 'AP Role', 'Message Type', 'Processing Type', 'Security Profile', 'Actions'].indexOf(col.name) != -1;
     });
+    this.columnPicker.initColumns(this.columnPicker.allColumns, defaultColumns, this.name);
   }
 
   public beforeDomainChange() {

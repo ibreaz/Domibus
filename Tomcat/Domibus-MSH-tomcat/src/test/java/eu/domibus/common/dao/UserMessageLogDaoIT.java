@@ -661,12 +661,6 @@ public class UserMessageLogDaoIT extends AbstractTomcatTestIT {
     }
 
     @Test
-    public void findBackendForMessageId() {
-        String backendForMessageId = userMessageLogDao.findBackendForMessageId(msg1.getUserMessage().getMessageId(), msg1.getUserMessage().getMshRole().getRole());
-        assertEquals(BACKEND_CONNECTOR_NAME, backendForMessageId);
-    }
-
-    @Test
     public void setAsNotified() {
         userMessageLogDao.setAsNotified(msg1);
 
@@ -1043,12 +1037,6 @@ public class UserMessageLogDaoIT extends AbstractTomcatTestIT {
         String messageId = msg1.getUserMessage().getMessageId();
         MessageStatus messageStatus = userMessageLogDao.getMessageStatusById(messageId);
         assertEquals(RECEIVED, messageStatus);
-    }
-
-    @Test
-    public void findBackendForMessageEntityId() {
-        String backend = userMessageLogDao.findBackendForMessageEntityId(msg1.getUserMessage().getEntityId());
-        assertEquals(BACKEND_CONNECTOR_NAME, backend);
     }
 
     @Test

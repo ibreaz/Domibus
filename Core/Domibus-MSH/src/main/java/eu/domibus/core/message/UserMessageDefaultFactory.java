@@ -92,6 +92,7 @@ public class UserMessageDefaultFactory implements UserMessageFactory {
         result.setMessageId(userMessageFragment.getMessageId());
         result.setRefToMessageId(userMessageFragment.getRefToMessageId());
         result.setTimestamp(userMessageFragment.getTimestamp());
+        result.setMpc(userMessageFragment.getMpc());
 
         result.setConversationId(userMessageFragment.getConversationId());
         result.setAgreementRef(getAgreementRef(userMessageFragment));

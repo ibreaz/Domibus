@@ -44,6 +44,7 @@ public class DomibusOracleTimestampTypeDescriptor extends TimestampTypeDescripto
             Class<?> clazz = Class.forName("oracle.sql.TIMESTAMP");
             ctor = clazz.getConstructor(Timestamp.class, Calendar.class);
         } catch (Throwable t) {
+            LOG.warn("Could not initialize oracle.sql.TIMESTAMP constructor", t);
             ctor = null;
         }
         oracleTimestampConstructor = ctor;

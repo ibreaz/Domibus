@@ -98,6 +98,11 @@ public interface PullMessageService {
             UserMessage userMessage);
 
     /**
+     * Checks for a committed receipt in a new transaction, including after a failed receipt insert.
+     */
+    boolean hasReceipt(long userMessageEntityId);
+
+    /**
      * Acquire a lock given a messageId.
      * @param messageId the message id.
      * @return the lock entity.

@@ -88,7 +88,7 @@ public class ReliabilityServiceImpl implements ReliabilityService {
     @Override
     @Transactional(propagation = Propagation.REQUIRED)
     public void handleReliability(ReliabilityDTO reliabilityDTO) {
-        LOG.debug("Handling reliability");
+        LOG.debug("Handling reliability with reliability check result [{}]", reliabilityDTO.getReliabilityCheck());
         UserMessage userMessage = reliabilityDTO.getUserMessage();
         UserMessageLog userMessageLog = reliabilityDTO.getUserMessageLog();
 
@@ -138,6 +138,6 @@ public class ReliabilityServiceImpl implements ReliabilityService {
                 break;
         }
 
-        LOG.debug("Finished handling reliability");
+        LOG.debug("Finished handling reliability for message [{}] with reliability check result [{}]", userMessage.getMessageId(), reliabilityDTO.getReliabilityCheck());
     }
 }

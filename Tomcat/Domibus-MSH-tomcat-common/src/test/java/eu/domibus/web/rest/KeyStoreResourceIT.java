@@ -27,14 +27,21 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_FILE_UPLOAD_MAX_SIZE;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_KEYSTORE_LOCATION;
 import static eu.domibus.core.crypto.MultiDomainCryptoServiceImpl.DOMIBUS_KEYSTORE_NAME;
 
 public class KeyStoreResourceIT extends BaseResourceIT {
     public static final String KEYSTORES = "keystores";
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(KeyStoreResourceIT.class);
+
+    private static final String KEYSTORE_WITH_DIFFERENT_KEY_PASSWORDS = "gateway_keystore_secProf_difPass.p12";
+
+    private static final Set<String> KEYSTORE_WITH_DIFFERENT_KEY_PASSWORDS_ALIASES = Set.of("blue_gw", "blue_gw_rsa_sign", "blue_gw_rsa_decrypt");
 
     @Autowired
     private KeystoreResource storeResource;
@@ -255,6 +262,50 @@ public class KeyStoreResourceIT extends BaseResourceIT {
         Assertions.assertEquals(initialEntries.size(), finalEntries.size());
 
         resetSecurityProfiles();
+    }
+
+    @Test
+    public void replaceKeyStoreHavingAPrivateKeyWithItsOwnPassword() throws IOException {
+        // given
+        domibusPropertyProvider.setProperty("domibus.security.profile.rsa.key.private.decrypt.password", "123456");
+        MultipartFile multiPartFile = readKeyStoreFile(KEYSTORE_WITH_DIFFERENT_KEY_PASSWORDS);
+
+        // when
+        storeResource.uploadKeystoreFile(multiPartFile, "test123", false);
+
+        // then
+        Assertions.assertEquals(KEYSTORE_WITH_DIFFERENT_KEY_PASSWORDS_ALIASES, getKeyStoreAliases());
+    }
+
+    @Test
+    public void replaceKeyStoreFileHavingAPrivateKeyWithItsOwnPassword_isReloadedFromDisk() throws IOException {
+        // given
+        domibusPropertyProvider.setProperty("domibus.security.profile.rsa.key.private.decrypt.password", "123456");
+        String initialLocation = domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_KEYSTORE_LOCATION);
+        MultipartFile multiPartFile = readKeyStoreFile(KEYSTORE_WITH_DIFFERENT_KEY_PASSWORDS);
+
+        try {
+            // when
+            storeResource.uploadKeystoreFile(multiPartFile, "test123", true);
+
+            // then
+            Assertions.assertTrue(domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_KEYSTORE_LOCATION).endsWith(KEYSTORE_WITH_DIFFERENT_KEY_PASSWORDS));
+            Assertions.assertFalse(storeResource.isChangedOnDisk());
+            Assertions.assertEquals(KEYSTORE_WITH_DIFFERENT_KEY_PASSWORDS_ALIASES, getKeyStoreAliases());
+        } finally {
+            domibusPropertyProvider.setProperty(DOMIBUS_SECURITY_KEYSTORE_LOCATION, initialLocation);
+        }
+    }
+
+    private MultipartFile readKeyStoreFile(String fileName) throws IOException {
+        byte[] content = Files.readAllBytes(getPath(fileName));
+        return new MockMultipartFile(fileName, fileName, "octetstream", content);
+    }
+
+    private Set<String> getKeyStoreAliases() {
+        return storeResource.listEntries().getStoreEntries().stream()
+                .map(StoreEntryRO::getName)
+                .collect(Collectors.toSet());
     }
 
     private void resetInitialStore() {

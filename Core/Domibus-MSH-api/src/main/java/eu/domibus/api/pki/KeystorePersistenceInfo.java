@@ -3,6 +3,9 @@ package eu.domibus.api.pki;
 import org.apache.commons.lang3.NotImplementedException;
 import org.apache.commons.lang3.StringUtils;
 
+import java.util.Collections;
+import java.util.List;
+
 /**
  * Interface describing the persistence of a keyStore
  *
@@ -70,6 +73,13 @@ public interface KeystorePersistenceInfo {
 
     default String getKeyEntryPassword() {
         return null;
+    }
+
+    /**
+     * The configured passwords of the private keys of the store, tried for the keys that cannot be decrypted with the store password.
+     */
+    default List<String> getPrivateKeyPasswords() {
+        return Collections.emptyList();
     }
 
     default boolean exists() {

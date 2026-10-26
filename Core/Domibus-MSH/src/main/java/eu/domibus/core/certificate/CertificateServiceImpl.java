@@ -404,7 +404,7 @@ public class CertificateServiceImpl implements CertificateService {
                     keyEntryPassword = storeInfo.getPassword();
                 }
 
-                copyStoreContent(uploadedStore, destStore, storeInfo.getPassword(), keyEntryPassword);
+                copyStoreContent(uploadedStore, destStore, storeInfo.getPassword(), storeInfo.getPrivateKeyPasswordProvider(), keyEntryPassword);
                 keystorePersistenceService.saveStore(destStore, persistenceInfo);
             }
             LOG.info("Store [{}] successfully replaced with entries [{}].", storeName, getStoreEntries(uploadedStore));
@@ -577,36 +577,79 @@ public class CertificateServiceImpl implements CertificateService {
 
     @Override
     public boolean copyStoreContent(KeyStore srcStore, KeyStore destStore, String srcStorePassword, String destKeyEntryPassword) {
-        boolean keyEntriesResult = copyKeyEntries(srcStore, destStore, srcStorePassword, destKeyEntryPassword);
+        return copyStoreContent(srcStore, destStore, srcStorePassword, Collections::emptyList, destKeyEntryPassword);
+    }
+
+    private boolean copyStoreContent(KeyStore srcStore, KeyStore destStore, String srcStorePassword, PrivateKeyPasswordProvider srcPrivateKeyPasswordProvider,
+                                     String destKeyEntryPassword) {
+        boolean keyEntriesResult = copyKeyEntries(srcStore, destStore, srcStorePassword, srcPrivateKeyPasswordProvider, destKeyEntryPassword);
         boolean certificateEntriesResult = copyCertificateEntries(srcStore, destStore);
         return keyEntriesResult || certificateEntriesResult;
     }
 
     @Override
     public boolean copyKeyEntries(KeyStore srcStore, KeyStore destStore, String srcStorePassword, String destKeyEntryPassword, String... aliases) {
+        return copyKeyEntries(srcStore, destStore, srcStorePassword, Collections::emptyList, destKeyEntryPassword, aliases);
+    }
+
+    private boolean copyKeyEntries(KeyStore srcStore, KeyStore destStore, String srcStorePassword, PrivateKeyPasswordProvider srcPrivateKeyPasswordProvider,
+                                   String destKeyEntryPassword, String... aliases) {
         Set<String> aliasesToCopy = getAliasesForCopying(srcStore, aliases).stream()
                 .filter(alias -> isKeyEntry(srcStore, alias))
                 .peek(alias -> LOG.debug("Alias [{}] is present in the source keystore", alias))
                 .filter(alias -> !containsAlias(destStore, alias))
                 .peek(alias -> LOG.debug("Alias [{}] is missing in the destination keystore", alias))
                 .collect(Collectors.toUnmodifiableSet());
-        aliasesToCopy.forEach(alias -> copyKeyEntry(srcStore, destStore, srcStorePassword, destKeyEntryPassword, alias));
+        aliasesToCopy.forEach(alias -> copyKeyEntry(srcStore, destStore, srcStorePassword, srcPrivateKeyPasswordProvider, destKeyEntryPassword, alias));
         LOG.info("Copied aliases into the destination keystore: [{}]", aliasesToCopy);
         return !aliasesToCopy.isEmpty();
     }
 
-    private void copyKeyEntry(KeyStore srcStore, KeyStore destStore, String srcStorePassword, String destKeyEntryPassword, String alias) {
+    private void copyKeyEntry(KeyStore srcStore, KeyStore destStore, String srcStorePassword, PrivateKeyPasswordProvider srcPrivateKeyPasswordProvider,
+                              String destKeyEntryPassword, String alias) {
         try {
-            KeyStore.ProtectionParameter srcStoreProtection = Optional.ofNullable(srcStorePassword)
+            Optional<KeyStore.Entry> entry = readKeyEntry(srcStore, alias, srcStorePassword);
+            if (entry.isEmpty()) {
+                copyKeyEntryHavingItsOwnPassword(srcStore, destStore, srcPrivateKeyPasswordProvider.getPrivateKeyPasswords(), alias);
+                return;
+            }
+
+            KeyStore.ProtectionParameter destKeyEntryProtection = new KeyStore.PasswordProtection(destKeyEntryPassword.toCharArray());
+            destStore.setEntry(alias, entry.get(), destKeyEntryProtection);
+        } catch (Exception e) {
+            throw new DomibusCertificateException("Error while copying key entries from source store to destination store", e);
+        }
+    }
+
+    /**
+     * The key keeps its own password in the destination store, so it can still be read with its configured password.
+     */
+    private void copyKeyEntryHavingItsOwnPassword(KeyStore srcStore, KeyStore destStore, List<String> srcPrivateKeyPasswords, String alias)
+            throws GeneralSecurityException {
+        for (String password : srcPrivateKeyPasswords) {
+            Optional<KeyStore.Entry> entry = readKeyEntry(srcStore, alias, password);
+            if (entry.isPresent()) {
+                LOG.debug("Copying the key entry [{}] protected by its own password", alias);
+                destStore.setEntry(alias, entry.get(), new KeyStore.PasswordProtection(password.toCharArray()));
+                return;
+            }
+        }
+        throw new UnrecoverableKeyException("Could not read the key entry [" + alias + "] with the store password or with any of the configured private key passwords");
+    }
+
+    /**
+     * Returns empty when the key entry is protected by another password.
+     */
+    private Optional<KeyStore.Entry> readKeyEntry(KeyStore srcStore, String alias, String password) throws GeneralSecurityException {
+        KeyStore.ProtectionParameter protection = Optional.ofNullable(password)
                 .map(String::toCharArray)
                 .map(KeyStore.PasswordProtection::new)
                 .orElse(new KeyStore.PasswordProtection(new char[0]));
-            KeyStore.Entry entry = srcStore.getEntry(alias, srcStoreProtection);
-
-            KeyStore.ProtectionParameter destKeyEntryProtection = new KeyStore.PasswordProtection(destKeyEntryPassword.toCharArray());
-            destStore.setEntry(alias, entry, destKeyEntryProtection);
-        } catch (Exception e) {
-            throw new DomibusCertificateException("Error while copying key entries from source store to destination store", e);
+        try {
+            return Optional.of(srcStore.getEntry(alias, protection));
+        } catch (UnrecoverableEntryException e) {
+            LOG.trace("Could not read the key entry [{}] with the provided password", alias, e);
+            return Optional.empty();
         }
     }
 

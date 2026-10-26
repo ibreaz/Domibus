@@ -646,6 +646,7 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
                                    Runnable storeReloader, Function<KeyStore, List<ValidationIssue>> storeValidator,
                                    Supplier<KeyStore> storeGetter) throws CryptoSpiException {
         KeyStoreContentInfo storeContentInfo = certificateHelper.createStoreContentInfo(storeName, storeFileName, storeContent, storePassword, allowChangingDiskStoreProps);
+        storeContentInfo.setPrivateKeyPasswordProvider(() -> persistenceInfoGetter.get().getPrivateKeyPasswords());
         KeyStore newStore = certificateService.loadStore(storeContentInfo);
         try {
             KeyStore currentStore = storeGetter.get();

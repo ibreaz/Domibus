@@ -2,6 +2,7 @@ package eu.domibus.core.certificate;
 
 import eu.domibus.api.crypto.CryptoException;
 import eu.domibus.api.exceptions.DomibusCoreException;
+import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pki.DomibusCertificateException;
 import eu.domibus.api.pki.KeyStoreContentInfo;
@@ -30,6 +31,10 @@ import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
 import java.security.cert.CertificateException;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static eu.domibus.core.crypto.MultiDomainCryptoServiceImpl.*;
@@ -98,7 +103,9 @@ public class KeyStorePersistenceServiceImpl implements KeystorePersistenceServic
 
         String fileName = FilenameUtils.getName(storePath);
 
-        return certificateHelper.createStoreContentInfo(storeName, fileName, contentOnDisk, password, storeType, false);
+        KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(storeName, fileName, contentOnDisk, password, storeType, false);
+        storeInfo.setPrivateKeyPasswordProvider(persistenceInfo::getPrivateKeyPasswords);
+        return storeInfo;
     }
 
     @Override
@@ -236,6 +243,38 @@ public class KeyStorePersistenceServiceImpl implements KeystorePersistenceServic
                 trustName + ".password", password);
     }
 
+    /**
+     * The passwords configured for the private keys of the keystore of the current domain:
+     * the legacy private key password and the private key passwords of all the security profiles.
+     */
+    private List<String> getConfiguredPrivateKeyPasswords() {
+        Domain domain = domainContextProvider.getCurrentDomainSafely();
+        if (domain == null) {
+            LOG.debug("No current domain, so no configured private key passwords");
+            return Collections.emptyList();
+        }
+
+        Set<String> passwords = new LinkedHashSet<>();
+        passwords.add(domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_KEY_PRIVATE_PASSWORD));
+        getSecurityProfilePrivateKeyPasswordProperties(domain)
+                .forEach(propertyName -> passwords.add(domibusPropertyProvider.getProperty(domain, propertyName)));
+        return passwords.stream()
+                .filter(StringUtils::isNotEmpty)
+                .toList();
+    }
+
+    private List<String> getSecurityProfilePrivateKeyPasswordProperties(Domain domain) {
+        return domibusPropertyProvider.getNestedProperties(domain, DOMIBUS_SECURITY_PROFILE).stream()
+                .filter(this::isSecurityProfilePrivateKeyPassword)
+                .map(nestedPropertyName -> DOMIBUS_SECURITY_PROFILE + "." + nestedPropertyName)
+                .toList();
+    }
+
+    private boolean isSecurityProfilePrivateKeyPassword(String nestedPropertyName) {
+        return Strings.CS.endsWith(nestedPropertyName, "." + DOMIBUS_SECURITY_PROFILE_KEY_PRIVATE_SIGN_PASSWORD)
+                || Strings.CS.endsWith(nestedPropertyName, "." + DOMIBUS_SECURITY_PROFILE_KEY_PRIVATE_DECRYPT_PASSWORD);
+    }
+
     class TrustStorePersistenceInfoImpl implements KeystorePersistenceInfo {
 
         @Override
@@ -324,6 +363,11 @@ public class KeyStorePersistenceServiceImpl implements KeystorePersistenceServic
         @Override
         public String getKeyEntryPassword() {
             return domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_KEY_PRIVATE_PASSWORD);
+        }
+
+        @Override
+        public List<String> getPrivateKeyPasswords() {
+            return getConfiguredPrivateKeyPasswords();
         }
 
         @Override

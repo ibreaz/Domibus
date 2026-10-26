@@ -37,6 +37,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigInteger;
+import java.security.KeyPair;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.security.Security;
@@ -898,5 +899,43 @@ public class CertificateServiceImplTest {
             certificateService.copyStoreContent(srcStore, destStore, storePassword, storePassword);
             Assertions.assertEquals(2, Collections.list(destStore.aliases()).size());
         }
+    }
+
+    @Test
+    void replaceStore_copyingAKeyHavingItsOwnPassword_keepsItsPassword(@Mock KeyStoreContentInfo storeInfo,
+                                                                        @Mock KeystorePersistenceInfo persistenceInfo) throws Exception {
+        // given
+        KeyStore uploadedStore = createJksStore(Map.of("blue_gw_rsa_sign", "test123", "blue_gw_rsa_decrypt", "123456"));
+        KeyStore destStore = createJksStore(Collections.emptyMap());
+        when(storeInfo.getType()).thenReturn("jks");
+        when(storeInfo.loadKeyStore()).thenReturn(uploadedStore);
+        when(storeInfo.getFileName()).thenReturn("gateway_keystore_secProf_difPass.jks");
+        when(storeInfo.getPassword()).thenReturn("test123");
+        when(storeInfo.getPrivateKeyPasswordProvider()).thenReturn(() -> List.of("123456"));
+        when(persistenceInfo.getFileLocation()).thenReturn("/data/domibus/keystores/gateway_keystore.jks");
+        when(persistenceInfo.getType()).thenReturn("jks");
+        when(persistenceInfo.getKeyEntryPassword()).thenReturn("test123");
+        when(certificateHelper.getNewKeystore("jks")).thenReturn(destStore);
+        when(domibusStringUtil1.isValidString(anyString())).thenReturn(true);
+
+        // when
+        certificateService.replaceStore(storeInfo, persistenceInfo, false);
+
+        // then
+        verify(keystorePersistenceService).saveStore(destStore, persistenceInfo);
+        assertNotNull(destStore.getKey("blue_gw_rsa_sign", "test123".toCharArray()));
+        assertNotNull(destStore.getKey("blue_gw_rsa_decrypt", "123456".toCharArray()));
+    }
+
+    private KeyStore createJksStore(Map<String, String> keyPasswords) throws Exception {
+        KeyStore keyStore = KeyStore.getInstance("JKS");
+        keyStore.load(null, null);
+        for (Map.Entry<String, String> keyPassword : keyPasswords.entrySet()) {
+            KeyPair keyPair = PKIUtil.generateKeyPair();
+            X509Certificate certificate = pkiUtil.createCertificateWithSubject(BigInteger.ONE, "CN=" + keyPassword.getKey(),
+                    new Date(), new Date(System.currentTimeMillis() + 86400000L), keyPair);
+            keyStore.setKeyEntry(keyPassword.getKey(), keyPair.getPrivate(), keyPassword.getValue().toCharArray(), new java.security.cert.Certificate[]{certificate});
+        }
+        return keyStore;
     }
 }

@@ -9,7 +9,7 @@ import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainService;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.common.JPAConstants;
 import eu.domibus.core.earchive.EArchiveBatchDao;
 import eu.domibus.api.earchive.EArchiveBatchEntity;
@@ -73,7 +73,7 @@ public class EArchiveBatchDispatcherServiceIT extends AbstractTomcatTestIT {
     ITTestsService itTestsService;
 
     @Autowired
-    protected DomibusPropertyProvider domibusPropertyProvider;
+    protected DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     private BackendConnectorProvider backendConnectorProvider;

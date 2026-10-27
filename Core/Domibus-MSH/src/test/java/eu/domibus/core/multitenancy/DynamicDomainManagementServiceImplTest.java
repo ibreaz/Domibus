@@ -7,7 +7,7 @@ import eu.domibus.api.multitenancy.DomainsAware;
 import eu.domibus.api.pki.DomibusCertificateException;
 import eu.domibus.api.plugin.BackendConnectorService;
 import eu.domibus.api.property.DomibusConfigurationService;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.api.util.DbSchemaUtil;
 import eu.domibus.core.converter.DomibusCoreMapper;
 import eu.domibus.core.multitenancy.dao.DomainDao;
@@ -43,7 +43,7 @@ public class DynamicDomainManagementServiceImplTest {
     private DomainService domainService;
 
     @Mock
-    private DomibusPropertyProvider domibusPropertyProvider;
+    private DomibusPropertyManager domibusPropertyProvider;
 
     @Mock
     private DomainDao domainDao;

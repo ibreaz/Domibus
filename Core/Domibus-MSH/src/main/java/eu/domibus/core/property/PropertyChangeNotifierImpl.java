@@ -11,6 +11,8 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -47,13 +49,7 @@ public class PropertyChangeNotifierImpl implements DomibusPropertyChangeNotifier
     @Override
     public void signalPropertyValueChanged(String domainCode, String propertyName, String propertyValue, boolean broadcast)
             throws DomibusPropertyException {
-
-        //notify all interested listeners(core or external) that the property changed
-        List<DomibusPropertyChangeListener> listenersToNotify = allPropertyChangeListeners.stream()
-                .filter(listener -> listener.handlesProperty(propertyName))
-                .collect(Collectors.toList());
-        LOG.trace("Notifying [{}] property change listeners of the change of [{}] property", listenersToNotify.size(), propertyName);
-        listenersToNotify.forEach(listener -> notifyListener(listener, domainCode, propertyName, propertyValue));
+        notifyListeners(domainCode, propertyName, propertyValue);
 
         if (!broadcast) {
             LOG.trace("No broadcasting of property [{}] changed event", propertyName);
@@ -67,6 +63,48 @@ public class PropertyChangeNotifierImpl implements DomibusPropertyChangeNotifier
         } catch (Exception ex) {
             throw new DomibusPropertyException("Exception signaling property change for property " + propertyName, ex);
         }
+    }
+
+    @Override
+    public void signalPropertiesAdded(String domainCode, Map<String, String> propertyValues, Set<String> propertiesToBroadcast) {
+        for (Map.Entry<String, String> property : propertyValues.entrySet()) {
+            notifyListeners(domainCode, property.getKey(), property.getValue());
+        }
+
+        for (String propertyName : propertiesToBroadcast) {
+            try {
+                signalService.signalDomibusPropertyAdd(domainCode, propertyName, propertyValues.get(propertyName));
+            } catch (Exception ex) {
+                throw new DomibusPropertyException("Exception signaling property addition for property " + propertyName, ex);
+            }
+        }
+    }
+
+    @Override
+    public void signalPropertyDeleted(String domainCode, String propertyName, String propertyValue, boolean broadcast)
+            throws DomibusPropertyException {
+        notifyListeners(domainCode, propertyName, propertyValue);
+
+        if (!broadcast) {
+            LOG.trace("No broadcasting of property [{}] deleted event", propertyName);
+            return;
+        }
+
+        LOG.debug("Broadcasting property [{}] deleted event", propertyName);
+        try {
+            signalService.signalDomibusPropertyDelete(domainCode, propertyName);
+        } catch (Exception ex) {
+            throw new DomibusPropertyException("Exception signaling property deletion for property " + propertyName, ex);
+        }
+    }
+
+    protected void notifyListeners(String domainCode, String propertyName, String propertyValue) {
+        //notify all interested listeners(core or external) that the property changed
+        List<DomibusPropertyChangeListener> listenersToNotify = allPropertyChangeListeners.stream()
+                .filter(listener -> listener.handlesProperty(propertyName))
+                .collect(Collectors.toList());
+        LOG.trace("Notifying [{}] property change listeners of the change of [{}] property", listenersToNotify.size(), propertyName);
+        listenersToNotify.forEach(listener -> notifyListener(listener, domainCode, propertyName, propertyValue));
     }
 
     @Override

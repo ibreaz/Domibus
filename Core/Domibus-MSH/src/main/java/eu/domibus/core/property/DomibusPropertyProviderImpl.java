@@ -1,32 +1,19 @@
 package eu.domibus.core.property;
 
-import eu.domibus.api.cache.DomibusLocalCacheService;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainService;
-import eu.domibus.api.property.DomibusConfigurationService;
 import eu.domibus.api.property.DomibusPropertyException;
 import eu.domibus.api.property.DomibusPropertyMetadata;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.property.encryption.PasswordDecryptionService;
-import eu.domibus.api.property.encryption.PasswordEncryptionService;
 import eu.domibus.api.property.validators.CommaSeparatedRegexListPropertyValidator;
-import eu.domibus.configuration.spi.DomibusConfigurationManagerSpi;
-import eu.domibus.configuration.spi.DomibusConfigurationManagerSpiException;
-import eu.domibus.configuration.spi.DomibusResource;
-import eu.domibus.core.configuration.DomibusConfigurationManagerSpiProvider;
-import eu.domibus.core.exception.ConfigurationException;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.lang3.Strings;
-import org.springframework.context.annotation.Lazy;
+import org.springframework.context.annotation.Primary;
 import org.springframework.core.env.ConfigurableEnvironment;
-import org.springframework.core.env.MutablePropertySources;
 import org.springframework.stereotype.Service;
 
-import java.io.File;
-import java.io.IOException;
-import java.io.InputStream;
 import java.util.*;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -34,24 +21,28 @@ import java.util.stream.Collectors;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static eu.domibus.api.property.DomibusPropertyProvider.SPRING_BEAN_NAME;
 import static eu.domibus.core.crypto.spi.AbstractCryptoServiceSpi.KEYSTORE_PERSISTENCE_TYPE_PKCS11;
-import static org.springframework.core.env.StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME;
 
 /**
- * The single entry point for getting and setting internal and external domibus properties;
- * It acts also like an aggregator of services like decryption, dispatching to external modules, etc
+ * Reads internal and external Domibus properties, including typed values, nested properties,
+ * domain fallback and password decryption. Property writes belong to {@link DomibusPropertyManagerImpl}.
+ * The primary bean is this read-only implementation, so infrastructure that reads configuration
+ * does not depend on the manager's task execution or password encryption services.
  *
  * @author Cosmin Baciu
  * @author Ion Perpegel
  * @since 4.0
  */
+// Preserve the bean name used by callers that resolve the provider explicitly.
 @Service(SPRING_BEAN_NAME)
+// The manager also implements DomibusPropertyProvider; default read injections to this bean.
+@Primary
 public class DomibusPropertyProviderImpl implements DomibusPropertyProvider {
+
+    public static final int DOMAIN_TITLE_MAX_LENGTH = 50;
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DomibusPropertyProviderImpl.class);
 
-    public static final int  DOMAIN_TITLE_MAX_LENGTH = 50;
-
-    private final GlobalPropertyMetadataManager globalPropertyMetadataManager;
+    protected final GlobalPropertyMetadataManager globalPropertyMetadataManager;
 
     private final PropertyProviderDispatcher propertyProviderDispatcher;
 
@@ -59,19 +50,11 @@ public class DomibusPropertyProviderImpl implements DomibusPropertyProvider {
 
     private final NestedPropertiesManager nestedPropertiesManager;
 
-    private final ConfigurableEnvironment environment;
+    protected final ConfigurableEnvironment environment;
 
-    private final PropertyProviderHelper propertyProviderHelper;
+    protected final PropertyProviderHelper propertyProviderHelper;
 
     private final PasswordDecryptionService passwordDecryptionService;
-
-    private final PasswordEncryptionService passwordEncryptionService;
-
-    private final DomibusPropertyWriteValidator domibusPropertyWriteValidator;
-
-    private final DomibusConfigurationService domibusConfigurationService;
-
-    private final DomibusLocalCacheService domibusLocalCacheService;
 
     public DomibusPropertyProviderImpl(GlobalPropertyMetadataManager globalPropertyMetadataManager,
                                        PropertyProviderDispatcher propertyProviderDispatcher,
@@ -79,11 +62,7 @@ public class DomibusPropertyProviderImpl implements DomibusPropertyProvider {
                                        NestedPropertiesManager nestedPropertiesManager,
                                        ConfigurableEnvironment environment,
                                        PropertyProviderHelper propertyProviderHelper,
-                                       PasswordDecryptionService passwordDecryptionService,
-                                       @Lazy PasswordEncryptionService passwordEncryptionService,
-                                       DomibusPropertyWriteValidator domibusPropertyWriteValidator,
-                                       DomibusConfigurationService domibusConfigurationService,
-                                       DomibusLocalCacheService domibusLocalCacheService) {
+                                       PasswordDecryptionService passwordDecryptionService) {
         this.globalPropertyMetadataManager = globalPropertyMetadataManager;
         this.propertyProviderDispatcher = propertyProviderDispatcher;
         this.primitivePropertyTypesManager = primitivePropertyTypesManager;
@@ -91,10 +70,6 @@ public class DomibusPropertyProviderImpl implements DomibusPropertyProvider {
         this.environment = environment;
         this.propertyProviderHelper = propertyProviderHelper;
         this.passwordDecryptionService = passwordDecryptionService;
-        this.passwordEncryptionService = passwordEncryptionService;
-        this.domibusPropertyWriteValidator = domibusPropertyWriteValidator;
-        this.domibusConfigurationService = domibusConfigurationService;
-        this.domibusLocalCacheService = domibusLocalCacheService;
     }
 
     @Override
@@ -185,137 +160,9 @@ public class DomibusPropertyProviderImpl implements DomibusPropertyProvider {
     }
 
     @Override
-    public void setProperty(Domain domain, String propertyName, String propertyValue, boolean broadcast) throws DomibusPropertyException {
-        if (Strings.CS.equals(propertyValue, getProperty(domain, propertyName))) {
-            LOG.info("The property [{}] has already the value [{}] on domain [{}]; exiting.", propertyName, propertyValue, domain);
-            return;
-        }
-        domibusPropertyWriteValidator.validatePropertyWrite(propertyName, propertyValue);
-        propertyValue = passwordEncryptionService.encryptPropertyIfApplicable(domain, propertyName, propertyValue);
-
-        propertyProviderDispatcher.setInternalOrExternalProperty(domain, propertyName, propertyValue, broadcast);
-    }
-
-    @Override
-    public void setBooleanProperty(Domain domain, String propertyName, Boolean propertyValue) throws DomibusPropertyException {
-        setProperty(domain, propertyName, getTypedPropertyValue(propertyValue));
-    }
-
-    @Override
-    public void setIntegerProperty(Domain domain, String propertyName, Integer propertyValue) throws DomibusPropertyException {
-        setProperty(domain, propertyName, getTypedPropertyValue(propertyValue));
-    }
-
-    @Override
-    public void setLongProperty(Domain domain, String propertyName, Long propertyValue) throws DomibusPropertyException {
-        setProperty(domain, propertyName, getTypedPropertyValue(propertyValue));
-    }
-
-    @Override
-    public void setDecimalProperty(Domain domain, String propertyName, Double propertyValue) throws DomibusPropertyException {
-        setProperty(domain, propertyName, getTypedPropertyValue(propertyValue));
-    }
-
-    @Override
-    public void setProperty(String propertyName, String propertyValue) throws DomibusPropertyException {
-        if (Strings.CS.equals(propertyValue, getProperty(propertyName))) {
-            LOG.info("The property [{}] has already the value [{}] on domain [{}]; exiting.", propertyName, propertyValue, null);
-            return;
-        }
-        Domain currentDomain = propertyProviderHelper.getCurrentDomain();
-        domibusPropertyWriteValidator.validatePropertyWrite(propertyName, propertyValue);
-        propertyValue = passwordEncryptionService.encryptPropertyIfApplicable(currentDomain, propertyName, propertyValue);
-        propertyProviderDispatcher.setInternalOrExternalProperty(currentDomain, propertyName, propertyValue, true);
-    }
-
-    @Override
-    public void setBooleanProperty(String propertyName, Boolean propertyValue) throws DomibusPropertyException {
-        setProperty(propertyName, getTypedPropertyValue(propertyValue));
-    }
-
-    @Override
-    public void setIntegerProperty(String propertyName, Integer propertyValue) throws DomibusPropertyException {
-        setProperty(propertyName, getTypedPropertyValue(propertyValue));
-    }
-
-    @Override
-    public void setLongProperty(String propertyName, Long propertyValue) throws DomibusPropertyException {
-        setProperty(propertyName, getTypedPropertyValue(propertyValue));
-    }
-
-    @Override
-    public void setDecimalProperty(String propertyName, Double propertyValue) throws DomibusPropertyException {
-        setProperty(propertyName, getTypedPropertyValue(propertyValue));
-    }
-
-    @Override
-    public void setProperty(Domain domain, String propertyName, String propertyValue) throws DomibusPropertyException {
-        setProperty(domain, propertyName, propertyValue, true);
-    }
-
-    protected String getTypedPropertyValue(Object propertyValue) {
-        return propertyValue == null ? null : String.valueOf(propertyValue);
-    }
-
-    @Override
     public DomibusPropertyMetadata.Type getPropertyType(String propertyName) {
         DomibusPropertyMetadata meta = globalPropertyMetadataManager.getPropertyMetadata(propertyName);
         return meta.getTypeAsEnum();
-    }
-
-    @Override
-    public void loadProperties(Domain domain) {
-        String configurationFileName = domibusConfigurationService.getConfigurationFileName(domain);
-        loadProperties(domain, configurationFileName);
-    }
-
-    @Override
-    public void loadProperties(Domain domain, String propertiesFilePath) {
-        if (StringUtils.isEmpty(propertiesFilePath)) {
-            LOG.info("Exiting loading properties file for domain [{}] as properties file path is empty.", domain);
-            return;
-        }
-        MutablePropertySources propertySources = environment.getPropertySources();
-
-        LOG.debug("Loading properties file for domain [{}]: [{}]...", domain, propertiesFilePath);
-        final DomibusConfigurationManagerSpi configurationProvider = DomibusConfigurationManagerSpiProvider.getConfigurationProvider();
-        try (DomibusResource domibusResource = configurationProvider.getResource(propertiesFilePath, propertiesFilePath);
-             InputStream inputStream = domibusResource.getInputStream()) {
-            Properties properties = new Properties();
-            properties.load(inputStream);
-            String propertySourceName = getSourceName(propertiesFilePath);
-            DomibusPropertiesPropertySource newPropertySource = new DomibusPropertiesPropertySource(propertySourceName, properties);
-            propertySources.addAfter(SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME, newPropertySource);
-        } catch (DomibusConfigurationManagerSpiException | IOException ex) {
-            throw new ConfigurationException(String.format("Could not read properties file: [%s] for domain [%s]", propertiesFilePath, domain), ex);
-        }
-
-        //need this eviction since the load properties puts an empty value to domain title
-        domibusLocalCacheService.evict(DomibusLocalCacheService.DOMIBUS_PROPERTY_CACHE, propertyProviderHelper.getCacheKeyValue(domain, globalPropertyMetadataManager.getPropertyMetadata(DOMAIN_TITLE)));
-        globalPropertyMetadataManager.refreshMetadata();
-        domibusLocalCacheService.clearCache(DomibusLocalCacheService.DOMIBUS_PROPERTY_METADATA_CACHE);
-        domain.setName(getDomainTitle(domain));
-    }
-
-    @Override
-    public void removeProperties(Domain domain) {
-        removeProperties(domain, domibusConfigurationService.getConfigurationFileName(domain));
-    }
-
-    @Override
-    public void removeProperties(Domain domain, String propertiesFilePath) {
-        if (StringUtils.isEmpty(propertiesFilePath)) {
-            LOG.info("Exiting removing for domain [{}] as properties file path is empty.", domain);
-            return;
-        }
-        MutablePropertySources propertySources = environment.getPropertySources();
-        String configFile = domibusConfigurationService.getConfigLocation() + File.separator + propertiesFilePath;
-        LOG.debug("Removing properties file for domain [{}]: [{}].", domain, configFile);
-        String propertySourceName = getSourceName(configFile);
-        propertySources.remove(propertySourceName);
-        globalPropertyMetadataManager.refreshMetadata();
-        domibusLocalCacheService.clearCache(DomibusLocalCacheService.DOMIBUS_PROPERTY_CACHE);
-        domibusLocalCacheService.clearCache(DomibusLocalCacheService.DOMIBUS_PROPERTY_METADATA_CACHE);
     }
 
     @Override
@@ -370,10 +217,6 @@ public class DomibusPropertyProviderImpl implements DomibusPropertyProvider {
         throw new DomibusPropertyException(String.format("Could not parse the property [%s] custom value [%s] to a comma separated list of regular expressions", propertyName, propertyValue));
     }
 
-    private String getSourceName(String configFile) {
-        return new File(configFile).getName();
-    }
-
     protected String getPropertyValue(String propertyName, Domain domain) {
         String value = propertyProviderDispatcher.getInternalOrExternalProperty(propertyName, domain);
 
@@ -391,19 +234,6 @@ public class DomibusPropertyProviderImpl implements DomibusPropertyProvider {
             result = passwordDecryptionService.decryptProperty(domain, propertyName, result);
         }
         return result;
-    }
-
-    protected String getDomainTitle(Domain domain) {
-        String domainTitle = getProperty(domain, DOMAIN_TITLE);
-        if (StringUtils.isEmpty(domainTitle)) {
-            domainTitle = domain.getCode();
-        }
-        if ((StringUtils.length(domainTitle) > DOMAIN_TITLE_MAX_LENGTH)) {
-            LOG.warn("Cannot change domain title to [{}] because it is greater than the maximum allowed length [{}].", domainTitle, DOMAIN_TITLE_MAX_LENGTH);
-            return StringUtils.left(domainTitle,50);
-        }
-
-        return domainTitle;
     }
 
     private void checkIntegerProperty(String propertyName) {

@@ -4,7 +4,7 @@ import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pki.DomibusCertificateException;
 import eu.domibus.api.pki.KeyStoreContentInfo;
 import eu.domibus.api.pki.KeystorePersistenceInfo;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.api.property.encryption.PasswordDecryptionService;
 import eu.domibus.core.property.DomibusRawPropertyProvider;
 import eu.domibus.core.util.backup.BackupService;
@@ -48,7 +48,7 @@ public class KeyStorePersistenceServiceImplTest {
     @BeforeEach
     public void setUp() {
         keyStorePersistenceService = spy(new KeyStorePersistenceServiceImpl(mock(CertificateHelper.class), mock(PasswordDecryptionService.class),
-                mock(DomainContextProvider.class), mock(DomibusPropertyProvider.class), mock(DomibusRawPropertyProvider.class), mock(BackupService.class)));
+                mock(DomainContextProvider.class), mock(DomibusPropertyManager.class), mock(DomibusRawPropertyProvider.class), mock(BackupService.class)));
         lenient().doNothing().when(keyStorePersistenceService).doSaveStore(any(), anyString(), any());
         lenient().doNothing().when(keyStorePersistenceService).deleteStoreFile(anyString(), any());
 

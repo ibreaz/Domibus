@@ -3,7 +3,7 @@ package eu.domibus.core.util;
 import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.property.DomibusConfigurationService;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,7 +23,7 @@ class TLSMshTrustManagerIT extends AbstractTomcatTestIT {
     TLSMshTrustManager tlsMshTrustManager;
 
     @Autowired
-    DomibusPropertyProvider domibusPropertyProvider;
+    DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     DomibusConfigurationService domibusConfigurationService;
@@ -41,10 +41,8 @@ class TLSMshTrustManagerIT extends AbstractTomcatTestIT {
             domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_TYPE, "pkcs12");
             domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_PASSWORD, "test123");
 
-
             X509Certificate[] allAcceptedIssuers = tlsMshTrustManager.getAcceptedIssuers();
             Assertions.assertTrue(allAcceptedIssuers.length > 1);
-
 
             domibusPropertyProvider.setBooleanProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_USE_CACERTS, false);
             X509Certificate[] tlsTruststoreAcceptedIssuers = tlsMshTrustManager.getAcceptedIssuers();

@@ -6,7 +6,7 @@ import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.message.MessageLogInfo;
 import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.property.DomibusPropertyException;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.message.DeleteMessageAbstractIT;
 import eu.domibus.core.plugin.BackendConnectorProvider;
@@ -50,7 +50,7 @@ public class BackendConnectorIT extends DeleteMessageAbstractIT {
     MessageUtil messageUtil;
 
     @Autowired
-    protected DomibusPropertyProvider domibusPropertyProvider;
+    protected DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     TestWSPluginMock testWSPluginMock;

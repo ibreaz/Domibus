@@ -7,7 +7,7 @@ import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.pki.KeyStoreContentInfo;
 import eu.domibus.api.pki.KeystorePersistenceService;
 import eu.domibus.api.property.DomibusConfigurationService;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.core.certificate.Certificate;
 import eu.domibus.core.certificate.CertificateDaoImpl;
 import eu.domibus.core.certificate.CertificateHelper;
@@ -72,7 +72,7 @@ public class MultiDomainCryptoServiceBase extends AbstractTomcatTestIT {
     KeystorePersistenceService keystorePersistenceService;
 
     @Autowired
-    DomibusPropertyProvider domibusPropertyProvider;
+    DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     KeystorePersistenceService getKeystorePersistenceService;

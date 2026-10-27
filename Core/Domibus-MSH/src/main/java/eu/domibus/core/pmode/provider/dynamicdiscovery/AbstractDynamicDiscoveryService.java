@@ -376,7 +376,7 @@ public abstract class AbstractDynamicDiscoveryService implements DynamicDiscover
             // configure JWT authorization token fetcher
             final JWTAuthorizationTokenFetcher.Builder jWTAuthorizationTokenFetcherBuilder =
                     dynamicDiscoveryHttpClientConfigurer.configure(new JWTAuthorizationTokenFetcher.Builder())
-                    .clientId("clientId")
+                    .clientId(clientId)
                     .scopes(scope);
 
 

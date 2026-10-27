@@ -3,7 +3,7 @@ package eu.domibus.core.property;
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.multitenancy.DomibusTaskExecutor;
 import eu.domibus.api.property.DomibusPropertyMetadata;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.core.ebms3.sender.retry.SmartRetryService;
 import eu.domibus.ext.services.ComposablePropertyMetadataResolver;
 import org.junit.jupiter.api.Assertions;
@@ -33,7 +33,7 @@ class DomibusPropertyValidatorServiceTest {
     private DomibusPropertyValidatorService domibusPropertyValidatorService;
 
     @Mock
-    private DomibusPropertyProvider domibusPropertyProvider;
+    private DomibusPropertyManager domibusPropertyProvider;
 
     @Mock
     private DomainService domainService;

@@ -176,6 +176,29 @@ public class SignalServiceImpl implements SignalService {
     }
 
     @Override
+    public void signalDomibusPropertyAdd(String domainCode, String propertyName, String propertyValue) {
+        LOG.debug("Signaling [{}] property addition on [{}] domain", propertyName, domainCode);
+        Map<String, String> commandProperties = new HashMap<>();
+        commandProperties.put(Command.COMMAND, Command.DOMIBUS_PROPERTY_ADD);
+        commandProperties.put(MessageConstants.DOMAIN, domainCode);
+        commandProperties.put(CommandProperty.PROPERTY_NAME, propertyName);
+        commandProperties.put(CommandProperty.PROPERTY_VALUE, propertyValue);
+
+        sendMessage(commandProperties);
+    }
+
+    @Override
+    public void signalDomibusPropertyDelete(String domainCode, String propertyName) {
+        LOG.debug("Signaling [{}] property deletion on [{}] domain", propertyName, domainCode);
+        Map<String, String> commandProperties = new HashMap<>();
+        commandProperties.put(Command.COMMAND, Command.DOMIBUS_PROPERTY_DELETE);
+        commandProperties.put(MessageConstants.DOMAIN, domainCode);
+        commandProperties.put(CommandProperty.PROPERTY_NAME, propertyName);
+
+        sendMessage(commandProperties);
+    }
+
+    @Override
     public void sendMessage(Map<String, String> commandProperties) {
         if (!domibusPropertyProvider.getBooleanProperty(DOMIBUS_DEPLOYMENT_CLUSTERED)) {
             LOG.debug("No cluster deployment: no need to signal command [{}]", commandProperties.get(Command.COMMAND));

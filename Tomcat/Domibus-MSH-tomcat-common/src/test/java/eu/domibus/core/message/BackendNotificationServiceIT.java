@@ -5,7 +5,7 @@ import eu.domibus.api.message.MessageLogInfo;
 import eu.domibus.api.model.*;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.MessageStatus;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.api.security.SecurityProfileConfiguration;
 import eu.domibus.common.*;
 import eu.domibus.common.model.configuration.LegConfiguration;
@@ -64,7 +64,7 @@ public class BackendNotificationServiceIT extends DeleteMessageAbstractIT {
     protected ReliabilityChecker reliabilityChecker;
 
     @Autowired
-    protected DomibusPropertyProvider domibusPropertyProvider;
+    protected DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     NotificationStatusDao notificationStatusDao;

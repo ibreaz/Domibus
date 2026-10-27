@@ -858,6 +858,10 @@ public class PartyServiceImpl implements PartyService {
      */
     @Override
     public void deleteParty(String partyName) throws PModeException {
+        if (pModeProvider.isDynamicParty(partyName)) {
+            throw new PModeException(DomibusCoreErrorCode.DOM_003, "Dynamic party [" + partyName
+                    + "] cannot be deleted through the party API. Use Parties -> Save in the Admin Console.");
+        }
         Configuration configuration = getCurrentConfiguration();
 
         doRemoveParty(configuration, partyName);

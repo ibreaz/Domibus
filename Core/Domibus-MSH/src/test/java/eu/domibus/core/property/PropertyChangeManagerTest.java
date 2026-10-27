@@ -7,16 +7,24 @@ import eu.domibus.api.property.DomibusPropertyChangeNotifier;
 import eu.domibus.api.property.DomibusPropertyException;
 import eu.domibus.api.property.DomibusPropertyMetadata;
 import eu.domibus.api.util.RegexUtil;
+import eu.domibus.core.cache.DomibusCacheService;
 import eu.domibus.core.converter.DomibusCoreMapper;
+import eu.domibus.core.property.vault.DomibusVaultPropertyProvider;
+import eu.domibus.core.property.vault.PropertyVaultHelper;
 import eu.domibus.core.util.backup.BackupService;
+import eu.europa.ec.edelivery.vault.api.VaultApi;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.MutablePropertySources;
@@ -28,10 +36,10 @@ import java.util.stream.Collectors;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class PropertyChangeManagerTest {
 
     @InjectMocks
@@ -39,10 +47,22 @@ public class PropertyChangeManagerTest {
     PropertyChangeManager propertyChangeManager;
 
     @Mock
+    DomibusCacheService domibusCacheService;
+
+    @Mock
     GlobalPropertyMetadataManager globalPropertyMetadataManager;
 
     @Mock
     PropertyRetrieveManager propertyRetrieveManager;
+
+    @Mock
+    DomibusVaultPropertyProvider domibusVaultPropertyProvider;
+
+    @Mock
+    PropertyVaultHelper propertyVaultHelper;
+
+    @Mock
+    VaultApi vaultApi;
 
     @Mock
     PropertyProviderHelper propertyProviderHelper;
@@ -110,7 +130,7 @@ public class PropertyChangeManagerTest {
         // Mockito stubbing
         when(globalPropertyMetadataManager.getPropertyMetadata(propertyName))
                 .thenReturn(props.get(DOMIBUS_SEND_MESSAGE_MESSAGE_ID_PATTERN));
-        when(propertyRetrieveManager.getInternalProperty(domain, propertyName))
+        when(propertyRetrieveManager.getPropertyValue(propertyName, domain, propMeta))
                 .thenReturn(oldValue);
         when(environment.getPropertySources())
                 .thenReturn(propertySources);
@@ -142,23 +162,62 @@ public class PropertyChangeManagerTest {
 
         propertyChangeManager.doSetPropertyValue(domain, prop, propertyName, propertyValue);
 
-        verify(propertyChangeManager, times(1)).setValueInDomibusPropertySource(propKey, propertyValue);
+        verify(propertyChangeManager).setValueInDomibusPropertySource(propKey, propertyValue);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void setPropertyValue_vaultDeclaresOnlyDynamicChildren(boolean dynamicChild) {
+        DomibusPropertyMetadata prop = configureVaultProperty(dynamicChild);
+        String propKey = domain.getCode() + "." + propertyName;
+        when(environment.getPropertySources()).thenReturn(propertySources);
+        doNothing().when(propertyChangeManager).saveInFileOrExternalRepository(domain, propertyName, "", propKey);
+
+        propertyChangeManager.doSetPropertyValue(domain, prop, propertyName, propertyValue);
+
+        verify(vaultApi).storeSecret(propKey, propertyValue);
+        assertEquals(dynamicChild ? "" : null, propertySourceName.getProperty(propKey));
+        assertEquals(dynamicChild ? "" : null, propertySourceUpdated.getProperty(propKey));
+        Assertions.assertNull(propertySourceName.getProperty(propertyName));
+        verify(propertyChangeManager, times(dynamicChild ? 1 : 0))
+                .saveInFileOrExternalRepository(domain, propertyName, "", propKey);
+        verify(propertyChangeManager, never()).saveInFileOrExternalRepository(domain, propertyName, propertyValue, propKey);
     }
 
     @Test
-    void setPropertyValue_MultiTenancy_Domain_NoDomainProp() {
-        DomibusPropertyMetadata prop = new DomibusPropertyMetadata(propertyName, DomibusPropertyMetadata.Usage.GLOBAL, false);
+    void setPropertyValue_vaultFailureDoesNotDeclareChild() {
+        DomibusPropertyMetadata prop = configureVaultProperty(true);
+        String propKey = domain.getCode() + "." + propertyName;
+        RuntimeException failure = new IllegalStateException("Vault unavailable");
+        doThrow(failure).when(vaultApi).storeSecret(propKey, propertyValue);
 
+        Assertions.assertSame(failure, Assertions.assertThrows(IllegalStateException.class,
+                () -> propertyChangeManager.doSetPropertyValue(domain, prop, propertyName, propertyValue)));
+
+        verify(propertyChangeManager, never()).saveInFileOrExternalRepository(any(), anyString(), anyString(), anyString());
+        verify(propertyChangeManager, never()).setValueInDomibusPropertySource(anyString(), anyString());
+    }
+
+    private DomibusPropertyMetadata configureVaultProperty(boolean dynamicChild) {
+        DomibusPropertyMetadata prop = new DomibusPropertyMetadata(propertyName, DomibusPropertyMetadata.Usage.DOMAIN, false);
+        prop.setDynamicChild(dynamicChild);
         when(propertyProviderHelper.isMultiTenantAware()).thenReturn(true);
         when(globalPropertyMetadataManager.getPropertyMetadata(propertyName)).thenReturn(prop);
+        when(propertyProviderHelper.getPropertyKeyForDomain(domain, propertyName)).thenReturn(domain.getCode() + "." + propertyName);
+        when(propertyRetrieveManager.getInternalProperty(domain, DOMIBUS_PROPERTY_VAULT_ACTIVE)).thenReturn("true");
+        when(domibusVaultPropertyProvider.getVaultProvider(domain)).thenReturn(vaultApi);
+        when(propertyVaultHelper.isPropertyManagedInVault(eq(propertyName), eq(prop), any())).thenReturn(true);
+        return prop;
+    }
 
-        when(environment.getPropertySources())
-                .thenReturn(propertySources);
+    @Test
+    void computePropertyKeyInMultiTenancy_globalProperty_hasUnprefixedKey() {
+        DomibusPropertyMetadata prop = new DomibusPropertyMetadata(propertyName, DomibusPropertyMetadata.Usage.GLOBAL, false);
 
-        Assertions.assertThrows(DomibusPropertyException.class,
-                () -> propertyChangeManager.doSetPropertyValue(domain, prop, propertyName, propertyValue));
+        when(globalPropertyMetadataManager.getPropertyMetadata(propertyName)).thenReturn(prop);
 
-        verify(domibusProperties, times(0)).setProperty(domain.getCode() + "." + propertyName, propertyValue);
+        Assertions.assertEquals(propertyName, propertyChangeManager.computePropertyKeyInMultiTenancy(domain, propertyName));
+        verifyNoInteractions(environment, domibusProperties);
     }
 
     @Test
@@ -175,7 +234,7 @@ public class PropertyChangeManagerTest {
 
         propertyChangeManager.doSetPropertyValue(null, prop, propertyName, propertyValue);
 
-        verify(propertyChangeManager, times(1)).setValueInDomibusPropertySource(propKey, propertyValue);
+        verify(propertyChangeManager).setValueInDomibusPropertySource(propKey, propertyValue);
     }
 
     @Test
@@ -190,7 +249,7 @@ public class PropertyChangeManagerTest {
 
         propertyChangeManager.doSetPropertyValue(null, prop, propertyName, propertyValue);
 
-        verify(propertyChangeManager, times(1)).setValueInDomibusPropertySource(propertyName, propertyValue);
+        verify(propertyChangeManager).setValueInDomibusPropertySource(propertyName, propertyValue);
     }
 
     @Test
@@ -203,7 +262,7 @@ public class PropertyChangeManagerTest {
         Assertions.assertThrows(DomibusPropertyException.class,
                 () -> propertyChangeManager.doSetPropertyValue(null, prop, propertyName, propertyValue));
 
-        verify(domibusProperties, times(0)).setProperty(propertyName, propertyValue);
+        verify(domibusProperties, never()).setProperty(propertyName, propertyValue);
     }
 
     @Test
@@ -215,7 +274,7 @@ public class PropertyChangeManagerTest {
 
         propertyChangeManager.doSetPropertyValue(domain, null, propertyName, propertyValue);
 
-        verify(propertyChangeManager, times(1)).setValueInDomibusPropertySource(propertyName, propertyValue);
+        verify(propertyChangeManager).setValueInDomibusPropertySource(propertyName, propertyValue);
     }
 
     @Test
@@ -241,4 +300,17 @@ public class PropertyChangeManagerTest {
         Integer propIntValue = propertyChangeManager.getPropertyValueAsInteger(domain, propertyName, defaultValue);
         assertEquals(defaultValue, propIntValue);
     }
+
+    @Test
+    void setInternalOrExternalProperty_external_error() {
+        DomibusPropertyMetadata metadata = mock(DomibusPropertyMetadata.class);
+        when(globalPropertyMetadataManager.getPropertyMetadata(propertyName)).thenReturn(metadata);
+        when(metadata.isStoredGlobally()).thenReturn(false);
+        when(globalPropertyMetadataManager.getManagerForProperty(propertyName)).thenReturn(null);
+
+        DomibusPropertyException failure = org.junit.jupiter.api.Assertions.assertThrows(DomibusPropertyException.class,
+                () -> propertyChangeManager.setInternalOrExternalProperty(domain, propertyName, propertyValue, true));
+        assertEquals("Could not find manager for not globally stored property " + propertyName, failure.getMessage());
+    }
+
 }

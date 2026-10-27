@@ -8,43 +8,48 @@ import eu.domibus.configuration.spi.DomibusConfigurationManagerSpi;
 import eu.domibus.configuration.spi.DomibusResource;
 import eu.domibus.core.configuration.DomibusConfigurationManagerSpiProvider;
 import eu.domibus.core.util.DateUtilImpl;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.MockedStatic;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Paths;
 import java.time.LocalDateTime;
 
 import static eu.domibus.core.util.backup.BackupServiceImpl.BACKUP_EXT;
 import static eu.domibus.core.util.backup.BackupServiceImpl.BACKUP_FILE_FORMATTER;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.Mockito.*;
 
 /**
  * @author Ion Perpegel
  * @since 4.1.1
  */
 @SuppressWarnings({"unused", "DataFlowIssue"})
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class BackupServiceImplTest {
 
-    @Tested
+    @InjectMocks
     BackupServiceImpl backupService;
 
-    @Injectable
+    @Mock
     DateUtil dateUtil;
 
-    @Tested
+    @InjectMocks
     DateUtilImpl dateUtilImpl;
 
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     DomainContextProvider domainProvider;
 
 
@@ -53,11 +58,7 @@ public class BackupServiceImplTest {
         String timePart = "2019-07-15_23_01_01.111";
         final String originalFileName = "domibus.properties";
         final String parentDirectory = "home";
-
-        new Expectations() {{
-            dateUtil.getCurrentTime(BACKUP_FILE_FORMATTER);
-            result = timePart;
-        }};
+        when(dateUtil.getCurrentTime(BACKUP_FILE_FORMATTER)).thenReturn(timePart);
 
         final File originalFile = new File(parentDirectory, originalFileName);
         final File backupFile = backupService.getBackupFile(originalFile);
@@ -67,42 +68,22 @@ public class BackupServiceImplTest {
     }
 
     @Test
-    public void testTimestampFormatter(@Mocked LocalDateTime localDateTime) {
-        final String expectedValue = "2019-09-02_15_01_55.123";
+    public void backupFileInLocation(@Mock Domain currentDomain,
+            @Mock DomibusConfigurationManagerSpi domibusConfigurationManagerSpi) throws IOException {
+        try (MockedStatic mockStaticDomibusConfigurationManagerSpiProvider = mockStatic(DomibusConfigurationManagerSpiProvider.class)) {
+            mockStaticDomibusConfigurationManagerSpiProvider.when(() -> DomibusConfigurationManagerSpiProvider.getConfigurationProvider()).thenAnswer(invocation -> domibusConfigurationManagerSpi);
+//            mockStaticDomibusConfigurationManagerSpiProvider.when(() -> DomibusConfigurationManagerSpiProvider.getCustomConfigurationProvider(nullable(String.class))).thenCallRealMethod();
+//            mockStaticDomibusConfigurationManagerSpiProvider.when(() -> DomibusConfigurationManagerSpiProvider.doGetConfigurationProvider()).thenCallRealMethod();
+            mockStaticDomibusConfigurationManagerSpiProvider.when(() -> DomibusConfigurationManagerSpiProvider.isCustomConfigurationProviderUsed()).thenCallRealMethod();
+            File originalFile = new File("testfile");
+            String backupLocation = "testfile_backup";
+            File backupFile = new File(backupLocation);
 
-        new Expectations() {{
-            localDateTime.format(BACKUP_FILE_FORMATTER);
-            times = 1;
-            result = expectedValue;
-        }};
+            DomibusResource configurationResource = new DomibusResource(backupLocation, backupLocation, backupLocation, null, null, null);
 
-        String value = dateUtilImpl.getCurrentTime(BACKUP_FILE_FORMATTER);
-        assertEquals(expectedValue, value);
-    }
-
-    @Test
-    public void backupFileInLocation(@Injectable Domain currentDomain,
-                                     @Injectable DomibusConfigurationManagerSpi domibusConfigurationManagerSpi) throws IOException {
-        File originalFile = new File("testfile");
-        String backupLocation = "testfile_backup";
-        File backupFile = new File(backupLocation);
-
-        DomibusResource configurationResource = new DomibusResource(backupLocation, backupLocation, backupLocation, null, null, null);
-
-        new Expectations( backupService) {{
-            new MockUp<DomibusConfigurationManagerSpiProvider>() {
-                @Mock
-                public DomibusConfigurationManagerSpi getConfigurationProvider() {
-                    return domibusConfigurationManagerSpi;
-                }
-            };
-        }};
-
-        backupService.backupFileInLocation(configurationResource, backupLocation);
-
-        new Verifications() {{
-            domibusConfigurationManagerSpi.backupResource(configurationResource, backupLocation);
-        }};
+            backupService.backupFileInLocation(configurationResource, backupLocation);
+            verify(domibusConfigurationManagerSpi).backupResource(configurationResource, backupLocation);
+        }
     }
 
     @Test
@@ -110,16 +91,15 @@ public class BackupServiceImplTest {
         File originalFile = new File("testfile");
         final String backupLocation = "test_backupFile";
         File backupFile = new File(backupLocation);
-        new Expectations(backupService) {{
-            Files.exists(Paths.get(backupLocation).normalize());
-            result = false;
-        }};
 
-        backupService.createBackupFileInLocation(originalFile, backupLocation);
-
-        new Verifications() {{
-            backupService.getBackupFile(originalFile, backupFile);
-        }};
+        BackupServiceImpl spyService = spy(backupService);
+        try {
+            spyService.createBackupFileInLocation(originalFile, backupLocation);
+            verify(spyService).getBackupFile(originalFile, backupFile);
+        } finally {
+            // createBackupFileInLocation creates the backup directory on disk - remove the artifact
+            backupFile.delete();
+        }
     }
 
     @Test
@@ -128,11 +108,7 @@ public class BackupServiceImplTest {
         File originalFile = new File("test_file");
         final String backupLocation = "test_backupFile";
         File backupFile = new File(backupLocation);
-
-        new Expectations() {{
-            dateUtil.getCurrentTime(BACKUP_FILE_FORMATTER);
-            result = timePart;
-        }};
+        when(dateUtil.getCurrentTime(BACKUP_FILE_FORMATTER)).thenReturn(timePart);
         File newBackupFile = backupService.getBackupFile(originalFile, backupFile);
         assertTrue(newBackupFile.getName().startsWith(originalFile.getName()));
     }

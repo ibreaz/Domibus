@@ -97,7 +97,7 @@ public class RetryDefaultService implements RetryService {
 
         final UserMessage userMessage = userMessageService.getMessageEntity(messageEntityId);
         UserMessageDefaultService.setMDCContext(userMessage);
-        if(userMessage.isSourceMessage()) {
+        if (userMessage.isSourceMessage()) {
             LOG.debug("Source message [{}] not scheduled for retry.", userMessage.getMessageId());
             return false;
         }
@@ -132,9 +132,7 @@ public class RetryDefaultService implements RetryService {
 
     private LegConfiguration getLegConfiguration(UserMessage userMessage, UserMessageLog userMessageLog) {
         try {
-            MessageExchangeConfiguration exchangeConfig = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, userMessageLog.getProcessingType());
-            LOG.debug("Message exchange configuration found : [{}]", exchangeConfig);
-            return pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg());
+            return pModeProvider.getLegConfiguration(userMessage, MSHRole.SENDING, userMessageLog.getProcessingType());
         } catch (EbMS3Exception e) {
             LOG.debug("PMode key not found for message: [{}]", userMessage.getMessageId(), e);
             return null;
@@ -142,7 +140,7 @@ public class RetryDefaultService implements RetryService {
     }
 
     @Override
-    @Transactional 
+    @Transactional
     public List<Long> getMessagesNotAlreadyScheduled() {
         List<Long> result = new ArrayList<>();
 
@@ -211,6 +209,7 @@ public class RetryDefaultService implements RetryService {
 
         final List<MessagingLock> expiredMessages = messagingLockDao.findStaledMessages(maxCount);
         LOG.trace("Delete expired pull message");
+        int totalExpired = 0;
         for (MessagingLock staledMessage : expiredMessages) {
             if (shouldStop != null && shouldStop.getAsBoolean()) {
                 LOG.info("Bulk expire pull messages needs to stop now.");
@@ -218,6 +217,10 @@ public class RetryDefaultService implements RetryService {
             }
 
             pullMessageService.expireMessage(staledMessage.getMessageId(), MSHRole.SENDING);
+            totalExpired++;
+        }
+        if (totalExpired > 0) {
+            LOG.info("Expired [{}] pull messages - not delivered in the configured time range", totalExpired);
         }
     }
 
@@ -242,5 +245,5 @@ public class RetryDefaultService implements RetryService {
             pullMessageService.deleteInNewTransaction(deletedLock.getMessageId());
         }
     }
-    
+
 }

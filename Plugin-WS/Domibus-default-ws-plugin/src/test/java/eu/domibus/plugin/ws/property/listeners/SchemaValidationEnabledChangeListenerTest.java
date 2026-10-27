@@ -1,9 +1,8 @@
 package eu.domibus.plugin.ws.property.listeners;
 
-import mockit.Expectations;
-import mockit.FullVerifications;
-import mockit.Injectable;
-import mockit.integration.junit5.JMockitExtension;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.Mockito;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,13 +15,14 @@ import java.util.HashMap;
  * @author Ion Perpegel
  * @since 4.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
 public class SchemaValidationEnabledChangeListenerTest {
 
-    @Injectable
+
+    @Mock
     private Endpoint backendInterfaceEndpoint;
 
-    @Injectable
+    @Mock
     private Endpoint backendInterfaceEndpointDeprecated;
 
     private SchemaValidationEnabledChangeListener listener;
@@ -48,18 +48,12 @@ public class SchemaValidationEnabledChangeListenerTest {
     public void propertyValueChanged() {
         HashMap<String, Object> propBag = new HashMap<>();
         HashMap<String, Object> propBagDeprecated = new HashMap<>();
-        new Expectations() {{
-            backendInterfaceEndpoint.getProperties();
-            result = propBag;
-            backendInterfaceEndpointDeprecated.getProperties();
-            result = propBagDeprecated;
-        }};
+        Mockito.when(backendInterfaceEndpoint.getProperties()).thenReturn(propBag);
+        Mockito.when(backendInterfaceEndpointDeprecated.getProperties()).thenReturn(propBagDeprecated);
 
         listener.propertyValueChanged("default", "wsplugin.schema.validation.enabled", "true");
 
         Assertions.assertEquals("true", propBag.get("schema-validation-enabled"));
         Assertions.assertEquals("true", propBagDeprecated.get("schema-validation-enabled"));
-
-        new FullVerifications(){};
     }
 }

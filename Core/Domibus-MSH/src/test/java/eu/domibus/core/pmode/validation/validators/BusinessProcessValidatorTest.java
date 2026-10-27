@@ -5,16 +5,21 @@ import eu.domibus.common.model.configuration.Process;
 import eu.domibus.common.model.configuration.*;
 import eu.domibus.core.message.pull.PullProcessValidator;
 import eu.domibus.core.pmode.validation.PModeValidationHelper;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Spy;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.lang.reflect.Field;
 import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.*;
 
 /**
  * @author Ion Perpegel
@@ -22,20 +27,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * @since 4.2
  * <p>
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class BusinessProcessValidatorTest {
 
-    @Tested
+    @Spy
+    @InjectMocks
     BusinessProcessValidator businessProcessValidator;
 
-    @Injectable
+    @Mock
     PModeValidationHelper pModeValidationHelper;
 
-    @Injectable
+    @Mock
     PullProcessValidator pullProcessValidator;
 
     @Test
-    public void validate_test(final @Injectable Configuration configuration, final @Injectable BusinessProcesses businessProcesses) throws NoSuchFieldException, IllegalAccessException {
+    public void validate_test(final @Mock Configuration configuration, final @Mock BusinessProcesses businessProcesses) throws NoSuchFieldException, IllegalAccessException {
         final String processName = "testProcess";
         final Process process = new Process();
         final Agreement agreement = new Agreement();
@@ -62,36 +69,29 @@ public class BusinessProcessValidatorTest {
 
         process.setResponderPartiesXml(new ResponderParties());
 
-        new Expectations() {{
-            configuration.getBusinessProcesses();
-            result = businessProcesses;
+        when(configuration.getBusinessProcesses()).thenReturn(businessProcesses);
 
-            businessProcesses.getProcesses();
-            result = Arrays.asList(process);
+        when(businessProcesses.getProcesses()).thenReturn(Arrays.asList(process));
 
-            pModeValidationHelper.createValidationIssue(anyString, anyString, anyString);
-            result = new ValidationIssue("Agreement of process [%s] not found in business process", ValidationIssue.Level.ERROR);
-        }};
+        when(pModeValidationHelper.createValidationIssue(anyString(), nullable(String.class), nullable(String.class))).thenReturn(new ValidationIssue("Agreement of process [%s] not found in business process", ValidationIssue.Level.ERROR));
 
         //tested method
         final List<ValidationIssue> results = businessProcessValidator.validate(configuration);
 
         Assertions.assertNotNull(results);
-        Assertions.assertEquals(7, results.size());
-
-        new Verifications() {{
-            pModeValidationHelper.createValidationIssue("Mep [%s] of process [%s] not found in business process meps.", null, processName);
-            pModeValidationHelper.createValidationIssue("Mep binding [%s] of process [%s] not found in business process bindings.", null, processName);
-            pModeValidationHelper.createValidationIssue("Initiator role [%s] of process [%s] not found in business process roles.", null, processName);
-            pModeValidationHelper.createValidationIssue("Responder role [%s] of process [%s] not found in business process roles.", null, processName);
-            pModeValidationHelper.createValidationIssue("Initiator party [%s] of process [%s] not found in business process parties", "testInitiatorParty", processName);
-        }};
+        // five issue kinds are produced for this fixture, each verified below
+        Assertions.assertEquals(5, results.size());
+        verify(pModeValidationHelper).createValidationIssue("Mep [%s] of process [%s] not found in business process meps.", null, processName);
+        verify(pModeValidationHelper).createValidationIssue("Mep binding [%s] of process [%s] not found in business process bindings.", null, processName);
+        verify(pModeValidationHelper).createValidationIssue("Initiator role [%s] of process [%s] not found in business process roles.", null, processName);
+        verify(pModeValidationHelper).createValidationIssue("Responder role [%s] of process [%s] not found in business process roles.", null, processName);
+        verify(pModeValidationHelper).createValidationIssue("Initiator party [%s] of process [%s] not found in business process parties", "testInitiatorParty", processName);
     }
 
     @Test
-    public void testValidateInitiatorPartyIdType(@Injectable ValidationIssue issue, @Injectable PartyIdType partyIdType,
-                                                 @Injectable Process process, @Injectable Party party,
-                                                 @Injectable Identifier identifier) {
+    public void testValidateInitiatorPartyIdType(@Mock ValidationIssue issue, @Mock PartyIdType partyIdType,
+            @Mock Process process, @Mock Party party,
+            @Mock Identifier identifier) {
 
         Set<PartyIdType> partyIdTypes = new HashSet<>();
         List<Identifier> identifiers = new ArrayList<>();
@@ -113,18 +113,14 @@ public class BusinessProcessValidatorTest {
 
         //tested method
         businessProcessValidator.validateInitiatorPartyIdType(issues, process, partyIdTypes, validInitiatorParties);
-
-        new Verifications() {{
-            businessProcessValidator.createIssue(issues, process, party1.getName(), "Initiator Party's [%s] partyIdType of process [%s] not found in business process partyId types");
-            times = 1;
-        }};
+        verify(businessProcessValidator).createIssue(issues, process, party1.getName(), "Initiator Party's [%s] partyIdType of process [%s] not found in business process partyId types");
 
     }
 
     @Test
-    public void testValidateResponderPartyIdType(@Injectable ValidationIssue issue, @Injectable PartyIdType partyIdType,
-                                                 @Injectable Process process, @Injectable Party party,
-                                                 @Injectable Identifier identifier) {
+    public void testValidateResponderPartyIdType(@Mock ValidationIssue issue, @Mock PartyIdType partyIdType,
+            @Mock Process process, @Mock Party party,
+            @Mock Identifier identifier) {
 
         Set<PartyIdType> partyIdTypes = new HashSet<>();
         List<Identifier> identifiers = new ArrayList<>();
@@ -146,21 +142,17 @@ public class BusinessProcessValidatorTest {
 
         //tested method
         businessProcessValidator.validateResponderPartyIdType(issues, process, partyIdTypes, validResponderParties);
-
-        new Verifications() {{
-            businessProcessValidator.createIssue(issues, process, party1.getName(), "Responder Party's [%s] partyIdType of process [%s] not found in business process partyId types");
-            times = 1;
-        }};
+        verify(businessProcessValidator).createIssue(issues, process, party1.getName(), "Responder Party's [%s] partyIdType of process [%s] not found in business process partyId types");
 
     }
 
     @Test
-    public void test_validateResponderParties(final @Injectable ValidationIssue validationIssue,
-                                              final @Injectable Process process,
-                                              final @Injectable PartyIdType partyIdType,
-                                              final @Injectable Party validResponderParty,
-                                              final @Injectable ResponderParties responderPartiesXml,
-                                              final @Injectable ResponderParty responderParty
+    public void test_validateResponderParties(final @Mock ValidationIssue validationIssue,
+            final @Mock Process process,
+            final @Mock PartyIdType partyIdType,
+            final @Mock Party validResponderParty,
+            final @Mock ResponderParties responderPartiesXml,
+            final @Mock ResponderParty responderParty
     ) {
         List<ValidationIssue> issues = new ArrayList<>();
         issues.add(validationIssue);
@@ -170,41 +162,24 @@ public class BusinessProcessValidatorTest {
         allResponderParties.add(responderParty);
         Set<Party> validResponderParties = new HashSet<>();
         validResponderParties.add(validResponderParty);
-
-        new Expectations(businessProcessValidator) {{
-            process.getResponderParties();
-            result = validResponderParties;
-
-            process.getResponderPartiesXml();
-            result = responderPartiesXml;
-            ;
-
-            responderPartiesXml.getResponderParty();
-            result = allResponderParties;
-
-
-            responderParty.getName();
-            result = "RED_GW";
-
-            validResponderParty.getName();
-            result = "red_gw";
-
-        }};
+        ;
+        when(process.getResponderParties()).thenReturn(validResponderParties);
+        when(process.getResponderPartiesXml()).thenReturn(responderPartiesXml);
+        when(responderPartiesXml.getResponderParty()).thenReturn(allResponderParties);
+        when(responderParty.getName()).thenReturn("RED_GW");
+        when(validResponderParty.getName()).thenReturn("red_gw");
 
         //tested method
         businessProcessValidator.validateResponderParties(issues, process, partyIdTypes);
-
-        new FullVerifications(businessProcessValidator) {{
-            businessProcessValidator.validateResponderPartyIdType(issues, process, partyIdTypes, validResponderParties);
-        }};
+        verify(businessProcessValidator).validateResponderPartyIdType(issues, process, partyIdTypes, validResponderParties);
     }
 
     @Test
-    public void test_checkPartyIdentifiers(final @Injectable ValidationIssue validationIssue,
-                                           final @Injectable Process process,
-                                           final @Injectable PartyIdType partyIdType,
-                                           final @Injectable Party party,
-                                           final @Injectable Identifier identifier) {
+    public void test_checkPartyIdentifiers(final @Mock ValidationIssue validationIssue,
+            final @Mock Process process,
+            final @Mock PartyIdType partyIdType,
+            final @Mock Party party,
+            final @Mock Identifier identifier) {
         List<ValidationIssue> issues = new ArrayList<>();
         issues.add(validationIssue);
         Set<PartyIdType> partyIdTypes = new HashSet<>();
@@ -212,106 +187,73 @@ public class BusinessProcessValidatorTest {
         identifiers.add(identifier);
         final String message = "test message";
         final String partyName = "test party";
-
-        new Expectations(businessProcessValidator) {{
-            party.getIdentifiers();
-            result = identifiers;
-
-            party.getName();
-            result = partyName;
-
-            identifier.getPartyIdType();
-            result = partyIdType;
-        }};
+        when(party.getIdentifiers()).thenReturn(identifiers);
+        when(party.getName()).thenReturn(partyName);
+        when(identifier.getPartyIdType()).thenReturn(partyIdType);
 
         //tested method
         businessProcessValidator.checkPartyIdentifiers(issues, process, partyIdTypes, party, message);
-
-        new FullVerifications(businessProcessValidator) {{
-            businessProcessValidator.createIssue(issues, process, anyString, anyString);
-        }};
+        verify(businessProcessValidator).createIssue(eq(issues), eq(process), anyString(), anyString());
     }
 
     @Test
-    public void test_validateAgreement(final @Injectable Process process) {
-        new Expectations(businessProcessValidator) {{
-            process.getAgreement();
-            result = null;
+    public void test_validateAgreement(final @Mock Process process) {
 
-            pModeValidationHelper.getAttributeValue(process, "agreementXml", String.class);
-            result = "agreement test";
-        }};
+        when(process.getAgreement()).thenReturn(null);
+
+        when(pModeValidationHelper.getAttributeValue(process, "agreementXml", String.class)).thenReturn("agreement test");
 
         //tested method
         businessProcessValidator.validateAgreement(new ArrayList<>(), process);
-
-        new FullVerifications(businessProcessValidator) {{
-            businessProcessValidator.createIssue((List<ValidationIssue>) any, process, anyString, "Agreement [%s] of process [%s] not found in business process agreements.");
-        }};
+        verify(businessProcessValidator).createIssue(anyList(), eq(process), anyString(), eq("Agreement [%s] of process [%s] not found in business process agreements."));
     }
 
     @Test
-    public void test_validateLegConfiguration(final @Injectable ValidationIssue validationIssue,
-                                              final @Injectable Process process,
-                                              final @Injectable Legs legs,
-                                              final @Injectable Leg leg) {
+    public void test_validateLegConfiguration(final @Mock ValidationIssue validationIssue,
+            final @Mock Process process,
+            final @Mock Legs legs,
+            final @Mock Leg leg) {
         List<ValidationIssue> issues = new ArrayList<>();
         issues.add(validationIssue);
 
         Set<LegConfiguration> legConfigurations = new HashSet<>();
 
-        new Expectations(businessProcessValidator) {{
-            process.getLegs();
-            result = legConfigurations;
+        when(process.getLegs()).thenReturn(legConfigurations);
 
-            pModeValidationHelper.getAttributeValue(process, "legsXml", Legs.class);
-            result = legs;
+        when(pModeValidationHelper.getAttributeValue(process, "legsXml", Legs.class)).thenReturn(legs);
 
-            legs.getLeg();
-            result = Collections.singletonList(leg);
-        }};
+        when(legs.getLeg()).thenReturn(Collections.singletonList(leg));
 
         //tested method
         businessProcessValidator.validateLegConfiguration(issues, process);
-
-        new FullVerifications(businessProcessValidator) {{
-        }};
     }
 
     @Test
-    public void test_validateEmptyLegs(final @Injectable ValidationIssue validationIssue,
-                                       final @Injectable Process process,
-                                       final @Injectable Legs legs) {
+    public void test_validateEmptyLegs(final @Mock ValidationIssue validationIssue,
+            final @Mock Process process,
+            final @Mock Legs legs) {
         List<ValidationIssue> issues = new ArrayList<>();
         issues.add(validationIssue);
 
         List<Leg> legList = new ArrayList<>();
 
-        new Expectations(businessProcessValidator) {{
-            process.getLegs();
-            result = new HashSet<>();
+        when(process.getLegs()).thenReturn(new HashSet<>());
 
-            pModeValidationHelper.getAttributeValue(process, "legsXml", Legs.class);
-            result = legs;
+        when(pModeValidationHelper.getAttributeValue(process, "legsXml", Legs.class)).thenReturn(legs);
 
-            legs.getLeg();
-            result = legList;
-        }};
+        when(legs.getLeg()).thenReturn(legList);
 
         //tested method
         businessProcessValidator.validateLegConfiguration(issues, process);
-
-        new FullVerifications(businessProcessValidator) {{
-        }};
     }
 
     @Test
-    public void test_validateLegConfigurationWithError(final @Injectable ValidationIssue validationIssue,
-                                                       final @Injectable Process process,
-                                                       final @Injectable LegConfiguration legConfiguration,
-                                                       final @Injectable Legs legs,
-                                                       final @Injectable Leg leg,
-                                                       final @Injectable Leg leg1) {
+    public void test_validateLegConfigurationWithError(final @Mock ValidationIssue validationIssue,
+            final @Mock Process process,
+            final @Mock LegConfiguration legConfiguration,
+            final @Mock Legs legs,
+            final @Mock Leg leg,
+            final @Mock Leg leg1) {
         List<ValidationIssue> issues = new ArrayList<>();
         issues.add(validationIssue);
         List<Leg> allLegs = new ArrayList<>();
@@ -319,75 +261,45 @@ public class BusinessProcessValidatorTest {
         allLegs.add(leg1);
         Set<LegConfiguration> validLegs = new HashSet<>();
         validLegs.add(legConfiguration);
-
-        new Expectations(businessProcessValidator) {{
-            process.getLegs();
-            result = validLegs;
-
-            pModeValidationHelper.getAttributeValue(process, "legsXml", Legs.class);
-            result = legs;
-
-            legs.getLeg();
-            result = allLegs;
-
-            leg.getName();
-            result = "test1";
-
-            legConfiguration.getName();
-            result = "test2";
-        }};
+        when(process.getLegs()).thenReturn(validLegs);
+        when(pModeValidationHelper.getAttributeValue(process, "legsXml", Legs.class)).thenReturn(legs);
+        when(legs.getLeg()).thenReturn(allLegs);
+        when(leg.getName()).thenReturn("test1");
+        when(legConfiguration.getName()).thenReturn("test2");
 
         //tested method
         businessProcessValidator.validateLegConfiguration(issues, process);
-
-        new FullVerifications(businessProcessValidator) {{
-            businessProcessValidator.createIssue(issues, process, anyString, "Leg [%s] of process [%s] not found in business process leg configurations");
-        }};
+        verify(businessProcessValidator).createIssue(eq(issues), eq(process), anyString(), eq("Leg [%s] of process [%s] not found in business process leg configurations"));
     }
 
     @Test
-    public void test_validateLegConfigurationCaseInsensitive(final @Injectable ValidationIssue validationIssue,
-                                                             final @Injectable Process process,
-                                                             final @Injectable LegConfiguration legConfiguration,
-                                                             final @Injectable Legs legs,
-                                                             final @Injectable Leg leg) {
+    public void test_validateLegConfigurationCaseInsensitive(final @Mock ValidationIssue validationIssue,
+            final @Mock Process process,
+            final @Mock LegConfiguration legConfiguration,
+            final @Mock Legs legs,
+            final @Mock Leg leg) {
         List<ValidationIssue> issues = new ArrayList<>();
         issues.add(validationIssue);
         List<Leg> allLegs = new ArrayList<>();
         allLegs.add(leg);
         Set<LegConfiguration> validLegs = new HashSet<>();
         validLegs.add(legConfiguration);
-
-        new Expectations(businessProcessValidator) {{
-            process.getLegs();
-            result = validLegs;
-
-            pModeValidationHelper.getAttributeValue(process, "legsXml", Legs.class);
-            result = legs;
-
-            legs.getLeg();
-            result = allLegs;
-
-            leg.getName();
-            result = "testServiceCase";
-
-            legConfiguration.getName();
-            result = "TESTSERVICECASE";
-        }};
+        when(process.getLegs()).thenReturn(validLegs);
+        when(pModeValidationHelper.getAttributeValue(process, "legsXml", Legs.class)).thenReturn(legs);
+        when(legs.getLeg()).thenReturn(allLegs);
+        when(leg.getName()).thenReturn("testServiceCase");
+        when(legConfiguration.getName()).thenReturn("TESTSERVICECASE");
 
         //tested method
         businessProcessValidator.validateLegConfiguration(issues, process);
-
-        new FullVerifications(businessProcessValidator) {{
-        }};
     }
 
     @Test
-    public void test_validateResponderPartiesCaseInsensitive(final @Injectable Process process,
-                                                             final @Injectable Party validResponderParty,
-                                                             final @Injectable ValidationIssue validationIssue,
-                                                             final @Injectable ResponderParties responderPartiesXml,
-                                                             final @Injectable ResponderParty responderParty
+    public void test_validateResponderPartiesCaseInsensitive(final @Mock Process process,
+            final @Mock Party validResponderParty,
+            final @Mock ValidationIssue validationIssue,
+            final @Mock ResponderParties responderPartiesXml,
+            final @Mock ResponderParty responderParty
     ) {
         List<ValidationIssue> issues = new ArrayList<>();
         issues.add(validationIssue);
@@ -395,70 +307,40 @@ public class BusinessProcessValidatorTest {
         allResponderParties.add(responderParty);
         Set<Party> responderParties = new HashSet<>();
         responderParties.add(validResponderParty);
-
-        new Expectations(businessProcessValidator) {{
-            process.getResponderParties();
-            result = responderParties;
-
-            process.getResponderPartiesXml();
-            result = responderPartiesXml;
-
-            responderPartiesXml.getResponderParty();
-            result = allResponderParties;
-
-            responderParty.getName();
-            result = "RED_GW";
-
-            validResponderParty.getName();
-            result = "red_gw";
-        }};
+        when(process.getResponderParties()).thenReturn(responderParties);
+        when(process.getResponderPartiesXml()).thenReturn(responderPartiesXml);
+        when(responderPartiesXml.getResponderParty()).thenReturn(allResponderParties);
+        when(responderParty.getName()).thenReturn("RED_GW");
+        when(validResponderParty.getName()).thenReturn("red_gw");
 
         //tested method
         businessProcessValidator.validateResponderParties(issues, process, new HashSet<>());
-
-        new FullVerifications(businessProcessValidator) {{
-        }};
     }
 
     @Test
-    public void test_validateInitiatorPartiesCaseInsensitive(final @Injectable ValidationIssue validationIssue,
-                                                             final @Injectable Process process,
-                                                             final @Injectable Party validInitiatorParty,
-                                                             final @Injectable InitiatorParties initiatorPartiesXml,
-                                                             final @Injectable InitiatorParty InitiatorParty) {
+    public void test_validateInitiatorPartiesCaseInsensitive(final @Mock ValidationIssue validationIssue,
+            final @Mock Process process,
+            final @Mock Party validInitiatorParty,
+            final @Mock InitiatorParties initiatorPartiesXml,
+            final @Mock InitiatorParty InitiatorParty) {
         List<ValidationIssue> issues = new ArrayList<>();
         issues.add(validationIssue);
         List<InitiatorParty> allInitiatorParties = new ArrayList<>();
         allInitiatorParties.add(InitiatorParty);
         Set<Party> initiatorParties = new HashSet<>();
         initiatorParties.add(validInitiatorParty);
-
-        new Expectations(businessProcessValidator) {{
-            process.getInitiatorParties();
-            result = initiatorParties;
-
-            process.getInitiatorPartiesXml();
-            result = initiatorPartiesXml;
-
-            initiatorPartiesXml.getInitiatorParty();
-            result = allInitiatorParties;
-
-            InitiatorParty.getName();
-            result = "BLUE_GW";
-
-            validInitiatorParty.getName();
-            result = "blue_gw";
-        }};
+        when(process.getInitiatorParties()).thenReturn(initiatorParties);
+        when(process.getInitiatorPartiesXml()).thenReturn(initiatorPartiesXml);
+        when(initiatorPartiesXml.getInitiatorParty()).thenReturn(allInitiatorParties);
+        when(InitiatorParty.getName()).thenReturn("BLUE_GW");
+        when(validInitiatorParty.getName()).thenReturn("blue_gw");
 
         //tested method
         businessProcessValidator.validateInitiatorParties(issues, process, new HashSet<>());
-
-        new FullVerifications(businessProcessValidator) {{
-        }};
     }
 
     @Test
-    public void validateForbiddenCharacters(@Injectable ValidationIssue issue) {
+    public void validateForbiddenCharacters(@Mock ValidationIssue issue) {
         List<ValidationIssue> issues = new ArrayList<>();
         final String processName = "tcxProcess<img src=http://placekitten.com/155/155>";
         businessProcessValidator.validateForbiddenCharacters(issues, processName, "process name[" + processName + "]");

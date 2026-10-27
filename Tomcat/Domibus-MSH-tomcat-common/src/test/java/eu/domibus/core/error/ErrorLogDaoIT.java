@@ -66,7 +66,7 @@ public class ErrorLogDaoIT extends AbstractTomcatTestIT {
         UserMessage byEntityId = userMessageDao.findByEntityId(USER_MESSAGE_ENTITY_ID);
 
         ErrorLogEntry errorLogEntry = new ErrorLogEntry();
-        MSHRoleEntity mshRole1 = mshRoleDao.findOrCreate(mshRole);
+        MSHRoleEntity mshRole1 = mshRoleDao.findByValue(mshRole);
         errorLogEntry.setMshRole(mshRole1);
         errorLogEntry.setMessageInErrorId(messageInErrorId);
         errorLogEntry.setErrorCode(errorCode.getErrorCodeName());

@@ -121,13 +121,13 @@ public abstract class AbstractCryptoServiceSpi implements DomainCryptoServiceSpi
     }
 
     @Override
-    public boolean addCertificate(X509Certificate certificate, String alias, boolean overwrite) {
-        return defaultDomainCryptoService.addCertificate(certificate, alias, overwrite);
+    public boolean addCertificateToTrustStore(X509Certificate certificate, String alias, boolean overwrite) {
+        return defaultDomainCryptoService.addCertificateToTrustStore(certificate, alias, overwrite);
     }
 
     @Override
-    public void addCertificate(List<CertificateEntrySpi> certificates, boolean overwrite) {
-        defaultDomainCryptoService.addCertificate(certificates, overwrite);
+    public void addCertificatesToTrustStore(List<CertificateEntrySpi> certificates, boolean overwrite) {
+        defaultDomainCryptoService.addCertificatesToTrustStore(certificates, overwrite);
     }
 
     @Override
@@ -136,11 +136,45 @@ public abstract class AbstractCryptoServiceSpi implements DomainCryptoServiceSpi
     }
 
     @Override
+    public boolean removeCertificateFromTrustStore(String alias) {
+        return defaultDomainCryptoService.removeCertificateFromTrustStore(alias);
+    }
+
+    @Override
+    public void removeCertificatesFromTrustStore(List<String> aliases) {
+        defaultDomainCryptoService.removeCertificatesFromTrustStore(aliases);
+    }
+
+    @Override
+    public boolean addCertificateToKeyStore(X509Certificate certificate, String alias, boolean overwrite) {
+        return defaultDomainCryptoService.addCertificateToKeyStore(certificate, alias, overwrite);
+    }
+
+    @Override
+    public boolean removeCertificateFromKeyStore(String alias) {
+        return defaultDomainCryptoService.removeCertificateFromKeyStore(alias);
+    }
+
+    @Override
+    @Deprecated
+    public boolean addCertificate(X509Certificate certificate, String alias, boolean overwrite) {
+        return defaultDomainCryptoService.addCertificate(certificate, alias, overwrite);
+    }
+
+    @Override
+    @Deprecated
+    public void addCertificate(List<CertificateEntrySpi> certificates, boolean overwrite) {
+        defaultDomainCryptoService.addCertificate(certificates, overwrite);
+    }
+
+    @Override
+    @Deprecated
     public boolean removeCertificate(String alias) {
         return defaultDomainCryptoService.removeCertificate(alias);
     }
 
     @Override
+    @Deprecated
     public void removeCertificate(List<String> aliases) {
         defaultDomainCryptoService.removeCertificate(aliases);
     }

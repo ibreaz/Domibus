@@ -45,6 +45,26 @@ public interface DomibusPropertyExtService {
     }
 
     /**
+     * Gets the long property value with the provided name
+     *
+     * @param propertyName The property name for which the long value is retrieved
+     * @return The property value as Long
+     */
+    default Long getLongProperty(String propertyName) {
+        return null;
+    }
+
+    /**
+     * Gets the decimal property value with the provided name
+     *
+     * @param propertyName The property name for which the decimal value is retrieved
+     * @return The property value as Double
+     */
+    default Double getDecimalProperty(String propertyName) {
+        return null;
+    }
+
+    /**
      * Gets the boolean property value with the provided name
      *
      * @param propertyName The property name for which the integer value is retrieved
@@ -97,6 +117,42 @@ public interface DomibusPropertyExtService {
     }
 
     /**
+     * Sets the boolean property value with the provided name for the current domain
+     *
+     * @param propertyName The property name for which the value is updated
+     * @param propertyValue The new property value
+     */
+    default void setBooleanProperty(String propertyName, Boolean propertyValue) {
+    }
+
+    /**
+     * Sets the integer property value with the provided name for the current domain
+     *
+     * @param propertyName The property name for which the value is updated
+     * @param propertyValue The new property value
+     */
+    default void setIntegerProperty(String propertyName, Integer propertyValue) {
+    }
+
+    /**
+     * Sets the long property value with the provided name for the current domain
+     *
+     * @param propertyName The property name for which the value is updated
+     * @param propertyValue The new property value
+     */
+    default void setLongProperty(String propertyName, Long propertyValue) {
+    }
+
+    /**
+     * Sets the decimal property value with the provided name for the current domain
+     *
+     * @param propertyName The property name for which the value is updated
+     * @param propertyValue The new property value
+     */
+    default void setDecimalProperty(String propertyName, Double propertyValue) {
+    }
+
+    /**
      * Verify that a property key exists within a domain configuration whether it is empty or not.
      * If not found, the property will be looked within the domibus/default-domain properties
      *
@@ -128,6 +184,50 @@ public interface DomibusPropertyExtService {
      * @param broadcast     If the new value should be broadcasted to all nodes in the cluster
      **/
     default void setProperty(DomainDTO domain, String propertyName, String propertyValue, boolean broadcast) {
+    }
+
+    /**
+     * Sets the boolean property value with the provided name for a specific domain
+     *
+     * @param domain The domain on which to set the property value
+     * @param propertyName The property name for which the value is updated
+     * @param propertyValue The new property value
+     * @param broadcast If the new value should be broadcasted to all nodes in the cluster
+     */
+    default void setBooleanProperty(DomainDTO domain, String propertyName, Boolean propertyValue, boolean broadcast) {
+    }
+
+    /**
+     * Sets the integer property value with the provided name for a specific domain
+     *
+     * @param domain The domain on which to set the property value
+     * @param propertyName The property name for which the value is updated
+     * @param propertyValue The new property value
+     * @param broadcast If the new value should be broadcasted to all nodes in the cluster
+     */
+    default void setIntegerProperty(DomainDTO domain, String propertyName, Integer propertyValue, boolean broadcast) {
+    }
+
+    /**
+     * Sets the long property value with the provided name for a specific domain
+     *
+     * @param domain The domain on which to set the property value
+     * @param propertyName The property name for which the value is updated
+     * @param propertyValue The new property value
+     * @param broadcast If the new value should be broadcasted to all nodes in the cluster
+     */
+    default void setLongProperty(DomainDTO domain, String propertyName, Long propertyValue, boolean broadcast) {
+    }
+
+    /**
+     * Sets the decimal property value with the provided name for a specific domain
+     *
+     * @param domain The domain on which to set the property value
+     * @param propertyName The property name for which the value is updated
+     * @param propertyValue The new property value
+     * @param broadcast If the new value should be broadcasted to all nodes in the cluster
+     */
+    default void setDecimalProperty(DomainDTO domain, String propertyName, Double propertyValue, boolean broadcast) {
     }
 
     void loadProperties(DomainDTO domain, String propertiesFilePath);

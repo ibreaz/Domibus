@@ -4,6 +4,7 @@ import eu.domibus.api.jms.JMSManager;
 import eu.domibus.api.model.*;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.common.model.configuration.LegConfiguration;
+import eu.domibus.common.model.configuration.ReceptionAwareness;
 import eu.domibus.core.ebms3.sender.ResponseHandler;
 import eu.domibus.core.ebms3.sender.retry.UpdateRetryLoggingService;
 import eu.domibus.core.error.ErrorLogService;
@@ -16,81 +17,89 @@ import eu.domibus.core.message.retention.MessageRetentionDefaultService;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.core.pulling.PullRequestDao;
 import eu.domibus.core.scheduler.ReprogrammableService;
-import jakarta.jms.Queue;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
+import javax.jms.Queue;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Spy;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.beans.factory.annotation.Qualifier;
-
 import java.sql.Timestamp;
 import java.util.Date;
 
 import static eu.domibus.jms.spi.InternalJMSConstants.PULL_MESSAGE_QUEUE;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 @SuppressWarnings("ResultOfMethodCallIgnored")
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class PullMessageServiceImplTest {
 
-    @Injectable
+    @Mock
     @Qualifier(PULL_MESSAGE_QUEUE)
     private Queue pullMessageQueue;
 
-    @Injectable
+    @Mock
     protected JMSManager jmsManager;
 
-    @Injectable
+    @Mock
     protected PullRequestDao pullRequestDao;
 
-    @Injectable
+    @Mock
     protected PullFrequencyHelper pullFrequencyHelper;
 
-    @Injectable
+    @Mock
     protected MessageIdGenerator messageIdGenerator;
 
-    @Injectable
+    @Mock
     private BackendNotificationService backendNotificationService;
 
-    @Injectable
+    @Mock
     private PullMessageStateService pullMessageStateService;
 
-    @Injectable
+    @Mock
     ResponseHandler responseHandler;
 
-    @Injectable
+    @Mock
     private UpdateRetryLoggingService updateRetryLoggingService;
 
-    @Injectable
+    @Mock
     private UserMessageLogDao userMessageLogDao;
 
-    @Injectable
+    @Mock
     private UserMessageRawEnvelopeDao rawEnvelopeLogDao;
 
-    @Injectable
+    @Mock
     private MessagingLockDao messagingLockDao;
 
-    @Injectable
+    @Mock
     private UserMessageLogDefaultService userMessageLogService;
 
-    @Injectable
+    @Mock
     private UserMessageService userMessageService;
 
-    @Injectable
+    @Mock
     private MessageRetentionDefaultService messageRetentionService;
 
-    @Injectable
+    @Mock
     private MessageStatusDao messageStatusDao;
 
-    @Injectable
+    @Mock
     private ReprogrammableService reprogrammableService;
 
-    @Injectable
+    @Mock
     private ErrorLogService errorLogService;
 
-    @Tested
+    @Spy
+    @InjectMocks
     private PullMessageServiceImpl pullMessageService;
 
 
@@ -98,371 +107,245 @@ public class PullMessageServiceImplTest {
     public void delete() {
         String messageId = "messageId";
         pullMessageService.deletePullMessageLock(messageId);
-        new Verifications() {{
-            messagingLockDao.delete(messageId);
-        }};
+        verify(messagingLockDao).delete(messageId);
     }
 
     @Test
-    public void getPullMessageIdFirstAttempt(@Injectable final PullMessageId pullMessageId) {
+    public void getPullMessageIdFirstAttempt(@Mock final PullMessageId pullMessageId) {
         final String initiator = "initiator";
         final String mpc = "mpc";
         final String messageId = "messageId";
-
-        new Expectations() {{
-
-            messagingLockDao.getNextPullMessageToProcess(initiator, mpc);
-            result = pullMessageId;
-
-            pullMessageId.getMessageId();
-            result = messageId;
-
-            pullMessageId.getState();
-            result = PullMessageState.FIRST_ATTEMPT;
-
-        }};
+        when(messagingLockDao.getNextPullMessageToProcess(initiator, mpc)).thenReturn(pullMessageId);
+        when(pullMessageId.getMessageId()).thenReturn(messageId);
+        when(pullMessageId.getState()).thenReturn(PullMessageState.FIRST_ATTEMPT);
         final String returnedMessageId = pullMessageService.getPullMessageId(initiator, mpc);
         assertEquals(messageId, returnedMessageId);
-
-        new Verifications() {{
-            pullMessageStateService.expirePullMessage(messageId);
-            times = 0;
-        }};
+        verify(pullMessageStateService, never()).expirePullMessage(messageId);
 
     }
 
     @Test
-    public void getPullMessageIdExpired(@Injectable final PullMessageId pullMessageId) {
+    public void getPullMessageIdExpired(@Mock final PullMessageId pullMessageId) {
         final String initiator = "initiator";
         final String mpc = "mpc";
         final String messageId = "messageId";
-
-        new Expectations() {{
-
-            messagingLockDao.getNextPullMessageToProcess(initiator, mpc);
-            result = pullMessageId;
-
-            pullMessageId.getMessageId();
-            result = messageId;
-
-            pullMessageId.getState();
-            result = PullMessageState.EXPIRED;
-
-        }};
+        when(messagingLockDao.getNextPullMessageToProcess(initiator, mpc)).thenReturn(pullMessageId);
+        when(pullMessageId.getMessageId()).thenReturn(messageId);
+        when(pullMessageId.getState()).thenReturn(PullMessageState.EXPIRED);
         final String returnedMessageId = pullMessageService.getPullMessageId(initiator, mpc);
         assertNull(returnedMessageId);
-
-        new Verifications() {{
-            pullMessageStateService.expirePullMessage(messageId);
-            times = 1;
-        }};
+        verify(pullMessageStateService).expirePullMessage(messageId);
 
     }
 
     @Test
-    public void getPullMessageIdRetry(@Injectable final PullMessageId pullMessageId,
-                                      @Injectable UserMessage userMessage) {
+    public void getPullMessageIdRetry(@Mock final PullMessageId pullMessageId,
+            @Mock UserMessage userMessage) {
         final String initiator = "initiator";
         final String mpc = "mpc";
         final String messageId = "messageId";
         final long id = 99;
-        new Expectations() {{
-
-            messagingLockDao.getNextPullMessageToProcess(initiator, mpc);
-            result = pullMessageId;
-
-            pullMessageId.getMessageId();
-            result = messageId;
-
-            pullMessageId.getState();
-            result = PullMessageState.RETRY;
-
-            userMessage.getEntityId();
-            result = id;
-
-        }};
+        when(messagingLockDao.getNextPullMessageToProcess(initiator, mpc)).thenReturn(pullMessageId);
+        when(pullMessageId.getMessageId()).thenReturn(messageId);
+        when(pullMessageId.getState()).thenReturn(PullMessageState.RETRY);
+        when(userMessage.getEntityId()).thenReturn(id);
+        when(userMessageService.getByMessageId(messageId, MSHRole.SENDING)).thenReturn(userMessage);
         final String returnedMessageId = pullMessageService.getPullMessageId(initiator, mpc);
         assertEquals(messageId, returnedMessageId);
-
-        new FullVerifications() {{
-            userMessageService.getByMessageId(messageId, MSHRole.SENDING);
-            rawEnvelopeLogDao.deleteUserMessageRawEnvelope(id);
-        }};
+        verify(userMessageService).getByMessageId(messageId, MSHRole.SENDING);
+        verify(rawEnvelopeLogDao).deleteUserMessageRawEnvelope(id);
 
     }
 
 
-    @SuppressWarnings("DataFlowIssue")
     @Test
-    public void addPullMessageLock(@Injectable final UserMessage userMessage,
-                                   @Injectable final UserMessageLog messageLog) {
+    public void addPullMessageLock(@Mock final UserMessage userMessage,
+            @Mock final UserMessageLog messageLog) {
         final String partyId = "partyId";
         final String messageId = "messageId";
         final String mpc = "mpc";
         final Date staledDate = new Date();
         final LegConfiguration legConfiguration = new LegConfiguration();
-        new Expectations(pullMessageService) {{
-            userMessage.getMessageId();
-            result = messageId;
-
-            userMessage.getMpcValue();
-            result = mpc;
-
-            messageLog.getNextAttempt();
-            result = null;
-
-            updateRetryLoggingService.getMessageExpirationDate(messageLog, legConfiguration);
-            result = staledDate;
-        }};
+        when(userMessage.getMessageId()).thenReturn(messageId);
+        when(userMessage.getMpcValue()).thenReturn(mpc);
+        when(messageLog.getNextAttempt()).thenReturn(null);
+        when(updateRetryLoggingService.getMessageExpirationDate(messageLog, legConfiguration)).thenReturn(staledDate);
 
         pullMessageService.addPullMessageLock(userMessage, partyId, legConfiguration, messageLog);
 
-        new Verifications() {{
-            MessagingLock messagingLock;
-            messagingLockDao.save(messagingLock = withCapture());
-            assertEquals(StringUtils.lowerCase(partyId), messagingLock.getInitiator());
-            assertEquals(mpc, messagingLock.getMpc());
-            assertEquals(messageId, messagingLock.getMessageId());
-            assertEquals(staledDate, messagingLock.getStaled());
-            assertNotNull(messagingLock.getNextAttempt());
-        }};
+        ArgumentCaptor<MessagingLock> lockCaptor = ArgumentCaptor.forClass(MessagingLock.class);
+        verify(messagingLockDao).save(lockCaptor.capture());
+        MessagingLock messagingLock = lockCaptor.getValue();
+        assertEquals(StringUtils.lowerCase(partyId), messagingLock.getInitiator());
+        assertEquals(mpc, messagingLock.getMpc());
+        assertEquals(messageId, messagingLock.getMessageId());
+        assertEquals(staledDate, messagingLock.getStaled());
+        assertNotNull(messagingLock.getNextAttempt());
     }
 
     @Test
     @Disabled("EDELIVERY-6896 Fails on bamboo")
     public void waitingForCallExpired(
-            @Injectable final MessagingLock lock,
-            @Injectable final LegConfiguration legConfiguration,
-            @Injectable final UserMessageLog userMessageLog,
-            @Injectable final UserMessage userMessage,
-            @Injectable final Timestamp timestamp) {
+            @Mock final MessagingLock lock,
+            @Mock final LegConfiguration legConfiguration,
+            @Mock final UserMessageLog userMessageLog,
+            @Mock final UserMessage userMessage,
+            @Mock final Timestamp timestamp) {
 
         String messageId = "123";
-        new Expectations(pullMessageService) {{
-            userMessage.getMessageId();
-            result = messageId;
 
-            messagingLockDao.findMessagingLockForMessageId(messageId);
-            result = lock;
+        when(userMessage.getMessageId()).thenReturn(messageId);
 
-            updateRetryLoggingService.isExpired(legConfiguration, userMessageLog);
-            result = true;
+        when(messagingLockDao.findMessagingLockForMessageId(messageId)).thenReturn(lock);
 
-        }};
-        pullMessageService.waitingForCallBack(userMessage, legConfiguration, userMessageLog);
-        new Verifications() {{
-            pullMessageStateService.sendFailed(userMessageLog, userMessage);
-            reprogrammableService.removeRescheduleInfo(lock);
-            lock.setMessageState(MessageState.DEL);
-            messagingLockDao.save(lock);
-            userMessageLogDao.update(userMessageLog);
-            times = 0;
-        }};
+        when(updateRetryLoggingService.isExpired(legConfiguration, userMessageLog)).thenReturn(true);
+        pullMessageService.waitingForCallBack(userMessage, legConfiguration, userMessageLog, lock);
+        verify(pullMessageStateService).sendFailed(userMessageLog, userMessage);
+        verify(reprogrammableService).removeRescheduleInfo(lock);
+        verify(lock).setMessageState(MessageState.DEL);
+        verify(messagingLockDao).save(lock);
+        verify(userMessageLogDao, never()).update(userMessageLog);
     }
 
     @Test
     @Disabled("EDELIVERY-6896 Fails on bamboo")
     public void waitingForCallBackWithAttempt(
-            @Injectable final MessagingLock lock,
-            @Injectable final LegConfiguration legConfiguration,
-            @Injectable final UserMessageLog userMessageLog,
-            @Injectable final UserMessage userMessage,
-            @Injectable final Timestamp timestamp,
-            @Injectable MessageStatusEntity messageStatusEntity) {
-        new Expectations(pullMessageService) {{
-            messagingLockDao.findMessagingLockForMessageId(userMessage.getMessageId());
-            result = lock;
+            @Mock final MessagingLock lock,
+            @Mock final LegConfiguration legConfiguration,
+            @Mock final UserMessageLog userMessageLog,
+            @Mock final UserMessage userMessage,
+            @Mock final Timestamp timestamp,
+            @Mock MessageStatusEntity messageStatusEntity) {
 
-            updateRetryLoggingService.isExpired(legConfiguration, userMessageLog);
-            result = false;
+        when(messagingLockDao.findMessagingLockForMessageId(userMessage.getMessageId())).thenReturn(lock);
 
-            updateRetryLoggingService.updateMessageLogNextAttemptDate(legConfiguration, userMessageLog);
-        }};
+        when(updateRetryLoggingService.isExpired(legConfiguration, userMessageLog)).thenReturn(false);
 
-        pullMessageService.waitingForCallBack(userMessage, legConfiguration, userMessageLog);
+        pullMessageService.waitingForCallBack(userMessage, legConfiguration, userMessageLog, lock);
+        verify(lock).setMessageState(MessageState.WAITING);
+        verify(lock).setSendAttempts(userMessageLog.getSendAttempts());
+        verify(reprogrammableService).setRescheduleInfo(lock, userMessageLog.getNextAttempt());
+        verify(messagingLockDao).save(lock);
+        verify(userMessageLogDao).update(userMessageLog);
+        verify(legConfiguration).getReceptionAwareness();
+        verify(userMessageLog).getSendAttemptsMax();
+        verify(timestamp).toString();
 
-        new FullVerifications() {{
-            lock.setMessageState(MessageState.WAITING);
-            lock.setSendAttempts(userMessageLog.getSendAttempts());
-            reprogrammableService.setRescheduleInfo(lock, userMessageLog.getNextAttempt());
-            messagingLockDao.save(lock);
-            userMessageLogDao.update(userMessageLog);
-            legConfiguration.getReceptionAwareness();
-            userMessageLog.getSendAttemptsMax();
-            timestamp.toString();
+        verify(userMessageLogService).updateUserMessageStatus(userMessage, userMessageLog, MessageStatus.WAITING_FOR_RECEIPT);
 
-            userMessageLogService.updateUserMessageStatus(userMessage, userMessageLog, MessageStatus.WAITING_FOR_RECEIPT);
-        }};
+        verify(updateRetryLoggingService).updateMessageLogNextAttemptDate(legConfiguration, userMessageLog);
     }
 
     @Test
-    public void hasAttemptsLeftTrueBecauseOfSendAttempt(@Injectable final UserMessageLog userMessageLog,
-                                                        @Injectable final LegConfiguration legConfiguration) {
-        new Expectations() {{
-            userMessageLog.getSendAttempts();
-            result = 1;
-            userMessageLog.getSendAttemptsMax();
-            result = 2;
-
-            updateRetryLoggingService.isExpired(legConfiguration, userMessageLog);
-            result = false;
-
-        }};
+    public void hasAttemptsLeftTrueBecauseOfSendAttempt(@Mock final UserMessageLog userMessageLog,
+            @Mock final LegConfiguration legConfiguration,
+            @Mock final ReceptionAwareness receptionAwareness) {
+        when(userMessageLog.getSendAttempts()).thenReturn(1);
+        when(userMessageLog.getSendAttemptsMax()).thenReturn(2);
+        when(legConfiguration.getReceptionAwareness()).thenReturn(receptionAwareness);
+        when(updateRetryLoggingService.isExpired(legConfiguration, userMessageLog)).thenReturn(false);
         assertTrue(pullMessageService.attemptNumberLeftIsLowerOrEqualThenMaxAttempts(userMessageLog, legConfiguration));
     }
 
     @Test
-    public void hasAttemptsLeftFalseBecauseOfSendAttempt(@Injectable final UserMessageLog userMessageLog,
-                                                         @Injectable final LegConfiguration legConfiguration) {
-        new Expectations() {{
-            legConfiguration.getReceptionAwareness().getRetryTimeout();
-            times = 0;
-            userMessageLog.getSendAttempts();
-            result = 3;
-            userMessageLog.getSendAttemptsMax();
-            result = 2;
-            updateRetryLoggingService.getScheduledStartTime(userMessageLog);
-            times = 0;
-        }};
+    public void hasAttemptsLeftFalseBecauseOfSendAttempt(@Mock final UserMessageLog userMessageLog,
+            @Mock final LegConfiguration legConfiguration) {
+        when(userMessageLog.getSendAttempts()).thenReturn(3);
+        when(userMessageLog.getSendAttemptsMax()).thenReturn(2);
         assertFalse(pullMessageService.attemptNumberLeftIsLowerOrEqualThenMaxAttempts(userMessageLog, legConfiguration));
+        verify(updateRetryLoggingService, never()).getScheduledStartTime(userMessageLog);
     }
 
     @Test
-    public void equalAttemptsButNotExpired(@Injectable final UserMessageLog userMessageLog,
-                                           @Injectable final LegConfiguration legConfiguration) {
-        new Expectations() {{
-            userMessageLog.getSendAttempts();
-            result = 2;
-
-            userMessageLog.getSendAttemptsMax();
-            result = 2;
-
-            updateRetryLoggingService.isExpired(legConfiguration, userMessageLog);
-            result = false;
-        }};
+    public void equalAttemptsButNotExpired(@Mock final UserMessageLog userMessageLog,
+            @Mock final LegConfiguration legConfiguration,
+            @Mock final ReceptionAwareness receptionAwareness) {
+        when(userMessageLog.getSendAttempts()).thenReturn(2);
+        when(userMessageLog.getSendAttemptsMax()).thenReturn(2);
+        when(legConfiguration.getReceptionAwareness()).thenReturn(receptionAwareness);
+        when(updateRetryLoggingService.isExpired(legConfiguration, userMessageLog)).thenReturn(false);
         final boolean actual = pullMessageService.attemptNumberLeftIsLowerOrEqualThenMaxAttempts(userMessageLog, legConfiguration);
         assertTrue(actual);
     }
 
     @Test
-    public void equalAttemptsButExpired(@Injectable final UserMessageLog userMessageLog,
-                                        @Injectable final LegConfiguration legConfiguration) {
-        new Expectations() {{
-            userMessageLog.getSendAttempts();
-            result = 2;
-
-            userMessageLog.getSendAttemptsMax();
-            result = 2;
-
-            updateRetryLoggingService.isExpired(legConfiguration, userMessageLog);
-            result = true;
-        }};
+    public void equalAttemptsButExpired(@Mock final UserMessageLog userMessageLog,
+            @Mock final LegConfiguration legConfiguration) {
+        when(userMessageLog.getSendAttempts()).thenReturn(2);
+        when(userMessageLog.getSendAttemptsMax()).thenReturn(2);
+        when(updateRetryLoggingService.isExpired(legConfiguration, userMessageLog)).thenReturn(true);
         final boolean actual = pullMessageService.attemptNumberLeftIsLowerOrEqualThenMaxAttempts(userMessageLog, legConfiguration);
         assertFalse(actual);
     }
 
     @Test
-    public void pullFailedOnRequestWithNoAttempt(@Injectable final MessagingLock lock,
-                                                 @Injectable final LegConfiguration legConfiguration,
-                                                 @Injectable final UserMessage userMessage,
-                                                 @Injectable final UserMessageLog userMessageLog) {
+    public void pullFailedOnRequestWithNoAttempt(@Mock final MessagingLock lock,
+            @Mock final LegConfiguration legConfiguration,
+            @Mock final UserMessage userMessage,
+            @Mock final UserMessageLog userMessageLog) {
 
         final String messageID = "123456";
-        new Expectations(pullMessageService) {{
-            userMessage.getMessageId();
-            result = messageID;
 
-            messagingLockDao.findMessagingLockForMessageId(userMessage.getMessageId());
-            result = lock;
+        when(userMessage.getMessageId()).thenReturn(messageID);
 
-            pullMessageService.attemptNumberLeftIsStrictlyLowerThanMaxAttempts(userMessageLog, legConfiguration);
-            result = false;
+        when(messagingLockDao.findMessagingLockForMessageId(userMessage.getMessageId())).thenReturn(lock);
 
-            userMessageLog.getSendAttempts();
-            result = 1;
-        }};
+        doReturn(false).when(pullMessageService).attemptNumberLeftIsStrictlyLowerThanMaxAttempts(userMessageLog, legConfiguration);
 
-        pullMessageService.pullFailedOnRequest(userMessage, legConfiguration, userMessageLog);
+        when(userMessageLog.getSendAttempts()).thenReturn(1);
 
-        new VerificationsInOrder() {{
-            reprogrammableService.removeRescheduleInfo(lock);
-            lock.setMessageState(MessageState.DEL);
-            pullMessageStateService.sendFailed(userMessageLog, userMessage);
-            messagingLockDao.save(lock);
-        }};
+        pullMessageService.pullFailedOnRequest(userMessage, legConfiguration, userMessageLog, lock);
+
+        InOrder inOrder = inOrder(reprogrammableService, lock, pullMessageStateService, messagingLockDao);
+        inOrder.verify(reprogrammableService).removeRescheduleInfo(lock);
+        inOrder.verify(lock).setMessageState(MessageState.DEL);
+        inOrder.verify(pullMessageStateService).sendFailed(userMessageLog, userMessage);
+        inOrder.verify(messagingLockDao).save(lock);
     }
 
     @Test
-    public void pullFailedOnRequestWithAttempt(@Injectable final MessagingLock lock,
-                                               @Injectable final UserMessage userMessage,
-                                               @Injectable final LegConfiguration legConfiguration,
-                                               @Injectable final UserMessageLog userMessageLog) {
+    public void pullFailedOnRequestWithAttempt(@Mock final MessagingLock lock,
+            @Mock final UserMessage userMessage,
+            @Mock final LegConfiguration legConfiguration,
+            @Mock final UserMessageLog userMessageLog) {
 
         final String messageID = "123456";
         final Date nextAttempt = new Date(1528110891749L);
-        new Expectations(pullMessageService) {{
-            userMessage.getMessageId();
-            result = messageID;
+        when(userMessage.getMessageId()).thenReturn(messageID);
+        when(messagingLockDao.findMessagingLockForMessageId(messageID)).thenReturn(lock);
+        doReturn(true).when(pullMessageService).attemptNumberLeftIsStrictlyLowerThanMaxAttempts(userMessageLog, legConfiguration);
+        when(userMessageLog.getSendAttempts()).thenReturn(3);
+        when(userMessageLog.getNextAttempt()).thenReturn(nextAttempt);
 
-            messagingLockDao.findMessagingLockForMessageId(messageID);
-            result = lock;
+        pullMessageService.pullFailedOnRequest(userMessage, legConfiguration, userMessageLog, lock);
 
-            pullMessageService.attemptNumberLeftIsStrictlyLowerThanMaxAttempts(userMessageLog, legConfiguration);
-            result = true;
-
-            userMessageLog.getSendAttempts();
-            result = 3;
-
-            userMessageLog.getNextAttempt();
-            result = nextAttempt;
-        }};
-
-        pullMessageService.pullFailedOnRequest(userMessage, legConfiguration, userMessageLog);
-        new VerificationsInOrder() {{
-            updateRetryLoggingService.saveAndNotify(userMessage, MessageStatus.READY_TO_PULL, userMessageLog);
-            lock.setMessageState(MessageState.READY);
-            lock.setSendAttempts(3);
-            reprogrammableService.setRescheduleInfo(lock, nextAttempt);
-            messagingLockDao.save(lock);
-        }};
+        InOrder inOrder = inOrder(updateRetryLoggingService, lock, reprogrammableService, messagingLockDao);
+        inOrder.verify(updateRetryLoggingService).saveAndNotify(userMessage, MessageStatus.READY_TO_PULL, userMessageLog);
+        inOrder.verify(lock).setMessageState(MessageState.READY);
+        inOrder.verify(lock).setSendAttempts(3);
+        inOrder.verify(reprogrammableService).setRescheduleInfo(lock, nextAttempt);
+        inOrder.verify(messagingLockDao).save(lock);
     }
 
     @Test
-    public void pullFailedOnReceiptWithAttemptLeft(@Injectable final LegConfiguration legConfiguration,
-                                                   @Injectable final UserMessage userMessage,
-                                                   @Injectable final UserMessageLog userMessageLog) {
+    public void pullFailedOnReceiptWithAttemptLeft(@Mock final LegConfiguration legConfiguration,
+            @Mock final UserMessage userMessage,
+            @Mock final UserMessageLog userMessageLog) {
         final String messageID = "123456";
-        new Expectations(pullMessageService) {{
-            userMessage.getMessageId();
-            result = messageID;
-            pullMessageService.attemptNumberLeftIsStrictlyLowerThanMaxAttempts(userMessageLog, legConfiguration);
-            result = true;
-        }};
+        when(userMessage.getMessageId()).thenReturn(messageID);
+        doReturn(true).when(pullMessageService).attemptNumberLeftIsStrictlyLowerThanMaxAttempts(userMessageLog, legConfiguration);
         pullMessageService.pullFailedOnReceipt(userMessage, legConfiguration, userMessageLog);
-        new VerificationsInOrder() {{
-            pullMessageStateService.reset(userMessageLog, userMessage);
-            times = 1;
-        }};
-
+        verify(pullMessageStateService).reset(userMessageLog, userMessage);
     }
 
     @Test
-    public void pullFailedOnReceiptWithNoAttemptLeft(@Injectable final LegConfiguration legConfiguration,
-                                                     @Injectable final UserMessage userMessage,
-                                                     @Injectable final UserMessageLog userMessageLog) {
+    public void pullFailedOnReceiptWithNoAttemptLeft(@Mock final LegConfiguration legConfiguration,
+            @Mock final UserMessage userMessage,
+            @Mock final UserMessageLog userMessageLog) {
         final String messageID = "123456";
-        new Expectations(pullMessageService) {{
-            userMessage.getMessageId();
-            result = messageID;
-
-            pullMessageService.attemptNumberLeftIsStrictlyLowerThanMaxAttempts(userMessageLog, legConfiguration);
-            result = false;
-        }};
+        when(userMessage.getMessageId()).thenReturn(messageID);
+        doReturn(false).when(pullMessageService).attemptNumberLeftIsStrictlyLowerThanMaxAttempts(userMessageLog, legConfiguration);
         pullMessageService.pullFailedOnReceipt(userMessage, legConfiguration, userMessageLog);
-
-        new VerificationsInOrder() {{
-            pullMessageStateService.sendFailed(userMessageLog, userMessage);
-        }};
-
+        verify(pullMessageStateService).sendFailed(userMessageLog, userMessage);
     }
 }

@@ -4,9 +4,8 @@ import eu.domibus.api.crypto.TLSMshCertificateManager;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pki.KeystorePersistenceInfo;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.core.certificate.CertificateHelper;
-import eu.domibus.core.property.DomibusRawPropertyProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.springframework.stereotype.Service;
@@ -18,17 +17,15 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 public class TLSMshTrustStorePersistenceInfoImpl implements KeystorePersistenceInfo {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(TLSMshTrustStorePersistenceInfoImpl.class);
 
-    protected final DomibusPropertyProvider domibusPropertyProvider;
-    protected final DomibusRawPropertyProvider domibusRawPropertyProvider;
+    protected final DomibusPropertyManager domibusPropertyProvider;
+
     protected final DomainContextProvider domainContextProvider;
     protected final CertificateHelper certificateHelper;
 
-    public TLSMshTrustStorePersistenceInfoImpl(DomibusPropertyProvider domibusPropertyProvider,
-                                               DomibusRawPropertyProvider domibusRawPropertyProvider,
+    public TLSMshTrustStorePersistenceInfoImpl(DomibusPropertyManager domibusPropertyProvider,
                                                DomainContextProvider domainContextProvider,
                                                CertificateHelper certificateHelper) {
         this.domibusPropertyProvider = domibusPropertyProvider;
-        this.domibusRawPropertyProvider = domibusRawPropertyProvider;
         this.domainContextProvider = domainContextProvider;
         this.certificateHelper = certificateHelper;
     }
@@ -37,7 +34,7 @@ public class TLSMshTrustStorePersistenceInfoImpl implements KeystorePersistenceI
     public KeystorePersistenceInfo createDefault(String storeFileName, String password) {
         LOG.debug("Creating a default TLS truststore with file name [{}].", storeFileName);
 
-        return new TLSMshTrustStorePersistenceInfoImpl(domibusPropertyProvider, domibusRawPropertyProvider, domainContextProvider, certificateHelper) {
+        return new TLSMshTrustStorePersistenceInfoImpl(domibusPropertyProvider, domainContextProvider, certificateHelper) {
             @Override
             public String getFileLocation() {
                 if (domibusPropertyProvider.isMultiTenantAware()) {
@@ -82,7 +79,7 @@ public class TLSMshTrustStorePersistenceInfoImpl implements KeystorePersistenceI
 
     @Override
     public String getPassword() {
-        return domibusRawPropertyProvider.getRawPropertyValue(getDomainCode(), DOMIBUS_SECURITY_TLS_TRUSTSTORE_PASSWORD);
+        return domibusPropertyProvider.getProperty(getDomainCode(), DOMIBUS_SECURITY_TLS_TRUSTSTORE_PASSWORD);
     }
 
     @Override

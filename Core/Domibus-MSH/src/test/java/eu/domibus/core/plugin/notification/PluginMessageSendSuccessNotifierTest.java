@@ -4,30 +4,35 @@ import eu.domibus.common.MessageSendSuccessEvent;
 import eu.domibus.common.NotificationType;
 import eu.domibus.core.plugin.delegate.BackendConnectorDelegate;
 import eu.domibus.plugin.BackendConnector;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.util.HashMap;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 
 /**
  * @author Cosmin Baciu
  * @since 4.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class PluginMessageSendSuccessNotifierTest {
 
-    @Tested
+    @InjectMocks
     PluginMessageSendSuccessNotifier pluginMessageSendSuccessNotifier;
 
-    @Injectable
+    @Mock
     protected BackendConnectorDelegate backendConnectorDelegate;
 
     @Test
@@ -36,17 +41,12 @@ public class PluginMessageSendSuccessNotifierTest {
     }
 
     @Test
-    public void notifyPlugin(@Injectable BackendConnector backendConnector, @Injectable MessageSendSuccessEvent messageSendSuccessEvent) {
+    public void notifyPlugin(@Mock BackendConnector backendConnector, @Mock MessageSendSuccessEvent messageSendSuccessEvent) {
         String messageId = "123";
         Map<String, String> properties = new HashMap<>();
 
 
         pluginMessageSendSuccessNotifier.notifyPlugin(messageSendSuccessEvent, backendConnector);
-
-        new Verifications() {{
-            MessageSendSuccessEvent event = null;
-            backendConnectorDelegate.messageSendSuccess(backendConnector, event = withCapture());
-//            assertEquals(messageId, event.getMessageId());
-        }};
+        verify(backendConnectorDelegate).messageSendSuccess(eq(backendConnector), any());
     }
 }

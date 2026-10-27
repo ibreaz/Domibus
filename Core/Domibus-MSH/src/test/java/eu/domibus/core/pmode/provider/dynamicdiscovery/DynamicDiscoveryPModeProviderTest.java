@@ -3,11 +3,10 @@ package eu.domibus.core.pmode.provider.dynamicdiscovery;
 import eu.domibus.api.cache.DomibusLocalCacheService;
 import eu.domibus.api.cluster.SignalService;
 import eu.domibus.api.model.*;
+import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
-import eu.domibus.api.multitenancy.DomibusTaskExecutor;
 import eu.domibus.api.pki.KeystorePersistenceService;
-import eu.domibus.api.pki.MultiDomainCryptoService;
 import eu.domibus.api.property.encryption.PasswordDecryptionService;
 import eu.domibus.api.security.X509CertificateService;
 import eu.domibus.api.util.DomibusStringUtil;
@@ -41,15 +40,17 @@ import eu.domibus.core.util.xml.XMLUtilImpl;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.MessageConstants;
-import mockit.Injectable;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.*;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import jakarta.xml.bind.JAXBContext;
@@ -62,12 +63,13 @@ import java.security.cert.X509Certificate;
 import java.util.*;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
-import static eu.domibus.core.certificate.CertificateTestUtils.loadCertificateFromJKSFile;
+import static eu.domibus.test.common.CertificateTestUtils.loadCertificateFromPKCS12File;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 @SuppressWarnings({"ResultOfMethodCallIgnored", "SameParameterValue"})
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class DynamicDiscoveryPModeProviderTest {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DynamicDiscoveryPModeProviderTest.class);
@@ -80,7 +82,7 @@ public class DynamicDiscoveryPModeProviderTest {
     private static final String NO_DYNINITIATOR_AND_NOT_SELF = "noDynInitiatorAndNotPartySelf.xml";
     private static final String DYNAMIC_DISCOVERY_ENABLED = "dynamicDiscoveryEnabled.xml";
 
-    private static final String TEST_KEYSTORE = "testkeystore.jks";
+    private static final String TEST_KEYSTORE = "testkeystore.p12";
 
     private static final String EXPECTED_DYNAMIC_PROCESS_NAME = "testProcessDynamicExpected";
     private static final String UNEXPECTED_DYNAMIC_PROCESS_NAME = "testProcessStaticNotExpected";
@@ -89,7 +91,7 @@ public class DynamicDiscoveryPModeProviderTest {
 
     private static final String ALIAS_CN_AVAILABLE = "cn_available";
     private static final String ALIAS_CN_NOT_AVAILABLE = "cn_not_available";
-    private static final String CERT_PASSWORD = "1234";
+    private static final String CERT_PASSWORD = "test123";
 
     private static final String TEST_AGREEMENT_NAME = "agreementName";
     private static final String TEST_LEG_NAME = "testLegtestAction";
@@ -113,8 +115,11 @@ public class DynamicDiscoveryPModeProviderTest {
     @Spy
     private CertificateServiceImpl certificateService = initCertificateService();
 
+    // the instance is supplied so Mockito does field injection: with only a Domain constructor it
+    // would otherwise use constructor injection and skip the @Autowired collaborators entirely
     @InjectMocks
-    private DynamicDiscoveryPModeProvider dynamicDiscoveryPModeProvider;
+    private DynamicDiscoveryPModeProvider dynamicDiscoveryPModeProvider = new DynamicDiscoveryPModeProvider(
+            DomainService.DEFAULT_DOMAIN, new DynamicPartyNameGenerator(), mock(DynamicDiscoveryCertificateStoreService.class));
 
     @Mock
     DynamicDiscoveryService dynamicDiscoveryService;
@@ -127,8 +132,6 @@ public class DynamicDiscoveryPModeProviderTest {
 
     @Spy
     SignalService signalService;
-    @Mock
-    MultiDomainCryptoService multiDomainCertificateProvider;
     @Mock
     DomainContextProvider domainProvider;
 
@@ -150,28 +153,22 @@ public class DynamicDiscoveryPModeProviderTest {
 
     @Mock
     private X509CertificateService x509CertificateService;
-    private AutoCloseable closeable;
 
     @Mock
     private PModeValidationHelper pModeValidationHelper;
 
-    @Injectable
+    @Mock
     CachingPModeProvider cachingPModeProvider;
 
-    @Injectable
+    @Mock
     private MpcService mpcService;
 
-    @Injectable
+    @Mock
     private DynamicDiscoveryHelper dynamicDiscoveryHelper;
 
     @BeforeEach
-    public void init() {
-        closeable = MockitoAnnotations.openMocks(this);
-    }
-
-    @AfterEach
-    public void reset() throws Exception {
-        closeable.close();
+    void configurePersistedPartyLookup() {
+        lenient().doReturn(null).when(dynamicPartyDao).findAnyByName(anyString());
     }
 
     private CertificateServiceImpl initCertificateService() {
@@ -182,7 +179,6 @@ public class DynamicDiscoveryPModeProviderTest {
                 Mockito.spy(EventService.class),
                 Mockito.spy(CertificateHelper.class),
                 Mockito.spy(KeystorePersistenceService.class),
-                Mockito.spy(DomibusTaskExecutor.class),
                 Mockito.spy(PasswordDecryptionService.class),
                 Mockito.spy(DomainContextProvider.class),
                 Mockito.spy(SecurityUtilImpl.class),
@@ -258,8 +254,6 @@ public class DynamicDiscoveryPModeProviderTest {
         doReturn(testDataEndpoint).when(domibusLocalCacheService).getEntryFromCache(any(), any());
 
         doReturn(testDataEndpoint).when(dynamicDiscoveryServiceOASIS).lookupInformation(DOMAIN.getCode(), UNKNOWN_DYNAMIC_RESPONDER_PARTYID_VALUE, UNKNOWN_DYNAMIC_RESPONDER_PARTYID_TYPE, TEST_ACTION_VALUE, TEST_SERVICE_VALUE, TEST_SERVICE_TYPE);
-        lenient().doReturn(null).when(multiDomainCertificateProvider).getTrustStore(null);
-        lenient().doReturn(true).when(multiDomainCertificateProvider).addCertificate(null, testDataEndpoint.getCertificates().values().iterator().next(), EXPECTED_COMMON_NAME, true);
         doReturn(DOMAIN).when(domainProvider).getCurrentDomain();
         UserMessage userMessage = buildUserMessageForDoDynamicThingsWithArguments(TEST_ACTION_VALUE, TEST_SERVICE_VALUE, TEST_SERVICE_TYPE, UNKNOWN_DYNAMIC_RESPONDER_PARTYID_VALUE, UNKNOWN_DYNAMIC_RESPONDER_PARTYID_TYPE, UNKNOWN_DYNAMIC_INITIATOR_PARTYID_VALUE, UNKNOWN_DYNAMIC_INITIATOR_PARTYID_TYPE, UUID.randomUUID().toString());
         Assertions.assertThrows(EbMS3Exception.class,
@@ -411,7 +405,7 @@ public class DynamicDiscoveryPModeProviderTest {
     @Test
     public void testExtractCommonName_PublicKeyWithCommonNameAvailable_CorrectCommonNameExpected() throws Exception {
 
-        X509Certificate testData = loadCertificateFromJKSFile(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_AVAILABLE, CERT_PASSWORD);
+        X509Certificate testData = loadCertificateFromPKCS12File(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_AVAILABLE, CERT_PASSWORD);
         assertNotNull(testData);
 
         String result = certificateService.extractCommonName(testData);
@@ -422,7 +416,7 @@ public class DynamicDiscoveryPModeProviderTest {
     @Test
     public void testExtractCommonName_PublicKeyWithCommonNameNotAvailable_IllegalArgumentExceptionExpected() {
 
-        X509Certificate testData = loadCertificateFromJKSFile(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_NOT_AVAILABLE, CERT_PASSWORD);
+        X509Certificate testData = loadCertificateFromPKCS12File(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_NOT_AVAILABLE, CERT_PASSWORD);
         assertNotNull(testData);
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> certificateService.extractCommonName(testData));
@@ -436,7 +430,8 @@ public class DynamicDiscoveryPModeProviderTest {
         dynamicDiscoveryPModeProvider.init();
 
         Party party = dynamicDiscoveryPModeProvider.createOrUpdateParty("Name", null, null, "rsa");
-        assertEquals("Name", party.getName());
+        assertEquals(new DynamicPartyNameGenerator().generatePartyName("Name", null), party.getName());
+        assertEquals("Name", party.getIdentifiers().getFirst().getPartyId());
         assertEquals("msh_endpoint", party.getEndpoint());
         assertTrue(dynamicDiscoveryPModeProvider.getConfiguration().getBusinessProcesses().getParties().contains(party));
     }
@@ -445,13 +440,50 @@ public class DynamicDiscoveryPModeProviderTest {
     public void testUpdateConfigurationParty_exists() throws Exception {
         Configuration testData = initializeConfiguration(DYNAMIC_DISCOVERY_ENABLED);
         doReturn(testData).when(configurationDAO).readEager();
-        lenient().doNothing().when(dynamicPartyDao).persistDynamicPartyIdType(any(), any());
         dynamicDiscoveryPModeProvider.init();
 
-        Party party = dynamicDiscoveryPModeProvider.createOrUpdateParty("self", null, null, "rsa");
+        final Party staticParty = dynamicDiscoveryPModeProvider.getPartyByName("self");
+        final String securityProfile = staticParty.getSecurityProfile();
+        final List<Identifier> identifiers = new ArrayList<>(staticParty.getIdentifiers());
+        final int partyCount = dynamicDiscoveryPModeProvider.findAllParties().size();
+
+        Party party = dynamicDiscoveryPModeProvider.createOrUpdateParty("TEST_10000", null, "http://discovered.example.test/msh", "rsa");
+        assertSame(staticParty, party);
         assertEquals("self", party.getName());
         assertEquals("http://test.domibus.eu/domibus-msh", party.getEndpoint());
+        assertFalse(party.isDynamic());
+        assertEquals(securityProfile, party.getSecurityProfile());
+        assertEquals(identifiers, party.getIdentifiers());
+        assertEquals("TEST_10000", party.getIdentifiers().getFirst().getPartyId());
+        assertEquals("", party.getIdentifiers().getFirst().getPartyIdType().getValue());
+        assertEquals(partyCount, dynamicDiscoveryPModeProvider.findAllParties().size());
         assertTrue(dynamicDiscoveryPModeProvider.getConfiguration().getBusinessProcesses().getParties().contains(party));
+    }
+
+    @Test
+    public void testUpdateConfigurationParty_nameCollisionPreservesStaticParty() throws Exception {
+        Configuration testData = initializeConfiguration(DYNAMIC_DISCOVERY_ENABLED);
+        doReturn(testData).when(configurationDAO).readEager();
+        doNothing().when(dynamicPartyDao).persistDynamicPartyIdType(any(), any());
+        dynamicDiscoveryPModeProvider.init();
+
+        final Party staticParty = dynamicDiscoveryPModeProvider.getPartyByName("self");
+        final String securityProfile = staticParty.getSecurityProfile();
+        final List<Identifier> identifiers = new ArrayList<>(staticParty.getIdentifiers());
+        final int partyCount = dynamicDiscoveryPModeProvider.findAllParties().size();
+
+        final Party dynamicParty = dynamicDiscoveryPModeProvider.createOrUpdateParty("self", null, "http://discovered.example.test/msh", "rsa");
+        assertEquals(new DynamicPartyNameGenerator().generatePartyName("self", null), dynamicParty.getName());
+        assertEquals("self", dynamicParty.getIdentifiers().getFirst().getPartyId());
+        assertTrue(dynamicParty.isDynamic());
+        assertSame(staticParty, dynamicDiscoveryPModeProvider.getPartyByName("self"));
+        assertFalse(staticParty.isDynamic());
+        assertEquals("http://test.domibus.eu/domibus-msh", staticParty.getEndpoint());
+        assertEquals(securityProfile, staticParty.getSecurityProfile());
+        assertEquals(identifiers, staticParty.getIdentifiers());
+        assertEquals("TEST_10000", staticParty.getIdentifiers().getFirst().getPartyId());
+        assertEquals("", staticParty.getIdentifiers().getFirst().getPartyIdType().getValue());
+        assertEquals(partyCount + 1, dynamicDiscoveryPModeProvider.findAllParties().size());
     }
 
     /**
@@ -504,7 +536,7 @@ public class DynamicDiscoveryPModeProviderTest {
     }
 
     private EndpointInfo buildAS4EndpointWithArguments(String address) {
-        X509Certificate x509Certificate = loadCertificateFromJKSFile(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_AVAILABLE, CERT_PASSWORD);
+        X509Certificate x509Certificate = loadCertificateFromPKCS12File(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_AVAILABLE, CERT_PASSWORD);
 
         Map<String, X509Certificate> certificates = new HashMap<>();
         certificates.put("DEFAULT", x509Certificate);

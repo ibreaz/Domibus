@@ -2,6 +2,7 @@ package eu.domibus.api.model;
 
 import org.apache.commons.lang3.BooleanUtils;
 
+import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -18,12 +19,15 @@ public class UserMessageLogDto {
     public static final String MESSAGE_BACKEND = "m_backend";
     public static final String PROP_VALUE = "p_value";
     public static final String PROP_NAME = "p_name";
+    public static final String PROP_TYPE = "p_type";
 
     protected Long entityId;
     protected String messageId;
     protected Boolean testMessage;
     protected String backend;
     protected MSHRole mshRole;
+    protected Date acknowledged;
+    protected MessageStatus messageStatus;
 
     protected String action;
 
@@ -32,6 +36,7 @@ public class UserMessageLogDto {
     protected String serviceValue;
 
     private Map<String, String> properties = new HashMap<>();
+    private Map<String, String> types = new HashMap<>();
 
     public UserMessageLogDto(Long entityId, String messageId, MSHRole mshRole) {
         this.entityId = entityId;
@@ -43,6 +48,14 @@ public class UserMessageLogDto {
         this.entityId = entityId;
         this.messageId = messageId;
         this.backend = backend;
+    }
+
+    public UserMessageLogDto(Long entityId, String messageId, String backend, Date acknowledged, MessageStatus messageStatus) {
+        this.entityId = entityId;
+        this.messageId = messageId;
+        this.backend = backend;
+        this.acknowledged = acknowledged;
+        this.messageStatus = messageStatus;
     }
 
     public UserMessageLogDto(Long entityId, String messageId, String backend, String action, String serviceType, String serviceValue) {
@@ -115,6 +128,14 @@ public class UserMessageLogDto {
         return properties;
     }
 
+    public void setTypes(Map<String, String> types) {
+        this.types = types;
+    }
+
+    public Map<String, String> getTypes() {
+        return types;
+    }
+
     public Long getEntityId() {
         return entityId;
     }
@@ -127,8 +148,24 @@ public class UserMessageLogDto {
         return mshRole;
     }
 
+    public Date getAcknowledged() {
+        return acknowledged;
+    }
+
+    public void setAcknowledged(Date acknowledged) {
+        this.acknowledged = acknowledged;
+    }
+
     public void setMshRole(MSHRole mshRole) {
         this.mshRole = mshRole;
+    }
+
+    public MessageStatus getMessageStatus() {
+        return messageStatus;
+    }
+
+    public void setMessageStatus(MessageStatus messageStatus) {
+        this.messageStatus = messageStatus;
     }
 
     public String getAction() {
@@ -163,6 +200,8 @@ public class UserMessageLogDto {
                 ", testMessage=" + testMessage +
                 ", backend='" + backend + '\'' +
                 ", mshRole=" + mshRole +
+                ", acknowledged=" + acknowledged +
+                ", messageStatus=" + messageStatus +
                 '}';
     }
 }

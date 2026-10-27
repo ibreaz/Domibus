@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Minimal parser fixture following the final OASIS SMP 2.0 schema:
+     https://docs.oasis-open.org/bdxr/bdx-smp/v2.0/os/xsd/ServiceMetadata-2.0.xsd
+     ProcessMetadata children are optional in SMP-AggregateComponents-2.0.xsd.
+     This fixture checks schema/model compatibility, not endpoint or signature validity. -->
+<ServiceMetadata xmlns="http://docs.oasis-open.org/bdxr/ns/SMP/2/ServiceMetadata"
+                 xmlns:smb="http://docs.oasis-open.org/bdxr/ns/SMP/2/BasicComponents"
+                 xmlns:sma="http://docs.oasis-open.org/bdxr/ns/SMP/2/AggregateComponents">
+    <smb:SMPVersionID>2.0</smb:SMPVersionID>
+    <smb:ID schemeID="urn:edelivery:17392:document-scheme">urn:edelivery:17392:document</smb:ID>
+    <smb:ParticipantID schemeID="iso6523-actorid-upis">0208:17392</smb:ParticipantID>
+    <sma:ProcessMetadata/>
+</ServiceMetadata>

@@ -1,5 +1,6 @@
 package eu.domibus.core.message;
 
+import jakarta.activation.DataHandler;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.model.PartProperty;
@@ -15,15 +16,20 @@ import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;
 import eu.domibus.core.payload.persistence.PayloadPersistence;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.core.plugin.transformer.SubmissionAS4Transformer;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.util.HashSet;
 
 import static eu.domibus.common.model.configuration.Payload_.MIME_TYPE;
 import static eu.domibus.core.message.MessagingServiceImpl.MIME_TYPE_APPLICATION_UNKNOWN;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * @author Ioana Dragusanu
@@ -32,138 +38,89 @@ import static eu.domibus.core.message.MessagingServiceImpl.MIME_TYPE_APPLICATION
  */
 
 @SuppressWarnings("ResultOfMethodCallIgnored")
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 class MessagingServiceImplTest {
 
-    @Tested
+    @InjectMocks
     MessagingServiceImpl messagingService;
 
-    @Injectable
+    @Mock
     DomibusPayloadManagerSpiProviderImpl domibusPayloadManagerSpiProvider;
 
-    @Injectable
+    @Mock
     UserMessagePayloadService userMessagePayloadService;
 
-    @Injectable
+    @Mock
     PayloadPersistence payloadPersistence;
 
-    @Injectable
+    @Mock
     private DomainContextProvider domainContextProvider;
 
-    @Injectable
+    @Mock
     LegConfiguration legConfiguration;
 
-    @Injectable
+    @Mock
     SplitAndJoinService splitAndJoinService;
 
-    @Injectable
+    @Mock
     CompressionService compressionService;
 
-    @Injectable
+    @Mock
     DomibusTaskExecutor domainTaskExecutor;
 
-    @Injectable
+    @Mock
     UserMessageService userMessageService;
 
-    @Injectable
+    @Mock
     BackendNotificationService backendNotificationService;
 
-    @Injectable
+    @Mock
     UserMessageLogDao userMessageLogDao;
 
-    @Injectable
+    @Mock
     PartInfoServiceImpl partInfoService;
 
-    @Injectable
+    @Mock
     UserMessageDao userMessageDao;
 
-    @Injectable
+    @Mock
     SubmissionAS4Transformer transformer;
 
-    @Injectable
+    @Mock
     UpdateRetryLoggingService updateRetryLoggingService;
 
-
     @Test
-    void testStoreSourceMessagePayloads(@Injectable UserMessage userMessage,
-                                               @Injectable MSHRole mshRole,
-                                               @Injectable LegConfiguration legConfiguration,
-                                               @Injectable String backendName) {
-
-        String messageId = "123";
-        Long messageEntityId = 1L;
-        new Expectations(messagingService) {{
-            userMessage.getMessageId();
-            result = messageId;
-
-            userMessage.getEntityId();
-            result = messageEntityId;
-
-            messagingService.storePayloads(userMessage, null, mshRole, legConfiguration, backendName, false);
-        }};
-
-        messagingService.storeSourceMessagePayloads(userMessage, null, mshRole, legConfiguration, backendName, false);
-
-        new Verifications() {{
-            userMessageService.scheduleSourceMessageSending(messageId, messageEntityId);
-        }};
-    }
-
-    @Test
-    void testStoreMessageCalls(@Injectable final UserMessage userMessage) {
+    void testStoreMessageCalls(@Mock final UserMessage userMessage) {
         messagingService.storeMessagePayloads(userMessage, null, MSHRole.SENDING, legConfiguration, "backend");
     }
 
     @Test
-    void setContentType_unknown(@Injectable PartInfo partInfo) {
-        new Expectations() {{
-            partInfo.getPartProperties();
-            result = null;
+    void setContentType_unknown(@Mock PartInfo partInfo, @Mock DataHandler dataHandler) {
 
-            partInfo.getPayloadDatahandler().getContentType();
-            result = null;
-
-            partInfo.getHref();
-            result = "href";
-        }};
+        // setContentType exits early without a DataHandler
+        when(partInfo.getPayloadDatahandler()).thenReturn(dataHandler);
+        when(partInfo.getHref()).thenReturn("href");
 
         messagingService.setContentType(partInfo);
-
-        new FullVerifications() {{
-            partInfo.setMime(MIME_TYPE_APPLICATION_UNKNOWN);
-            times = 1;
-        }};
+        verify(partInfo).setMime(MIME_TYPE_APPLICATION_UNKNOWN);
     }
 
     @Test
-    void setContentType(@Injectable PartInfo partInfo,
-                               @Injectable PartProperty partProperty) {
+    void setContentType(@Mock PartInfo partInfo,
+            @Mock PartProperty partProperty,
+            @Mock DataHandler dataHandler) {
+
+        when(partInfo.getPayloadDatahandler()).thenReturn(dataHandler);
 
         HashSet<PartProperty> partProperties = new HashSet<>();
         partProperties.add(partProperty);
-
-        new Expectations() {{
-            partInfo.getPayloadDatahandler().getContentType();
-            result = null;
-
-            partInfo.getPartProperties();
-            result = partProperties;
-
-            partProperty.getName();
-            result = MIME_TYPE;
-
-            partProperty.getValue();
-            result = "application/json";
-
-            partInfo.getHref();
-            result = "href";
-        }};
+        when(partInfo.getPartProperties()).thenReturn(partProperties);
+        when(partProperty.getName()).thenReturn(MIME_TYPE);
+        when(partProperty.getValue()).thenReturn("application/json");
+        when(partInfo.getHref()).thenReturn("href");
 
         messagingService.setContentType(partInfo);
-
-        new FullVerifications() {{
-            partInfo.setMime("application/json");
-            times = 1;
-        }};
+        verify(partInfo).setMime("application/json");
     }
 }

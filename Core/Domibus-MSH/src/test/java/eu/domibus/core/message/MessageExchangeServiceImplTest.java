@@ -27,6 +27,7 @@ import eu.domibus.core.message.pull.*;
 import eu.domibus.core.pmode.ConfigurationDAO;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.pulling.PullRequestDao;
+import eu.domibus.core.status.DomibusStatusService;
 import eu.domibus.test.common.PojoInstaciatorUtil;
 import org.apache.commons.lang3.Validate;
 import org.junit.jupiter.api.Assertions;
@@ -39,11 +40,14 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import jakarta.jms.Queue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -53,6 +57,7 @@ import static org.mockito.Mockito.*;
  * @since 3.3
  */
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class MessageExchangeServiceImplTest {
 
     @Mock
@@ -93,6 +98,9 @@ public class MessageExchangeServiceImplTest {
 
     @Mock
     private PullRequestDao pullRequestDao;
+
+    @Mock
+    private DomibusStatusService domibusStatusService;
 
     @InjectMocks
     private MessageExchangeServiceImpl messageExchangeService;
@@ -145,6 +153,48 @@ public class MessageExchangeServiceImplTest {
     }
 
     @Test
+    public void shutdownStopsPullRequestsAfterCompletedDispatch() {
+        configurePullDispatch();
+        AtomicBoolean stopping = new AtomicBoolean();
+        doAnswer(invocation -> {
+            stopping.set(true);
+            return null;
+        }).when(pullMessageService).sendPullRequest(any(), any());
+
+        int initiatedPullRequests = messageExchangeService.initiatePullRequests(stopping::get);
+
+        assertEquals(1, initiatedPullRequests);
+        verify(pullMessageService).sendPullRequest(any(), any());
+    }
+
+    @Test
+    public void pullRequestsWithoutStopCallbackKeepConfiguredDispatchCount() {
+        configurePullDispatch();
+
+        int initiatedPullRequests = messageExchangeService.initiatePullRequests(null);
+
+        assertEquals(6, initiatedPullRequests);
+        verify(pullMessageService, times(6)).sendPullRequest(any(), any());
+    }
+
+    private void configurePullDispatch() {
+        when(pModeProvider.isConfigurationLoaded()).thenReturn(true);
+        List<Process> processes = List.of(process);
+        when(pullProcessValidator.getValidProcesses(processes)).thenReturn(processes);
+        List<SecurityProfile> securityProfiles = List.of(securityProfile);
+        when(securityProfileProvider.getDefinedSecurityProfiles()).thenReturn(securityProfiles);
+        when(pullMessageService.getPullRequestNumberForMpc(anyString())).thenReturn(3);
+        for (LegConfiguration legConfiguration : process.getLegs()) {
+            Security security = new Security();
+            security.setName("test-security");
+            legConfiguration.setSecurity(security);
+            Action action = new Action();
+            action.setName("test-action");
+            legConfiguration.setAction(action);
+        }
+    }
+
+    @Test
     public void testGetPartyId() {
         String mpc = "mpcValue";
         String expectedPartyId = "BE1234567890";
@@ -184,7 +234,7 @@ public class MessageExchangeServiceImplTest {
     private MessageStatus getMessageStatus(Process process, ProcessingType processingType) {
         List<Process> processes = Lists.newArrayList();
         processes.add(process);
-        when(messageStatusDao.findOrCreate(MessageStatus.READY_TO_PULL)).thenReturn(getPullMessageStatusEntity(MessageStatus.READY_TO_PULL));
+        when(messageStatusDao.findByValue(MessageStatus.READY_TO_PULL)).thenReturn(getPullMessageStatusEntity(MessageStatus.READY_TO_PULL));
         return messageExchangeService.getMessageStatusForProcessingType(processingType).getMessageStatus();
     }
 
@@ -206,7 +256,7 @@ public class MessageExchangeServiceImplTest {
 
         ArgumentCaptor<JmsMessage> mapArgumentCaptor = ArgumentCaptor.forClass(JmsMessage.class);
         messageExchangeService.initiatePullRequests(() -> false);
-        verify(pModeProvider, times(1)).getGatewayParty();
+        verify(pModeProvider).getGatewayParty();
         verify(jmsManager, times(25)).sendMapMessageToQueue(mapArgumentCaptor.capture(), any(Queue.class));
         String pModeKeyResult = "party1" + PModeConstants.PMODEKEY_SEPARATOR +
                 "responder" + PModeConstants.PMODEKEY_SEPARATOR +
@@ -232,7 +282,7 @@ public class MessageExchangeServiceImplTest {
     public void testInitiatePullRequestWithoutConfiguration() throws Exception {
         when(pModeProvider.isConfigurationLoaded()).thenReturn(false);
         messageExchangeService.initiatePullRequests(() -> false);
-        verify(pModeProvider, times(0)).findPullProcessesByInitiator(any(Party.class));
+        verify(pModeProvider, never()).findPullProcessesByInitiator(any(Party.class));
     }
 
 
@@ -247,7 +297,7 @@ public class MessageExchangeServiceImplTest {
         List<Process> processes = Lists.newArrayList(process);
         lenient().when(pModeProvider.findPullProcessesByInitiator(correctParty)).thenReturn(processes);
         messageExchangeService.initiatePullRequests(() -> false);
-        verify(jmsManager, times(0)).sendMessageToQueue(any(JmsMessage.class), any(Queue.class));
+        verify(jmsManager, never()).sendMessageToQueue(any(JmsMessage.class), any(Queue.class));
     }
 
     @Test
@@ -359,7 +409,7 @@ public class MessageExchangeServiceImplTest {
                 "serv1",
                 "action1",
                 "leg1");
-        lenient().when(messageStatusDao.findOrCreate(MessageStatus.SEND_ENQUEUED)).thenReturn(getPullMessageStatusEntity(MessageStatus.SEND_ENQUEUED));
+        lenient().when(messageStatusDao.findByValue(MessageStatus.SEND_ENQUEUED)).thenReturn(getPullMessageStatusEntity(MessageStatus.SEND_ENQUEUED));
 
         final MessageStatus messageStatus = messageExchangeService.getMessageStatusForProcessingType(ProcessingType.PUSH).getMessageStatus();
         assertEquals(MessageStatus.SEND_ENQUEUED, messageStatus);

@@ -1,15 +1,19 @@
 package eu.domibus.core.multitenancy;
 
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class UserDomainEbms3ServiceSingleDomainImplTest {
 
-    @Tested
+    @InjectMocks
     UserDomainServiceSingleDomainImpl userDomainServiceSingleDomainImpl;
 
     @Test

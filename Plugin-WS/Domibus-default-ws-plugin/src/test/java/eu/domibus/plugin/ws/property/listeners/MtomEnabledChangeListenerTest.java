@@ -1,9 +1,8 @@
 package eu.domibus.plugin.ws.property.listeners;
 
-import mockit.Expectations;
-import mockit.FullVerifications;
-import mockit.Injectable;
-import mockit.integration.junit5.JMockitExtension;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.Mockito;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,13 +15,14 @@ import java.util.HashMap;
  * @author Ion Perpegel
  * @since 4.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
 public class MtomEnabledChangeListenerTest {
 
-    @Injectable
+
+    @Mock
     private Endpoint backendInterfaceEndpoint;
 
-    @Injectable
+    @Mock
     private Endpoint backendInterfaceEndpointDeprecated;
 
     private MtomEnabledChangeListener listener;
@@ -48,19 +48,12 @@ public class MtomEnabledChangeListenerTest {
     public void propertyValueChanged() {
         HashMap<String, Object> prop = new HashMap<>();
         HashMap<String, Object> propDeprecated = new HashMap<>();
-        new Expectations() {{
-            backendInterfaceEndpoint.getProperties();
-            result = prop;
-            backendInterfaceEndpointDeprecated.getProperties();
-            result = propDeprecated;
-        }};
+        Mockito.when(backendInterfaceEndpoint.getProperties()).thenReturn(prop);
+        Mockito.when(backendInterfaceEndpointDeprecated.getProperties()).thenReturn(propDeprecated);
 
         listener.propertyValueChanged("default", "wsplugin.mtom.enabled", "true");
 
         Assertions.assertEquals("true", prop.get("mtom-enabled"));
         Assertions.assertEquals("true", propDeprecated.get("mtom-enabled"));
-
-        new FullVerifications() {
-        };
     }
 }

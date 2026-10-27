@@ -10,7 +10,7 @@ import eu.domibus.api.pmode.ValidationIssue;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.api.security.SecurityProfileConfiguration;
-import eu.domibus.api.security.TrustStoreEntry;
+import eu.domibus.api.security.StoreEntry;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.core.converter.DomibusCoreMapper;
 import eu.domibus.core.crypto.api.DomainCryptoService;
@@ -38,7 +38,6 @@ import java.security.KeyStoreException;
 import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.security.cert.X509Certificate;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -227,6 +226,7 @@ public class DomainCryptoServiceImpl implements DomainCryptoService {
 
     @Override
     public List<ValidationIssue> replaceKeyStore(KeyStoreContentInfo storeInfo) {
+        checkKeyStoreIsWritable("replaced");
         if (storeInfo.isReadOnly()) {
             LOG.warn("Will skip replacing the KeyStore because it is read-only");
             return List.of();
@@ -263,20 +263,20 @@ public class DomainCryptoServiceImpl implements DomainCryptoService {
     }
 
     @Override
-    public boolean addCertificate(X509Certificate certificate, String alias, boolean overwrite) {
-        return iamProvider.addCertificate(certificate, alias, overwrite);
+    public boolean addCertificateToTrustStore(X509Certificate certificate, String alias, boolean overwrite) {
+        return iamProvider.addCertificateToTrustStore(certificate, alias, overwrite);
     }
 
     @Override
-    public void addCertificate(List<CertificateEntry> certificates, boolean overwrite) {
+    public void addCertificatesToTrustStore(List<CertificateEntry> certificates, boolean overwrite) {
         List<CertificateEntrySpi> list = certificates.stream()
                 .map(c -> new CertificateEntrySpi(c.getAlias(), c.getCertificate()))
                 .collect(Collectors.toList());
-        iamProvider.addCertificate(list, overwrite);
+        iamProvider.addCertificatesToTrustStore(list, overwrite);
     }
 
     @Override
-    public List<TrustStoreEntry> getKeyStoreEntries() {
+    public List<StoreEntry> getKeyStoreEntries() {
         KeyStore store = iamProvider.getKeyStore();
         return certificateService.getStoreEntries(store);
     }
@@ -294,7 +294,7 @@ public class DomainCryptoServiceImpl implements DomainCryptoService {
     }
 
     @Override
-    public List<TrustStoreEntry> getTrustStoreEntries() {
+    public List<StoreEntry> getTrustStoreEntries() {
         KeyStore store = iamProvider.getTrustStore();
         return certificateService.getStoreEntries(store);
     }
@@ -307,13 +307,52 @@ public class DomainCryptoServiceImpl implements DomainCryptoService {
     }
 
     @Override
-    public boolean removeCertificate(String alias) {
-        return iamProvider.removeCertificate(alias);
+    public KeystorePersistenceInfo getTrustStorePersistenceInfo() {
+        return keystorePersistenceService.getTrustStorePersistenceInfo();
     }
 
     @Override
-    public void removeCertificate(List<String> aliases) {
-        iamProvider.removeCertificate(aliases);
+    public boolean removeCertificateFromTrustStore(String alias) {
+        return iamProvider.removeCertificateFromTrustStore(alias);
+    }
+
+    @Override
+    public void removeCertificatesFromTrustStore(List<String> aliases) {
+        iamProvider.removeCertificatesFromTrustStore(aliases);
+    }
+
+    @Override
+    public boolean addEntriesToKeyStore(KeyStore source, String password, String... aliases) {
+        checkKeyStoreIsWritable("added to it");
+        return iamProvider.addKeyEntriesToKeystore(source, password, aliases);
+    }
+
+    @Override
+    public boolean removeEntriesFromKeyStore(String... aliases) {
+        checkKeyStoreIsWritable("removed from it");
+        return iamProvider.removeKeyEntriesFromKeystore(aliases);
+    }
+
+    @Override
+    public boolean addCertificateToKeyStore(X509Certificate certificate, String alias, boolean overwrite) {
+        checkKeyStoreIsWritable("added to it");
+        return iamProvider.addCertificateToKeyStore(certificate, alias, overwrite);
+    }
+
+    @Override
+    public boolean removeCertificateFromKeyStore(String alias) {
+        checkKeyStoreIsWritable("removed from it");
+        return iamProvider.removeCertificateFromKeyStore(alias);
+    }
+
+    protected void checkKeyStoreIsWritable(String operation) {
+        KeystorePersistenceInfo persistenceInfo = keystorePersistenceService.getKeyStorePersistenceInfo();
+        if (persistenceInfo.isReadOnly()) {
+            String message = String.format("The keystore [%s] of domain [%s] is read-only (e.g. kept in an HSM): certificates and keys cannot be %s.",
+                    persistenceInfo.getName(), domain.getCode(), operation);
+            LOG.warn(message);
+            throw new CryptoException(message);
+        }
     }
 
     protected void setDomainCryptoServiceSpiList(List<DomainCryptoServiceSpi> domainCryptoServiceSpiList) {

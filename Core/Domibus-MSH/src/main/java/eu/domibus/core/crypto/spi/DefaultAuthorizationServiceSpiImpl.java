@@ -19,6 +19,9 @@ import eu.domibus.core.crypto.spi.model.UserMessagePmodeData;
 import eu.domibus.core.message.MessageExchangeService;
 import eu.domibus.core.message.pull.PullContext;
 import eu.domibus.core.pmode.provider.PModeProvider;
+import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicPartyNameGenerator;
+import eu.domibus.common.model.configuration.Party;
+import eu.domibus.common.model.configuration.Identifier;
 import eu.domibus.ext.domain.PullRequestDTO;
 import eu.domibus.ext.domain.SecurityProfileDTO;
 import eu.domibus.ext.domain.UserMessageDTO;
@@ -44,11 +47,18 @@ import static org.apache.commons.lang3.StringUtils.trimToEmpty;
  * Default authorization implementation.
  */
 @Component
-public class DefaultAuthorizationServiceSpiImpl implements AuthorizationServiceSpi {
+public class DefaultAuthorizationServiceSpiImpl implements AuthorizationServiceSpi, DomibusIamSpiVersionProvider {
 
     private static final Logger LOG = LoggerFactory.getLogger(DefaultAuthorizationServiceSpiImpl.class);
 
     protected static final String DEFAULT_IAM_AUTHORIZATION_IDENTIFIER = "DEFAULT_AUTHORIZATION_SPI";
+
+    private final DynamicPartyNameGenerator dynamicPartyNameGenerator;
+
+    /** Shares discovery's name generator to recognize generated names before adapting the certificate subject check. */
+    public DefaultAuthorizationServiceSpiImpl(DynamicPartyNameGenerator dynamicPartyNameGenerator) {
+        this.dynamicPartyNameGenerator = dynamicPartyNameGenerator;
+    }
 
     @Autowired
     private MessageExchangeService messageExchangeService;
@@ -92,8 +102,9 @@ public class DefaultAuthorizationServiceSpiImpl implements AuthorizationServiceS
                           UserMessagePmodeData userMessagePmodeData) throws AuthorizationException {
 
         final SecurityProfileConfiguration securityProfileConfiguration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(securityProfileDTO.getCode());
-        String alias = securityProfileService.getCertificateAliasForPurpose(userMessagePmodeData.getPartyName(), securityProfileConfiguration, CertificatePurpose.SIGN);
-        doAuthorize(signingCertificate, alias);
+        final String senderPartyName = userMessagePmodeData.getPartyName();
+        String alias = securityProfileService.getCertificateAliasForPurpose(senderPartyName, securityProfileConfiguration, CertificatePurpose.SIGN);
+        doAuthorize(signingCertificate, alias, senderPartyName);
     }
 
     /**
@@ -132,14 +143,55 @@ public class DefaultAuthorizationServiceSpiImpl implements AuthorizationServiceS
         final String initiatorName = pullContext.getInitiator().getName();
         String alias = securityProfileService.getCertificateAliasForPurpose(initiatorName, securityProfileConfiguration, CertificatePurpose.SIGN);
 
-        doAuthorize(signingCertificate, alias);
+        doAuthorize(signingCertificate, alias, initiatorName);
     }
 
-    protected void doAuthorize(X509Certificate signingCertificate, String alias) {
+    /**
+     * Applies the configured sender authorization checks. Truststore lookup keeps the actual
+     * profile/purpose alias; only the subject-match value is adapted for generated dynamic names.
+     */
+    protected void doAuthorize(X509Certificate signingCertificate, String alias, String senderPartyName) {
         authorizeAgainstTruststoreAlias(signingCertificate, alias);
         authorizeAgainstCertificateSubjectExpression(signingCertificate);
-        authorizeAgainstCertificateCNMatch(signingCertificate, alias);
-        authorizeAgainstCertificatePolicyMatch(signingCertificate, alias);
+        authorizeAgainstCertificateCNMatch(signingCertificate, getCertificateSubjectMatchValue(senderPartyName, alias));
+        authorizeAgainstCertificatePolicyMatch(signingCertificate, alias, senderPartyName);
+    }
+
+    /**
+     * Selects the value searched for by the existing certificate subject check. Generated dynamic
+     * names are local PMode references, not values expected in the remote certificate: for example,
+     * PartyId {@code domibus-blue} can have subject {@code CN=domibus-blue}, while its internal name
+     * is {@code dyn_disc_domibus-blue_<hash>}. Searching for the generated alias would reject it.
+     * <p>
+     * Uses the original PartyId only for a dynamic party whose stored name exactly matches the
+     * name regenerated from that PartyId/type; a {@code dyn_disc_} prefix alone is insufficient.
+     * Keeps the supplied alias for static/legacy parties, an unresolved party, or a disabled check.
+     * This changes neither the truststore alias nor the existing case-insensitive substring check
+     * against the full subject DN; it does not introduce an exact CN comparison.
+     *
+     * @param senderPartyName resolved internal PMode name of the sender
+     * @param certificateAlias actual alias selected for the sender's security profile and SIGN purpose
+     * @return original PartyId for a verified generated dynamic name, otherwise the supplied alias
+     */
+    private String getCertificateSubjectMatchValue(String senderPartyName, String certificateAlias) {
+        if (!BooleanUtils.isTrue(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_SUBJECT_CHECK))) {
+            LOG.debug("Subject check is disabled; retaining alias [{}]", certificateAlias);
+            return certificateAlias;
+        }
+        final Party sender = pModeProvider.getPartyByName(senderPartyName);
+        if (sender == null || !sender.isDynamic()) {
+            LOG.debug("Retaining configured subject-check value [{}] for sender [{}]", certificateAlias, senderPartyName);
+            return certificateAlias;
+        }
+        for (Identifier identifier : sender.getIdentifiers()) {
+            final String partyType = identifier.getPartyIdType() == null ? null : identifier.getPartyIdType().getValue();
+            if (StringUtils.equals(senderPartyName, dynamicPartyNameGenerator.generatePartyName(identifier.getPartyId(), partyType))) {
+                LOG.debug("Checking certificate subject against PartyId [{}] for generated dynamic party [{}]", identifier.getPartyId(), senderPartyName);
+                return identifier.getPartyId();
+            }
+        }
+        LOG.debug("Retaining legacy dynamic party subject-check value [{}]", certificateAlias);
+        return certificateAlias;
     }
 
     protected void authorizeAgainstTruststoreAlias(X509Certificate signingCertificate, String alias) {
@@ -205,6 +257,12 @@ public class DefaultAuthorizationServiceSpiImpl implements AuthorizationServiceS
         }
     }
 
+    /**
+     * Applies the existing optional, case-insensitive substring check against the full subject DN,
+     * despite the historical method name mentioning CN. The caller supplies the original PartyId
+     * for a verified generated dynamic name, or the certificate alias for static/legacy parties.
+     * The supplied value is only a subject-match value here, not a truststore lookup key.
+     */
     protected void authorizeAgainstCertificateCNMatch(X509Certificate signingCertificate, String alias) {
         if (!domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_SUBJECT_CHECK)) {
             LOG.debug("Sender alias verification is disabled");
@@ -225,7 +283,7 @@ public class DefaultAuthorizationServiceSpiImpl implements AuthorizationServiceS
         throw new AuthorizationException(AuthorizationError.AUTHORIZATION_REJECTED, excMessage);
     }
 
-    protected void authorizeAgainstCertificatePolicyMatch(X509Certificate signingCertificate, String alias) {
+    protected void authorizeAgainstCertificatePolicyMatch(X509Certificate signingCertificate, String alias, String senderPartyName) {
 
         LOG.debug("Authorize against certificate Policy");
         if (signingCertificate == null) {
@@ -236,6 +294,16 @@ public class DefaultAuthorizationServiceSpiImpl implements AuthorizationServiceS
         String propertyValue = trimToEmpty(domibusPropertyProvider.getProperty(DOMIBUS_SENDER_TRUST_VALIDATION_CERTIFICATE_POLICY_OIDS));
         if (StringUtils.isBlank(propertyValue)) {
             LOG.debug("[{}] is empty, certificate policy verification is disabled.", DOMIBUS_SENDER_TRUST_VALIDATION_CERTIFICATE_POLICY_OIDS);
+            return;
+        }
+
+        if (BooleanUtils.isFalse(domibusPropertyProvider.getBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY))) {
+            LOG.debug("Dynamic discovery is not enabled, [{}] is not applied.", DOMIBUS_SENDER_TRUST_VALIDATION_CERTIFICATE_POLICY_OIDS);
+            return;
+        }
+
+        if (!pModeProvider.isDynamicParty(senderPartyName)) {
+            LOG.debug("Sender party [{}] was not discovered dynamically, [{}] is not applied.", senderPartyName, DOMIBUS_SENDER_TRUST_VALIDATION_CERTIFICATE_POLICY_OIDS);
             return;
         }
         // allowed list

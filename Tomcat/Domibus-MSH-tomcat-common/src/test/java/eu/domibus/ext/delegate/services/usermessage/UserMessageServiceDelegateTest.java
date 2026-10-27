@@ -2,37 +2,42 @@ package eu.domibus.ext.delegate.services.usermessage;
 
 import eu.domibus.api.message.UserMessageSecurityService;
 import eu.domibus.api.model.MSHRole;
+import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.usermessage.UserMessageService;
-import eu.domibus.api.usermessage.domain.*;
 import eu.domibus.core.spi.validation.UserMessageValidatorSpi;
 import eu.domibus.ext.delegate.mapper.DomibusExtMapper;
 import eu.domibus.ext.domain.UserMessageDTO;
 import eu.domibus.messaging.MessageNotFoundException;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
-import java.util.Date;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class UserMessageServiceDelegateTest {
 
     public static final String FINAL_RECIPIENT = "finalRecipient";
-    @Tested
+    @InjectMocks
     UserMessageServiceDelegate userMessageServiceDelegate;
 
-    @Injectable
+    @Mock
     UserMessageService userMessageService;
 
-    @Injectable
+    @Mock
     DomibusExtMapper domibusExtMapper;
 
-    @Injectable
+    @Mock
     UserMessageSecurityService userMessageSecurityService;
 
-    @Injectable
+    @Mock
     UserMessageValidatorSpi userMessageValidatorSpi;
 
     public static final String MESSAGE_ID = "messageId";
@@ -43,51 +48,22 @@ public class UserMessageServiceDelegateTest {
         final String messageId = "messageId";
 
         final UserMessage userMessage = new UserMessage();
-        final MessageInfo messageInfo = new MessageInfo();
-        messageInfo.setMessageId(messageId);
-        messageInfo.setRefToMessageId("refToMessageId");
-        messageInfo.setTimestamp(new Date());
-        userMessage.setMessageInfo(messageInfo);
-        CollaborationInfo collaborationInfo = new CollaborationInfo();
-        collaborationInfo.setAction("action");
-        AgreementRef agreementRef = new AgreementRef();
-        agreementRef.setPmode("pmode");
-        agreementRef.setType("type");
-        agreementRef.setValue("value");
-        collaborationInfo.setAgreementRef(agreementRef);
-        collaborationInfo.setConversationId("conversationId");
-        Service service = new Service();
-        service.setType("type");
-        service.setValue("value");
-        collaborationInfo.setService(service);
-        userMessage.setCollaborationInfo(collaborationInfo);
-
-        new Expectations() {{
-            userMessageService.getMessage(messageId, MSHRole.RECEIVING);
-            result = userMessage;
-            userMessageSecurityService.checkMessageAuthorization(messageId,  MSHRole.RECEIVING);
-        }};
+        userMessage.setMessageId(messageId);
+        when(userMessageService.getMessageEntity(messageId, MSHRole.RECEIVING)).thenReturn(userMessage);
 
 
         // When
         userMessageServiceDelegate.getMessage(messageId, eu.domibus.common.MSHRole.RECEIVING);
-
-        // Then
-        new Verifications() {{
-            userMessageService.getMessage(messageId, MSHRole.RECEIVING);
-            domibusExtMapper.userMessageToUserMessageDTO(userMessage);
-        }};
+        verify(userMessageService).getMessageEntity(messageId, MSHRole.RECEIVING);
+        verify(domibusExtMapper).userMessageToUserMessageDTO(userMessage);
+        verify(userMessageSecurityService).checkMessageAuthorization(messageId, MSHRole.RECEIVING);
     }
 
     @Test
     public void testGetMessageException() {
         // Given
         final MessageNotFoundException notFoundException = new MessageNotFoundException(MESSAGE_ID);
-
-        new Expectations() {{
-            userMessageService.getMessage(MESSAGE_ID, MSHRole.RECEIVING);
-            result = notFoundException;
-        }};
+        when(userMessageService.getMessageEntity(MESSAGE_ID, MSHRole.RECEIVING)).thenThrow(notFoundException);
 
         // When
         try {
@@ -102,11 +78,8 @@ public class UserMessageServiceDelegateTest {
 
     @Test
     public void testGetMessage_null() throws MessageNotFoundException {
-        // Given
-        new Expectations() {{
-            userMessageService.getMessage(MESSAGE_ID, MSHRole.RECEIVING);
-            result = null;
-        }};
+
+        when(userMessageService.getMessageEntity(MESSAGE_ID, MSHRole.RECEIVING)).thenReturn(null);
 
         UserMessageDTO message = null;
         try {
@@ -116,27 +89,18 @@ public class UserMessageServiceDelegateTest {
             //OK
         }
         Assertions.assertNull(message);
-
-        new FullVerifications() {{
-            userMessageSecurityService.checkMessageAuthorization(MESSAGE_ID, MSHRole.RECEIVING);
-            times = 1;
-        }};
+        verify(userMessageSecurityService).checkMessageAuthorization(MESSAGE_ID, MSHRole.RECEIVING);
     }
 
     @Test
     public void getFinalRecipient() {
-        new Expectations() {{
-            userMessageService.getFinalRecipient(MESSAGE_ID,  MSHRole.RECEIVING);
-            times = 1;
-            result = FINAL_RECIPIENT;
-        }};
+
+        when(userMessageService.getFinalRecipient(MESSAGE_ID, MSHRole.RECEIVING)).thenReturn(FINAL_RECIPIENT);
 
         String finalRecipient = userMessageServiceDelegate.getFinalRecipient(MESSAGE_ID, eu.domibus.common.MSHRole.RECEIVING);
         Assertions.assertEquals(FINAL_RECIPIENT, finalRecipient);
-        new FullVerifications() {{
-            userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(MESSAGE_ID, MSHRole.RECEIVING);
-            times = 1;
-        }};
+        verify(userMessageSecurityService).checkMessageAuthorizationWithUnsecureLoginAllowed(MESSAGE_ID, MSHRole.RECEIVING);
+        verify(userMessageService).getFinalRecipient(MESSAGE_ID, MSHRole.RECEIVING);
     }
 
 //    @Test
@@ -159,17 +123,12 @@ public class UserMessageServiceDelegateTest {
 
     @Test
     public void getSignalMessageEnvelope() {
-        new Expectations() {{
-            userMessageService.getSignalMessageEnvelope(MESSAGE_ID, MSHRole.RECEIVING);
-            times = 1;
-            result = FINAL_RECIPIENT;
-        }};
+
+        when(userMessageService.getSignalMessageEnvelope(MESSAGE_ID, MSHRole.RECEIVING)).thenReturn(FINAL_RECIPIENT);
 
         String finalRecipient = userMessageServiceDelegate.getSignalMessageEnvelope(MESSAGE_ID, eu.domibus.common.MSHRole.RECEIVING);
         Assertions.assertEquals(FINAL_RECIPIENT, finalRecipient);
-        new FullVerifications() {{
-            userMessageSecurityService.checkMessageAuthorization(MESSAGE_ID, MSHRole.RECEIVING);
-            times = 1;
-        }};
+        verify(userMessageSecurityService).checkMessageAuthorization(MESSAGE_ID, MSHRole.RECEIVING);
+        verify(userMessageService).getSignalMessageEnvelope(MESSAGE_ID, MSHRole.RECEIVING);
     }
 }

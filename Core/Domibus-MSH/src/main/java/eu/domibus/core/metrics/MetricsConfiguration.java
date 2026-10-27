@@ -12,6 +12,7 @@ import eu.domibus.api.multitenancy.DomibusTaskExecutor;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.AuthUtils;
 import eu.domibus.api.server.ServerInfoService;
+import eu.domibus.core.shutdown.DomibusShutdownService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.Marker;
@@ -42,8 +43,9 @@ public class MetricsConfiguration {
     }
 
     @Bean
-    public JmsQueueCountSetScheduler jmsQueueCountSetScheduler(MetricRegistry metricRegistry, JMSQueuesCountSet jmsQueuesCountSet, DomibusPropertyProvider domibusPropertyProvider) {
-        return new JmsQueueCountSetScheduler(metricRegistry, jmsQueuesCountSet, domibusPropertyProvider);
+    public JmsQueueCountSetScheduler jmsQueueCountSetScheduler(MetricRegistry metricRegistry, JMSQueuesCountSet jmsQueuesCountSet,
+                                                             DomibusPropertyProvider domibusPropertyProvider, DomibusShutdownService domibusShutdownService) {
+        return new JmsQueueCountSetScheduler(metricRegistry, jmsQueuesCountSet, domibusPropertyProvider, domibusShutdownService);
     }
 
     @Bean

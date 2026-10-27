@@ -5,74 +5,68 @@ import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.messaging.MessageConstants;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import jakarta.jms.JMSException;
 import jakarta.jms.Message;
+
+import static org.mockito.Mockito.*;
+
+import static org.mockito.Mockito.*;
 
 /**
  * @author Ion Perpegel
  * @since 4.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class ControllerListenerServiceTest {
 
-    @Tested
+    @InjectMocks
     private ControllerListenerService controllerListenerService;
 
-    @Injectable
+    @Mock
     private CommandExecutorService commandExecutorService;
 
-    @Injectable
+    @Mock
     private DomainService domainService;
 
-    @Injectable
+    @Mock
     private DomainContextProvider domainContextProvider;
 
     @Test
-    public void testHandleMessageDomainWhenNoDomainWasProvided(@Mocked Message message) {
+    public void testHandleMessageDomainWhenNoDomainWasProvided(@Mock Message message) {
         boolean handled = controllerListenerService.handleMessageDomain(message);
         Assertions.assertTrue(handled);
-        new Verifications() {{
-            domainContextProvider.clearCurrentDomain();
-        }};
+        verify(domainContextProvider).clearCurrentDomain();
     }
 
     @Test
-    public void testHandleMessageDomainWhenADomainWasProvided(@Mocked Message message) throws JMSException {
+    public void testHandleMessageDomainWhenADomainWasProvided(@Mock Message message) throws JMSException {
         String domainCode = "domain1";
         Domain domain = new Domain(domainCode, domainCode);
-        new Expectations() {{
-            message.getStringProperty(MessageConstants.DOMAIN);
-            result = domainCode;
-            domainService.getDomain(domainCode);
-            result = domain;
-        }};
+        when(message.getStringProperty(MessageConstants.DOMAIN)).thenReturn(domainCode);
+        when(domainService.getDomain(domainCode)).thenReturn(domain);
         boolean handled = controllerListenerService.handleMessageDomain(message);
         Assertions.assertTrue(handled);
-        new Verifications() {{
-            domainContextProvider.setCurrentDomainWithValidation(domainCode);
-        }};
+        verify(domainContextProvider).setCurrentDomainWithValidation(domainCode);
     }
 
     @Test
-    public void testHandleMessageDomainWhenInvalidDomainWasProvided(@Mocked Message message) throws JMSException {
+    public void testHandleMessageDomainWhenInvalidDomainWasProvided(@Mock Message message) throws JMSException {
         String domainCode = "domain1";
-        new Expectations() {{
-            message.getStringProperty(MessageConstants.DOMAIN);
-            result = domainCode;
-            domainService.getDomain(domainCode);
-            result = null;
-        }};
+        when(message.getStringProperty(MessageConstants.DOMAIN)).thenReturn(domainCode);
+        when(domainService.getDomain(domainCode)).thenReturn(null);
         boolean handled = controllerListenerService.handleMessageDomain(message);
         Assertions.assertFalse(handled);
-        new Verifications() {{
-            domainContextProvider.setCurrentDomain(domainCode); times=0;
-        }};
+        verify(domainContextProvider, never()).setCurrentDomain(domainCode);
     }
 
 }

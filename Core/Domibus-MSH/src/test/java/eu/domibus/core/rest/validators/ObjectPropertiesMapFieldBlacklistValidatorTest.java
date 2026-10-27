@@ -3,24 +3,36 @@ package eu.domibus.core.rest.validators;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.validators.CustomWhiteListed;
 import eu.domibus.web.rest.ro.JmsFilterRequestRO;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class ObjectPropertiesMapFieldBlacklistValidatorTest {
-    @Tested
+    @InjectMocks
     ObjectPropertiesMapBlacklistValidator blacklistValidator;
 
-    @Injectable
+    @Mock
     ItemsBlacklistValidator listValidator;
 
-    @Injectable
+    @Mock
+    MessageIdParameterValidator messageIdParameterValidator;
+
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
 
     @Test
@@ -31,11 +43,7 @@ public class ObjectPropertiesMapFieldBlacklistValidatorTest {
         Map<String, String[]> queryParams = new HashMap<>();
         queryParams.put("param1", arr1);
         queryParams.put("param2", arr2);
-
-        new Expectations(listValidator) {{
-            listValidator.validateWithEmptyWhitelist((String[]) any, (CustomWhiteListed) any);
-            result = ValidationResult.valid();
-        }};
+        when(listValidator.validateWithEmptyWhitelist(any(String[].class), isNull())).thenReturn(ValidationResult.valid());
 
         ObjectPropertiesMapBlacklistValidator.Parameter payload = new ObjectPropertiesMapBlacklistValidator.Parameter(queryParams, null, null);
         ValidationResult actualValid = blacklistValidator.validateWithEmptyWhitelist(payload, (CustomWhiteListed) null);
@@ -51,11 +59,7 @@ public class ObjectPropertiesMapFieldBlacklistValidatorTest {
         Map<String, String[]> queryParams = new HashMap<>();
         queryParams.put("param1", arr1);
         queryParams.put("param2", arr2);
-
-        new Expectations(listValidator) {{
-            listValidator.validateWithEmptyWhitelist((String[]) any, (CustomWhiteListed) any);
-            result = ValidationResult.valid();
-        }};
+        when(listValidator.validateWithEmptyWhitelist(any(String[].class), isNull())).thenReturn(ValidationResult.valid());
 
         ObjectPropertiesMapBlacklistValidator.Parameter payload =
                 new ObjectPropertiesMapBlacklistValidator.Parameter(queryParams, JmsFilterRequestRO.class, null);
@@ -72,11 +76,7 @@ public class ObjectPropertiesMapFieldBlacklistValidatorTest {
         Map<String, String[]> queryParams = new HashMap<>();
         queryParams.put("param1", arr1);
         queryParams.put("param2", arr2);
-
-        new Expectations(listValidator) {{
-            listValidator.validateWithEmptyWhitelist((String[]) any, (CustomWhiteListed) any);
-            result = ValidationResult.invalid(Collections.emptyList());
-        }};
+        when(listValidator.validateWithEmptyWhitelist(any(String[].class), isNull())).thenReturn(ValidationResult.invalid(Collections.emptyList()));
 
         ObjectPropertiesMapBlacklistValidator.Parameter payload =
                 new ObjectPropertiesMapBlacklistValidator.Parameter(queryParams, JmsFilterRequestRO.class, null);

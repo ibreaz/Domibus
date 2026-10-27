@@ -3,6 +3,7 @@ package eu.domibus.core.ebms3;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.messaging.PModeMismatchException;
+import eu.domibus.messaging.PModeMissingException;
 
 import static eu.domibus.core.ebms3.EbMS3Exception.DEFAULT_RECOVERABLE;
 
@@ -52,6 +53,17 @@ public class EbMS3ExceptionBuilder {
     }
 
     public EbMS3ExceptionBuilder cause(PModeMismatchException pme) {
+        this.cause = pme;
+        ebMS3ErrorCode(pme.getEbMS3ErrorCode());
+        message(pme.getMessage());
+        refToMessageId(pme.getMessageId());
+        if (pme.getMshRole() != null) {
+            mshRole(MSHRole.valueOf(pme.getMshRole()));
+        }
+        return this;
+    }
+
+    public EbMS3ExceptionBuilder cause(PModeMissingException pme) {
         this.cause = pme;
         ebMS3ErrorCode(pme.getEbMS3ErrorCode());
         message(pme.getMessage());

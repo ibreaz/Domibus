@@ -64,6 +64,23 @@ public class ErrorLogDao extends ListDao<ErrorLogEntry> {
         return initializeChildren(query.getResultList());
     }
 
+    /**
+     * Get errors for multiple messages in a single batch query.
+     * 
+     * @param messageEntityIds list of message entity IDs
+     * @return list of all error log entries for the given messages
+     */
+    public List<ErrorLogEntry> getErrorsForMessages(List<Long> messageEntityIds) {
+        if (CollectionUtils.isEmpty(messageEntityIds)) {
+            return new ArrayList<>();
+        }
+        
+        final TypedQuery<ErrorLogEntry> query = this.em.createNamedQuery("ErrorLogEntry.findErrorsByMessageEntityIds", ErrorLogEntry.class);
+        query.setParameter("MESSAGE_ENTITY_IDS", messageEntityIds);
+
+        return initializeChildren(query.getResultList());
+    }
+
     @Override
     protected List<Predicate> getPredicates(Map<String, Object> filters, CriteriaBuilder cb, Root<ErrorLogEntry> ele) {
         List<Predicate> predicates = new ArrayList<>();
@@ -118,6 +135,17 @@ public class ErrorLogDao extends ListDao<ErrorLogEntry> {
         int result = deleteQuery.executeUpdate();
         LOG.trace("deleteErrorLogsByMessageIdInError result [{}]", result);
         return result;
+    }
+
+    /**
+     * Delete error log entries for the given message entity IDs.
+     * Alias for deleteErrorLogsByMessageIdInError for consistency with named query.
+     * 
+     * @param messageEntityIds list of message entity IDs
+     * @return number of deleted entries
+     */
+    public int deleteByMessageEntityIdsInError(List<Long> messageEntityIds) {
+        return deleteErrorLogsByMessageIdInError(messageEntityIds);
     }
 
     public int deleteErrorLogsWithoutUserMessageOlderThan(int days, int batchSize) {

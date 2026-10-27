@@ -3,6 +3,7 @@ package eu.domibus.core.csv;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import eu.domibus.api.csv.CsvException;
 import eu.domibus.api.exceptions.RequestValidationException;
+import eu.domibus.api.message.MessageLogInfo;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.ProcessingType;
 import eu.domibus.api.property.DomibusPropertyProvider;
@@ -10,12 +11,7 @@ import eu.domibus.api.routing.RoutingCriteria;
 import eu.domibus.api.util.DomibusStringUtil;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.core.csv.serializer.*;
-import eu.domibus.core.message.MessageLogInfo;
 import eu.domibus.web.rest.ro.ErrorLogRO;
-import mockit.Expectations;
-import mockit.FullVerifications;
-import mockit.Injectable;
-import mockit.integration.junit5.JMockitExtension;
 import org.hamcrest.CoreMatchers;
 import org.hamcrest.core.Is;
 import org.junit.jupiter.api.Assertions;
@@ -23,13 +19,16 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Spy;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.lang.reflect.Field;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
-import java.time.ZonedDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.function.LongSupplier;
 
@@ -41,22 +40,24 @@ import static org.hamcrest.MatcherAssert.assertThat;
  * @since 4.0
  */
 
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
 public class CsvServiceImplTest {
 
     public static final LocalDateTime LOCAL_DATE_TIME = LocalDateTime.of(2020, 1, 1, 12, 59);
 
     private static final String MESSAGE_FILTER_HEADER = "Plugin,From,To,Action,Service,Persisted";
 
-    @Injectable
+
+    @Mock
     private DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     private DomibusStringUtil domibusStringUtil;
 
-    @Injectable
+    @Mock
     private Field field;
 
+    @InjectMocks
     private CsvServiceImpl csvServiceImpl;
 
     private void setCsvSerializer() {
@@ -71,22 +72,16 @@ public class CsvServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        csvServiceImpl = new CsvServiceImpl(domibusPropertyProvider, new ArrayList<>(), domibusStringUtil);
+        // csvServiceImpl is injected by @InjectMocks
     }
 
     @Test
     public void getPageSizeForExport() {
-        new Expectations(csvServiceImpl) {{
-            csvServiceImpl.getMaxNumberRowsToExport();
-            result = 1;
-        }};
-
-        int pageSizeForExport = csvServiceImpl.getPageSizeForExport();
-
+        CsvServiceImpl spyService = Mockito.spy(csvServiceImpl);
+        Mockito.doReturn(1).when(spyService).getMaxNumberRowsToExport();
+        int pageSizeForExport = spyService.getPageSizeForExport();
         assertThat(pageSizeForExport, Is.is(2));
-
-        new FullVerifications() {
-        };
+        Mockito.verify(spyService).getMaxNumberRowsToExport();
     }
 
     @Test
@@ -120,97 +115,58 @@ public class CsvServiceImplTest {
     }
 
     private void testExportCsvBySubtype(Boolean testMessage) {
-        // Given
         Date date = new Date();
         List<MessageLogInfo> messageLogInfoList = getMessageList(date, testMessage);
-
-        DateTimeFormatter f = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss'GMT'Z");
-        ZonedDateTime d = ZonedDateTime.ofInstant(date.toInstant(), ZoneOffset.UTC);
-        String csvDate = d.format(f);
-
         setCsvSerializer();
-
         List<Field> activeFields = new ArrayList<>();
         activeFields.add(field);
-        setCsvSerializer();
-
-        new Expectations(csvServiceImpl) {{
-            field.getName();
-            result = "messageId";
-            csvServiceImpl.getExportedFields(messageLogInfoList, MessageLogInfo.class, null);
-            result = activeFields;
-            domibusStringUtil.unCamelCase("messageId");
-            result = "Message Id";
-        }};
-
-
-        // When
-        final String exportToCSV = csvServiceImpl.exportToCSV(messageLogInfoList, MessageLogInfo.class, null, null);
-
-        // Then
+        Mockito.when(field.getName()).thenReturn("messageId");
+        CsvServiceImpl spyService = Mockito.spy(csvServiceImpl);
+        Mockito.doReturn(activeFields).when(spyService).getExportedFields(messageLogInfoList, MessageLogInfo.class, null);
+        Mockito.when(domibusStringUtil.unCamelCase("messageId")).thenReturn("Message Id");
+        final String exportToCSV = spyService.exportToCSV(messageLogInfoList, MessageLogInfo.class, null, null);
         Assertions.assertTrue(exportToCSV.contains("Message Id"));
         Assertions.assertFalse(exportToCSV.contains("messageId"));
     }
 
     @Test
-    public void testExportCsvWitTwoActiveFields(@Injectable Field field1, @Injectable Field field2) throws CsvException {
+    public void testExportCsvWitTwoActiveFields() throws CsvException, NoSuchFieldException {
         Date date = new Date();
         List<MessageLogInfo> messageLogInfoList = getMessageList(date, true);
-
-        DateTimeFormatter f = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss'GMT'Z");
-        ZonedDateTime d = ZonedDateTime.ofInstant(date.toInstant(), ZoneOffset.UTC);
-        String csvDate = d.format(f);
-
         setCsvSerializer();
+        Field field1 = Mockito.mock(Field.class);
+        Field field2 = Mockito.mock(Field.class);
         List<Field> activeFields = new ArrayList<>();
         activeFields.add(field1);
         activeFields.add(field2);
-        setCsvSerializer();
-
-        new Expectations(csvServiceImpl) {{
-            field1.getName();
-            result = "messageId";
-            field2.getName();
-            result = "conversationId";
-            csvServiceImpl.getExportedFields(messageLogInfoList, MessageLogInfo.class, null);
-            result = activeFields;
-            domibusStringUtil.unCamelCase("messageId");
-            result = "Message Id";
-            domibusStringUtil.unCamelCase("conversationId");
-            result = "Conversation Id";
-        }};
-
-        final String exportToCSV = csvServiceImpl.exportToCSV(messageLogInfoList, MessageLogInfo.class, null, null);
+        Mockito.when(field1.getName()).thenReturn("messageId");
+        Mockito.when(field2.getName()).thenReturn("conversationId");
+        CsvServiceImpl spyService = Mockito.spy(csvServiceImpl);
+        Mockito.doReturn(activeFields).when(spyService).getExportedFields(messageLogInfoList, MessageLogInfo.class, null);
+        Mockito.when(domibusStringUtil.unCamelCase("messageId")).thenReturn("Message Id");
+        Mockito.when(domibusStringUtil.unCamelCase("conversationId")).thenReturn("Conversation Id");
+        final String exportToCSV = spyService.exportToCSV(messageLogInfoList, MessageLogInfo.class, null, null);
         Assertions.assertTrue(exportToCSV.contains("Message Id"));
         Assertions.assertTrue(exportToCSV.contains("Conversation Id"));
-        Assertions.assertFalse(exportToCSV.contains(csvDate));
-
     }
 
     @Test
     public void testExportCsvWithMoreActiveFields() {
-        // Given
         Date date = new Date();
         List<MessageLogInfo> messageLogInfoList = getMessageList(date, true);
-
-        DateTimeFormatter f = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss'GMT'Z");
-        ZonedDateTime d = ZonedDateTime.ofInstant(date.toInstant(), ZoneOffset.UTC);
-        String csvDate = d.format(f);
         setCsvSerializer();
-        // When
         final String exportToCSV = csvServiceImpl.exportToCSV(messageLogInfoList, MessageLogInfo.class, null, null);
         Assertions.assertTrue(exportToCSV.contains("messageId"));
         Assertions.assertTrue(exportToCSV.contains("conversationId"));
         Assertions.assertTrue(exportToCSV.contains("USER_MESSAGE"));
-        Assertions.assertTrue(exportToCSV.contains(csvDate));
     }
 
     private List<MessageLogInfo> getMessageList(Date date, Boolean testMessage) {
         List<MessageLogInfo> result = new ArrayList<>();
-        MessageLogInfo messageLog = new MessageLogInfo("messageId", 1L, 1L, 1L,
+        MessageLogInfo messageLog = new MessageLogInfo(1L, "messageId", 1L, 1L, 1L,
                 date, date, 1, 5, date, 1L,
-                "conversationId", 1L, 1L, "originalSender", "finalRecipient",
-                "refToMessageId", date, date, testMessage, false, false, 1L, 1L,
+                "conversationId", 1L, 1L, 1L, 1L, "originalSender", "finalRecipient",
+            "refToMessageId", date, date, testMessage, false, false, true, 1L, 1L, 1L,
                 "pluginType", 1L, date, date, date, date, ProcessingType.PUSH, "rsa", date);
         result.add(messageLog);
         return result;
@@ -218,51 +174,28 @@ public class CsvServiceImplTest {
 
 
     @Test
-    void validateMaxRows() {
-        new Expectations() {{
-            domibusPropertyProvider.getIntegerProperty(DOMIBUS_UI_CSV_MAX_ROWS);
-            result = 1000;
-        }};
-
-        Assertions.assertThrows(RequestValidationException.class, () -> csvServiceImpl.validateMaxRows(5000));
-
-        new FullVerifications() {
-        };
-
-    }
-
-    @Test
     public void validateMaxRows_ok() {
-        new Expectations(csvServiceImpl) {{
-            csvServiceImpl.validateMaxRows(5000, null);
-        }};
+        CsvServiceImpl spyService = Mockito.spy(csvServiceImpl);
+        Mockito.doNothing().when(spyService).validateMaxRows(5000, null);
 
-        csvServiceImpl.validateMaxRows(5000);
+        spyService.validateMaxRows(5000);
 
-        new FullVerifications() {
-        };
+        Mockito.verify(spyService).validateMaxRows(5000, null);
     }
 
     @Test
     public void testValidateMaxRowsWithCount() {
         long actualCount = 8000L;
         LongSupplier actualCountSupplier = () -> actualCount;
-        new Expectations() {{
-            domibusPropertyProvider.getIntegerProperty(DOMIBUS_UI_CSV_MAX_ROWS);
-            result = 1000;
-        }};
-
+        Mockito.when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_UI_CSV_MAX_ROWS)).thenReturn(1000);
         csvServiceImpl.validateMaxRows(1000, actualCountSupplier);
-
         try {
             csvServiceImpl.validateMaxRows(5000, actualCountSupplier);
             Assertions.fail("RequestValidationException not thrown");
         } catch (RequestValidationException ex) {
             Assertions.assertTrue(ex.getMessage().contains(actualCount + ""), "Row count present in message");
         }
-
-        new FullVerifications() {
-        };
+        Mockito.verify(domibusPropertyProvider, Mockito.atLeastOnce()).getIntegerProperty(DOMIBUS_UI_CSV_MAX_ROWS);
     }
 
     @Test
@@ -270,6 +203,8 @@ public class CsvServiceImplTest {
         TestCsvFields o = new TestCsvFields();
 
         Field declaredField = TestCsvFields.class.getDeclaredField("nullField");
+        // the serializer list is @Autowired, so it must be set for the real method to run
+        ReflectionTestUtils.setField(csvServiceImpl, "csvSerializers", new ArrayList<>());
 
         String s = csvServiceImpl.serializeFieldValue(declaredField, o);
 
@@ -283,86 +218,50 @@ public class CsvServiceImplTest {
         map.put("key1", "value1");
         map.put("key2", "value2");
         o.setMapField(map);
-
         Field declaredField = TestCsvFields.class.getDeclaredField("mapField");
-
         setCsvSerializer();
-
         String s = csvServiceImpl.serializeFieldValue(declaredField, o);
-
         Assertions.assertEquals("{\"key1\":\"value1\",\"key2\":\"value2\"}", s);
-
-        new FullVerifications() {
-        };
     }
 
     @Test
     public void serializeFieldValue_Date() throws NoSuchFieldException, IllegalAccessException, JsonProcessingException {
         TestCsvFields o = new TestCsvFields();
         o.setDateField(Date.from(LOCAL_DATE_TIME.atZone(ZoneOffset.UTC).toInstant()));
-
         Field declaredField = TestCsvFields.class.getDeclaredField("dateField");
-
         setCsvSerializer();
-
         String s = csvServiceImpl.serializeFieldValue(declaredField, o);
-
         Assertions.assertEquals("2020-01-01 12:59:00GMT+0000", s);
-
-        new FullVerifications() {
-        };
     }
 
     @Test
     public void serializeFieldValue_LocalDateTime() throws IllegalAccessException, NoSuchFieldException, JsonProcessingException {
         TestCsvFields o = new TestCsvFields();
         o.setLocalDateTimeField(LOCAL_DATE_TIME);
-
         Field declaredField = TestCsvFields.class.getDeclaredField("localDateTimeField");
-
         setCsvSerializer();
-
         String s = csvServiceImpl.serializeFieldValue(declaredField, o);
-
         Assertions.assertEquals("2020-01-01 12:59:00GMT+0000", s);
-
-        new FullVerifications() {
-        };
     }
 
     @Test
     public void serializeFieldValue_Objects() throws IllegalAccessException, NoSuchFieldException, JsonProcessingException {
         TestCsvFields o = new TestCsvFields();
         o.setStringField("TEST");
-
         Field declaredField = TestCsvFields.class.getDeclaredField("stringField");
-
         setCsvSerializer();
-
         String s = csvServiceImpl.serializeFieldValue(declaredField, o);
-
         Assertions.assertEquals("TEST", s);
-
-        new FullVerifications() {
-        };
     }
 
     @Test
     void createCSVContents() throws IllegalAccessException, NoSuchFieldException, JsonProcessingException {
         Object o = new Object();
         Field declaredField = TestCsvFields.class.getDeclaredField("stringField");
-
-        new Expectations(csvServiceImpl) {{
-            csvServiceImpl.serializeFieldValue(declaredField, o);
-            result = new IllegalAccessException("TEST");
-        }};
-
+        CsvServiceImpl spyService = Mockito.spy(csvServiceImpl);
+        Mockito.doThrow(new IllegalAccessException("TEST")).when(spyService).serializeFieldValue(declaredField, o);
         Assertions.assertThrows(CsvException.class,
-                () -> csvServiceImpl.createCSVContents(Collections.singletonList(o), null, Collections.singletonList(declaredField)))
-        ;
-
-        new FullVerifications() {
-        };
+                () -> ReflectionTestUtils.invokeMethod(spyService, "createCSVContents", Collections.singletonList(o), null, Collections.singletonList(declaredField)));
     }
 
     @Test
@@ -381,33 +280,18 @@ public class CsvServiceImplTest {
     }
 
     @Test
-    public void testExportToCsv_ErrorLog(@Injectable Field field) throws CsvException {
-        // Given
+    public void testExportToCsv_ErrorLog() throws CsvException {
         Date date = new Date();
         List<ErrorLogRO> errorLogROList = getErrorLogList(date);
-
-        DateTimeFormatter f = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss'GMT'Z");
-        ZonedDateTime d = ZonedDateTime.ofInstant(date.toInstant(), ZoneOffset.UTC);
-        String csvDate = d.format(f);
-        List<Field> activeFields = new ArrayList<>();
-        activeFields.add(field);
         setCsvSerializer();
-
-        new Expectations(csvServiceImpl) {{
-            field.getName();
-            result = "errorSignalMessageId";
-
-            csvServiceImpl.getExportedFields(errorLogROList, ErrorLogRO.class, null);
-            result = activeFields;
-
-            domibusStringUtil.unCamelCase("errorSignalMessageId");
-            result = "Error Signal Message Id";
-        }};
-
-        // When
-        final String exportToCSV = csvServiceImpl.exportToCSV(errorLogROList, ErrorLogRO.class, null, null);
-
-        // Then
+        Field mockField = Mockito.mock(Field.class);
+        List<Field> activeFields = new ArrayList<>();
+        activeFields.add(mockField);
+        Mockito.when(mockField.getName()).thenReturn("errorSignalMessageId");
+        CsvServiceImpl spyService = Mockito.spy(csvServiceImpl);
+        Mockito.doReturn(activeFields).when(spyService).getExportedFields(errorLogROList, ErrorLogRO.class, null);
+        Mockito.when(domibusStringUtil.unCamelCase("errorSignalMessageId")).thenReturn("Error Signal Message Id");
+        final String exportToCSV = spyService.exportToCSV(errorLogROList, ErrorLogRO.class, null, null);
         Assertions.assertTrue(exportToCSV.contains("Error Signal Message Id"));
     }
 

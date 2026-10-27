@@ -2,7 +2,6 @@ package eu.domibus.test.common;
 
 import com.zaxxer.hikari.HikariDataSource;
 import eu.domibus.api.datasource.DataSourceConstants;
-import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -20,6 +19,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.InputStreamSource;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 
 import javax.sql.DataSource;
@@ -27,10 +27,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.util.ArrayList;
-import java.util.List;
+import java.nio.charset.StandardCharsets;
 import java.util.TimeZone;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DATABASE_GENERAL_SCHEMA;
@@ -74,23 +71,17 @@ public class DomibusMTTestDatasourceConfiguration {
     }
 
     private HikariDataSource createDataSource() {
+        // Complete schema creation before the pool can open connections for application/test queries.
         JdbcDataSource h2DataSource = createH2Datasource();
-        // INIT contains DROP ALL OBJECTS and must run once, before pooled connections are opened.
-        // DB_CLOSE_DELAY=-1 keeps the initialized database alive after this connection closes.
-        try (Connection ignored = h2DataSource.getConnection()) {
-            // Opening the connection executes the initialization scripts from the JDBC URL.
-        } catch (SQLException e) {
-            throw new IllegalStateException("Could not initialize the Domibus multi-tenant test database", e);
-        }
-        String databaseUrl = h2DataSource.getUrl();
-        int initClauseIndex = databaseUrl.indexOf(";INIT=");
-        String pooledDatabaseUrl = initClauseIndex >= 0 ? databaseUrl.substring(0, initClauseIndex) : databaseUrl;
 
         HikariDataSource dataSource = new HikariDataSource();
         dataSource.setDriverClassName("org.h2.Driver");
-        dataSource.setJdbcUrl(pooledDatabaseUrl);
+        // no INIT in this URL: pooled connections must not re-run the scripts
+        dataSource.setJdbcUrl(h2DataSource.getUrl());
         dataSource.setUsername(h2DataSource.getUser());
         dataSource.setPassword(h2DataSource.getPassword());
+        // the scripts leave the connection on the last schema they create; keep it as the default schema for the pooled connections
+        dataSource.setConnectionInitSql("SET SCHEMA " + SCHEMA_RED);
         dataSource.setAutoCommit(false);
 
         dataSource.setConnectionTestQuery("SELECT 1");
@@ -112,13 +103,7 @@ public class DomibusMTTestDatasourceConfiguration {
 
         //Enable logs for H2 with ';TRACE_LEVEL_FILE=4' at the end of databaseUrlTemplate
         final String databaseUrlTemplate = "jdbc:h2:mem:%s;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=false;CASE_INSENSITIVE_IDENTIFIERS=TRUE;" +
-                "NON_KEYWORDS=DAY,VALUE;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DEFAULT_LOCK_TIMEOUT=3000;INIT= "
-
-                + createGeneralSchemaSqlScripts(generalSchemaName)
-                + createDomainSQLScripts(SCHEMA_DEFAULT)
-                + createDomainSQLScripts(SCHEMA_RED)
-
-                + " runscript from '" + FilenameUtils.separatorsToUnix(schemaH2ScriptFullPath) + "'";
+                "NON_KEYWORDS=DAY,VALUE;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DEFAULT_LOCK_TIMEOUT=3000";
 
         System.setProperty(DOMIBUS_DATABASE_GENERAL_SCHEMA, generalSchemaName);
         final String generalSchema = domibusPropertyProvider.getProperty(DOMIBUS_DATABASE_GENERAL_SCHEMA);
@@ -128,7 +113,34 @@ public class DomibusMTTestDatasourceConfiguration {
         result.setUrl(databaseUrl);
         result.setUser("sa");
         result.setPassword("");
+        initializeDatabase(result, generalSchemaName, schemaH2ScriptFullPath);
         return result;
+    }
+
+    /**
+     * Initializes the general schema, both tenant schemas and Spring Session tables once for this test database.
+     *
+     * <p>EDELIVERY-17392: H2 executes a JDBC URL's {@code INIT} commands for every new physical connection,
+     * not just when the database is first created. Previously, pool expansion reran these scripts, including
+     * {@code DROP ALL OBJECTS}, while other connections were already in use. Queries could encounter missing
+     * tables, and domain validation could cache a domain list without {@code default}, causing subsequent
+     * crypto initialization and Split & Join tests to fail.</p>
+     *
+     * <p>Run the same scripts synchronously on the unpooled datasource before exposing the pool, and keep
+     * its JDBC URL free of initialization commands. {@code DB_CLOSE_DELAY=-1} preserves the initialized
+     * in-memory database when this initialization connection closes.</p>
+     */
+    private void initializeDatabase(DataSource dataSource, String generalSchemaName, String schemaH2ScriptFullPath) {
+        LOG.info("Initializing test database schemas once before starting the connection pool [{}]", generalSchemaName);
+        String scripts = createGeneralSchemaSqlScripts(generalSchemaName)
+                + createDomainSQLScripts(SCHEMA_DEFAULT)
+                + createDomainSQLScripts(SCHEMA_RED)
+                + "runscript from '" + FilenameUtils.separatorsToUnix(schemaH2ScriptFullPath) + "';";
+        ResourceDatabasePopulator populator = new ResourceDatabasePopulator();
+        populator.setSqlScriptEncoding(StandardCharsets.UTF_8.name());
+        populator.addScript(new ByteArrayResource(scripts.getBytes(StandardCharsets.UTF_8)));
+        populator.execute(dataSource);
+        LOG.info("Finished initializing test database schemas [{}]", generalSchemaName);
     }
 
     private String createGeneralSchemaSqlScripts(String name) {
@@ -155,9 +167,9 @@ public class DomibusMTTestDatasourceConfiguration {
     }
 
     private String createSQLScripts(String createScript, String ddlScript, String dataScript) {
-        return "runscript from '" + FilenameUtils.separatorsToUnix(createScript) + "'\\;"
-                + "runscript from '" + FilenameUtils.separatorsToUnix(ddlScript) + "'\\;"
-                + "runscript from '" + FilenameUtils.separatorsToUnix(dataScript) + "'\\;";
+        return "runscript from '" + FilenameUtils.separatorsToUnix(createScript) + "';"
+                + "runscript from '" + FilenameUtils.separatorsToUnix(ddlScript) + "';"
+                + "runscript from '" + FilenameUtils.separatorsToUnix(dataScript) + "';";
     }
 
     private String writeScriptToLocalDirectory(String script, String scriptName) {

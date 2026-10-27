@@ -1,11 +1,10 @@
 package eu.domibus.core.encryption;
 
-import eu.domibus.api.cache.CacheConstants;
-import eu.domibus.common.DomibusCacheConstants;
+import eu.domibus.core.cache.DomibusCacheKey;
+import eu.domibus.core.cache.DomibusCacheService;
 import eu.domibus.core.dao.BasicDao;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.dao.support.DataAccessUtils;
 import org.springframework.stereotype.Repository;
 
@@ -21,15 +20,18 @@ public class EncryptionKeyDao extends BasicDao<EncryptionKeyEntity> {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(EncryptionKeyDao.class);
 
-    public EncryptionKeyDao() {
+    private final DomibusCacheService domibusCacheService;
+
+    public EncryptionKeyDao(DomibusCacheService domibusCacheService) {
         super(EncryptionKeyEntity.class);
+        this.domibusCacheService = domibusCacheService;
     }
 
-    @Cacheable(cacheManager = DomibusCacheConstants.CACHE_MANAGER, value = "encryptionKey", key = "#domain + #encryptionUsage")
     public EncryptionKeyEntity findByUsageCacheable(final String domain, final EncryptionUsage encryptionUsage) {
         LOG.trace("Getting the EncryptionKey for usage [{}]", encryptionUsage);
 
-        return findByUsage(encryptionUsage);
+        DomibusCacheKey.EncryptionKey cacheKey = new DomibusCacheKey.EncryptionKey(domain, encryptionUsage);
+        return domibusCacheService.getEncryptionKey(cacheKey, () -> findByUsage(encryptionUsage));
     }
 
     public EncryptionKeyEntity findByUsage(final EncryptionUsage encryptionUsage) {
@@ -40,4 +42,3 @@ public class EncryptionKeyDao extends BasicDao<EncryptionKeyEntity> {
         return DataAccessUtils.singleResult(query.getResultList());
     }
 }
-

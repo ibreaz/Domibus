@@ -5,7 +5,9 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.util.Date;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 public class PullRequestDaoIT extends AbstractTomcatTestIT {
 
@@ -29,7 +31,29 @@ public class PullRequestDaoIT extends AbstractTomcatTestIT {
         PullRequest pullRequest = new PullRequest();
         pullRequest.setUuid(string);
         pullRequest.setMpc(mpc);
+        pullRequest.setCreationTime(new Date());
+        pullRequest.setNodeId(-1);
         return pullRequest;
+    }
+
+    @Test
+    public void testDeletePullRequestsOlderThan() {
+        String oldUuid = UUID.randomUUID().toString();
+        PullRequest oldPullRequest = getPullRequest(oldUuid, "mpc");
+        oldPullRequest.setCreationTime(new Date(System.currentTimeMillis() - TimeUnit.MINUTES.toMillis(10)));
+        savePullRequestTransactional(oldPullRequest);
+
+        String recentUuid = UUID.randomUUID().toString();
+        PullRequest recentPullRequest = getPullRequest(recentUuid, "mpc");
+        recentPullRequest.setCreationTime(new Date());
+        savePullRequestTransactional(recentPullRequest);
+
+        int deletedCount = pullRequestDao.deletePullRequestsOlderThan(new Date(System.currentTimeMillis() - TimeUnit.MINUTES.toMillis(5)));
+
+        Assertions.assertEquals(1, deletedCount);
+        Assertions.assertEquals(1L, pullRequestDao.countPendingPullRequest());
+
+        pullRequestDao.deletePullRequest(recentUuid);
     }
 
     @Test

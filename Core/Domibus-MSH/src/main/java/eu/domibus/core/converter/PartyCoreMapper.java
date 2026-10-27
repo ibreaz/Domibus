@@ -1,11 +1,11 @@
 package eu.domibus.core.converter;
 
 import eu.domibus.api.party.Party;
-import eu.domibus.api.security.TrustStoreEntry;
+import eu.domibus.api.security.StoreEntry;
 import eu.domibus.common.model.configuration.Process;
 import eu.domibus.core.party.PartyResponseRo;
 import eu.domibus.core.party.ProcessRo;
-import eu.domibus.web.rest.ro.TrustStoreRO;
+import eu.domibus.web.rest.ro.StoreEntryRO;
 import org.mapstruct.InheritInverseConfiguration;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -75,9 +75,9 @@ public interface PartyCoreMapper {
     @InheritInverseConfiguration
     eu.domibus.api.process.Process processRoToProcessAPI(ProcessRo process);
 
-    TrustStoreRO trustStoreEntryToTrustStoreRO(TrustStoreEntry trustStoreEntry);
+    StoreEntryRO storeEntryToStoreEntryRO(StoreEntry storeEntry);
 
-    TrustStoreEntry trustStoreROToTrustStoreEntry(TrustStoreRO trustStoreRO);
+    StoreEntry storeEntryROToStoreEntry(StoreEntryRO storeEntryRO);
 
-    List<TrustStoreRO> trustStoreEntryListToTrustStoreROList(List<TrustStoreEntry> trustStoreEntryList);
+    List<StoreEntryRO> storeEntryListToStoreEntryROList(List<StoreEntry> storeEntryList);
 }

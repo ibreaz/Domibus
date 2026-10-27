@@ -2,10 +2,11 @@ package eu.domibus.core.proxy;
 
 import eu.domibus.api.proxy.DomibusProxy;
 import eu.domibus.api.proxy.DomibusProxyService;
-import mockit.Expectations;
-import mockit.FullVerifications;
-import mockit.Injectable;
-import mockit.Tested;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.apache.http.HttpHost;
 import org.apache.http.auth.AuthScope;
 import org.apache.http.client.CredentialsProvider;
@@ -18,12 +19,15 @@ import org.junit.jupiter.api.Test;
  * @author idragusa
  * @since 4.0
  */
+
+@ExtendWith(MockitoExtension.class)
 public class ProxyUtilTest {
 
-    @Tested
+
+    @InjectMocks
     ProxyUtil proxyUtil;
 
-    @Injectable
+    @Mock
     protected DomibusProxyService domibusProxyService;
 
     private DomibusProxy domibusProxy;
@@ -39,82 +43,68 @@ public class ProxyUtilTest {
         domibusProxy.setNonProxyHosts("NonProxyHosts");
     }
 
+
     @Test
     public void getConfiguredCredentialsProvider() {
-        new Expectations() {{
-            domibusProxyService.getDomibusProxy();
-            result = domibusProxy;
-
-            domibusProxyService.useProxy();
-            result = true;
-
-            domibusProxyService.isProxyUserSet();
-            result = true;
-        }};
+        Mockito.when(domibusProxyService.getDomibusProxy()).thenReturn(domibusProxy);
+        Mockito.when(domibusProxyService.useProxy()).thenReturn(true);
+        Mockito.when(domibusProxyService.isProxyUserSet()).thenReturn(true);
 
         CredentialsProvider credentialsProvider = proxyUtil.getConfiguredCredentialsProvider();
-        Assertions.assertEquals("someuser",credentialsProvider.getCredentials(AuthScope.ANY).getUserPrincipal().getName());
+        Assertions.assertEquals("someuser", credentialsProvider.getCredentials(AuthScope.ANY).getUserPrincipal().getName());
 
-        new FullVerifications() {};
+        Mockito.verify(domibusProxyService).getDomibusProxy();
+        Mockito.verify(domibusProxyService).useProxy();
+        Mockito.verify(domibusProxyService).isProxyUserSet();
     }
+
 
     @Test
     public void getConfiguredCredentialsProvider_noProxy() {
-        new Expectations() {{
-            domibusProxyService.useProxy();
-            result = false;
-        }};
+        Mockito.when(domibusProxyService.useProxy()).thenReturn(false);
 
         CredentialsProvider credentialsProvider = proxyUtil.getConfiguredCredentialsProvider();
         Assertions.assertNull(credentialsProvider);
 
-        new FullVerifications() {};
+        Mockito.verify(domibusProxyService).useProxy();
     }
+
 
     @Test
     public void getConfiguredCredentialsProvider_noProxyUserSet() {
-        new Expectations() {{
-            domibusProxyService.useProxy();
-            result = true;
-
-            domibusProxyService.isProxyUserSet();
-            result = false;
-        }};
+        Mockito.when(domibusProxyService.useProxy()).thenReturn(true);
+        Mockito.when(domibusProxyService.isProxyUserSet()).thenReturn(false);
 
         CredentialsProvider credentialsProvider = proxyUtil.getConfiguredCredentialsProvider();
         Assertions.assertNull(credentialsProvider);
 
-        new FullVerifications() {};
+        Mockito.verify(domibusProxyService).useProxy();
+        Mockito.verify(domibusProxyService).isProxyUserSet();
     }
+
 
     @Test
     public void getConfiguredProxy() {
-        new Expectations() {{
-            domibusProxyService.getDomibusProxy();
-            result = domibusProxy;
-
-            domibusProxyService.useProxy();
-            result = true;
-        }};
+        Mockito.when(domibusProxyService.getDomibusProxy()).thenReturn(domibusProxy);
+        Mockito.when(domibusProxyService.useProxy()).thenReturn(true);
 
         HttpHost httpHost = proxyUtil.getConfiguredProxy();
         Assertions.assertEquals(8280, httpHost.getPort());
         Assertions.assertEquals("somehost", httpHost.getHostName());
 
-        new FullVerifications() {};
+        Mockito.verify(domibusProxyService).getDomibusProxy();
+        Mockito.verify(domibusProxyService).useProxy();
     }
+
 
     @Test
     public void getConfiguredProxy_null() {
-        new Expectations() {{
-            domibusProxyService.useProxy();
-            result = false;
-        }};
+        Mockito.when(domibusProxyService.useProxy()).thenReturn(false);
 
         HttpHost httpHost = proxyUtil.getConfiguredProxy();
         Assertions.assertNull(httpHost);
 
-        new FullVerifications() {};
+        Mockito.verify(domibusProxyService).useProxy();
     }
 
 }

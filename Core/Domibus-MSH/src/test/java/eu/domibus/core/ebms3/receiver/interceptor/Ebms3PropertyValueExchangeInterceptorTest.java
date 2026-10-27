@@ -6,13 +6,14 @@ import eu.domibus.core.ebms3.sender.interceptor.SoapInterceptorTest;
 import eu.domibus.api.model.MessageType;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import mockit.Mocked;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.apache.cxf.binding.soap.SoapMessage;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.w3c.dom.Document;
 
 import jakarta.xml.bind.JAXBException;
@@ -28,12 +29,13 @@ import java.security.cert.CertificateException;
  * @author idragusa
  * @since 4.0
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class Ebms3PropertyValueExchangeInterceptorTest extends SoapInterceptorTest {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(Ebms3PropertyValueExchangeInterceptorTest.class);
 
-    @Tested
+    @InjectMocks
     PropertyValueExchangeInterceptor propertyValueExchangeInterceptor;
 
     @Test

@@ -2,62 +2,59 @@ package eu.domibus.core.util;
 
 import eu.domibus.api.exceptions.RequestValidationException;
 import eu.domibus.api.property.DomibusPropertyProvider;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Mocked;
-import mockit.Tested;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+
+import static org.mockito.Mockito.when;
 
 /**
  * @author Ion Perpegel
  * @since 4.2
  */
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class MultiPartFileUtilImplTest {
 
-    @Tested
+    @InjectMocks
     MultiPartFileUtilImpl multiPartFileUtil;
 
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
 
     @Test
-    void sanitiseFileUpload_empty(final @Mocked MultipartFile file) {
-        new Expectations() {{
-            file.isEmpty();
-            result = true;
-        }};
+    void sanitiseFileUpload_empty(final @Mock MultipartFile file) {
+
+        when(file.isEmpty()).thenReturn(true);
 
         //tested
         Assertions.assertThrows(RequestValidationException.class, () -> multiPartFileUtil.validateAndGetFileContent(file));
     }
 
     @Test
-    void sanitiseFileUpload_IOException(final @Mocked MultipartFile file) throws IOException {
-        new Expectations() {{
-            file.isEmpty();
-            result = false;
-            file.getBytes();
-            result = new IOException();
-        }};
+    void sanitiseFileUpload_IOException(final @Mock MultipartFile file) throws IOException {
+
+        when(file.isEmpty()).thenReturn(false);
+
+        when(file.getBytes()).thenThrow(new IOException());
 
         //tested
         Assertions.assertThrows(RequestValidationException.class, () -> multiPartFileUtil.validateAndGetFileContent(file));
     }
 
     @Test()
-    public void sanitiseFileUpload(final @Mocked MultipartFile file) throws IOException {
+    public void sanitiseFileUpload(final @Mock MultipartFile file) throws IOException {
         byte[] bytes = new byte[]{1, 2, 3};
-
-        new Expectations() {{
-            file.isEmpty();
-            result = false;
-            file.getBytes();
-            result = bytes;
-        }};
+        when(file.isEmpty()).thenReturn(false);
+        when(file.getBytes()).thenReturn(bytes);
 
         //tested
         byte[] result = multiPartFileUtil.validateAndGetFileContent(file);

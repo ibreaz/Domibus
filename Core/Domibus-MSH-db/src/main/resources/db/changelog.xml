@@ -557,6 +557,9 @@
             <column name="SOAP_ACTION" type="VARCHAR(255)"/>
             <column name="REJECTED" type="BOOLEAN" remarks="True if the message group has been rejected"/>
             <column name="EXPIRED" type="BOOLEAN" remarks="True if the message group has expired"/>
+            <column name="VERSION" type="INT" defaultValueNumeric="0" remarks="Used for optimistic locking mechanism">
+                <constraints nullable="false"/>
+            </column>
             <column name="MSH_ROLE_ID_FK" type="BIGINT">
                 <constraints nullable="false"/>
             </column>
@@ -665,6 +668,9 @@
             <column name="MODIFIED_BY" type="VARCHAR(255)"/>
             <column name="PROCESSING_TYPE" type="VARCHAR(255)"/>
             <column name="DYNAMIC_DISCOVERY_VALUE_SOURCE" type="VARCHAR(255)"/>
+            <column name="AUTO_SEND_IF_COMPLETE" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
         </createTable>
         <addForeignKeyConstraint baseColumnNames="MESSAGE_STATUS_ID_FK" baseTableName="TB_USER_MESSAGE_LOG"
                                  constraintName="FK_MSG_LOG_MSG_STATUS" deferrable="false" initiallyDeferred="false"
@@ -811,6 +817,9 @@
             <column name="PART_LENGTH" type="BIGINT" defaultValueNumeric="-1">
                 <constraints nullable="false"/>
             </column>
+            <column name="TYPE" type="VARCHAR(50)"/>
+            <column name="PROCESSING_STATE" type="VARCHAR(50)"/>
+            <column name="PROCESSING_DETAIL" type="VARCHAR(1024)"/>
         </createTable>
         <addForeignKeyConstraint baseColumnNames="USER_MESSAGE_ID_FK" baseTableName="TB_PART_INFO"
                                  constraintName="FK_PART_INFO_USER_MSG" deferrable="false" initiallyDeferred="false"
@@ -2489,7 +2498,7 @@
         </createTable>
         <addForeignKeyConstraint baseColumnNames="FK_EVENT" baseTableName="TB_EVENT_PROPERTY"
                                  constraintName="FK_EVENT_PROPERTY_ID" deferrable="false" initiallyDeferred="false"
-                                 onDelete="RESTRICT" onUpdate="RESTRICT" referencedColumnNames="ID_PK"
+                                 onDelete="CASCADE" onUpdate="RESTRICT" referencedColumnNames="ID_PK"
                                  referencedTableName="TB_EVENT"/>
         <createIndex indexName="IDX_FK_EVENT_PROPERTY" tableName="TB_EVENT_PROPERTY">
             <column name="FK_EVENT"/>
@@ -2982,6 +2991,12 @@
             <column name="MPC" type="VARCHAR(255)">
                 <constraints nullable="false"/>
             </column>
+            <column defaultValueComputed="${now}" name="CREATION_TIME" remarks="Creation timestamp used for startup cleanup of stale pull requests" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueNumeric="-1" name="NODE_ID" remarks="Cluster node id that created the pull request; -1 means unknown/unset" type="INT">
+                <constraints nullable="false"/>
+            </column>
         </createTable>
     </changeSet>
 
@@ -3003,35 +3018,6 @@
             <column name="MODIFIED_BY" type="VARCHAR(255)"/>
         </createTable>
         <addUniqueConstraint columnNames="LOCK_KEY" constraintName="UK_LOCK_KEY" tableName="TB_LOCK"/>
-    </changeSet>
-
-    <changeSet author="ion perpegel" id="EDELIVERY-8532">
-        <createTable tableName="TB_TRUSTSTORE">
-            <column name="ID_PK" type="BIGINT" autoIncrement="true">
-                <constraints primaryKey="true" primaryKeyName="PK_TRUSTSTORE"/>
-            </column>
-            <column name="NAME" type="VARCHAR(100)">
-                <constraints nullable="false"/>
-            </column>
-            <column name="TYPE" type="VARCHAR(50)">
-                <constraints nullable="false"/>
-            </column>
-            <column name="PASSWORD" type="VARCHAR(100)">
-                <constraints nullable="false"/>
-            </column>
-            <column name="CONTENT" type="LONGBLOB">
-                <constraints nullable="false"/>
-            </column>
-            <column defaultValueComputed="${now}" name="CREATION_TIME" type="TIMESTAMP">
-                <constraints nullable="false"/>
-            </column>
-            <column defaultValueComputed="${current_db_user}" name="CREATED_BY" type="VARCHAR(255)">
-                <constraints nullable="false"/>
-            </column>
-            <column name="MODIFICATION_TIME" type="TIMESTAMP"/>
-            <column name="MODIFIED_BY" type="VARCHAR(255)"/>
-        </createTable>
-        <addUniqueConstraint columnNames="NAME" constraintName="UK_NAME" tableName="TB_TRUSTSTORE"/>
     </changeSet>
 
     <!-- Table used for smart retry feature (keeps the connectivity status for monitored party names. Monitoring feature needs to be also activated) -->
@@ -3083,7 +3069,6 @@
         </createTable>
         <addUniqueConstraint columnNames="MESSAGE_ENTITY_ID" constraintName="UK_MESSAGES_TO_RESEND_ENTITY_ID" tableName="TB_MESSAGES_TO_RESEND"/>
     </changeSet>
-
     <changeSet dbms="oracle" author="idragusa" id="EDELIVERY-10924">
         <sql>
             DROP INDEX IDX_USER_LOG_RECEIVED;
@@ -3103,6 +3088,7 @@
                 <constraints primaryKey="true" primaryKeyName="PK_DDC_CERTIFICATE"/>
             </column>
             <column name="FINAL_RECIPIENT" type="VARCHAR(255)"/>
+            <column name="LOOKUP_KEY" type="VARCHAR(64)" remarks="SHA-256 of the complete PARTY_TO lookup context; null for legacy and FINAL_RECIPIENT rows"/>
             <column name="ENDPOINT_URL" type="VARCHAR(1000)"/>
             <column name="PARTY_NAME" type="VARCHAR(255)">
                 <constraints nullable="false"/>
@@ -3147,6 +3133,7 @@
             in case a constraint violation occurs, we don't do anything because the other node added the latest data in parallel.
         -->
         <addUniqueConstraint columnNames="FINAL_RECIPIENT,PARTY_NAME" constraintName="UK_DDC_FINAL_RECIPIENT_PARTY" tableName="TB_DDC_LOOKUP"/>
+        <addUniqueConstraint columnNames="LOOKUP_KEY" constraintName="UK_DDC_LOOKUP_KEY" tableName="TB_DDC_LOOKUP"/>
 
         <!-- we add an index for columns used for filtering entries in the table -->
         <createIndex indexName="IDX_DDC_PARTY_NAME" tableName="TB_DDC_LOOKUP">
@@ -3333,4 +3320,63 @@
 
         </sql>
     </changeSet>
+
+<!--    <changeSet author="perpeio" id="EDELIVERY-16054-2">-->
+<!--        <addColumn tableName="TB_USER_MESSAGE_LOG">-->
+<!--            <column name="AUTO_SEND_IF_COMPLETE" type="BOOLEAN" defaultValueBoolean="true">-->
+<!--                <constraints nullable="false"/>-->
+<!--            </column>-->
+<!--        </addColumn>-->
+<!--    </changeSet>-->
+    
+
+    <changeSet author="Cosmin Baciu" id="jms-post-commit-recovery">
+        <createTable tableName="TB_JMS_RECOVERY">
+            <column name="ID_PK" type="BIGINT">
+                <constraints primaryKey="true" primaryKeyName="PK_JMS_RECOVERY" nullable="false"/>
+            </column>
+            <column name="MESSAGE_ID" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="JMS_SNAPSHOTS" type="CLOB">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="${now}" name="CREATION_TIME" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueComputed="${current_db_user}" name="CREATED_BY" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="MODIFICATION_TIME" type="TIMESTAMP"/>
+            <column name="MODIFIED_BY" type="VARCHAR(255)"/>
+            <column name="NEXT_ATTEMPT" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="ATTEMPTS" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="EXHAUSTED" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="EXHAUSTED_AT" type="TIMESTAMP"/>
+            <column name="LAST_ERROR" type="VARCHAR(2000)">
+            </column>
+            <column name="LAST_ALERT" type="TIMESTAMP">
+            </column>
+        </createTable>
+        <createIndex tableName="TB_JMS_RECOVERY" indexName="IDX_JMS_RECOVERY_DUE">
+            <column name="EXHAUSTED"/>
+            <column name="NEXT_ATTEMPT"/>
+        </createIndex>
+        <createIndex tableName="TB_JMS_RECOVERY" indexName="IDX_JMS_RECOVERY_AGE">
+            <column name="EXHAUSTED"/>
+            <column name="CREATION_TIME"/>
+        </createIndex>
+        <createIndex tableName="TB_JMS_RECOVERY" indexName="IDX_JMS_RECOVERY_CLEANUP">
+            <column name="EXHAUSTED"/>
+            <column name="EXHAUSTED_AT"/>
+            <column name="ID_PK"/>
+        </createIndex>
+    </changeSet>
+
 </databaseChangeLog>

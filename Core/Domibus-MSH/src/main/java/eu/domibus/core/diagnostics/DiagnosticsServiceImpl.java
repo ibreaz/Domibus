@@ -8,6 +8,7 @@ import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.property.DomibusConfigurationService;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.core.message.MessagesLogInternalService;
 import eu.domibus.core.property.DomibusVersionService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -45,7 +46,7 @@ public class DiagnosticsServiceImpl implements DiagnosticsService {
     private eu.domibus.core.alerts.service.AlertService alertService;
 
     @Autowired
-    private eu.domibus.core.message.MessagesLogService messagesLogService;
+    private MessagesLogInternalService messagesLogService;
 
     @Autowired
     private DomainContextProvider domainContextProvider;

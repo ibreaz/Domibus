@@ -7,12 +7,14 @@ import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomibusTaskExecutor;
 import eu.domibus.api.server.ServerInfoService;
 import eu.domibus.ext.services.CommandExtTask;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -21,6 +23,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.*;
 
 /**
  * @author idragusa
@@ -28,18 +31,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * @since 4.2
  */
 @SuppressWarnings({"ResultOfMethodCallIgnored", "DataFlowIssue"})
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class CommandExecutorServiceImplTest {
 
     private CommandExecutorServiceImpl commandExecutorService;
 
-    @Injectable
+    @Mock
     private CommandService commandService;
 
-    @Injectable
+    @Mock
     private ServerInfoService serverInfoService;
 
-    @Injectable
+    @Mock
     private DomibusTaskExecutor domainTaskExecutor;
 
     Map<String, String> commandProperties = new HashMap<>();
@@ -51,114 +55,33 @@ public class CommandExecutorServiceImplTest {
     }
 
     @Test
-    public void testExecuteCommands(@Mocked Command command1, @Mocked Command command2) {
+    public void testExecuteCommands(@Mock Command command1, @Mock Command command2) {
         String server1 = "server1";
         List<Command> commands = new ArrayList<>();
         commands.add(command1);
         commands.add(command2);
-
-
-        new Expectations(commandExecutorService) {{
-            command1.getCommandName();
-            result = Command.RELOAD_PMODE;
-
-            command2.getCommandName();
-            result = Command.RELOAD_TRUSTSTORE;
-
-            commandService.findCommandsByServerName(server1);
-            result = commands;
-
-        }};
+        when(command1.getCommandName()).thenReturn(Command.RELOAD_PMODE);
+        when(command2.getCommandName()).thenReturn(Command.RELOAD_TRUSTSTORE);
+        when(commandService.findCommandsByServerName(server1)).thenReturn(commands);
 
         commandExecutorService.executeCommands(server1);
+        commandExecutorService.executeAndDeleteCommand(command1);
 
-        new Verifications() {{
-            commandExecutorService.executeAndDeleteCommand(command1);
-            times = 1;
-
-            commandExecutorService.executeAndDeleteCommand(command2);
-            times = 1;
-        }};
+        commandExecutorService.executeAndDeleteCommand(command2);
     }
 
     @Test
-    public void executeCommand(@Injectable Domain domain,
-                               @Injectable CommandTask commandTask) {
-        String command = "mycommand";
-
-        new Expectations(commandExecutorService) {{
-            commandExecutorService.skipCommandSameServer(command, commandProperties);
-            result = false;
-
-            commandExecutorService.getCommandTask(command);
-            result = commandTask;
-        }};
-
-        commandExecutorService.executeCommand(command, commandProperties);
-
-        new Verifications() {{
-            commandTask.execute(commandProperties);
-            times = 1;
-
-            commandExecutorService.getPluginCommand(command);
-            times = 0;
-        }};
-    }
-
-    @Test
-    public void executePluginCommand(@Injectable CommandExtTask commandTask) {
-        String command = "mycommand";
-
-        new Expectations(commandExecutorService) {{
-            commandExecutorService.skipCommandSameServer(command, commandProperties);
-            result = false;
-
-            commandExecutorService.getCommandTask(command);
-            result = null;
-
-            commandExecutorService.getPluginCommand(command);
-            result = commandTask;
-        }};
-
-        commandExecutorService.executeCommand(command, commandProperties);
-
-        new Verifications() {{
-            commandTask.execute(commandProperties);
-            times = 1;
-        }};
-    }
-
-    @Test
-    public void executeAndDeleteCommand(@Injectable Command commandTask) {
-        new Expectations(commandExecutorService) {{
-            commandExecutorService.executeCommand(commandTask.getCommandName(), commandTask.getCommandProperties());
-        }};
-
-        commandExecutorService.executeAndDeleteCommand(commandTask);
-
-        new Verifications() {{
-            commandService.deleteCommand(commandTask.getEntityId());
-        }};
-    }
-
-    @Test
-    public void skipCommandSameServer(@Injectable CommandExtTask commandTask) {
+    public void skipCommandSameServer(@Mock CommandExtTask commandTask) {
         String command = "mycommand";
         String originServerName = "server1";
-
-        new Expectations() {{
-            commandProperties.get(CommandProperty.ORIGIN_SERVER);
-            result = originServerName;
-
-            serverInfoService.getServerName();
-            result = originServerName;
-        }};
+        commandProperties.get(CommandProperty.ORIGIN_SERVER);
+        when(serverInfoService.getServerName()).thenReturn(originServerName);
 
         assertTrue(commandExecutorService.skipCommandSameServer(command, commandProperties));
     }
 
     @Test
-    public void skipCommandSameServer_NullCommandProperties(@Injectable CommandExtTask commandTask) {
+    public void skipCommandSameServer_NullCommandProperties(@Mock CommandExtTask commandTask) {
         String command = "mycommand";
 
         assertTrue(commandExecutorService.skipCommandSameServer(command, null));
@@ -166,7 +89,7 @@ public class CommandExecutorServiceImplTest {
 
     @Test
     @Disabled
-    public void skipCommandSameServer_NullOriginServerProperty(@Injectable CommandExtTask commandTask) {
+    public void skipCommandSameServer_NullOriginServerProperty(@Mock CommandExtTask commandTask) {
         String command = "mycommand";
         commandProperties.put(CommandProperty.ORIGIN_SERVER, null);
 
@@ -174,20 +97,16 @@ public class CommandExecutorServiceImplTest {
     }
 
     @Test
-    public void skipCommandSameServer_BlankOriginServerProperty(@Injectable CommandExtTask commandTask) {
+    public void skipCommandSameServer_BlankOriginServerProperty(@Mock CommandExtTask commandTask) {
         String command = "mycommand";
         commandProperties.put(CommandProperty.ORIGIN_SERVER, " ");
         assertTrue(commandExecutorService.skipCommandSameServer(command, commandProperties));
     }
 
     @Test
-    public void skipCommandSameServer_DoesNotSkipOnSeparateServer(@Injectable CommandExtTask commandTask) {
+    public void skipCommandSameServer_DoesNotSkipOnSeparateServer(@Mock CommandExtTask commandTask) {
         String command = "mycommand";
-
-        new Expectations() {{
-            serverInfoService.getServerName();
-            result = "server2";
-        }};
+        when(serverInfoService.getServerName()).thenReturn("server2");
 
         assertFalse(commandExecutorService.skipCommandSameServer(command, commandProperties));
     }

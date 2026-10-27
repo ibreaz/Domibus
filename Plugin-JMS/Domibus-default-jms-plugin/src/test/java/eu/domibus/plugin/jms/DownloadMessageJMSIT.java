@@ -117,6 +117,6 @@ public class DownloadMessageJMSIT extends AbstractJMSPluginTestIT {
 
     @Test
     public void testDisableDomain() {
-        Assertions.assertThrows(DomibusPropertyException.class, () -> jmsPluginPropertyManager.setKnownPropertyValue(JMSPLUGIN_DOMAIN_ENABLED, "false"));
+        Assertions.assertThrows(DomibusPropertyException.class, () -> jmsPluginPropertyManager.setKnownBooleanPropertyValue(JMSPLUGIN_DOMAIN_ENABLED, false));
     }
 }

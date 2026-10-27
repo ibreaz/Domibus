@@ -2,6 +2,8 @@ package eu.domibus.core.message.retention;
 
 import eu.domibus.api.jms.JMSManager;
 import eu.domibus.api.model.DatabasePartition;
+import eu.domibus.api.model.MSHRole;
+import eu.domibus.api.model.UserMessageLogDto;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.property.DomibusConfigurationService;
@@ -9,16 +11,18 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.DatabaseUtil;
 import eu.domibus.api.util.DbSchemaUtil;
 import eu.domibus.core.message.*;
+import eu.domibus.core.message.splitandjoin.MessageGroupDao;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.pmode.provider.RetentionPModeHelper;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
+import eu.domibus.core.shutdown.DomibusShutdownService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.beans.factory.annotation.Qualifier;
 
 import jakarta.jms.Queue;
@@ -26,47 +30,78 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static eu.domibus.core.message.retention.PartitionService.DEFAULT_PARTITION;
 import static eu.domibus.jms.spi.InternalJMSConstants.RETENTION_MESSAGE_QUEUE;
+import static org.mockito.Mockito.*;
 
 /**
  * @author soumya chandran
  * @since 5.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class MessageRetentionDefaultServiceTest {
     public static final DatabasePartition DB_PARTITION_DEFAULT = new DatabasePartition(DEFAULT_PARTITION, 220000000000000000L);
     public static final DatabasePartition DB_PARTITION_MESSAGES_BEFORE_PARTIONING = new DatabasePartition("P123", 230701090000000000L);
     public static final DatabasePartition DB_PARTITION_UNTIL_NOW_MINUS_1H = new DatabasePartition("SYS_P111", 230702080000000000L);
 
-    @Tested
+    @InjectMocks
     MessageRetentionDefaultService messageRetentionDefaultService;
-    @Injectable
+    @Mock
     RetentionPModeHelper retentionPModeHelper;
-    @Injectable
+    @Mock
     UserMessageDao userMessageDao;
-    @Injectable
+    @Mock
     MessageRetentionPartitionsService retentionPartitionsService;
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
-    @Injectable
+    @Mock
     UserMessageLogDao userMessageLogDao;
-    @Injectable
+    @Mock
     JMSManager jmsManager;
-    @Injectable
+    @Mock
     @Qualifier(RETENTION_MESSAGE_QUEUE)
     Queue retentionMessageQueue;
-    @Injectable
+    @Mock
     UserMessageDeletionService deletionService;
-    @Injectable
+    @Mock
     UserMessageServiceHelper userMessageServiceHelper;
-    @Injectable
+    @Mock
     PartInfoService partInfoService;
-    @Injectable
+    @Mock
     BackendNotificationService backendNotificationService;
-    @Injectable
+    @Mock
     DatabaseUtil databaseUtil;
+
+    @Mock
+    DomibusShutdownService domibusShutdownService;
+
+    @Mock
+    MessageGroupDao messageGroupDao;
+
+    @Test
+    void finishesPayloadNotificationBeforeStoppingAtTheNextMpc() {
+        AtomicBoolean stopping = new AtomicBoolean();
+        when(domibusShutdownService.isStopping()).thenAnswer(invocation -> stopping.get());
+        when(retentionPModeHelper.getMpcURIList()).thenReturn(List.of("firstMpc", "secondMpc"));
+        when(retentionPModeHelper.getRetentionDownloadedByMpcURI(anyString())).thenReturn(10);
+        UserMessageLogDto first = new UserMessageLogDto(1L, "first", MSHRole.RECEIVING);
+        List<UserMessageLogDto> messages = List.of(first);
+        when(userMessageLogDao.getDownloadedUserMessagesOlderThan(any(), eq("firstMpc"), any(), anyBoolean()))
+                .thenReturn(messages);
+        doAnswer(invocation -> {
+            stopping.set(true);
+            return null;
+        }).when(deletionService).clearPayloadData(messages);
+
+        messageRetentionDefaultService.deleteExpiredMessages();
+
+        verify(backendNotificationService).notifyMessageBatchDeleted(argThat(batch -> batch.size() == 1));
+        verify(userMessageLogDao, never()).getDownloadedUserMessagesOlderThan(any(), eq("secondMpc"), any(), anyBoolean());
+        verify(retentionPartitionsService, never()).getAllPartitionNames();
+    }
 
     @Test
     public void deleteExpiredMessagesTest_WithPartitionedDB() {
@@ -86,36 +121,16 @@ public class MessageRetentionDefaultServiceTest {
 
         List<String> emptyPartitions = new ArrayList<>();
         emptyPartitions.add("P123");
-
-        new Expectations(messageRetentionDefaultService) {{
-            retentionPModeHelper.getRetentionDownloadedByMpcURI("mpc1");
-            result = 1200;
-
-            retentionPModeHelper.getRetentionDownloadedByMpcURI("mpc2");
-            result = 1440;
-
-            retentionPModeHelper.getMpcURIList();
-            result = mpcs;
-
-            databaseUtil.isPartitionable();
-            result = true;
-
-            retentionPartitionsService.getAllPartitionNames();
-            result = allPartitionNames;
-
-            retentionPartitionsService.getExpiredPartitionNames(allPartitionNames);
-            result = expiredPartitionNames;
-
-            messageRetentionDefaultService.getEmptyPartitionNames(expiredPartitionNames.stream().map(DatabasePartition::getPartitionName).collect(Collectors.toList()));
-            result = emptyPartitions;
-        }};
+        when(retentionPModeHelper.getRetentionDownloadedByMpcURI("mpc1")).thenReturn(1200);
+        when(retentionPModeHelper.getRetentionDownloadedByMpcURI("mpc2")).thenReturn(1440);
+        when(retentionPModeHelper.getMpcURIList()).thenReturn(mpcs);
+        when(databaseUtil.isPartitionable()).thenReturn(true);
+        when(retentionPartitionsService.getAllPartitionNames()).thenReturn(allPartitionNames);
+        when(retentionPartitionsService.getExpiredPartitionNames(allPartitionNames)).thenReturn(expiredPartitionNames);
+        when(messageRetentionDefaultService.getEmptyPartitionNames(expiredPartitionNames.stream().map(DatabasePartition::getPartitionName).collect(Collectors.toList()))).thenReturn(emptyPartitions);
 
         messageRetentionDefaultService.deleteExpiredMessages();
-
-        new Verifications() {{
-            userMessageDao.dropPartitions("P123");
-            times = 1;
-        }};
+        verify(userMessageDao).dropPartitions("P123");
     }
 
     @Test
@@ -126,28 +141,17 @@ public class MessageRetentionDefaultServiceTest {
 
         List<DatabasePartition> allPartitionNames = new ArrayList<>();
 
-        new Expectations(messageRetentionDefaultService) {{
-            retentionPModeHelper.getRetentionDownloadedByMpcURI("mpc1");
-            result = 1200;
+        when(retentionPModeHelper.getRetentionDownloadedByMpcURI("mpc1")).thenReturn(1200);
 
-            retentionPModeHelper.getRetentionDownloadedByMpcURI("mpc2");
-            result = 1440;
+        when(retentionPModeHelper.getRetentionDownloadedByMpcURI("mpc2")).thenReturn(1440);
 
-            retentionPModeHelper.getMpcURIList();
-            result = mpcs;
+        when(retentionPModeHelper.getMpcURIList()).thenReturn(mpcs);
 
-            databaseUtil.isPartitionable();
-            result = true;
+        when(databaseUtil.isPartitionable()).thenReturn(true);
 
-            retentionPartitionsService.getAllPartitionNames();
-            result = allPartitionNames;
-        }};
+        when(retentionPartitionsService.getAllPartitionNames()).thenReturn(allPartitionNames);
 
         messageRetentionDefaultService.deleteExpiredMessages();
-
-        new Verifications() {{
-            userMessageDao.dropPartitions(anyString);
-            times = 0;
-        }};
+        verify(userMessageDao, never()).dropPartitions(anyString());
     }
 }

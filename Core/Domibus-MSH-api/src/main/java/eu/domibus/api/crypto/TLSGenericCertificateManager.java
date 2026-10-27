@@ -2,7 +2,7 @@ package eu.domibus.api.crypto;
 
 import eu.domibus.api.pki.KeyStoreContentInfo;
 import eu.domibus.api.pki.KeystorePersistenceInfo;
-import eu.domibus.api.security.TrustStoreEntry;
+import eu.domibus.api.security.StoreEntry;
 
 import java.security.KeyStore;
 import java.util.List;
@@ -18,7 +18,7 @@ public interface TLSGenericCertificateManager {
 
     KeyStore getTLSGenericTruststore();
 
-    List<TrustStoreEntry> getTrustStoreEntries();
+    List<StoreEntry> getTrustStoreEntries();
 
     KeystorePersistenceInfo getPersistenceInfo();
 

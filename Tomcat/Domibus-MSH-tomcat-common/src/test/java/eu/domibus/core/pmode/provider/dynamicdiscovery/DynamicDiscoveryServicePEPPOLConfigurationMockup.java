@@ -3,11 +3,9 @@ package eu.domibus.core.pmode.provider.dynamicdiscovery;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.multitenancy.Domain;
-import eu.domibus.core.certificate.CertificateTestUtils;
+import eu.domibus.test.common.CertificateTestUtils;
 import eu.domibus.test.common.PKIUtil;
-import eu.europa.ec.dynamicdiscovery.exception.TechnicalException;
 import eu.europa.ec.dynamicdiscovery.model.SMPEndpoint;
-import eu.europa.ec.dynamicdiscovery.model.SMPServiceMetadata;
 import eu.europa.ec.dynamicdiscovery.model.identifiers.SMPProcessIdentifier;
 import org.apache.commons.lang3.time.DateUtils;
 import org.junit.jupiter.api.Assertions;
@@ -27,6 +25,16 @@ import java.util.Map;
  */
 @Configuration
 public class DynamicDiscoveryServicePEPPOLConfigurationMockup {
+    // Counter to track dynamic discovery invocations per party
+    public static final Map<String, Integer> lookupCounter = new HashMap<>();
+
+    public static void resetLookupCounter(String partyName) {
+        lookupCounter.put(partyName, 0);
+    }
+
+    public static int getLookupCounter(String partyName) {
+        return lookupCounter.getOrDefault(partyName, 0);
+    }
 
     public static final Domain DOMAIN = new Domain("default", "default");
 
@@ -83,7 +91,7 @@ public class DynamicDiscoveryServicePEPPOLConfigurationMockup {
         final X509Certificate party6Certificate = pkiUtil.createCertificateWithSubject(BigInteger.valueOf(600L), "CN=" + PARTY_NAME6 + ",OU=Domibus,O=eDelivery,C=EU");
         final X509Certificate party7Certificate = pkiUtil.createCertificateWithSubject(BigInteger.valueOf(600L), "CN=domibus-dyn-disc-party-with-different-cn,OU=Domibus,O=eDelivery,C=EU");
 
-        final X509Certificate blueGw = CertificateTestUtils.loadCertificateFromJKSFile(DynamicDiscoveryServiceTestIT.KEYSTORES_GATEWAY_TRUSTSTORE_DYN_DISC_JKS, "blue_gw", DynamicDiscoveryServiceTestIT.KEYSTORES_GATEWAY_TRUSTSTORE_DYN_DISC_JKS_PASSWORD);
+        final X509Certificate blueGw = CertificateTestUtils.loadCertificateFromPKCS12File(DynamicDiscoveryServiceTestIT.KEYSTORES_GATEWAY_TRUSTSTORE_DYN_DISC_PKCS12, "blue_gw", DynamicDiscoveryServiceTestIT.KEYSTORES_GATEWAY_TRUSTSTORE_DYN_DISC_PKCS12_PASSWORD);
         addParticipantConfiguration(FINAL_RECIPIENT10, "blue_gw", TRANSPORT_PROFILE, PROCESS_IDENTIFIER, blueGw);
 
         //final recipient 1 and 2 are configured on party1 Access Point
@@ -119,6 +127,8 @@ public class DynamicDiscoveryServicePEPPOLConfigurationMockup {
                 if (configuration == null) {
                     throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "Could not find the configuration for dynamic discovery identifier [" + dynamicDiscoveryIdentifierValue + "]");
                 }
+                // Increment the lookup counter for the party
+                lookupCounter.put(dynamicDiscoveryIdentifierValue, lookupCounter.getOrDefault(dynamicDiscoveryIdentifierValue, 0) + 1);
                 return configuration.getEndpoint();
             }
         };

@@ -1,28 +1,31 @@
 package eu.domibus.core.jms;
 
 import eu.domibus.api.jms.JMSDestination;
-import eu.domibus.core.jms.JMSDestinationMapper;
 import eu.domibus.jms.spi.InternalJMSDestination;
-import mockit.Expectations;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.util.HashMap;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 
 /**
  * @author Cosmin Baciu
  * @since 3.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class JMSDestinationMapperTest {
 
-    @Tested
+    @InjectMocks
     JMSDestinationMapper destinationMapper;
 
     @Test
@@ -31,20 +34,13 @@ public class JMSDestinationMapperTest {
         final InternalJMSDestination internalJmsDestination = new InternalJMSDestination();
         final JMSDestination jmsDestination = new JMSDestination();
         destinations.put("destinationkey", internalJmsDestination);
+        JMSDestinationMapper spyMapper = spy(destinationMapper);
+        doReturn(jmsDestination).when(spyMapper).convert(internalJmsDestination);
 
-        new Expectations(destinationMapper) {{
-            destinationMapper.convert(internalJmsDestination);
-            result = jmsDestination;
-        }};
-
-        Map<String, JMSDestination> convert = destinationMapper.convert(destinations);
+        Map<String, JMSDestination> convert = spyMapper.convert(destinations);
         assertEquals(convert.size(), 1);
-
-        new Verifications() {{
-            // Verifies an expected invocation:
-            destinationMapper.convert(internalJmsDestination);
-            times = 1;
-        }};
+        // Verifies an expected invocation:
+        verify(spyMapper).convert(internalJmsDestination);
     }
 
     @Test

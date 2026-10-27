@@ -3,10 +3,12 @@ package eu.domibus.common.dao;
 import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.earchive.EArchiveBatchUserMessage;
 import eu.domibus.api.model.*;
+import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.api.util.TsidUtil;
 import eu.domibus.common.MessageDaoTestUtil;
-import eu.domibus.core.message.MessageLogInfo;
+import eu.domibus.api.message.MessageLogInfo;
+import eu.domibus.core.message.MessageLogInfoFilter;
 import eu.domibus.core.message.UserMessageLogDefaultService;
 import eu.domibus.core.message.dictionary.MpcDao;
 import eu.domibus.core.message.dictionary.NotificationStatusDao;
@@ -14,6 +16,7 @@ import eu.domibus.core.plugin.BackendConnectorProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.MessagingProcessingException;
+import org.apache.commons.lang3.time.DateUtils;
 import org.hamcrest.CoreMatchers;
 import org.hamcrest.MatcherAssert;
 import org.junit.jupiter.api.*;
@@ -46,6 +49,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 public class UserMessageLogDaoIT extends AbstractTomcatTestIT {
     public static final String TIMEZONE_ID_AMERICA_LOS_ANGELES = "America/Los_Angeles";
     public static final String MPC = "UserMessageLogDaoITMpc";
+    private static final String ORIGINAL_USER_PROPERTY_TYPE = "urn:oasis:names:tc:ebcore:partyid-type:unregistered";
+    private static final String STRICT_ORIGINAL_USER_MATCH_PROPERTY = "domibus.auth.originalUser.matchTypeAndValue.enabled";
     private final static DomibusLogger LOG = DomibusLoggerFactory.getLogger(UserMessageLogDaoIT.class);
 
     private final static String NUMBER_FORMAT_DEFAULT = "%010d";
@@ -94,6 +99,9 @@ public class UserMessageLogDaoIT extends AbstractTomcatTestIT {
     @Autowired
     TsidUtil tsidUtil;
 
+    @Autowired
+    DomibusPropertyProvider domibusPropertyProvider;
+
     @BeforeEach
     public void setup() throws Exception {
         deleteAllMessages();
@@ -141,15 +149,15 @@ public class UserMessageLogDaoIT extends AbstractTomcatTestIT {
 
     private void sendMessage(String messageId, Date timeT, MessageStatus status, boolean hasProperties, Date archivedAndExported) throws MessagingProcessingException {
         UserMessageLog userMessageLog = itTestsService.sendMessageWithStatus(status, messageId);
-        userMessageLog.setNotificationStatus(notificationStatusDao.findOrCreate(NotificationStatus.NOTIFIED));
+        userMessageLog.setNotificationStatus(notificationStatusDao.findByValue(NotificationStatus.NOTIFIED));
         UserMessage userMessage = userMessageLog.getUserMessage();
         userMessage.setMpc(mpcDao.findOrCreateMpc(MPC));
 
         Set<MessageProperty> messageProperties = userMessage.getMessageProperties();
         messageProperties.clear();
         if (hasProperties) {
-            MessageProperty messageProperty1 = messageDaoTestUtil.createMessageProperty("originalSender", ORIGINAL_SENDER, "");
-            MessageProperty messageProperty2 = messageDaoTestUtil.createMessageProperty("finalRecipient", FINAL_RECIPIENT, "");
+            MessageProperty messageProperty1 = messageDaoTestUtil.createMessageProperty(MessageLogInfoFilter.ORIGINAL_SENDER, ORIGINAL_SENDER, "");
+            MessageProperty messageProperty2 = messageDaoTestUtil.createMessageProperty(MessageLogInfoFilter.FINAL_RECIPIENT, FINAL_RECIPIENT, "");
             messageProperties.addAll(Arrays.asList(messageProperty1, messageProperty2));
         }
         itTestsService.setUserMessageLogDates(userMessageLog, timeT, archivedAndExported);
@@ -163,6 +171,21 @@ public class UserMessageLogDaoIT extends AbstractTomcatTestIT {
             msg.getUserMessage().setMessageFragment(true);
         }
         return msg;
+    }
+
+    private void replaceMessageProperties(UserMessageLog userMessageLog,
+                                          String originalSender,
+                                          String originalSenderType,
+                                          String finalRecipient,
+                                          String finalRecipientType) {
+        Set<MessageProperty> messageProperties = userMessageLog.getUserMessage().getMessageProperties();
+        messageProperties.clear();
+        messageProperties.add(messageDaoTestUtil.createMessageProperty(MessageLogInfoFilter.ORIGINAL_SENDER, originalSender, Objects.requireNonNullElse(originalSenderType, "")));
+        messageProperties.add(messageDaoTestUtil.createMessageProperty(MessageLogInfoFilter.FINAL_RECIPIENT, finalRecipient, Objects.requireNonNullElse(finalRecipientType, "")));
+    }
+
+    private void setStrictOriginalUserMatchProperty(String value) {
+        setGlobalProperty(STRICT_ORIGINAL_USER_MATCH_PROPERTY, value);
     }
 
     @BeforeAll
@@ -689,6 +712,40 @@ public class UserMessageLogDaoIT extends AbstractTomcatTestIT {
         assertEquals(2, msgs.size());
     }
 
+    @Test
+    @Transactional
+    public void findMessagesToDeleteInFinalStatus_originalUserValueMatchesTypedPropertiesWhenStrictDisabled() {
+        String originalUser = "pluginUser1";
+        String finalRecipient = "pluginUser2";
+
+        messageDaoTestUtil.clear();
+
+        UserMessageLog receivingMessage = messageDaoTestUtil.createUserMessageAndUserMessageLog("msg1-" + randomUUID(), new Date(), MSHRole.RECEIVING, MessageStatus.RECEIVED, finalRecipient, originalUser);
+        replaceMessageProperties(receivingMessage, originalUser, ORIGINAL_USER_PROPERTY_TYPE, finalRecipient, ORIGINAL_USER_PROPERTY_TYPE);
+
+        UserMessageLog sendingMessage = messageDaoTestUtil.createUserMessageAndUserMessageLog("msg2-" + randomUUID(), new Date(), MSHRole.SENDING, ACKNOWLEDGED, originalUser, finalRecipient);
+        replaceMessageProperties(sendingMessage, originalUser, "urn:test:alternate-type", finalRecipient, ORIGINAL_USER_PROPERTY_TYPE);
+
+        UserMessageLog notMatchingMessage = messageDaoTestUtil.createUserMessageAndUserMessageLog("msg3-" + randomUUID(), new Date(), MSHRole.SENDING, ACKNOWLEDGED, "pluginUserX", finalRecipient);
+        replaceMessageProperties(notMatchingMessage, "pluginUserX", ORIGINAL_USER_PROPERTY_TYPE, finalRecipient, ORIGINAL_USER_PROPERTY_TYPE);
+
+        Calendar c = Calendar.getInstance();
+        c.setTime(new Date());
+        c.add(Calendar.DATE, -1);
+        Long startDate = tsidUtil.dateToTsid(c.getTime());
+
+        c.setTime(new Date());
+        c.add(Calendar.DATE, 1);
+        Long endDate = tsidUtil.dateToTsid(c.getTime());
+
+        setStrictOriginalUserMatchProperty("false");
+        List<UserMessageLogDto> msgs = userMessageLogDao.findMessagesToDeleteInFinalStatus(originalUser, startDate, endDate);
+
+        assertEquals(2, msgs.size());
+        assertThat(msgs.stream().map(UserMessageLogDto::getMessageId).collect(Collectors.toList()),
+                hasItems(receivingMessage.getUserMessage().getMessageId(), sendingMessage.getUserMessage().getMessageId()));
+    }
+
 
     @Test
     @Transactional
@@ -718,6 +775,268 @@ public class UserMessageLogDaoIT extends AbstractTomcatTestIT {
         List<UserMessageLogDto> msgs = userMessageLogDao.findMessagesToDeleteNotInFinalStatus(originalUser, startDate, endDate);
 
         assertEquals(2, msgs.size());
+    }
+
+    @Test
+    @Transactional
+    public void findFailedMessages_originalSenderTypeAndValueMatchWhenStrictEnabled() {
+        String originalUser = ORIGINAL_USER_PROPERTY_TYPE + ":pluginUser1";
+        String finalRecipient = "pluginUser2";
+
+        messageDaoTestUtil.clear();
+
+        UserMessageLog matchingMessage = messageDaoTestUtil.createUserMessageAndUserMessageLog("msg1-" + randomUUID(), new Date(), MSHRole.SENDING, SEND_FAILURE, "pluginUser1", finalRecipient);
+        replaceMessageProperties(matchingMessage, "pluginUser1", ORIGINAL_USER_PROPERTY_TYPE, finalRecipient, ORIGINAL_USER_PROPERTY_TYPE);
+
+        UserMessageLog differentTypeMessage = messageDaoTestUtil.createUserMessageAndUserMessageLog("msg2-" + randomUUID(), new Date(), MSHRole.SENDING, SEND_FAILURE, "pluginUser1", finalRecipient);
+        replaceMessageProperties(differentTypeMessage, "pluginUser1", "urn:test:alternate-type", finalRecipient, ORIGINAL_USER_PROPERTY_TYPE);
+
+        Calendar c = Calendar.getInstance();
+        c.setTime(new Date());
+        c.add(Calendar.DATE, -1);
+        Long startDate = tsidUtil.dateToTsid(c.getTime());
+
+        c.setTime(new Date());
+        c.add(Calendar.DATE, 1);
+        Long endDate = tsidUtil.dateToTsid(c.getTime());
+
+        setStrictOriginalUserMatchProperty("true");
+        try {
+            List<String> messages = userMessageLogDao.findFailedMessages(finalRecipient, originalUser, startDate, endDate);
+
+            assertEquals(1, messages.size());
+            assertThat(messages, hasItem(matchingMessage.getUserMessage().getMessageId()));
+            assertThat(messages, not(hasItem(differentTypeMessage.getUserMessage().getMessageId())));
+        } finally {
+            setStrictOriginalUserMatchProperty("false");
+        }
+    }
+
+    @Test
+    @Transactional
+    public void findFailedMessages_originalSenderValueMatchesTypedPropertiesWhenStrictDisabled() {
+        String originalUser = "pluginUser1";
+        String finalRecipient = "pluginUser2";
+
+        messageDaoTestUtil.clear();
+
+        UserMessageLog matchingMessage = messageDaoTestUtil.createUserMessageAndUserMessageLog("msg1-" + randomUUID(), new Date(), MSHRole.SENDING, SEND_FAILURE, "pluginUser1", finalRecipient);
+        replaceMessageProperties(matchingMessage, "pluginUser1", ORIGINAL_USER_PROPERTY_TYPE, finalRecipient, ORIGINAL_USER_PROPERTY_TYPE);
+
+        UserMessageLog alternateTypeMessage = messageDaoTestUtil.createUserMessageAndUserMessageLog("msg2-" + randomUUID(), new Date(), MSHRole.SENDING, SEND_FAILURE, "pluginUser1", finalRecipient);
+        replaceMessageProperties(alternateTypeMessage, "pluginUser1", "urn:test:alternate-type", finalRecipient, ORIGINAL_USER_PROPERTY_TYPE);
+
+        UserMessageLog notMatchingMessage = messageDaoTestUtil.createUserMessageAndUserMessageLog("msg3-" + randomUUID(), new Date(), MSHRole.SENDING, SEND_FAILURE, "pluginUserX", finalRecipient);
+        replaceMessageProperties(notMatchingMessage, "pluginUserX", ORIGINAL_USER_PROPERTY_TYPE, finalRecipient, ORIGINAL_USER_PROPERTY_TYPE);
+
+        Calendar c = Calendar.getInstance();
+        c.setTime(new Date());
+        c.add(Calendar.DATE, -1);
+        Long startDate = tsidUtil.dateToTsid(c.getTime());
+
+        c.setTime(new Date());
+        c.add(Calendar.DATE, 1);
+        Long endDate = tsidUtil.dateToTsid(c.getTime());
+
+        setStrictOriginalUserMatchProperty("false");
+        List<String> messages = userMessageLogDao.findFailedMessages(finalRecipient, originalUser, startDate, endDate);
+
+        assertEquals(2, messages.size());
+        assertThat(messages, hasItems(matchingMessage.getUserMessage().getMessageId(), alternateTypeMessage.getUserMessage().getMessageId()));
+        assertThat(messages, not(hasItem(notMatchingMessage.getUserMessage().getMessageId())));
+    }
+
+    @Test
+    @Transactional
+    public void findFailedMessages_originalSenderValueMatchesUntypedPropertiesWhenStrictEnabled() {
+        String originalUser = "pluginUser1";
+        String finalRecipient = "pluginUser2";
+
+        messageDaoTestUtil.clear();
+
+        UserMessageLog matchingMessage = messageDaoTestUtil.createUserMessageAndUserMessageLog("msg1-" + randomUUID(), new Date(), MSHRole.SENDING, SEND_FAILURE, "pluginUser1", finalRecipient);
+        replaceMessageProperties(matchingMessage, "pluginUser1", null, finalRecipient, ORIGINAL_USER_PROPERTY_TYPE);
+
+        UserMessageLog differentTypeMessage = messageDaoTestUtil.createUserMessageAndUserMessageLog("msg2-" + randomUUID(), new Date(), MSHRole.SENDING, SEND_FAILURE, "pluginUser1", finalRecipient);
+        replaceMessageProperties(differentTypeMessage, "pluginUser1", "urn:test:alternate-type", finalRecipient, ORIGINAL_USER_PROPERTY_TYPE);
+
+        Calendar c = Calendar.getInstance();
+        c.setTime(new Date());
+        c.add(Calendar.DATE, -1);
+        Long startDate = tsidUtil.dateToTsid(c.getTime());
+
+        c.setTime(new Date());
+        c.add(Calendar.DATE, 1);
+        Long endDate = tsidUtil.dateToTsid(c.getTime());
+
+        setStrictOriginalUserMatchProperty("true");
+        try {
+            List<String> messages = userMessageLogDao.findFailedMessages(finalRecipient, originalUser, startDate, endDate);
+
+            assertEquals(1, messages.size());
+            assertThat(messages, hasItem(matchingMessage.getUserMessage().getMessageId()));
+            assertThat(messages, not(hasItem(differentTypeMessage.getUserMessage().getMessageId())));
+        } finally {
+            setStrictOriginalUserMatchProperty("false");
+        }
+    }
+
+    @Test
+    @Transactional
+    public void findFailedMessages_originalSenderAndFinalRecipientIgnoreCaseWhenStrictEnabled() {
+        String originalUser = (ORIGINAL_USER_PROPERTY_TYPE + ":PluginUser1").toUpperCase(Locale.ROOT);
+        String finalRecipient = "PLUGINUSER2";
+
+        messageDaoTestUtil.clear();
+
+        UserMessageLog matchingMessage = messageDaoTestUtil.createUserMessageAndUserMessageLog("msg1-" + randomUUID(), new Date(), MSHRole.SENDING, SEND_FAILURE, "pluginUser1", "pluginUser2");
+        replaceMessageProperties(matchingMessage, "pluginUser1", ORIGINAL_USER_PROPERTY_TYPE, "pluginUser2", ORIGINAL_USER_PROPERTY_TYPE);
+
+        Calendar c = Calendar.getInstance();
+        c.setTime(new Date());
+        c.add(Calendar.DATE, -1);
+        Long startDate = tsidUtil.dateToTsid(c.getTime());
+
+        c.setTime(new Date());
+        c.add(Calendar.DATE, 1);
+        Long endDate = tsidUtil.dateToTsid(c.getTime());
+
+        setStrictOriginalUserMatchProperty("true");
+        try {
+            List<String> messages = userMessageLogDao.findFailedMessages(finalRecipient, originalUser, startDate, endDate);
+
+            assertEquals(1, messages.size());
+            assertThat(messages, hasItem(matchingMessage.getUserMessage().getMessageId()));
+        } finally {
+            setStrictOriginalUserMatchProperty("false");
+        }
+    }
+
+    @Test
+    @Transactional
+    public void findAllInfoPaged_roleUserOwnershipTypeAndValueMatchWhenStrictEnabled() {
+        String originalUser = ORIGINAL_USER_PROPERTY_TYPE + ":pluginUser1";
+        String finalRecipient = "pluginUser2";
+
+        messageDaoTestUtil.clear();
+
+        UserMessageLog receivingMessage = messageDaoTestUtil.createUserMessageAndUserMessageLog("msg1-" + randomUUID(), new Date(), MSHRole.RECEIVING, MessageStatus.RECEIVED, finalRecipient, "pluginUser1");
+        replaceMessageProperties(receivingMessage, "pluginUser1", ORIGINAL_USER_PROPERTY_TYPE, finalRecipient, ORIGINAL_USER_PROPERTY_TYPE);
+
+        UserMessageLog sendingMessage = messageDaoTestUtil.createUserMessageAndUserMessageLog("msg2-" + randomUUID(), new Date(), MSHRole.SENDING, ACKNOWLEDGED, "pluginUser1", finalRecipient);
+        replaceMessageProperties(sendingMessage, "pluginUser1", ORIGINAL_USER_PROPERTY_TYPE, finalRecipient, ORIGINAL_USER_PROPERTY_TYPE);
+
+        UserMessageLog differentTypeMessage = messageDaoTestUtil.createUserMessageAndUserMessageLog("msg3-" + randomUUID(), new Date(), MSHRole.SENDING, ACKNOWLEDGED, "pluginUser1", finalRecipient);
+        replaceMessageProperties(differentTypeMessage, "pluginUser1", "urn:test:alternate-type", finalRecipient, ORIGINAL_USER_PROPERTY_TYPE);
+
+        Map<String, Object> filters = new HashMap<>();
+        filters.put(MessageLogInfoFilter.ROLE_USER_OWNERSHIP, originalUser);
+
+        setStrictOriginalUserMatchProperty("true");
+        try {
+            List<MessageLogInfo> messages = userMessageLogDao.findAllInfoPaged(0, 20, "messageId", true, filters, Collections.emptyList());
+
+            assertEquals(2, messages.size());
+            assertThat(messages.stream().map(MessageLogInfo::getMessageId).collect(Collectors.toList()),
+                    hasItems(receivingMessage.getUserMessage().getMessageId(), sendingMessage.getUserMessage().getMessageId()));
+            assertThat(messages.stream().map(MessageLogInfo::getMessageId).collect(Collectors.toList()),
+                    not(hasItem(differentTypeMessage.getUserMessage().getMessageId())));
+        } finally {
+            setStrictOriginalUserMatchProperty("false");
+        }
+    }
+
+    @Test
+    @Transactional
+    public void findAllInfoPaged_roleUserOwnershipValueMatchesTypedPropertiesWhenStrictDisabled() {
+        String originalUser = "pluginUser1";
+        String finalRecipient = "pluginUser2";
+
+        messageDaoTestUtil.clear();
+
+        UserMessageLog receivingMessage = messageDaoTestUtil.createUserMessageAndUserMessageLog("msg1-" + randomUUID(), new Date(), MSHRole.RECEIVING, MessageStatus.RECEIVED, finalRecipient, "pluginUser1");
+        replaceMessageProperties(receivingMessage, "pluginUser1", ORIGINAL_USER_PROPERTY_TYPE, finalRecipient, ORIGINAL_USER_PROPERTY_TYPE);
+
+        UserMessageLog sendingMessage = messageDaoTestUtil.createUserMessageAndUserMessageLog("msg2-" + randomUUID(), new Date(), MSHRole.SENDING, ACKNOWLEDGED, "pluginUser1", finalRecipient);
+        replaceMessageProperties(sendingMessage, "pluginUser1", "urn:test:alternate-type", finalRecipient, ORIGINAL_USER_PROPERTY_TYPE);
+
+        UserMessageLog notMatchingMessage = messageDaoTestUtil.createUserMessageAndUserMessageLog("msg3-" + randomUUID(), new Date(), MSHRole.SENDING, ACKNOWLEDGED, "pluginUserX", finalRecipient);
+        replaceMessageProperties(notMatchingMessage, "pluginUserX", ORIGINAL_USER_PROPERTY_TYPE, finalRecipient, ORIGINAL_USER_PROPERTY_TYPE);
+
+        Map<String, Object> filters = new HashMap<>();
+        filters.put(MessageLogInfoFilter.ROLE_USER_OWNERSHIP, originalUser);
+
+        setStrictOriginalUserMatchProperty("false");
+        List<MessageLogInfo> messages = userMessageLogDao.findAllInfoPaged(0, 20, "messageId", true, filters, Collections.emptyList());
+
+        assertEquals(2, messages.size());
+        assertThat(messages.stream().map(MessageLogInfo::getMessageId).collect(Collectors.toList()),
+                hasItems(receivingMessage.getUserMessage().getMessageId(), sendingMessage.getUserMessage().getMessageId()));
+        assertThat(messages.stream().map(MessageLogInfo::getMessageId).collect(Collectors.toList()),
+                not(hasItem(notMatchingMessage.getUserMessage().getMessageId())));
+    }
+
+    @Test
+    @Transactional
+    public void findAllInfoPaged_roleUserOwnershipValueMatchesUntypedPropertiesWhenStrictEnabled() {
+        String originalUser = "pluginUser1";
+        String finalRecipient = "pluginUser2";
+
+        messageDaoTestUtil.clear();
+
+        UserMessageLog receivingMessage = messageDaoTestUtil.createUserMessageAndUserMessageLog("msg1-" + randomUUID(), new Date(), MSHRole.RECEIVING, MessageStatus.RECEIVED, finalRecipient, "pluginUser1");
+        replaceMessageProperties(receivingMessage, "pluginUser1", null, finalRecipient, ORIGINAL_USER_PROPERTY_TYPE);
+
+        UserMessageLog sendingMessage = messageDaoTestUtil.createUserMessageAndUserMessageLog("msg2-" + randomUUID(), new Date(), MSHRole.SENDING, ACKNOWLEDGED, "pluginUser1", finalRecipient);
+        replaceMessageProperties(sendingMessage, "pluginUser1", null, finalRecipient, ORIGINAL_USER_PROPERTY_TYPE);
+
+        UserMessageLog differentTypeMessage = messageDaoTestUtil.createUserMessageAndUserMessageLog("msg3-" + randomUUID(), new Date(), MSHRole.SENDING, ACKNOWLEDGED, "pluginUser1", finalRecipient);
+        replaceMessageProperties(differentTypeMessage, "pluginUser1", "urn:test:alternate-type", finalRecipient, ORIGINAL_USER_PROPERTY_TYPE);
+
+        Map<String, Object> filters = new HashMap<>();
+        filters.put(MessageLogInfoFilter.ROLE_USER_OWNERSHIP, originalUser);
+
+        setStrictOriginalUserMatchProperty("true");
+        try {
+            List<MessageLogInfo> messages = userMessageLogDao.findAllInfoPaged(0, 20, "messageId", true, filters, Collections.emptyList());
+
+            assertEquals(2, messages.size());
+            assertThat(messages.stream().map(MessageLogInfo::getMessageId).collect(Collectors.toList()),
+                    hasItems(receivingMessage.getUserMessage().getMessageId(), sendingMessage.getUserMessage().getMessageId()));
+            assertThat(messages.stream().map(MessageLogInfo::getMessageId).collect(Collectors.toList()),
+                    not(hasItem(differentTypeMessage.getUserMessage().getMessageId())));
+        } finally {
+            setStrictOriginalUserMatchProperty("false");
+        }
+    }
+
+    @Test
+    @Transactional
+    public void findAllInfoPaged_roleUserOwnershipTypeAndValueIgnoreCaseWhenStrictEnabled() {
+        String originalUser = (ORIGINAL_USER_PROPERTY_TYPE + ":PluginUser1").toUpperCase(Locale.ROOT);
+        String finalRecipient = "pluginUser2";
+
+        messageDaoTestUtil.clear();
+
+        UserMessageLog receivingMessage = messageDaoTestUtil.createUserMessageAndUserMessageLog("msg1-" + randomUUID(), new Date(), MSHRole.RECEIVING, MessageStatus.RECEIVED, finalRecipient, "pluginUser1");
+        replaceMessageProperties(receivingMessage, "pluginUser1", ORIGINAL_USER_PROPERTY_TYPE, finalRecipient, ORIGINAL_USER_PROPERTY_TYPE);
+
+        UserMessageLog sendingMessage = messageDaoTestUtil.createUserMessageAndUserMessageLog("msg2-" + randomUUID(), new Date(), MSHRole.SENDING, ACKNOWLEDGED, "pluginUser1", finalRecipient);
+        replaceMessageProperties(sendingMessage, "pluginUser1", ORIGINAL_USER_PROPERTY_TYPE, finalRecipient, ORIGINAL_USER_PROPERTY_TYPE);
+
+        Map<String, Object> filters = new HashMap<>();
+        filters.put(MessageLogInfoFilter.ROLE_USER_OWNERSHIP, originalUser);
+
+        setStrictOriginalUserMatchProperty("true");
+        try {
+            List<MessageLogInfo> messages = userMessageLogDao.findAllInfoPaged(0, 20, "messageId", true, filters, Collections.emptyList());
+
+            assertEquals(2, messages.size());
+            assertThat(messages.stream().map(MessageLogInfo::getMessageId).collect(Collectors.toList()),
+                    hasItems(receivingMessage.getUserMessage().getMessageId(), sendingMessage.getUserMessage().getMessageId()));
+        } finally {
+            setStrictOriginalUserMatchProperty("false");
+        }
     }
 
     @Test
@@ -770,5 +1089,109 @@ public class UserMessageLogDaoIT extends AbstractTomcatTestIT {
                 not(hasItem("not_found2")),
                 not(hasItem("not_found3")),
                 not(hasItem("not_found4"))));
+    }
+
+    /**
+     * Test that messages with CREATED status are NOT selected for retry.
+     * CREATED status is used by REST plugin for draft messages awaiting attachments or explicit send request.
+     */
+    @Test
+    @Transactional
+    public void findRetryMessages_excludesCreatedStatus() {
+        messageDaoTestUtil.clear();
+
+        String finalRecipient = "finalRecipient";
+        String originalSender = "originalSender";
+
+        // Create a message with CREATED status - should NOT be selected for retry
+        UserMessageLog createdMsg = messageDaoTestUtil.createUserMessageAndUserMessageLog(
+                "created_msg_" + randomUUID(), new Date(), MSHRole.SENDING, MessageStatus.CREATED, finalRecipient, originalSender);
+        // Set nextAttempt to past (simulating retry conditions)
+        createdMsg.setNextAttempt(DateUtils.addMinutes(new Date(), -10));
+        createdMsg.setSendAttempts(1);
+        createdMsg.setSendAttemptsMax(5);
+
+        // Create a message with WAITING_FOR_RETRY status - should be selected for retry
+        UserMessageLog waitingMsg = messageDaoTestUtil.createUserMessageAndUserMessageLog(
+                "waiting_msg_" + randomUUID(), new Date(), MSHRole.SENDING, MessageStatus.WAITING_FOR_RETRY, finalRecipient, originalSender);
+        waitingMsg.setNextAttempt(DateUtils.addMinutes(new Date(), -10));
+        waitingMsg.setSendAttempts(1);
+        waitingMsg.setSendAttemptsMax(5);
+
+        em.flush();
+
+        List<Long> retryMessages = userMessageLogDao.findRetryMessages(0, 999999999999999999L, 1000);
+
+        // Only the WAITING_FOR_RETRY message should be selected, not the CREATED one
+        assertThat(retryMessages, hasItem(waitingMsg.getEntityId()));
+        assertThat(retryMessages, not(hasItem(createdMsg.getEntityId())));
+    }
+
+    /**
+     * Test that messages with CREATED status are NOT selected for archiving.
+     * CREATED messages are draft messages that should not be archived.
+     */
+    @Test
+    @Transactional
+    public void findMessagesForArchivingAsc_excludesCreatedStatus() {
+        messageDaoTestUtil.clear();
+
+        // Create a message with CREATED status - should NOT be selected for archiving
+        // Using overload with archived=null so messages are eligible for archiving query
+        messageDaoTestUtil.createUserMessageAndUserMessageLog(
+                "created_msg_" + randomUUID(), new Date(), MSHRole.SENDING, MessageStatus.CREATED, true, MPC, null);
+
+        // Create a message with ACKNOWLEDGED status - should be selected for archiving
+        UserMessageLog acknowledgedMsg = messageDaoTestUtil.createUserMessageAndUserMessageLog(
+                "acknowledged_msg_" + randomUUID(), new Date(), MSHRole.SENDING, MessageStatus.ACKNOWLEDGED, true, MPC, null);
+
+        em.flush();
+
+        List<EArchiveBatchUserMessage> archiveMessages = userMessageLogDao.findMessagesForArchivingAsc(0, 999999999999999999L, 1000);
+
+        // Only successful messages (ACKNOWLEDGED) should be selected for archiving
+        List<Long> archiveEntityIds = archiveMessages.stream()
+                .map(EArchiveBatchUserMessage::getUserMessageEntityId)
+                .collect(Collectors.toList());
+
+        assertThat(archiveEntityIds, hasItem(acknowledgedMsg.getEntityId()));
+        // CREATED is not in getSuccessfulStates(), so it won't be archived
+        assertEquals(1, archiveMessages.size());
+    }
+
+    /**
+     * Test that messages with CREATED status ARE included in "not final" messages.
+     * This is used for monitoring/alerting purposes.
+     */
+    @Test
+    @Transactional
+    public void findMessagesNotFinalAsc_includesCreatedStatus() {
+        messageDaoTestUtil.clear();
+
+        // Create a message with CREATED status - should be included in not-final
+        // Using overload with archived=null so messages are eligible for archiving query
+        UserMessageLog createdMsg = messageDaoTestUtil.createUserMessageAndUserMessageLog(
+                "created_msg_" + randomUUID(), new Date(), MSHRole.SENDING, MessageStatus.CREATED, true, MPC, null);
+
+        // Create a message with ACKNOWLEDGED status - should NOT be in not-final (it's final)
+        messageDaoTestUtil.createUserMessageAndUserMessageLog(
+                "acknowledged_msg_" + randomUUID(), new Date(), MSHRole.SENDING, MessageStatus.ACKNOWLEDGED, true, MPC, null);
+
+        // Create a message with SEND_ENQUEUED status - should be included in not-final
+        UserMessageLog enqueuedMsg = messageDaoTestUtil.createUserMessageAndUserMessageLog(
+                "enqueued_msg_" + randomUUID(), new Date(), MSHRole.SENDING, MessageStatus.SEND_ENQUEUED, true, MPC, null);
+
+        em.flush();
+
+        List<EArchiveBatchUserMessage> notFinalMessages = userMessageLogDao.findMessagesNotFinalAsc(0, 999999999999999999L);
+
+        List<Long> notFinalEntityIds = notFinalMessages.stream()
+                .map(EArchiveBatchUserMessage::getUserMessageEntityId)
+                .collect(Collectors.toList());
+
+        // CREATED and SEND_ENQUEUED should be in not-final states
+        assertThat(notFinalEntityIds, hasItem(createdMsg.getEntityId()));
+        assertThat(notFinalEntityIds, hasItem(enqueuedMsg.getEntityId()));
+        assertEquals(2, notFinalMessages.size());
     }
 }

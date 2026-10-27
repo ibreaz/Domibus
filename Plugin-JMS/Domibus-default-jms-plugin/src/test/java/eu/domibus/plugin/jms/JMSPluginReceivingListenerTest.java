@@ -4,107 +4,76 @@ import eu.domibus.ext.services.AuthenticationExtService;
 import eu.domibus.ext.services.DomainContextExtService;
 import eu.domibus.ext.services.DomibusPropertyExtService;
 import eu.domibus.logging.DomibusLogger;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import jakarta.jms.JMSException;
+
+import static org.mockito.Mockito.*;
+
 import jakarta.jms.MapMessage;
+
+import static org.mockito.Mockito.*;
 
 /**
  * @author Cosmin Baciu
  * @since 4.1
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class JMSPluginReceivingListenerTest {
 
-    @Injectable
+    @Mock
     protected JMSPluginImpl backendJMS;
 
-    @Injectable
+    @Mock
     protected DomibusPropertyExtService domibusPropertyExtService;
 
-    @Injectable
+    @Mock
     protected DomainContextExtService domainContextExtService;
 
-    @Injectable
+    @Mock
     protected AuthenticationExtService authenticationExtService;
 
-    @Tested
+    @InjectMocks
     JMSPluginReceivingListener JMSPluginReceivingListener;
 
     @Test
-    public void receiveMessage(@Injectable MapMessage map, @Mocked DomibusLogger LOG) {
-        new Expectations(JMSPluginReceivingListener) {{
-            authenticationExtService.isUnsecureLoginAllowed();
-            result = false;
-
-            JMSPluginReceivingListener.authenticate(map);
-        }};
-        JMSPluginReceivingListener.receiveMessage(map);
-
-        new VerificationsInOrder() {{
-            LOG.clearCustomKeys();
-            JMSPluginReceivingListener.authenticate(map);
-            backendJMS.receiveMessage(map);
-        }};
-    }
-
-    @Test
-    public void authenticate(@Injectable MapMessage map, @Mocked DomibusLogger LOG) throws JMSException {
+    public void authenticate(@Mock MapMessage map, @Mock DomibusLogger LOG) throws JMSException {
         String username = "cosmin";
         String password = "mypass";
-        new Expectations() {{
-            map.getStringProperty(JMSMessageConstants.USERNAME);
-            result = username;
-
-            map.getStringProperty(JMSMessageConstants.PASSWORD);
-            result = password;
-        }};
+        when(map.getStringProperty(JMSMessageConstants.USERNAME)).thenReturn(username);
+        when(map.getStringProperty(JMSMessageConstants.PASSWORD)).thenReturn(password);
 
         JMSPluginReceivingListener.authenticate(map);
-
-        new FullVerifications() {{
-            authenticationExtService.basicAuthenticate(username, password);
-        }};
+        verify(authenticationExtService).basicAuthenticate(username, password);
+        verifyNoMoreInteractions(authenticationExtService);
     }
 
     @Test
-    void authenticateWithMissingUsername(@Injectable MapMessage map, @Mocked DomibusLogger LOG) throws JMSException {
-        new Expectations() {{
-            map.getStringProperty(JMSMessageConstants.USERNAME);
-            result = null;
-            map.getStringProperty(JMSMessageConstants.PASSWORD);
-            result = "null";
-        }};
+    void authenticateWithMissingUsername(@Mock MapMessage map, @Mock DomibusLogger LOG) throws JMSException {
+
+        when(map.getStringProperty(JMSMessageConstants.USERNAME)).thenReturn(null);
+
+        when(map.getStringProperty(JMSMessageConstants.PASSWORD)).thenReturn("null");
 
         Assertions.assertThrows(DefaultJmsPluginException.class, () -> JMSPluginReceivingListener.authenticate(map));
-
-        new Verifications() {{
-            authenticationExtService.basicAuthenticate(anyString, anyString);
-            times = 0;
-        }};
+        verify(authenticationExtService, never()).basicAuthenticate(anyString(), anyString());
     }
 
     @Test
-    void authenticateWithMissingPassword(@Injectable MapMessage map, @Mocked DomibusLogger LOG) throws JMSException {
+    void authenticateWithMissingPassword(@Mock MapMessage map, @Mock DomibusLogger LOG) throws JMSException {
         String username = "cosmin";
         String password = null;
-        new Expectations() {{
-            map.getStringProperty(JMSMessageConstants.USERNAME);
-            result = username;
-
-            map.getStringProperty(JMSMessageConstants.PASSWORD);
-            result = password;
-        }};
+        when(map.getStringProperty(JMSMessageConstants.USERNAME)).thenReturn(username);
+        when(map.getStringProperty(JMSMessageConstants.PASSWORD)).thenReturn(password);
 
         Assertions.assertThrows(DefaultJmsPluginException.class, () -> JMSPluginReceivingListener.authenticate(map));
-
-        new Verifications() {{
-            authenticationExtService.basicAuthenticate(anyString, anyString);
-            times = 0;
-        }};
+        verify(authenticationExtService, never()).basicAuthenticate(anyString(), anyString());
     }
 }

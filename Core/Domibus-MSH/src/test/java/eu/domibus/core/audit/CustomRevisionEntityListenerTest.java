@@ -5,51 +5,56 @@ import eu.domibus.api.util.DatabaseUtil;
 import eu.domibus.common.model.configuration.Configuration;
 import eu.domibus.core.audit.envers.ModificationType;
 import eu.domibus.core.audit.envers.RevisionLog;
-import mockit.Expectations;
-import mockit.Mocked;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.context.ApplicationContext;
 import org.springframework.security.core.Authentication;
+import org.mockito.MockedStatic;
+import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import static org.hibernate.envers.RevisionType.*;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * @author Thomas Dussart
  * @since 4.0
  */
 @SuppressWarnings("unused")
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class CustomRevisionEntityListenerTest {
 
-    @Tested
+    @InjectMocks
     CustomRevisionEntityListener customRevisionEntityListener;
 
     @Test
-    public void newRevisionWithAuthentication(@Mocked SecurityContextHolder securityContextHolder, @Mocked Authentication authentication)  {
-        new Expectations() {{
-            SecurityContextHolder.getContext().getAuthentication();
-            result = authentication;
-            authentication.getName();
-            result = "Thomas";
-        }};
-        RevisionLog revision = new RevisionLog();
-        customRevisionEntityListener.newRevision(revision);
-        assertNotNull(revision.getRevisionDate());
-        assertEquals("Thomas", revision.getUserName());
+    public void newRevisionWithAuthentication(@Mock Authentication authentication, @Mock SecurityContext securityContext) {
+        when(authentication.getName()).thenReturn("Thomas");
+        when(securityContext.getAuthentication()).thenReturn(authentication);
+
+        try (MockedStatic<SecurityContextHolder> mockedHolder = mockStatic(SecurityContextHolder.class)) {
+            mockedHolder.when(SecurityContextHolder::getContext).thenReturn(securityContext);
+
+            RevisionLog revision = new RevisionLog();
+            customRevisionEntityListener.newRevision(revision);
+
+            assertNotNull(revision.getRevisionDate());
+            assertEquals("Thomas", revision.getUserName());
+        }
     }
 
     @Test
-    public void newRevisionWithNullAuthentication(@Mocked SecurityContextHolder securityContextHolder) {
-        new Expectations() {{
-            SecurityContextHolder.getContext().getAuthentication();
-            result = null;
-        }};
+    public void newRevisionWithNullAuthentication(@Mock SecurityContextHolder securityContextHolder) {
+        SecurityContextHolder.getContext().getAuthentication();
         RevisionLog revision = new RevisionLog();
         customRevisionEntityListener.newRevision(revision);
         assertNotNull(revision.getRevisionDate());
@@ -57,36 +62,31 @@ public class CustomRevisionEntityListenerTest {
     }
 
     @Test
-    public void newRevisionWithDatabaseAuthentication(@Mocked SecurityContextHolder securityContextHolder,
-                                                      @Mocked SpringContextProvider springContextProvider,
-                                                      @Mocked ApplicationContext applicationContext,
-                                                      @Mocked DatabaseUtil databaseUtil) {
+    public void newRevisionWithDatabaseAuthentication(@Mock ApplicationContext applicationContext,
+            @Mock DatabaseUtil databaseUtil,
+            @Mock SecurityContext securityContext) {
         String databaseUsername = "DatabaseUser";
+        when(securityContext.getAuthentication()).thenReturn(null);
+        when(applicationContext.getBean(DatabaseUtil.DATABASE_USER, DatabaseUtil.class)).thenReturn(databaseUtil);
+        when(databaseUtil.getDatabaseUserName()).thenReturn(databaseUsername);
 
-        new Expectations() {{
-            SpringContextProvider.getApplicationContext();
-            result = applicationContext;
-            applicationContext.getBean(DatabaseUtil.DATABASE_USER, DatabaseUtil.class);
-            result = databaseUtil;
-            databaseUtil.getDatabaseUserName();
-            result = databaseUsername;
+        try (MockedStatic<SecurityContextHolder> mockedHolder = mockStatic(SecurityContextHolder.class);
+             MockedStatic<SpringContextProvider> mockedProvider = mockStatic(SpringContextProvider.class)) {
+            mockedHolder.when(SecurityContextHolder::getContext).thenReturn(securityContext);
+            mockedProvider.when(SpringContextProvider::getApplicationContext).thenReturn(applicationContext);
 
-            SecurityContextHolder.getContext().getAuthentication();
-            result = null;
-        }};
-        RevisionLog revision = new RevisionLog();
-        customRevisionEntityListener.newRevision(revision);
-        assertNotNull(revision.getRevisionDate());
-        assertEquals(databaseUsername, revision.getUserName());
+            RevisionLog revision = new RevisionLog();
+            customRevisionEntityListener.newRevision(revision);
+
+            assertNotNull(revision.getRevisionDate());
+            assertEquals(databaseUsername, revision.getUserName());
+        }
     }
 
     @Test
-    public void entityChanged(@Mocked RevisionLog revisionEntity) {
+    public void entityChanged(@Mock RevisionLog revisionEntity) {
         customRevisionEntityListener.entityChanged(Configuration.class, "eu.domibus.common.model.configuration.Configuration", 1, ADD, revisionEntity);
-        new Verifications() {{
-            revisionEntity.addEntityAudit("1", "eu.domibus.common.model.configuration.Configuration", "Pmode", ModificationType.ADD, 0);
-            times = 1;
-        }};
+        verify(revisionEntity).addEntityAudit("1", "eu.domibus.common.model.configuration.Configuration", "Pmode", ModificationType.ADD, 0);
     }
 
     @Test

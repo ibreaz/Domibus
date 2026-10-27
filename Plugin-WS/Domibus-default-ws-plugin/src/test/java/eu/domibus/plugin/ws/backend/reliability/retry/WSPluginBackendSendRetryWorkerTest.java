@@ -3,44 +3,47 @@ package eu.domibus.plugin.ws.backend.reliability.retry;
 import eu.domibus.ext.services.DomainContextExtService;
 import eu.domibus.ext.services.DomainExtService;
 import eu.domibus.plugin.ws.backend.dispatch.WSPluginMessageSender;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.quartz.JobExecutionContext;
 
 import java.util.function.BooleanSupplier;
+
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.verify;
 
 /**
  * @author François Gautier
  * @since 5.0
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class WSPluginBackendSendRetryWorkerTest {
 
-    @Injectable
+    @Mock
     protected WSPluginBackendScheduleRetryService retryService;
 
-    @Injectable
+    @Mock
     protected WSPluginMessageSender wsPluginMessageSender;
 
-    @Injectable
+    @Mock
     protected DomainExtService domainExtService;
 
-    @Injectable
+    @Mock
     protected DomainContextExtService domainContextExtService;
 
-    @Tested
+    @InjectMocks
     protected WSPluginBackendSendRetryWorker retryWorker;
 
     @Test
-    public void executeJob(@Injectable JobExecutionContext context) {
+    public void executeJob(@Mock JobExecutionContext context) {
 
         retryWorker.executeJob(context, null);
-
-        new Verifications() {{
-            retryService.scheduleWaitingForRetry((BooleanSupplier) any);
-            times = 1;
-        }};
+        verify(retryService).scheduleWaitingForRetry(any(BooleanSupplier.class));
     }
 }

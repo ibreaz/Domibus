@@ -1,35 +1,29 @@
 package eu.domibus.core.ebms3.receiver.interceptor;
 
+import eu.domibus.api.model.MessageType;
 import eu.domibus.api.pki.CertificateService;
-import eu.domibus.api.spring.SpringContextProvider;
 import eu.domibus.core.crypto.Wss4JMultiDomainCryptoProvider;
 import eu.domibus.core.ebms3.receiver.token.BinarySecurityTokenReference;
 import eu.domibus.core.ebms3.receiver.token.TokenReferenceExtractor;
 import eu.domibus.core.ebms3.sender.interceptor.SoapInterceptorTest;
-import eu.domibus.logging.DomibusLogger;
-import eu.domibus.logging.DomibusLoggerFactory;
+import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.test.common.PKIUtil;
 import eu.domibus.test.common.SoapSampleUtil;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.apache.cxf.binding.soap.SoapMessage;
-import org.apache.wss4j.common.ext.WSSecurityException;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 
 import jakarta.xml.bind.JAXBContext;
-import javax.xml.parsers.ParserConfigurationException;
 import jakarta.xml.soap.SOAPException;
-import javax.xml.stream.XMLStreamException;
 import java.io.IOException;
 import java.math.BigInteger;
-import java.net.URISyntaxException;
-import java.security.NoSuchProviderException;
 import java.security.cert.Certificate;
-import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
@@ -37,109 +31,95 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_SENDER_CERTIFICATE_VALIDATION_ONRECEIVING;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_SENDER_TRUST_DYNAMIC_RECEIVER_VALIDATION_EXPRESSION;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_SENDER_TRUST_VALIDATION_ONRECEIVING;
+import static eu.domibus.core.ebms3.receiver.interceptor.TrustSenderInterceptor.X_509_V_3;
+import static org.apache.wss4j.common.ConfigurationConstants.SIG_SUBJECT_CERT_CONSTRAINTS;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.*;
 
 /**
  * @author idragusa
  * @since 4.0
  */
 @SuppressWarnings({"ResultOfMethodCallIgnored", "unchecked"})
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
 public class TrustSenderInterceptorTest extends SoapInterceptorTest {
 
-    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(TrustSenderInterceptorTest.class);
-
-    private static final String X_509_V_3 = "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-x509-token-profile-1.0#X509v3";
-
-    @Injectable
+    @Mock
     CertificateService certificateService;
 
-    @Injectable
+    @Mock
     protected JAXBContext jaxbContextEBMS;
 
-    @Injectable
+    @Mock
     TokenReferenceExtractor tokenReferenceExtractor;
 
-    @Injectable
+    @Mock
     Wss4JMultiDomainCryptoProvider wss4JMultiDomainCryptoProvider;
 
-    @Tested
+    @Mock
+    PModeProvider pModeProvider;
+
+    @InjectMocks
     TrustSenderInterceptor trustSenderInterceptor;
 
     PKIUtil pkiUtil = new PKIUtil();
 
-    @Test
-    public void testHandleMessageBinaryToken(@Injectable SpringContextProvider springContextProvider, @Injectable final Element securityHeader, @Injectable final BinarySecurityTokenReference binarySecurityTokenReference, @Injectable X509Certificate x509Certificate) throws XMLStreamException, ParserConfigurationException, SOAPException, WSSecurityException {
-        Document doc = readDocument("dataset/as4/SoapRequestBinaryToken.xml");
+    private static final String SENDER_CERT_SUBJECT_EXPRESSION = ".*";
 
-        new Expectations() {{
-            tokenReferenceExtractor.extractTokenReference(withAny(securityHeader));
-            result = binarySecurityTokenReference;
-            binarySecurityTokenReference.getUri();
-            result = "#X509-99bde7b7-932f-4dbd-82dd-3539ba51791b";
-            binarySecurityTokenReference.getValueType();
-            result = X_509_V_3;
-            certificateService.extractLeafCertificateFromChain((List<X509Certificate>) any);
-            result = x509Certificate;
-        }};
+    private static final String SENDER_PARTY_NAME = "domibus-blue";
+
+    @Test
+    public void testHandleMessageBinaryToken() throws Exception {
+        Document doc = readDocument("dataset/as4/SoapRequestBinaryToken.xml");
+        Element securityHeader = mock(Element.class);
+        BinarySecurityTokenReference binarySecurityTokenReference = mock(BinarySecurityTokenReference.class);
+        X509Certificate x509Certificate = mock(X509Certificate.class);
+        when(tokenReferenceExtractor.extractTokenReference(any())).thenReturn(binarySecurityTokenReference);
+        when(binarySecurityTokenReference.getUri()).thenReturn("#X509-99bde7b7-932f-4dbd-82dd-3539ba51791b");
+        when(binarySecurityTokenReference.getValueType()).thenReturn("http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-x509-token-profile-1.0#" + X_509_V_3);
+        when(certificateService.extractLeafCertificateFromChain(anyList())).thenReturn(x509Certificate);
         testHandleMessage(doc);
     }
 
     @Test
-    void testSenderTrustFault(@Injectable final Element securityHeader,
-                              @Injectable final BinarySecurityTokenReference binarySecurityTokenReference,
-                              @Injectable X509Certificate x509Certificate) throws XMLStreamException, ParserConfigurationException, WSSecurityException {
+    void testSenderTrustFault() throws Exception {
         Document doc = readDocument("dataset/as4/SoapRequestBinaryToken.xml");
-
-        new Expectations() {{
-            tokenReferenceExtractor.extractTokenReference(withAny(securityHeader));
-            result = binarySecurityTokenReference;
-            binarySecurityTokenReference.getUri();
-            result = "#X509-99bde7b7-932f-4dbd-82dd-3539ba51791b";
-            binarySecurityTokenReference.getValueType();
-            result = X_509_V_3;
-            certificateService.isCertificateChainValid((List<Certificate>) any);
-            result = false;
-            domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_VALIDATION_ONRECEIVING);
-            result = true;
-            certificateService.extractLeafCertificateFromChain((List<X509Certificate>) any);
-            result = x509Certificate;
-        }};
+        Element securityHeader = mock(Element.class);
+        BinarySecurityTokenReference binarySecurityTokenReference = mock(BinarySecurityTokenReference.class);
+        X509Certificate x509Certificate = mock(X509Certificate.class);
+        when(tokenReferenceExtractor.extractTokenReference(any())).thenReturn(binarySecurityTokenReference);
+        when(binarySecurityTokenReference.getUri()).thenReturn("#X509-99bde7b7-932f-4dbd-82dd-3539ba51791b");
+        when(binarySecurityTokenReference.getValueType()).thenReturn("http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-x509-token-profile-1.0#" + X_509_V_3);
+        when(certificateService.isCertificateChainValid(anyList())).thenReturn(false);
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_VALIDATION_ONRECEIVING)).thenReturn(true);
+        when(certificateService.extractLeafCertificateFromChain(anyList())).thenReturn(x509Certificate);
         Assertions.assertThrows(org.apache.cxf.interceptor.Fault.class, () -> testHandleMessage(doc));
     }
 
     @Test
-    public void testSenderTrustNoSenderVerification(@Injectable final Element securityHeader, @Injectable BinarySecurityTokenReference binarySecurityTokenReference, @Injectable X509Certificate x509Certificate) throws XMLStreamException, ParserConfigurationException, SOAPException, WSSecurityException {
+    public void testSenderTrustNoSenderVerification() throws Exception {
         Document doc = readDocument("dataset/as4/SoapRequestBinaryToken.xml");
-
-        new Expectations() {{
-            tokenReferenceExtractor.extractTokenReference(withAny(securityHeader));
-            result = binarySecurityTokenReference;
-            binarySecurityTokenReference.getUri();
-            result = "#X509-99bde7b7-932f-4dbd-82dd-3539ba51791b";
-            binarySecurityTokenReference.getValueType();
-            result = X_509_V_3;
-            domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_VALIDATION_ONRECEIVING);
-            result = false;
-            certificateService.extractLeafCertificateFromChain((List<X509Certificate>) any);
-            result = x509Certificate;
-        }};
+        Element securityHeader = mock(Element.class);
+        BinarySecurityTokenReference binarySecurityTokenReference = mock(BinarySecurityTokenReference.class);
+        X509Certificate x509Certificate = mock(X509Certificate.class);
+        when(tokenReferenceExtractor.extractTokenReference(any())).thenReturn(binarySecurityTokenReference);
+        when(binarySecurityTokenReference.getUri()).thenReturn("#X509-99bde7b7-932f-4dbd-82dd-3539ba51791b");
+        when(binarySecurityTokenReference.getValueType()).thenReturn("http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-x509-token-profile-1.0#" + X_509_V_3);
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_VALIDATION_ONRECEIVING)).thenReturn(false);
+        when(certificateService.extractLeafCertificateFromChain(anyList())).thenReturn(x509Certificate);
         testHandleMessage(doc);
-        new Verifications() {{
-            certificateService.isCertificateChainValid((List<Certificate>) any);
-            times = 0;
-        }};
+        verify(certificateService, never()).isCertificateChainValid(anyList());
     }
 
     @Test
-    public void testGetCertificateFromBinarySecurityTokenX509v3(@Injectable final BinarySecurityTokenReference binarySecurityTokenReference) throws XMLStreamException, ParserConfigurationException, WSSecurityException, CertificateException, NoSuchProviderException, URISyntaxException {
-        new Expectations() {{
-            binarySecurityTokenReference.getUri();
-            result = "#X509-9973d6a2-7819-4de2-a3d2-1bbdb2506df8";
-            binarySecurityTokenReference.getValueType();
-            result = X_509_V_3;
-        }};
+    public void testGetCertificateFromBinarySecurityTokenX509v3() throws Exception {
+        BinarySecurityTokenReference binarySecurityTokenReference = mock(BinarySecurityTokenReference.class);
+        when(binarySecurityTokenReference.getUri()).thenReturn("#X509-9973d6a2-7819-4de2-a3d2-1bbdb2506df8");
+        when(binarySecurityTokenReference.getValueType()).thenReturn("http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-x509-token-profile-1.0#" + X_509_V_3);
         Document doc = readDocument("dataset/as4/RawXMLMessageWithSpaces.xml");
         final List<? extends Certificate> xc = trustSenderInterceptor.getCertificateFromBinarySecurityToken(doc.getDocumentElement(), binarySecurityTokenReference);
         Assertions.assertNotNull(xc.get(0));
@@ -147,13 +127,10 @@ public class TrustSenderInterceptorTest extends SoapInterceptorTest {
     }
 
     @Test
-    public void testGetCertificateFromBinarySecurityTokenX509PKIPathv1(@Injectable final BinarySecurityTokenReference binarySecurityTokenReference) throws XMLStreamException, ParserConfigurationException, WSSecurityException, CertificateException, NoSuchProviderException, URISyntaxException {
-        new Expectations() {{
-            binarySecurityTokenReference.getUri();
-            result = "#X509-9973d6a2-7819-4de2-a3d2-1bbdb2506df8";
-            binarySecurityTokenReference.getValueType();
-            result = "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-x509-token-profile-1.0#X509PKIPathv1";
-        }};
+    public void testGetCertificateFromBinarySecurityTokenX509PKIPathv1() throws Exception {
+        BinarySecurityTokenReference binarySecurityTokenReference = mock(BinarySecurityTokenReference.class);
+        when(binarySecurityTokenReference.getUri()).thenReturn("#X509-9973d6a2-7819-4de2-a3d2-1bbdb2506df8");
+        when(binarySecurityTokenReference.getValueType()).thenReturn("http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-x509-token-profile-1.0#X509PKIPathv1");
         Document doc = readDocument("dataset/as4/RawXMLMessageWithSpacesAndPkiPath.xml");
         final List<? extends Certificate> certificateFromBinarySecurityToken = trustSenderInterceptor.getCertificateFromBinarySecurityToken(doc.getDocumentElement(), binarySecurityTokenReference);
         Assertions.assertNotNull(certificateFromBinarySecurityToken.get(0));
@@ -163,13 +140,8 @@ public class TrustSenderInterceptorTest extends SoapInterceptorTest {
 
     protected void testHandleMessage(Document doc) throws SOAPException {
         SoapMessage soapMessage = getSoapMessageForDom(doc);
-
-        new Expectations() {{
-            domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_TRUST_VALIDATION_ONRECEIVING);
-            result = true;
-        }};
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_TRUST_VALIDATION_ONRECEIVING)).thenReturn(true);
         trustSenderInterceptor.handleMessage(soapMessage);
-
     }
 
     @Test
@@ -180,17 +152,9 @@ public class TrustSenderInterceptorTest extends SoapInterceptorTest {
         certificateChain.add(certificate);
         List<Certificate> expiredCertificateChain = new ArrayList<>();
         expiredCertificateChain.add(expiredCertificate);
-
-        new Expectations() {{
-            domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_VALIDATION_ONRECEIVING);
-            result = true;
-            certificateService.isCertificateChainValid(certificateChain);
-            result = true;
-            certificateService.isCertificateChainValid(expiredCertificateChain);
-            result = false;
-
-        }};
-
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_VALIDATION_ONRECEIVING)).thenReturn(true);
+        when(certificateService.isCertificateChainValid(certificateChain)).thenReturn(true);
+        when(certificateService.isCertificateChainValid(expiredCertificateChain)).thenReturn(false);
         Assertions.assertTrue(trustSenderInterceptor.checkCertificateValidity(certificateChain, "test sender", false));
         Assertions.assertFalse(trustSenderInterceptor.checkCertificateValidity(expiredCertificateChain, "test sender", false));
     }
@@ -200,23 +164,108 @@ public class TrustSenderInterceptorTest extends SoapInterceptorTest {
         final X509Certificate expiredCertificate = pkiUtil.createCertificate(BigInteger.ONE, Date.from(ZonedDateTime.now(ZoneOffset.UTC).minusDays(2).toInstant()), Date.from(ZonedDateTime.now(ZoneOffset.UTC).minusDays(1).toInstant()), null);
         List<Certificate> expiredCertificateChain = new ArrayList<>();
         expiredCertificateChain.add(expiredCertificate);
-
-        new Expectations() {{
-            domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_VALIDATION_ONRECEIVING);
-            result = false;
-        }};
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_VALIDATION_ONRECEIVING)).thenReturn(false);
         Assertions.assertTrue(trustSenderInterceptor.checkCertificateValidity(expiredCertificateChain, "test sender", false));
     }
 
     @Test
     public void testHandleOneTestActivated() throws IOException {
         SoapMessage message = new SoapSampleUtil().createSoapMessage("SOAPMessage2.xml", "id");
-        new Expectations() {{
-            domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_TRUST_VALIDATION_ONRECEIVING);
-            result = false;
-        }};
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_TRUST_VALIDATION_ONRECEIVING)).thenReturn(false);
         trustSenderInterceptor.handleMessage(message);
-        new FullVerifications() {
-        };
+        // No further verification needed
+    }
+
+    @Test
+    public void testSetDynamicReceiverCertSubjectExpressionForDynamicSenderParty() throws Exception {
+        //GIVEN
+        SoapMessage soapMessage = getSoapMessageForDom(readDocument("dataset/as4/SoapRequestBinaryToken.xml"));
+        when(domibusPropertyProvider.getProperty(DOMIBUS_SENDER_TRUST_DYNAMIC_RECEIVER_VALIDATION_EXPRESSION)).thenReturn(SENDER_CERT_SUBJECT_EXPRESSION);
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY)).thenReturn(true);
+        when(pModeProvider.isDynamicParty(SENDER_PARTY_NAME)).thenReturn(true);
+
+        //WHEN
+        trustSenderInterceptor.setDynamicReceiverCertSubjectExpression(soapMessage, MessageType.USER_MESSAGE, SENDER_PARTY_NAME);
+
+        //THEN
+        Assertions.assertEquals(SENDER_CERT_SUBJECT_EXPRESSION, soapMessage.get(SIG_SUBJECT_CERT_CONSTRAINTS),
+                "The certificate subject constraint should be applied when the sender party was discovered dynamically");
+    }
+
+    @Test
+    public void testSetDynamicReceiverCertSubjectExpressionForStaticSenderParty() throws Exception {
+        //GIVEN
+        SoapMessage soapMessage = getSoapMessageForDom(readDocument("dataset/as4/SoapRequestBinaryToken.xml"));
+        when(domibusPropertyProvider.getProperty(DOMIBUS_SENDER_TRUST_DYNAMIC_RECEIVER_VALIDATION_EXPRESSION)).thenReturn(SENDER_CERT_SUBJECT_EXPRESSION);
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY)).thenReturn(true);
+        when(pModeProvider.isDynamicParty(SENDER_PARTY_NAME)).thenReturn(false);
+
+        //WHEN
+        trustSenderInterceptor.setDynamicReceiverCertSubjectExpression(soapMessage, MessageType.USER_MESSAGE, SENDER_PARTY_NAME);
+
+        //THEN
+        Assertions.assertNull(soapMessage.get(SIG_SUBJECT_CERT_CONSTRAINTS),
+                "The certificate subject constraint should not be applied when the sender party is statically configured");
+    }
+
+    @Test
+    public void testSetDynamicReceiverCertSubjectExpressionWithoutExpression() throws Exception {
+        //GIVEN
+        SoapMessage soapMessage = getSoapMessageForDom(readDocument("dataset/as4/SoapRequestBinaryToken.xml"));
+        when(domibusPropertyProvider.getProperty(DOMIBUS_SENDER_TRUST_DYNAMIC_RECEIVER_VALIDATION_EXPRESSION)).thenReturn(null);
+
+        //WHEN
+        trustSenderInterceptor.setDynamicReceiverCertSubjectExpression(soapMessage, MessageType.USER_MESSAGE, SENDER_PARTY_NAME);
+
+        //THEN
+        Assertions.assertNull(soapMessage.get(SIG_SUBJECT_CERT_CONSTRAINTS),
+                "The certificate subject constraint should not be applied when the expression is not configured");
+        verify(pModeProvider, never()).isDynamicParty(anyString());
+    }
+
+    @Test
+    public void testSetDynamicReceiverCertSubjectExpressionWithDynamicDiscoveryDisabled() throws Exception {
+        //GIVEN
+        SoapMessage soapMessage = getSoapMessageForDom(readDocument("dataset/as4/SoapRequestBinaryToken.xml"));
+        when(domibusPropertyProvider.getProperty(DOMIBUS_SENDER_TRUST_DYNAMIC_RECEIVER_VALIDATION_EXPRESSION)).thenReturn(SENDER_CERT_SUBJECT_EXPRESSION);
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY)).thenReturn(false);
+
+        //WHEN
+        trustSenderInterceptor.setDynamicReceiverCertSubjectExpression(soapMessage, MessageType.USER_MESSAGE, SENDER_PARTY_NAME);
+
+        //THEN
+        Assertions.assertNull(soapMessage.get(SIG_SUBJECT_CERT_CONSTRAINTS),
+                "The certificate subject constraint should not be applied when dynamic discovery is disabled for the domain");
+        verify(pModeProvider, never()).isDynamicParty(anyString());
+    }
+
+    @Test
+    public void testSetDynamicReceiverCertSubjectExpressionForSignalMessage() throws Exception {
+        //GIVEN
+        SoapMessage soapMessage = getSoapMessageForDom(readDocument("dataset/as4/SoapRequestBinaryToken.xml"));
+        when(domibusPropertyProvider.getProperty(DOMIBUS_SENDER_TRUST_DYNAMIC_RECEIVER_VALIDATION_EXPRESSION)).thenReturn(SENDER_CERT_SUBJECT_EXPRESSION);
+
+        //WHEN
+        trustSenderInterceptor.setDynamicReceiverCertSubjectExpression(soapMessage, MessageType.SIGNAL_MESSAGE, SENDER_PARTY_NAME);
+
+        //THEN
+        Assertions.assertNull(soapMessage.get(SIG_SUBJECT_CERT_CONSTRAINTS),
+                "The certificate subject constraint should not be applied to a signal message such as an incoming pull request");
+        verify(pModeProvider, never()).isDynamicParty(anyString());
+    }
+
+    @Test
+    public void testSetDynamicReceiverCertSubjectExpressionForPulledUserMessage() throws Exception {
+        //GIVEN
+        SoapMessage soapMessage = getSoapMessageForDom(readDocument("dataset/as4/SoapRequestBinaryToken.xml"));
+        when(domibusPropertyProvider.getProperty(DOMIBUS_SENDER_TRUST_DYNAMIC_RECEIVER_VALIDATION_EXPRESSION)).thenReturn(SENDER_CERT_SUBJECT_EXPRESSION);
+
+        //WHEN
+        trustSenderInterceptor.setDynamicReceiverCertSubjectExpression(soapMessage, null, SENDER_PARTY_NAME);
+
+        //THEN
+        Assertions.assertNull(soapMessage.get(SIG_SUBJECT_CERT_CONSTRAINTS),
+                "The certificate subject constraint should not be applied to a user message pulled from another access point, since dynamic discovery is not performed when pulling");
+        verify(pModeProvider, never()).isDynamicParty(anyString());
     }
 }

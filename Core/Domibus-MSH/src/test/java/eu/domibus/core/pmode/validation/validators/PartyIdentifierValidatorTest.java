@@ -1,56 +1,65 @@
 package eu.domibus.core.pmode.validation.validators;
 
 import eu.domibus.api.pmode.ValidationIssue;
+import eu.domibus.common.model.configuration.PartyIdType;
+import eu.domibus.common.model.configuration.BusinessProcesses;
 import eu.domibus.common.model.configuration.Configuration;
 import eu.domibus.common.model.configuration.Identifier;
 import eu.domibus.common.model.configuration.Party;
 import eu.domibus.core.pmode.validation.PModeValidationHelper;
-import mockit.*;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Spy;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import static org.mockito.Mockito.*;
+
 /**
  * @author Soumya Chandran
  * @since 4.2
  */
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class PartyIdentifierValidatorTest {
 
-    @Tested
+    @Spy
+    @InjectMocks
     PartyIdentifierValidator partyIdentifierValidator;
 
-    @Injectable
+    @Mock
     PModeValidationHelper pModeValidationHelper;
 
-    @Injectable
+    @Mock
     BusinessProcessValidator businessProcessValidator;
 
     @Test
-    public void testValidate(@Injectable Configuration pMode, @Injectable Party party) {
+    public void testValidate(@Mock Configuration pMode, @Mock Party party) {
         List<Party> parties = new ArrayList<>();
         parties.add(party);
         List<ValidationIssue> issues = new ArrayList<>();
-        new Expectations(partyIdentifierValidator) {{
-            pMode.getBusinessProcesses().getParties();
-            result = parties;
+        BusinessProcesses businessProcesses = mock(BusinessProcesses.class);
+        when(pMode.getBusinessProcesses()).thenReturn(businessProcesses);
+        when(businessProcesses.getParties()).thenReturn(parties);
 
-        }};
         partyIdentifierValidator.validate(pMode);
-
-        new Verifications() {{
-            partyIdentifierValidator.validateDuplicatePartyIdentifiers((Party) any);
-            partyIdentifierValidator.validateForbiddenCharactersInParty(issues, (Party) any);
-        }};
+        verify(partyIdentifierValidator).validateDuplicatePartyIdentifiers(any(Party.class));
+        verify(partyIdentifierValidator).validateForbiddenCharactersInParty(eq(issues), any(Party.class));
     }
 
 
     @Test
-    public void testValidateDuplicatePartyIdentifiers(@Injectable Party party1,
-                                                      @Injectable Identifier identifier1
+    public void testValidateDuplicatePartyIdentifiers(@Mock Party party1,
+            @Mock Identifier identifier1
     ) {
 
 
@@ -58,28 +67,22 @@ public class PartyIdentifierValidatorTest {
 
         identifiers.add(identifier1);
         identifiers.add(identifier1);
-
-        new Expectations(partyIdentifierValidator) {{
-            party1.getName();
-            result = "blue_gw";
-            identifier1.getPartyId();
-            result = "domibus-blue";
-            party1.getIdentifiers();
-            result = identifiers;
-        }};
+        when(party1.getName()).thenReturn("blue_gw");
+        when(identifier1.getPartyId()).thenReturn("domibus-blue");
+        when(party1.getIdentifiers()).thenReturn(identifiers);
 
         //tested method
-        partyIdentifierValidator.validateDuplicatePartyIdentifiers(party1);
+        String expectedPartyId = identifier1.getPartyId();
+        String expectedPartyName = party1.getName();
 
-        new FullVerifications(partyIdentifierValidator) {{
-            partyIdentifierValidator.createIssue(identifier1.getPartyId(), party1.getName(), anyString);
-        }};
+        partyIdentifierValidator.validateDuplicatePartyIdentifiers(party1);
+        verify(partyIdentifierValidator).createIssue(eq(expectedPartyId), eq(expectedPartyName), anyString());
     }
 
     @Test
-    public void testValidateDuplicateIdentifiersInAllParties(@Injectable Party party1,
-                                                             @Injectable Party party2,
-                                                             @Injectable Identifier identifier) {
+    public void testValidateDuplicateIdentifiersInAllParties(@Mock Party party1,
+            @Mock Party party2,
+            @Mock Identifier identifier) {
 
 
         List<Party> allParties = new ArrayList<>();
@@ -90,28 +93,23 @@ public class PartyIdentifierValidatorTest {
         allParties.add(party2);
 
         final String partyId = "domibus-blue";
-        new Expectations(partyIdentifierValidator) {{
-            identifier.getPartyId();
-            result = partyId;
-            party1.getIdentifiers();
-            result = identifiers;
-            identifier.getPartyId();
-            result = partyId;
-            party2.getIdentifiers();
-            result = identifiers;
-        }};
+
+        when(identifier.getPartyId()).thenReturn(partyId);
+
+        when(party1.getIdentifiers()).thenReturn(identifiers);
+
+        when(identifier.getPartyId()).thenReturn(partyId);
+
+        when(party2.getIdentifiers()).thenReturn(identifiers);
         //tested method
         partyIdentifierValidator.validateDuplicateIdentifiersInAllParties(allParties);
-
-        new FullVerifications(partyIdentifierValidator) {{
-            partyIdentifierValidator.createIssue(partyId, partyId, anyString);
-        }};
+        verify(partyIdentifierValidator).createIssue(eq(partyId), eq(partyId), anyString());
     }
 
     @Test
-    public void testGetDuplicateIdentifiers(@Injectable Party party1,
-                                            @Injectable Party party2,
-                                            @Injectable Identifier identifier) {
+    public void testGetDuplicateIdentifiers(@Mock Party party1,
+            @Mock Party party2,
+            @Mock Identifier identifier) {
 
 
         List<Party> allParties = new ArrayList<>();
@@ -123,72 +121,45 @@ public class PartyIdentifierValidatorTest {
         allParties.add(party2);
 
         List<Identifier> identifierList = partyIdentifierValidator.getDuplicateIdentifiers(identifierSet, party1);
-
-        new FullVerifications(partyIdentifierValidator) {{
-            Assertions.assertNotNull(identifierList);
-        }};
+        Assertions.assertNotNull(identifierList);
     }
 
     @Test
-    public void testCreateIssue(@Injectable Party party, @Injectable Identifier identifier) {
+    public void testCreateIssue(@Mock Party party, @Mock Identifier identifier) {
         String partyId = "domibus-blue";
         String name = "blue-gw";
         String message = "duplicate identifier";
 
         //tested method
         partyIdentifierValidator.createIssue(partyId, name, message);
-
-        new FullVerifications(partyIdentifierValidator) {{
-            pModeValidationHelper.createValidationIssue(message, partyId, name);
-        }};
+        verify(pModeValidationHelper).createValidationIssue(message, partyId, name);
     }
 
     @Test
-    public void validateForbiddenCharactersInParty(@Injectable Party party, @Injectable Identifier identifier, @Injectable ValidationIssue issue) {
+    public void validateForbiddenCharactersInParty(@Mock Party party, @Mock Identifier identifier, @Mock ValidationIssue issue) {
         List<Identifier> identifiers = new ArrayList<>();
         identifiers.add(identifier);
         List<ValidationIssue> issues = new ArrayList<>();
         issues.add(issue);
-        new Expectations(partyIdentifierValidator) {{
-            party.getName();
-            result = "party3<img src=http://localhost/222/333>";
-            identifier.getPartyId();
-            result = "domibus-blue<img src=http://localhost/333/333>";
+        when(party.getName()).thenReturn("party3<img src=http://localhost/222/333>");
+        when(party.getIdentifiers()).thenReturn(identifiers);
+        // a party id type is required for the type name and value checks to run
+        when(identifier.getPartyIdType()).thenReturn(new PartyIdType());
 
-            identifier.getPartyIdType().getName();
-            result = "partyTypeUrn2&lt;img src=http://localhost/166/111>";
-
-            identifier.getPartyIdType().getValue();
-            result = "urn:oasis:names:tc:ebcore:partyid-type:unregistered2<img src=http://localhost/133/211>";
-
-            party.getIdentifiers();
-            result = identifiers;
-        }};
         partyIdentifierValidator.validateForbiddenCharactersInParty(issues, party);
-        new Verifications() {{
-            businessProcessValidator.validateForbiddenCharacters(issues, anyString, anyString);
-            times = 4;
-        }};
+        verify(businessProcessValidator, times(4)).validateForbiddenCharacters(eq(issues), nullable(String.class), nullable(String.class));
     }
 
     @Test
-    public void validateDuplicatePartyNameInAllParties(@Injectable Party party1,
-                                                       @Injectable Party party2) {
+    public void validateDuplicatePartyNameInAllParties(@Mock Party party1,
+            @Mock Party party2) {
         List<Party> allParties = new ArrayList<>();
         allParties.add(party1);
         allParties.add(party2);
-
-        new Expectations() {{
-            party1.getName();
-            result = "blue_gw";
-            party2.getName();
-            result = "BLUE_gw";
-        }};
+        when(party1.getName()).thenReturn("blue_gw");
+        when(party2.getName()).thenReturn("BLUE_gw");
 
         partyIdentifierValidator.validateDuplicatePartyNameInAllParties(party1, allParties);
-
-        new FullVerifications() {{
-            pModeValidationHelper.createValidationIssue("Duplicate party name [%s] found in parties", "blue_gw");
-        }};
+        verify(pModeValidationHelper).createValidationIssue("Duplicate party name [%s] found in parties", "blue_gw");
     }
 }

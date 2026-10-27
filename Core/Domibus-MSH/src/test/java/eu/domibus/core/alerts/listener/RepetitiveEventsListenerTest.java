@@ -7,30 +7,34 @@ import eu.domibus.core.alerts.listener.generic.RepetitiveEventListener;
 import eu.domibus.core.alerts.model.service.Alert;
 import eu.domibus.core.alerts.model.service.Event;
 import eu.domibus.core.alerts.service.AlertService;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.VerificationsInOrder;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
-@ExtendWith(JMockitExtension.class)
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class RepetitiveEventsListenerTest {
 
-    @Tested
+    @InjectMocks
     private RepetitiveEventListener passwordEventsListener;
 
-    @Injectable
+    @Mock
     private AlertService alertService;
 
-    @Injectable
+    @Mock
     private DomainContextProvider domainContextProvider;
 
-    @Injectable
+    @Mock
     private EventDao eventDao;
 
-    @Injectable
+    @Mock
     private DatabaseUtil databaseUtil;
 
     @Test
@@ -41,16 +45,11 @@ public class RepetitiveEventsListenerTest {
     }
 
     void setExpectations() {
-        new Expectations() {{
-            eventDao.read(anyLong);
-            result = new eu.domibus.core.alerts.model.persist.Event();
-        }};
+        when(eventDao.read(anyLong())).thenReturn(new eu.domibus.core.alerts.model.persist.Event());
     }
 
     void setVerifications() {
-        new VerificationsInOrder() {{
-            alertService.createAndEnqueueAlertOnEvent((Event) any);
-            times = 1;
-        }};
+        InOrder inOrder = inOrder(alertService);
+        inOrder.verify(alertService).createAndEnqueueAlertOnEvent(any(Event.class));
     }
 }

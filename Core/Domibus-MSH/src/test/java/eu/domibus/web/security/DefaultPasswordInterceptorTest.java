@@ -2,10 +2,12 @@ package eu.domibus.web.security;
 
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.AuthUtils;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import static org.mockito.Mockito.*;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -16,114 +18,67 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
 public class DefaultPasswordInterceptorTest {
 
-    @Tested
+    @InjectMocks
     private DefaultPasswordInterceptor defaultPasswordInterceptor;
-
-    @Injectable
+    @Mock
     private DomibusPropertyProvider domibusPropertyProvider;
-
-    @Injectable
+    @Mock
     private AuthUtils authUtils;
-
-    @Injectable
+    @Mock
     private DomibusUserDetailsImpl domibusUserDetails;
-
-    @Injectable
+    @Mock
     private HttpServletRequest request;
-
-    @Injectable
+    @Mock
     private HttpServletResponse response;
 
     @Test
     public void preHandle_DefaultPassword() throws Exception {
-        // GIVEN
-        new Expectations() {{
-            domibusPropertyProvider.getProperty(DOMIBUS_PASSWORD_POLICY_CHECK_DEFAULT_PASSWORD);
-            result = "true";
+        when(domibusPropertyProvider.getProperty(DOMIBUS_PASSWORD_POLICY_CHECK_DEFAULT_PASSWORD)).thenReturn("true");
+        when(request.getRequestURI()).thenReturn("domibus/rest/public/authentication");
+        when(authUtils.getUserDetails()).thenReturn(domibusUserDetails);
+        when(domibusUserDetails.isDefaultPasswordUsed()).thenReturn(true);
 
-            request.getRequestURI();
-            result = "domibus/rest/public/authentication";
-
-            authUtils.getUserDetails();
-            result = domibusUserDetails;
-
-            domibusUserDetails.isDefaultPasswordUsed();
-            result = true;
-        }};
-
-        // WHEN
         boolean proceed = defaultPasswordInterceptor.preHandle(request, response, null);
 
-        // THEN
         assertFalse(proceed);
-        new FullVerifications() {{
-            response.setStatus(HttpURLConnection.HTTP_FORBIDDEN);
-        }};
+        verify(response).setStatus(HttpURLConnection.HTTP_FORBIDDEN);
     }
 
     @Test
     public void preHandle_ChangedPassword() throws Exception {
-        // GIVEN
-        new Expectations() {{
-            domibusPropertyProvider.getProperty(DOMIBUS_PASSWORD_POLICY_CHECK_DEFAULT_PASSWORD);
-            result = "true";
+        when(domibusPropertyProvider.getProperty(DOMIBUS_PASSWORD_POLICY_CHECK_DEFAULT_PASSWORD)).thenReturn("true");
+        when(request.getRequestURI()).thenReturn("domibus/rest/public/authentication");
+        when(authUtils.getUserDetails()).thenReturn(domibusUserDetails);
+        when(domibusUserDetails.isDefaultPasswordUsed()).thenReturn(false);
 
-            request.getRequestURI();
-            result = "domibus/rest/public/authentication";
-
-            authUtils.getUserDetails();
-            result = domibusUserDetails;
-
-            domibusUserDetails.isDefaultPasswordUsed();
-            result = false;
-        }};
-
-        // WHEN
         boolean proceed = defaultPasswordInterceptor.preHandle(request, response, null);
 
-        // THEN
         assertTrue(proceed);
-        new FullVerifications() { /* no unexpected interactions */ };
+        verify(response, never()).setStatus(anyInt());
     }
 
     @Test
     public void preHandle_NoUserDetails() throws Exception {
-        // GIVEN
-        new Expectations() {{
-            domibusPropertyProvider.getProperty(DOMIBUS_PASSWORD_POLICY_CHECK_DEFAULT_PASSWORD);
-            result = "true";
+        when(domibusPropertyProvider.getProperty(DOMIBUS_PASSWORD_POLICY_CHECK_DEFAULT_PASSWORD)).thenReturn("true");
+        when(request.getRequestURI()).thenReturn("domibus/rest/public/authentication");
+        when(authUtils.getUserDetails()).thenReturn(null);
 
-            request.getRequestURI();
-            result = "domibus/rest/public/authentication";
-
-            authUtils.getUserDetails();
-            result = null;
-        }};
-
-        // WHEN
         boolean proceed = defaultPasswordInterceptor.preHandle(request, response, null);
 
-        // THEN
         assertTrue(proceed);
-        new FullVerifications() { /* no unexpected interactions */ };
+        verify(response, never()).setStatus(anyInt());
     }
 
     @Test
     public void preHandle_CheckIsDisabled() throws Exception {
-        // GIVEN
-        new Expectations() {{
-            domibusPropertyProvider.getProperty(DOMIBUS_PASSWORD_POLICY_CHECK_DEFAULT_PASSWORD);
-            result = "false";
-        }};
+        when(domibusPropertyProvider.getProperty(DOMIBUS_PASSWORD_POLICY_CHECK_DEFAULT_PASSWORD)).thenReturn("false");
 
-        // WHEN
         boolean proceed = defaultPasswordInterceptor.preHandle(request, response, null);
 
-        // THEN
         assertTrue(proceed);
-        new FullVerifications() { /* no unexpected interactions */ };
+        verify(response, never()).setStatus(anyInt());
     }
 }

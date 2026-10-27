@@ -5,12 +5,15 @@ import eu.domibus.api.monitoring.domain.QuartzInfo;
 import eu.domibus.api.monitoring.domain.QuartzSchedulerDetails;
 import eu.domibus.api.monitoring.domain.QuartzTriggerDetails;
 import eu.domibus.api.property.DomibusPropertyProvider;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
+import eu.domibus.core.shutdown.DomibusShutdownService;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -23,13 +26,17 @@ import java.util.List;
  * @since 5.2
  */
 
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class DomibusQuartzStatusServiceTest {
-    @Tested
+    @InjectMocks
     private DomibusQuartzStatusServiceImpl domibusQuartzStatusServiceImpl;
 
-    @Injectable
+    @Mock
     protected DomibusPropertyProvider domibusPropertyProvider;
+
+    @Mock
+    private DomibusShutdownService domibusShutdownService;
 
     @Test
     public void hasRunningJobs() {

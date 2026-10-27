@@ -4,56 +4,58 @@ import com.google.common.collect.ImmutableMap;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.TsidUtil;
 import eu.domibus.core.message.dictionary.*;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import static org.mockito.Mockito.*;
+
+import static org.mockito.Mockito.*;
 
 /**
  * @author Tiago Miguel
  * @since 3.3
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class UserMessageLogInfoFilterTest {
 
-    private static final String QUERY = "select new eu.domibus.core.message.MessageLogInfo(log, message.collaborationInfo.conversationId, partyFrom.value, partyTo.value, propsFrom.value, propsTo.value, info.refToMessageId) from UserMessageLog log, " +
-            "UserMessage message " +
-            "left join log.messageInfo info " +
-            "left join message.messageProperties.property propsFrom " +
-            "left join message.messageProperties.property propsTo " +
-            "where message.messageInfo = info and propsFrom.name = 'originalSender'" +
-            "and propsTo.name = 'finalRecipient'";
+    private static final String QUERY = "select new eu.domibus.api.message.MessageLogInfo(log.entityId,message.messageId,log.messageStatus.entityId,log.notificationStatus.entityId,log.mshRole.entityId,log.deleted,log.received,log.sendAttempts,log.sendAttemptsMax,log.nextAttempt,log.timezoneOffset.entityId,message.conversationId,message.mpc.value,message.partyInfo.from.fromPartyId.entityId,message.partyInfo.from.fromRole.entityId,message.partyInfo.to.toPartyId.entityId,message.partyInfo.to.toRole.entityId,'','',message.refToMessageId,log.failed,log.restored,message.testMessage,message.messageFragment,message.sourceMessage,log.autoSendIfComplete,0L,0L,0L,log.backend,0L,log.archived,log.exported,log.downloaded,log.acknowledged,log.processingType,log.securityProfile,log.modificationTime) from UserMessageLog log join log.userMessage message left join message.messageProperties propsFrom with propsFrom.name = 'originalSender' left join message.messageProperties propsTo with propsTo.name = 'finalRecipient'  where log.notificationStatus = :notificationStatus and message.partyInfo.from.fromPartyId IN :fromPartyId and log.sendAttemptsMax = :sendAttemptsMax and propsFrom.value = :originalSender and log.received <= :receivedTo and message.conversationId = :conversationId and message.messageId = :messageId and message.refToMessageId = :refToMessageId and log.received = :received and log.sendAttempts = :sendAttempts and propsTo.value = :finalRecipient and log.nextAttempt = :nextAttempt and log.messageStatus = :messageStatus and log.deleted = :deleted and log.received >= :receivedFrom and message.partyInfo.to.toPartyId IN :toPartyId and log.mshRole = :mshRole";
 
-    @Injectable
+    @Mock
     ServiceDao serviceDao;
 
-    @Injectable
+    @Mock
     PartyIdDao partyIdDao;
 
-    @Injectable
+    @Mock
     private MessageStatusDao messageStatusDao;
 
-    @Injectable
+    @Mock
     private MshRoleDao mshRoleDao;
 
-    @Injectable
+    @Mock
     private NotificationStatusDao notificationStatusDao;
 
-    @Injectable
+    @Mock
     private ActionDao actionDao;
 
-    @Injectable
+    @Mock
     TsidUtil tsidUtil;
 
-    @Tested
+    @InjectMocks
     UserMessageLogInfoFilter userMessageLogInfoFilter;
 
     private static HashMap<String, Object> filters = new HashMap<>();
@@ -65,11 +67,6 @@ public class UserMessageLogInfoFilterTest {
 
     @Test
     public void createUserMessageLogInfoFilter() {
-        new Expectations(userMessageLogInfoFilter) {{
-            userMessageLogInfoFilter.filterQuery(anyString, anyString, anyBoolean, filters);
-            result = QUERY;
-        }};
-
         String query = userMessageLogInfoFilter.getFilterMessageLogQuery("column", true, filters, Collections.emptyList());
 
         Assertions.assertEquals(QUERY, query);
@@ -106,6 +103,16 @@ public class UserMessageLogInfoFilterTest {
         Assertions.assertTrue(resultQueryString.contains("message.partyInfo.to.toPartyId IN :toPartyId"));
         Assertions.assertTrue(resultQueryString.contains("log.mshRole = :mshRole"));
         Assertions.assertTrue(resultQueryString.contains("order by message.messageId asc"));
+    }
+
+    @Test
+    public void testFilterQueryWithStatusList() {
+        HashMap<String, Object> filters = MessageLogInfoFilterTest.returnFilters();
+        filters.put("messageStatus", Arrays.asList("CREATED", "SEND_ENQUEUED"));
+
+        StringBuilder resultQuery = userMessageLogInfoFilter.filterQuery("select * from table where column = ''", "messageId", true, filters);
+
+        Assertions.assertTrue(resultQuery.toString().contains("log.messageStatus IN :messageStatus"));
     }
 
     @Test
@@ -150,5 +157,26 @@ public class UserMessageLogInfoFilterTest {
         Assertions.assertFalse(result.contains("message.partyInfo.to.toPartyId IN :toPartyId"));
         Assertions.assertTrue(result.contains("message.service IN :serviceType"));
         Assertions.assertTrue(result.contains("message.service IN :serviceValue"));
+    }
+
+    @Test
+    public void testGetFilterMessageLogQuery_UsesHqlWithClauseForPropertiesLeftJoin() {
+        Map<String, Object> emptyFilters = Collections.emptyMap();
+        List<String> requestedFields = Arrays.asList("originalSender", "finalRecipient");
+
+        String query = userMessageLogInfoFilter.getFilterMessageLogQuery("entityId", true, emptyFilters, requestedFields);
+
+        // Verify that join conditions use HQL WITH clause (preserving OUTER LEFT JOIN semantics)
+        Assertions.assertTrue(query.contains("left join message.messageProperties propsFrom with propsFrom.name = 'originalSender'"),
+                "propsFrom join should use WITH clause");
+        Assertions.assertTrue(query.contains("left join message.messageProperties propsTo with propsTo.name = 'finalRecipient'"),
+                "propsTo join should use WITH clause");
+
+        // Verify WHERE clause does NOT contain propsFrom.name or propsTo.name conditions
+        String whereClause = query.contains("where") ? query.substring(query.indexOf("where")) : "";
+        Assertions.assertFalse(whereClause.contains("propsFrom.name"),
+                "WHERE clause must NOT constrain propsFrom.name as top-level filter");
+        Assertions.assertFalse(whereClause.contains("propsTo.name"),
+                "WHERE clause must NOT constrain propsTo.name as top-level filter");
     }
 }

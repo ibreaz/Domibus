@@ -136,7 +136,7 @@ class ErrorLogResourceIT extends BaseResourceIT {
     private ErrorLogEntry createEntries() {
         ErrorLogEntry logEntry = new ErrorLogEntry();
         logEntry.setMessageInErrorId(mockMessageId);
-        logEntry.setMshRole(mshRoleDao.findOrCreate(MSHRole.SENDING));
+        logEntry.setMshRole(mshRoleDao.findByValue(MSHRole.SENDING));
         logEntry.setErrorCode(mockErrorCode.getErrorCodeName());
         logEntry.setTimestamp(new Date());
         logEntry.setUserMessage(userMessageDao.findByEntityId(19700101L));

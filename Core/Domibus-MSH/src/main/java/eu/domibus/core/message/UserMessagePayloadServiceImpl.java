@@ -1,6 +1,8 @@
 package eu.domibus.core.message;
 
 import eu.domibus.api.ebms3.model.*;
+import eu.domibus.api.exceptions.DomibusCoreErrorCode;
+import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.ebms3.model.mf.Ebms3MessageFragmentType;
 import eu.domibus.api.model.Description;
 import eu.domibus.api.model.MSHRole;
@@ -11,6 +13,7 @@ import eu.domibus.common.ErrorCode;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.message.dictionary.PartPropertyDictionaryService;
+import eu.domibus.core.payload.persistence.PayloadStorageExceptionMapper;
 import eu.domibus.core.util.SoapUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -50,15 +53,18 @@ public class UserMessagePayloadServiceImpl implements UserMessagePayloadService 
     protected XMLUtil xmlUtil;
     protected PartPropertyDictionaryService partPropertyDictionaryService;
     protected PartInfoDao partInfoDao;
+    protected PayloadStorageExceptionMapper payloadStorageExceptionMapper;
 
     public UserMessagePayloadServiceImpl(SoapUtil soapUtil,
                                          XMLUtil xmlUtil,
                                          PartPropertyDictionaryService partPropertyDictionaryService,
-                                         PartInfoDao partInfoDao) {
+                                         PartInfoDao partInfoDao,
+                                         PayloadStorageExceptionMapper payloadStorageExceptionMapper) {
         this.soapUtil = soapUtil;
         this.xmlUtil = xmlUtil;
         this.partPropertyDictionaryService = partPropertyDictionaryService;
         this.partInfoDao = partInfoDao;
+        this.payloadStorageExceptionMapper = payloadStorageExceptionMapper;
     }
 
     @Override
@@ -72,6 +78,17 @@ public class UserMessagePayloadServiceImpl implements UserMessagePayloadService 
         if (ebms3MessageFragmentType != null) {
             final PartInfo partInfoFromFragment = getPartInfoFromFragment(ebms3MessageFragmentType);
             partInfoList.add(partInfoFromFragment);
+        }
+
+        // Collect SOAP attachments into a list (iterator can only be consumed once)
+        // Only do this if we have partInfos to process
+        List<AttachmentPart> soapAttachments = null;
+        if (!partInfoList.isEmpty()) {
+            soapAttachments = new ArrayList<>();
+            Iterator<AttachmentPart> attachmentIterator = request.getAttachments();
+            while (attachmentIterator.hasNext()) {
+                soapAttachments.add(attachmentIterator.next());
+            }
         }
 
         boolean bodyloadFound = false;
@@ -99,7 +116,7 @@ public class UserMessagePayloadServiceImpl implements UserMessagePayloadService 
                 partInfo.setInBody(true);
             }
             if (!payloadFound) {
-                payloadFound = findPayloadInAttachment(partInfo, request.getAttachments(), cid);
+                payloadFound = findPayloadInAttachment(partInfo, soapAttachments.iterator(), cid);
             }
             if (!payloadFound) {
                 LOG.businessError(DomibusMessageCode.BUS_MESSAGE_ATTACHMENT_NOT_FOUND, cid);
@@ -111,8 +128,6 @@ public class UserMessagePayloadServiceImpl implements UserMessagePayloadService 
                         .build();
             }
         }
-
-        LOG.debug("Finished handling payloads");
 
         return partInfoList;
     }
@@ -126,7 +141,8 @@ public class UserMessagePayloadServiceImpl implements UserMessagePayloadService 
             attachmentPart.setContentId(AttachmentUtil.cleanContentId(attachmentPart.getContentId()));
             LOG.debug("comparing with: [{}]", attachmentPart.getContentId());
             if (attachmentPart.getContentId().equals(AttachmentUtil.cleanContentId(cid))) {
-                partInfo.setPayloadDatahandler(attachmentPart.getDataHandler());
+                DataHandler dh = attachmentPart.getDataHandler();
+                partInfo.setPayloadDatahandler(dh);
                 partInfo.setInBody(false);
                 return true;
             }
@@ -138,7 +154,6 @@ public class UserMessagePayloadServiceImpl implements UserMessagePayloadService 
         List<PartInfo> result = new ArrayList<>();
 
         if (ebms3Messaging.getUserMessage().getPayloadInfo() == null) {
-            LOG.trace("UserMessage has no payload info");
             return result;
         }
         final List<Ebms3PartInfo> ebms3PartInfos = ebms3Messaging.getUserMessage().getPayloadInfo().getPartInfo();
@@ -217,7 +232,16 @@ public class UserMessagePayloadServiceImpl implements UserMessagePayloadService 
     @Override
     public void persistUpdatedPayloads(List<PartInfo> partInfos) {
         for (PartInfo partInfo : partInfos) {
-            partInfoDao.merge(partInfo);
+            boolean updated = partInfoDao.updatePayloadStorageFields(partInfo);
+            if (!updated) {
+                throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001,
+                        "Failed to persist payload storage metadata for partInfoEntityId [" + partInfo.getEntityId() + "]");
+            }
+            try {
+                partInfoDao.flush();
+            } catch (RuntimeException exception) {
+                throw payloadStorageExceptionMapper.map(partInfo, exception);
+            }
         }
     }
 }

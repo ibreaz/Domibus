@@ -44,9 +44,12 @@
         </encoder>
     </appender>
     <!--    Async logging: uncomment this-->
+    <!--    For monitoring the async appender, use eu.domibus.core.metrics.MonitoringAsyncAppender instead of ch.qos.logback.classic.AsyncAppender -->
+    <!--    maxFlushTime is milliseconds per async appender (default 1000). Keep it positive; zero waits indefinitely. -->
     <!--    <appender name="DEFAULT-ASYNC-FILE" class="ch.qos.logback.classic.AsyncAppender">-->
     <!--        <queueSize>3000</queueSize>-->
     <!--        <discardingThreshold>0</discardingThreshold>-->
+    <!--        <maxFlushTime>1000</maxFlushTime>-->
     <!--        <appender-ref ref="file" />-->
     <!--    </appender>-->
 
@@ -181,6 +184,12 @@
     <!--  In order to enable logging of request/responses please change the loglevel to INFO -->
     <logger name="org.apache.cxf" level="WARN"/>
 
+    <!-- Show ActiveMQ lifecycle events, including shared-store standby lock waiting. -->
+    <logger name="org.apache.activemq" level="INFO"/>
+
+    <!--  EhCache logs cache access failures (e.g. serialization errors when writing to the disk tier) at INFO: keep them visible -->
+    <logger name="org.ehcache.impl.internal.resilience" level="INFO"/>
+
     <root level="WARN">
         <appender-ref ref="file"/>
         <!--        REPLACE appender-ref "file" with "DEFAULT-ASYNC-FILE" for async logging-->
@@ -188,4 +197,7 @@
         <appender-ref ref="error_file"/>
         <appender-ref ref="stdout"/>
     </root>
+    <!-- Domibus stops logging last; Logback uses each appender's configured flush timeout.
+         All custom Tomcat logging configurations, including reloads, must omit shutdownHook entries:
+         independent JVM hooks can stop logging early, and Domibus does not remove or suppress them. -->
 </configuration>

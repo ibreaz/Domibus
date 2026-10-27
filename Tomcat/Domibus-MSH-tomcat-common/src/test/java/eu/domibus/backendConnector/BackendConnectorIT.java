@@ -3,18 +3,20 @@ package eu.domibus.backendConnector;
 import eu.domibus.api.cache.DomibusLocalCacheService;
 import eu.domibus.api.ebms3.model.Ebms3Messaging;
 import eu.domibus.api.exceptions.DomibusCoreException;
+import eu.domibus.api.message.MessageLogInfo;
 import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.property.DomibusPropertyException;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.message.DeleteMessageAbstractIT;
-import eu.domibus.core.message.MessageLogInfo;
 import eu.domibus.core.plugin.BackendConnectorProvider;
 import eu.domibus.core.plugin.routing.RoutingService;
 import eu.domibus.core.property.DomibusPropertiesPropertySource;
 import eu.domibus.core.util.MessageUtil;
 import eu.domibus.messaging.XmlProcessingException;
 import eu.domibus.plugin.BackendConnector;
+import jakarta.xml.soap.SOAPException;
+import jakarta.xml.soap.SOAPMessage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,8 +28,6 @@ import org.springframework.core.env.MutablePropertySources;
 import org.xml.sax.SAXException;
 
 import javax.xml.parsers.ParserConfigurationException;
-import jakarta.xml.soap.SOAPException;
-import jakarta.xml.soap.SOAPMessage;
 import java.io.IOException;
 import java.util.*;
 
@@ -50,7 +50,7 @@ public class BackendConnectorIT extends DeleteMessageAbstractIT {
     MessageUtil messageUtil;
 
     @Autowired
-    protected DomibusPropertyProvider domibusPropertyProvider;
+    protected DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     TestWSPluginMock testWSPluginMock;
@@ -90,7 +90,8 @@ public class BackendConnectorIT extends DeleteMessageAbstractIT {
         Mockito.when(backendConnectorProvider.getEnableAwares())
                 .thenReturn(Arrays.asList(testWSPluginMock, testFSPluginMock))
                 //then Answer force this mock to return the list only once.
-                .thenAnswer(invocation -> Collections.emptyList());;
+                .thenAnswer(invocation -> Collections.emptyList());
+        ;
 
         routingService.invalidateBackendFiltersCache();
         domibusLocalCacheService.clearCache(DomibusLocalCacheService.DOMIBUS_PROPERTY_CACHE);

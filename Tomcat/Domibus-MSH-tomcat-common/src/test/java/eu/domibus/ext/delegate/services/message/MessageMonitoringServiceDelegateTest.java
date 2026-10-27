@@ -9,78 +9,68 @@ import eu.domibus.api.security.AuthUtils;
 import eu.domibus.api.usermessage.UserMessageRestoreService;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.ext.delegate.mapper.MessageExtMapper;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.util.ArrayList;
+
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * @author Cosmin Baciu
  * @since 3.3
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class MessageMonitoringServiceDelegateTest {
 
     public static final String ORIGINAL_USER = "originalUser";
-    @Tested
+    @InjectMocks
     MessageMonitoringServiceDelegate messageMonitoringServiceDelegate;
 
-    @Injectable
+    @Mock
     UserMessageService userMessageService;
 
-    @Injectable
+    @Mock
     MessageExtMapper messageExtMapper;
 
-    @Injectable
+    @Mock
     PullRequestSenderService pullRequestSenderService;
 
-    @Injectable
+    @Mock
     MessageAttemptService messageAttemptService;
 
-    @Injectable
+    @Mock
     UserMessageSecurityService userMessageSecurityService;
 
-    @Injectable
+    @Mock
     AuthUtils authUtils;
 
-    @Injectable
+    @Mock
     UserMessageRestoreService restoreService;
 
     @Test
     public void testGetFailedMessages() {
         final String originalUserFromSecurityContext = "C4";
-
-        new Expectations() {{
-            authUtils.getOriginalUserOrNullIfAdmin();
-            result = originalUserFromSecurityContext;
-        }};
+        when(authUtils.getOriginalUserOrNullIfAdmin()).thenReturn(originalUserFromSecurityContext);
 
         messageMonitoringServiceDelegate.getFailedMessages();
-
-        new Verifications() {{
-            userMessageService.getFailedMessages(null, originalUserFromSecurityContext);
-        }};
+        verify(userMessageService).getFailedMessages(null, originalUserFromSecurityContext);
     }
 
     @Test
     public void testGetFailedMessagesForFinalRecipient() {
         final String finalRecipient = "C4";
-
-        new Expectations() {{
-            authUtils.getOriginalUserOrNullIfAdmin();
-            result = ORIGINAL_USER;
-        }};
+        when(authUtils.getOriginalUserOrNullIfAdmin()).thenReturn(ORIGINAL_USER);
 
         messageMonitoringServiceDelegate.getFailedMessages(finalRecipient);
-
-        new Verifications() {{
-            userMessageService.getFailedMessages(finalRecipient, ORIGINAL_USER);
-        }};
+        verify(userMessageService).getFailedMessages(finalRecipient, ORIGINAL_USER);
     }
 
     @Test
@@ -88,11 +78,8 @@ public class MessageMonitoringServiceDelegateTest {
         final String messageId = "1";
 
         messageMonitoringServiceDelegate.getFailedMessageInterval(messageId);
-
-        new Verifications() {{
-            userMessageSecurityService.checkMessageAuthorization(messageId, MSHRole.SENDING);
-            userMessageService.getFailedMessageElapsedTime(messageId);
-        }};
+        verify(userMessageSecurityService).checkMessageAuthorization(messageId, MSHRole.SENDING);
+        verify(userMessageService).getFailedMessageElapsedTime(messageId);
     }
 
     @Test
@@ -100,29 +87,19 @@ public class MessageMonitoringServiceDelegateTest {
         final String messageId = "1";
 
         messageMonitoringServiceDelegate.deleteFailedMessage(messageId);
-
-        new Verifications() {{
-            userMessageSecurityService.checkMessageAuthorization(messageId, MSHRole.SENDING);
-            userMessageService.deleteFailedMessage(messageId);
-        }};
+        verify(userMessageSecurityService).checkMessageAuthorization(messageId, MSHRole.SENDING);
+        verify(userMessageService).deleteFailedMessage(messageId);
     }
 
     @Test
     public void testGetAttemptsHistory() {
         final String messageId = "1";
         ArrayList<MessageAttempt> attemptsHistory = new ArrayList<>();
-
-        new Expectations() {{
-            messageAttemptService.getAttemptsHistory(messageId);
-            result = attemptsHistory;
-        }};
+        when(messageAttemptService.getAttemptsHistory(messageId)).thenReturn(attemptsHistory);
 
         messageMonitoringServiceDelegate.getAttemptsHistory(messageId);
-
-        new Verifications() {{
-            userMessageSecurityService.checkMessageAuthorization(messageId, MSHRole.SENDING);
-            messageExtMapper.messageAttemptToMessageAttemptDTO(attemptsHistory);
-        }};
+        verify(userMessageSecurityService).checkMessageAuthorization(messageId, MSHRole.SENDING);
+        verify(messageExtMapper).messageAttemptToMessageAttemptDTO(attemptsHistory);
     }
 
     @Test
@@ -130,16 +107,10 @@ public class MessageMonitoringServiceDelegateTest {
 
         final String originalUserFromSecurityContext = "C4";
 
-        new Expectations() {{
-            authUtils.getOriginalUserOrNullIfAdmin();
-            result = originalUserFromSecurityContext;
-        }};
+        when(authUtils.getOriginalUserOrNullIfAdmin()).thenReturn(originalUserFromSecurityContext);
 
         messageMonitoringServiceDelegate.deleteMessagesDuringPeriod(1L, 2L);
-
-        new Verifications() {{
-            userMessageService.deleteMessagesNotInFinalStatusDuringPeriod(1L, 2L, originalUserFromSecurityContext);
-        }};
+        verify(userMessageService).deleteMessagesNotInFinalStatusDuringPeriod(1L, 2L, originalUserFromSecurityContext);
     }
 
     @Test
@@ -147,10 +118,7 @@ public class MessageMonitoringServiceDelegateTest {
         final String messageId = "1";
 
         messageMonitoringServiceDelegate.deleteMessageNotInFinalStatus(messageId);
-
-        new Verifications() {{
-            userMessageSecurityService.checkMessageAuthorization(messageId);
-            userMessageService.deleteMessageNotInFinalStatus(messageId, MSHRole.SENDING);
-        }};
+        verify(userMessageSecurityService).checkMessageAuthorization(messageId);
+        verify(userMessageService).deleteMessageNotInFinalStatus(messageId, MSHRole.SENDING);
     }
 }

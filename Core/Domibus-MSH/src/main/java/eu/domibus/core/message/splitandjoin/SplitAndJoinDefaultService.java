@@ -53,6 +53,8 @@ import org.apache.cxf.message.Message;
 import org.apache.cxf.message.MessageImpl;
 import org.apache.http.entity.ContentType;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,6 +62,7 @@ import org.springframework.transaction.annotation.Transactional;
 import jakarta.activation.DataHandler;
 import jakarta.xml.soap.SOAPException;
 import jakarta.xml.soap.SOAPMessage;
+
 import java.io.*;
 import java.math.BigInteger;
 import java.sql.Timestamp;
@@ -182,7 +185,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
 
         UserMessageDefaultService.setMDCContext(userMessage);
 
-        MSHRoleEntity mshRoleEntity = mshRoleDao.findOrCreate(MSHRole.SENDING);
+        MSHRoleEntity mshRoleEntity = mshRoleDao.findByValue(MSHRole.SENDING);
         messageGroupEntity.setMshRole(mshRoleEntity);
         messageGroupEntity.setGroupId(userMessage.getMessageId());
         File sourceMessageFile = new File(sourceMessageFileName);
@@ -652,22 +655,21 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
     }
 
     @Override
+    @Retryable(retryFor = {ObjectOptimisticLockingFailureException.class}, maxAttempts = 3)
     public synchronized void incrementSentFragments(String groupId) {
         LOG.debug("Incrementing the sentFragments count for group [{}]", groupId);
 
-        final MessageGroupEntity groupEntity = messageGroupDao.findByGroupId(groupId);
-        groupEntity.incrementSentFragments();
-        messageGroupDao.update(groupEntity);
+        final MessageGroupEntity groupEntity = messageGroupDao.incrementSentFragments(groupId);
+
         LOG.debug("Sent fragments [{}] out of [{}] for group [{}]", groupEntity.getSentFragments(), groupEntity.getFragmentCount(), groupId);
     }
 
     @Override
+    @Retryable(retryFor = {ObjectOptimisticLockingFailureException.class}, maxAttempts = 3)
     public synchronized void incrementReceivedFragments(String groupId, String backendName) {
         LOG.debug("Incrementing receivedFragments count for group [{}]", groupId);
 
-        final MessageGroupEntity groupEntity = messageGroupDao.findByGroupId(groupId);
-        groupEntity.incrementReceivedFragments();
-        messageGroupDao.update(groupEntity);
+        final MessageGroupEntity groupEntity = messageGroupDao.incrementReceivedFragments(groupId);
 
         LOG.debug("Received fragments [{}] out of expected [{}] for group [{}]", groupEntity.getReceivedFragments(), groupEntity.getFragmentCount(), groupEntity.getGroupId());
 
@@ -864,7 +866,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
             messageHeaderEntity.setStart(messageHeader.getStart());
             messageHeaderEntity.setBoundary(messageHeader.getBoundary());
 
-            MSHRoleEntity role = mshRoleDao.findOrCreate(MSHRole.RECEIVING);
+            MSHRoleEntity role = mshRoleDao.findByValue(MSHRole.RECEIVING);
             messageGroupEntity.setMshRole(role);
             messageGroupEntity.setMessageHeaderEntity(messageHeaderEntity);
             messageGroupEntity.setSoapAction(ebms3MessageFragmentType.getAction());

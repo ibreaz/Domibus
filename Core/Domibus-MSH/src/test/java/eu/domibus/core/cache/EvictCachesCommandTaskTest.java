@@ -2,30 +2,33 @@ package eu.domibus.core.cache;
 
 import eu.domibus.api.cache.DomibusLocalCacheService;
 import eu.domibus.api.cluster.Command;
-import mockit.FullVerifications;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.util.HashMap;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.verify;
 
 /**
  * @author Cosmin Baciu
  * @since 4.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class EvictCachesCommandTaskTest {
 
-    @Tested
+    @InjectMocks
     private EvictCachesCommandTask evictCachesCommandTask;
 
-    @Injectable
+    @Mock
     protected DomibusLocalCacheService domibusLocalCacheService;
 
     @Test
@@ -42,9 +45,6 @@ public class EvictCachesCommandTaskTest {
     public void execute() {
 
         evictCachesCommandTask.execute(new HashMap<>());
-
-        new FullVerifications() {{
-            domibusLocalCacheService.clearAllCaches(false);
-        }};
+        verify(domibusLocalCacheService).clearAllCaches(false);
     }
 }

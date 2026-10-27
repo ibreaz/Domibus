@@ -6,9 +6,6 @@ import eu.domibus.api.property.DataBaseEngine;
 import eu.domibus.api.property.DomibusConfigurationService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.FaultyDatabaseSchemaNameException;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Verifications;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,6 +13,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.scheduling.SchedulingTaskExecutor;
 
 import jakarta.persistence.*;
@@ -27,6 +26,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DATABASE_SCHEMA;
+import static org.mockito.Mockito.*;
 
 /**
  * @author Lucian FURCA
@@ -34,6 +34,7 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
  */
 @SuppressWarnings({"SqlDialectInspection", "SqlNoDataSourceInspection"})
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class DbSchemaUtilImplTest {
 
     private static final String DOMAIN = "domain";
@@ -51,7 +52,7 @@ public class DbSchemaUtilImplTest {
     @Mock
     private EntityManagerFactory entityManagerFactory;
 
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
 
     @Mock
@@ -198,49 +199,34 @@ public class DbSchemaUtilImplTest {
         Assertions.assertThrows(FaultyDatabaseSchemaNameException.class, () -> dbSchemaUtilImpl.getSchemaChangeSQL(dbSchemaName));
     }
 
-    @SuppressWarnings("MismatchedQueryAndUpdateOfCollection")
     @Test
     public void getDatabaseSchemaWhenItIsAlreadyCached() {
         Domain defaultDomain = DomainService.DEFAULT_DOMAIN;
-        dbSchemaUtilImpl.domainSchemas = domainSchemas;
-
-        Map<Domain, String> domainSchemas = new HashMap<>();
-        domainSchemas.put(defaultDomain, "defaultSchema");
-
-        new Expectations(dbSchemaUtilImpl) {{
-            dbSchemaUtilImpl.getDBSchemaFromPropertyFile(defaultDomain);
-            result = "defaultSchema";
-        }};
+        //pre-populate the cache so the schema is resolved from it (the property file must not be read)
+        Map<Domain, String> cachedSchemas = new HashMap<>();
+        cachedSchemas.put(defaultDomain, "defaultSchema");
+        dbSchemaUtilImpl.domainSchemas = cachedSchemas;
 
         dbSchemaUtilImpl.getDatabaseSchema(defaultDomain);
-
-        new Verifications() {{
-            domibusPropertyProvider.getProperty(defaultDomain, DOMIBUS_DATABASE_SCHEMA);
-            times = 0;
-        }};
+        verify(domibusPropertyProvider, never()).getProperty(defaultDomain, DOMIBUS_DATABASE_SCHEMA);
     }
 
     @Test
     public void getDatabaseSchema() {
         Domain defaultDomain = DomainService.DEFAULT_DOMAIN;
-        dbSchemaUtilImpl.domainSchemas = new HashMap<>();
+        DbSchemaUtilImpl spyUtil = spy(dbSchemaUtilImpl);
+        spyUtil.domainSchemas = new HashMap<>();
         String defaultSchema = "defaultSchema";
-
-        new Expectations(dbSchemaUtilImpl) {{
-            dbSchemaUtilImpl.getDBSchemaFromPropertyFile(defaultDomain);
-            result = defaultSchema;
-        }};
+        doReturn(defaultSchema).when(spyUtil).getDBSchemaFromPropertyFile(defaultDomain);
 
         //first call puts the schema in the cache
-        Assertions.assertEquals(defaultSchema, dbSchemaUtilImpl.getDatabaseSchema(defaultDomain));
+        Assertions.assertEquals(defaultSchema, spyUtil.getDatabaseSchema(defaultDomain));
 
-        //second call retrieves the schema in the cache
-        Assertions.assertEquals(defaultSchema, dbSchemaUtilImpl.getDatabaseSchema(defaultDomain));
+        //second call retrieves the schema from the cache
+        Assertions.assertEquals(defaultSchema, spyUtil.getDatabaseSchema(defaultDomain));
 
-        new Verifications() {{
-            dbSchemaUtilImpl.getDBSchemaFromPropertyFile(defaultDomain);
-            times = 1;
-        }};
+        //the property file is read only once - subsequent calls are served from the cache
+        verify(spyUtil, times(1)).getDBSchemaFromPropertyFile(defaultDomain);
     }
 
     @Test
@@ -248,32 +234,20 @@ public class DbSchemaUtilImplTest {
         dbSchemaUtilImpl.generalSchema = "generalSchema";
 
         dbSchemaUtilImpl.getGeneralSchema();
-
-        new Verifications() {{
-            domibusPropertyProvider.getProperty(DomainService.GENERAL_SCHEMA_PROPERTY);
-            times = 0;
-        }};
+        verify(domibusPropertyProvider, never()).getProperty(DomainService.GENERAL_SCHEMA_PROPERTY);
     }
 
     @Test
     public void getGeneralSchema() {
         String generalSchema = "generalSchema";
-
-        new Expectations() {{
-            domibusPropertyProvider.getProperty(DomainService.GENERAL_SCHEMA_PROPERTY);
-            result = generalSchema;
-        }};
+        when(domibusPropertyProvider.getProperty(DomainService.GENERAL_SCHEMA_PROPERTY)).thenReturn(generalSchema);
 
         //first call puts the schema in the cache
         Assertions.assertEquals(generalSchema, dbSchemaUtilImpl.getGeneralSchema());
 
         //second call retrieves the schema in the cache
         Assertions.assertEquals(generalSchema, dbSchemaUtilImpl.getGeneralSchema());
-
-        new Verifications() {{
-            domibusPropertyProvider.getProperty(DomainService.GENERAL_SCHEMA_PROPERTY);
-            times = 1;
-        }};
+        verify(domibusPropertyProvider).getProperty(DomainService.GENERAL_SCHEMA_PROPERTY);
     }
 
     @Test

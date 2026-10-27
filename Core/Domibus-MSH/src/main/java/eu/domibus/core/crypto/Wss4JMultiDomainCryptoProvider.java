@@ -3,6 +3,9 @@ package eu.domibus.core.crypto;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pki.MultiDomainCryptoService;
+import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.logging.DomibusLogger;
+import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.wss4j.common.crypto.CryptoBase;
 import org.apache.wss4j.common.crypto.CryptoType;
 import org.apache.wss4j.common.ext.WSSecurityException;
@@ -12,9 +15,14 @@ import org.springframework.stereotype.Service;
 import javax.security.auth.callback.CallbackHandler;
 import java.security.PrivateKey;
 import java.security.PublicKey;
+import java.security.cert.CertificateException;
+import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.util.Collection;
 import java.util.regex.Pattern;
+
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
+import static eu.domibus.core.crypto.spi.AbstractCryptoServiceSpi.KEYSTORE_PERSISTENCE_TYPE_PKCS11;
 
 /**
  * @author Cosmin Baciu
@@ -22,12 +30,16 @@ import java.util.regex.Pattern;
  */
 @Service("Wss4JMultiDomainCryptoProvider")
 public class Wss4JMultiDomainCryptoProvider extends CryptoBase {
+    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(Wss4JMultiDomainCryptoProvider.class);
 
     @Autowired
     MultiDomainCryptoService certificateProvider;
 
     @Autowired
     DomainContextProvider domainProvider;
+
+    @Autowired
+    DomibusPropertyProvider domibusPropertyProvider;
 
     @Override
     public X509Certificate[] getX509Certificates(CryptoType cryptoType) throws WSSecurityException {
@@ -74,5 +86,26 @@ public class Wss4JMultiDomainCryptoProvider extends CryptoBase {
     @Override
     public String getDefaultX509Identifier() throws WSSecurityException {
         throw new WSSecurityException(WSSecurityException.ErrorCode.FAILURE, "Default identifier should not be used: a specific alias is required");
+    }
+
+    @Override
+    public String getCryptoProvider() {
+        if (domibusPropertyProvider.isHsmDomain()) {
+            LOG.debug("Using PKCS#11 crypto provider");
+            return domibusPropertyProvider.getProperty(DOMIBUS_EXTENSION_IAM_PKCS11_PROVIDER_NAME);
+        }
+        return super.getCryptoProvider();
+    }
+
+    @Override
+    public CertificateFactory getCertificateFactory() throws WSSecurityException {
+        if (certificateFactory == null) {
+            try {
+                certificateFactory = CertificateFactory.getInstance("X.509");
+            } catch (CertificateException e) {
+                throw new WSSecurityException(WSSecurityException.ErrorCode.SECURITY_TOKEN_UNAVAILABLE, e, "unsupportedCertType");
+            }
+        }
+        return certificateFactory;
     }
 }

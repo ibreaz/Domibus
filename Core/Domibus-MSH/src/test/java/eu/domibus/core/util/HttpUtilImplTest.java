@@ -9,10 +9,6 @@ import eu.domibus.api.proxy.DomibusProxyService;
 import eu.domibus.core.proxy.ProxyUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.apache.http.HttpHost;
 import org.apache.http.auth.AuthScope;
 import org.apache.http.auth.UsernamePasswordCredentials;
@@ -22,6 +18,11 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.io.ByteArrayInputStream;
 import java.io.FileInputStream;
@@ -29,55 +30,50 @@ import java.security.KeyStore;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509CRL;
 
+import static org.mockito.Mockito.when;
+
 /**
  * @author idragusa
  * @since 4.1
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class HttpUtilImplTest {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(HttpUtilImplTest.class);
 
 
     private static final String RESOURCE_PATH = "src/main/conf/domibus/keystore/";
-    private static final String TEST_TRUSTSTORE = "gateway_truststore.jks";
+    private static final String TEST_TRUSTSTORE = "gateway_truststore.p12";
     private static final String TEST_TRUSTSTORE_PASSWD = "test123";
 
-    @Tested
+    @InjectMocks
     HttpUtilImpl httpUtil;
 
-    @Injectable
+    @Mock
     ProxyUtil proxyUtil;
 
-    @Injectable
+    @Mock
     DomibusProxyService domibusProxyService;
 
-    @Injectable
+    @Mock
     MultiDomainCryptoService multiDomainCertificateProvider;
 
-    @Injectable
+    @Mock
     DomainContextProvider domainProvider;
 
-    @Injectable
+    @Mock
     TLSGenericSSLContext tlsGenericSSLContext;
 
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
 
     @Test
     @Disabled
     public void testDownloadCRLViaProxy() throws Exception {
-        new Expectations(proxyUtil) {{
-            domibusProxyService.useProxy();
-            result = true;
-
-            proxyUtil.getConfiguredProxy();
-            result = new HttpHost("158.169.9.13", 8012);
-
-            proxyUtil.getConfiguredCredentialsProvider();
-            result = getTestCredentialsProvider();
-
-        }};
+        when(domibusProxyService.useProxy()).thenReturn(true);
+        when(proxyUtil.getConfiguredProxy()).thenReturn(new HttpHost("158.169.9.13", 8012));
+        when(proxyUtil.getConfiguredCredentialsProvider()).thenReturn(getTestCredentialsProvider());
         String url = "http://onsitecrl.verisign.com/offlineca/NATIONALITANDTELECOMAGENCYPEPPOLRootCA.crl";
         ByteArrayInputStream inputStream = httpUtil.downloadURL(url);
         CertificateFactory cf = CertificateFactory.getInstance("X.509");
@@ -110,21 +106,13 @@ public class HttpUtilImplTest {
         //String url = "https://localhost:8555/crltest";
         //String urlSSL = "http://localhost:8089/crltest";
 
-        KeyStore trustStore = KeyStore.getInstance("JKS");
+        KeyStore trustStore = KeyStore.getInstance("PKCS12");
         try (FileInputStream instream = new FileInputStream(RESOURCE_PATH + TEST_TRUSTSTORE)) {
             trustStore.load(instream, TEST_TRUSTSTORE_PASSWD.toCharArray());
         }
-
-        new Expectations(proxyUtil) {{
-            domibusProxyService.useProxy();
-            result = false;
-
-            domainProvider.getCurrentDomain();
-            result = DomainService.DEFAULT_DOMAIN;
-
-            multiDomainCertificateProvider.getTrustStore(DomainService.DEFAULT_DOMAIN);
-            result = trustStore;
-        }};
+        when(domibusProxyService.useProxy()).thenReturn(false);
+        when(domainProvider.getCurrentDomain()).thenReturn(DomainService.DEFAULT_DOMAIN);
+        when(multiDomainCertificateProvider.getTrustStore(DomainService.DEFAULT_DOMAIN)).thenReturn(trustStore);
 
         ByteArrayInputStream inputStream = httpUtil.downloadURL(url);
         CertificateFactory cf = CertificateFactory.getInstance("X.509");

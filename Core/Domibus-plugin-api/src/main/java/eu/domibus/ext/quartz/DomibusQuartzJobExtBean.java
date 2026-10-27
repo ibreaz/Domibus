@@ -3,6 +3,7 @@ package eu.domibus.ext.quartz;
 import eu.domibus.ext.domain.DomainDTO;
 import eu.domibus.ext.services.DomainContextExtService;
 import eu.domibus.ext.services.DomainExtService;
+import eu.domibus.ext.services.DomibusShutdownExtService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.quartz.JobExecutionContext;
@@ -24,6 +25,9 @@ public abstract class DomibusQuartzJobExtBean extends QuartzJobBean {
 
     @Autowired
     protected DomainContextExtService domainContextExtService;
+
+    @Autowired
+    protected DomibusShutdownExtService domibusShutdownExtService;
 
     @Override
     protected void executeInternal(JobExecutionContext context) throws JobExecutionException {
@@ -54,7 +58,13 @@ public abstract class DomibusQuartzJobExtBean extends QuartzJobBean {
 
     protected abstract void executeJob(final JobExecutionContext context, final DomainDTO domain) throws JobExecutionException;
 
+    /** Returns false when application shutdown starts or the Quartz scheduler is no longer running. */
     public boolean isSchedulerRunning(final JobExecutionContext context) {
+        // Observe shutdown even while the asynchronous scheduler standby request is still pending.
+        if (domibusShutdownExtService.isStopping()) {
+            LOG.debug("Plugin Quartz job work must stop because application shutdown has started");
+            return false;
+        }
         try {
             final boolean shutdown = context.getScheduler().isShutdown();
             final boolean standby = context.getScheduler().isInStandbyMode();

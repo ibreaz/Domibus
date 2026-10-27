@@ -1,74 +1,83 @@
 package eu.domibus.core.ebms3.sender;
 
 import eu.domibus.api.message.attempt.MessageAttempt;
+import eu.domibus.api.message.attempt.MessageAttemptStatus;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.ProcessingType;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.sender.retry.UpdateRetryLoggingService;
-import eu.domibus.core.message.MessageExchangeConfiguration;
+import eu.domibus.core.jms.recovery.JmsPostCommitException;
+import eu.domibus.core.jms.recovery.JmsRecoveryPolicy;
+import eu.domibus.core.jms.recovery.JmsRecoveryService;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.pmode.provider.PModeProvider;
-import eu.domibus.logging.DomibusLogger;
-import eu.domibus.logging.DomibusLoggerFactory;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import jakarta.jms.JMSException;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.ArgumentCaptor;
+import org.slf4j.MDC;
+import org.springframework.jms.connection.SynchedLocalTransactionFailedException;
+
+import java.util.Map;
+
+import static eu.domibus.logging.DomibusLogger.MDC_MESSAGE_ID;
+import static eu.domibus.logging.DomibusLogger.MDC_PROPERTY_PREFIX;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.*;
 
 /**
- * @author idragusa
- * @since 4.2.2
+ * @author Cosmin Baciu
+ * @since 5.2.2
  */
-@SuppressWarnings("ResultOfMethodCallIgnored")
-@ExtendWith(JMockitExtension.class)
-public class MessageSenderErrorHandlerTest {
+class MessageSenderErrorHandlerTest {
 
-    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(MessageSenderErrorHandlerTest.class);
+    @ParameterizedTest
+    @CsvSource({"true,true", "false,true", "true,false", "false,false"})
+    void onlyEnabledRecoveryProtectsPostCommitFailures(boolean recoveryEnabled, boolean postCommitFailure) throws EbMS3Exception {
+        UserMessageDao userMessageDao = mock(UserMessageDao.class);
+        PModeProvider pModeProvider = mock(PModeProvider.class);
+        UpdateRetryLoggingService updateRetryLoggingService = mock(UpdateRetryLoggingService.class);
+        JmsRecoveryPolicy jmsRecoveryPolicy = mock(JmsRecoveryPolicy.class);
+        JmsRecoveryService jmsRecoveryService = mock(JmsRecoveryService.class);
+        doAnswer(invocation -> {
+            invocation.getArgument(1, Runnable.class).run();
+            return null;
+        }).when(jmsRecoveryService).executeWithJmsRecovery(anyString(), any(Runnable.class), any());
+        when(jmsRecoveryPolicy.isRecoveryEnabled()).thenReturn(recoveryEnabled);
+        MessageSenderErrorHandler messageSenderErrorHandler = new MessageSenderErrorHandler(userMessageDao, pModeProvider,
+                updateRetryLoggingService, jmsRecoveryPolicy, jmsRecoveryService);
+        SynchedLocalTransactionFailedException commitFailure = new SynchedLocalTransactionFailedException("commit failed", new JMSException("failover"));
+        Throwable failure = postCommitFailure ? new JmsPostCommitException(commitFailure) : commitFailure;
+        String messageId = "recovery-toggle@domibus.eu";
+        Map<String, String> originalContext = MDC.getCopyOfContextMap();
+        try {
+            MDC.put(MDC_PROPERTY_PREFIX + MDC_MESSAGE_ID, messageId);
+            if (recoveryEnabled && postCommitFailure) {
+                messageSenderErrorHandler.handleError(failure);
+                verifyNoInteractions(userMessageDao, pModeProvider, updateRetryLoggingService, jmsRecoveryService);
+                return;
+            }
 
-    public static final String MESSAGE_ID = "MESSAGE_ID";
+            UserMessage userMessage = new UserMessage();
+            userMessage.setMessageId(messageId);
+            LegConfiguration legConfiguration = new LegConfiguration();
+            when(userMessageDao.findByMessageId(messageId, MSHRole.SENDING)).thenReturn(userMessage);
+            when(pModeProvider.getLegConfiguration(userMessage, MSHRole.SENDING, ProcessingType.PUSH)).thenReturn(legConfiguration);
 
-    @Tested
-    private MessageSenderErrorHandler messageSenderErrorHandler;
+            messageSenderErrorHandler.handleError(failure);
 
-    @Injectable
-    private UserMessageDao userMessageDao;
-
-    @Injectable
-    private PModeProvider pModeProvider;
-
-    @Injectable
-    private UpdateRetryLoggingService updateRetryLoggingService;
-
-    @Mocked
-    LegConfiguration legConfiguration;
-
-    @Mocked
-    MessageExchangeConfiguration messageExchangeConfiguration;
-
-    @Test
-    public void verifyHandler() throws EbMS3Exception {
-        UserMessage userMessage = new UserMessage();
-        new Expectations(messageSenderErrorHandler) {{
-            userMessageDao.findByMessageId(anyString, MSHRole.SENDING);
-            result = userMessage;
-
-            pModeProvider.findUserMessageExchangeContext((UserMessage)any, MSHRole.SENDING, ProcessingType.PUSH);
-            result = messageExchangeConfiguration;
-
-            messageExchangeConfiguration.getLeg();
-            result = "legName";
-
-            pModeProvider.getLegConfigurationByName(messageExchangeConfiguration.getLeg());
-            result = legConfiguration;
-
-            updateRetryLoggingService.updatePushedMessageRetryLogging(userMessage, legConfiguration, (MessageAttempt) any, null);
-        }};
-
-        messageSenderErrorHandler.handleError(new RuntimeException("Unexpected exception occured"));
-
-        new FullVerifications() {
-        };
+            ArgumentCaptor<MessageAttempt> messageAttempt = ArgumentCaptor.forClass(MessageAttempt.class);
+            verify(updateRetryLoggingService).updatePushedMessageRetryLogging(eq(userMessage), eq(legConfiguration), messageAttempt.capture(), same(failure));
+            assertEquals(messageId, messageAttempt.getValue().getMessageId());
+            assertEquals(MessageAttemptStatus.ERROR, messageAttempt.getValue().getStatus());
+            assertEquals(failure.getMessage(), messageAttempt.getValue().getError());
+        } finally {
+            MDC.clear();
+            if (originalContext != null) {
+                MDC.setContextMap(originalContext);
+            }
+        }
     }
 }

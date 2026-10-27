@@ -36,7 +36,7 @@ import java.util.Date;
                 query = "SELECT new eu.domibus.api.model.UserMessageLogDto(um.entityId,um.messageId,uml.backend,p)      " + // need this property in WSPlugin
                         "FROM UserMessageLog uml                                                                        " +
                         "INNER JOIN uml.userMessage um                                                                  " +
-                        "left join um.messageProperties p on p.name = 'finalRecipient'                                  " +
+                        "left join um.messageProperties p on p.name = 'finalRecipient'                                     " +
                         "where (uml.messageStatus IN :MSG_STATUSES )                                                    " +
                         "and um.mpc = :MPC                                                                              " +
                         "and uml.deleted IS NOT NULL                                                                    " +
@@ -52,8 +52,20 @@ import java.util.Date;
                         "AND (                                                                                        " +
                         "    (:ORIGINAL_USER is null)                                                                 " +
                         "    OR (                                                                                     " +
-                        "         (p.name = 'finalRecipient' and p.value = :ORIGINAL_USER)                            " +
-                        "         OR (p.name = 'originalSender' and p.value = :ORIGINAL_USER)                         " +
+                        "         (p.name = 'finalRecipient' and (                                                             " +
+                        "             (:STRICT_ORIGINAL_USER_MATCH = false and lower(p.value) = lower(:ORIGINAL_USER))              " +
+                        "             or (:STRICT_ORIGINAL_USER_MATCH = true and (                                   " +
+                        "                 ((p.type is not null and p.type <> '') and lower(concat(concat(p.type, ':'), p.value)) = lower(:ORIGINAL_USER)) " +
+                        "                 or ((p.type is null or p.type = '') and lower(p.value) = lower(:ORIGINAL_USER))           " +
+                        "             ))                                                                              " +
+                        "         ))                                                                                  " +
+                        "         OR (p.name = 'originalSender' and (                                                          " +
+                        "             (:STRICT_ORIGINAL_USER_MATCH = false and lower(p.value) = lower(:ORIGINAL_USER))              " +
+                        "             or (:STRICT_ORIGINAL_USER_MATCH = true and (                                   " +
+                        "                 ((p.type is not null and p.type <> '') and lower(concat(concat(p.type, ':'), p.value)) = lower(:ORIGINAL_USER)) " +
+                        "                 or ((p.type is null or p.type = '') and lower(p.value) = lower(:ORIGINAL_USER))           " +
+                        "             ))                                                                              " +
+                        "         ))                                                                                  " +
                         "        )                                                                                    " +
                         "     )                                                                                       " +
                         "AND (:START_DATE is null or uml.userMessage.entityId >= :START_DATE)                         " +
@@ -68,28 +80,40 @@ import java.util.Date;
                         "AND (                                                                                        " +
                         "    (:ORIGINAL_USER is null)                                                                 " +
                         "    OR (                                                                                     " +
-                        "         (p.name = 'finalRecipient' and p.value = :ORIGINAL_USER)                            " +
-                        "         OR (p.name = 'originalSender' and p.value = :ORIGINAL_USER)                         " +
+                        "         (p.name = 'finalRecipient' and (                                                             " +
+                        "             (:STRICT_ORIGINAL_USER_MATCH = false and lower(p.value) = lower(:ORIGINAL_USER))              " +
+                        "             or (:STRICT_ORIGINAL_USER_MATCH = true and (                                   " +
+                        "                 ((p.type is not null and p.type <> '') and lower(concat(concat(p.type, ':'), p.value)) = lower(:ORIGINAL_USER)) " +
+                        "                 or ((p.type is null or p.type = '') and lower(p.value) = lower(:ORIGINAL_USER))           " +
+                        "             ))                                                                              " +
+                        "         ))                                                                                  " +
+                        "         OR (p.name = 'originalSender' and (                                                          " +
+                        "             (:STRICT_ORIGINAL_USER_MATCH = false and lower(p.value) = lower(:ORIGINAL_USER))              " +
+                        "             or (:STRICT_ORIGINAL_USER_MATCH = true and (                                   " +
+                        "                 ((p.type is not null and p.type <> '') and lower(concat(concat(p.type, ':'), p.value)) = lower(:ORIGINAL_USER)) " +
+                        "                 or ((p.type is null or p.type = '') and lower(p.value) = lower(:ORIGINAL_USER))           " +
+                        "             ))                                                                              " +
+                        "         ))                                                                                  " +
                         "        )                                                                                    " +
                         "     )                                                                                       " +
                         "AND (:START_DATE is null or uml.userMessage.entityId >= :START_DATE)                         " +
                         "AND (:END_DATE is null or uml.userMessage.entityId < :END_DATE)                             "),
         @NamedQuery(name = "UserMessageLog.findFailedMessagesDuringPeriod",
-                query = "SELECT um.entityId                 as " + UserMessageLogDto.ENTITY_ID + "            ,      " +
-                        "       um.messageId                as " + UserMessageLogDto.MESSAGE_ID + "           ,      " +
-                        "       um.mshRole.role             as " + UserMessageLogDto.MESSAGE_ROLE + "         ,      " +
-                        "       p.value                     as " + UserMessageLogDto.PROP_VALUE + "           ,      " +
-                        "       p.name                      as " + UserMessageLogDto.PROP_NAME + "                   " +
+                query = "SELECT DISTINCT um.messageId                                                                  " +
                         "FROM UserMessageLog uml                                                                      " +
                         "JOIN uml.userMessage um                                                                      " +
-                        "left join um.messageProperties p                                                             " +
+                        "LEFT JOIN um.messageProperties finalRecipientProp ON finalRecipientProp.name = 'finalRecipient'       " +
+                        "LEFT JOIN um.messageProperties originalSenderProp ON originalSenderProp.name = 'originalSender'       " +
                         "WHERE uml.messageStatus.entityId = :MESSAGE_STATUS_ID                                      " +
                         "AND uml.deleted IS NULL                                                                      " +
-                        "AND (                                                                                        " +
-                        "       (:FINAL_RECIPIENT is null and :ORIGINAL_USER is null)                                 " +
-                        "       OR (p.name = 'finalRecipient' and p.value = :FINAL_RECIPIENT)                         " +
-                        "       OR (p.name = 'originalSender' and p.value = :ORIGINAL_USER)                           " +
-                        ")                                                                                            " +
+                        "AND (:FINAL_RECIPIENT is null OR lower(finalRecipientProp.value) = lower(:FINAL_RECIPIENT))               " +
+                        "AND (:ORIGINAL_USER is null OR (                                                            " +
+                        "       (:STRICT_ORIGINAL_USER_MATCH = false and lower(originalSenderProp.value) = lower(:ORIGINAL_USER))   " +
+                        "       OR (:STRICT_ORIGINAL_USER_MATCH = true AND (                                          " +
+                        "            ((originalSenderProp.type is not null and originalSenderProp.type <> '') and lower(concat(concat(originalSenderProp.type, ':'), originalSenderProp.value)) = lower(:ORIGINAL_USER)) " +
+                        "            OR ((originalSenderProp.type is null or originalSenderProp.type = '') and lower(originalSenderProp.value) = lower(:ORIGINAL_USER)) " +
+                        "       ))                                                                                   " +
+                        "))                                                                                           " +
                         "AND (:START_DATE is null or uml.userMessage.entityId >= :START_DATE)                         " +
                         "AND (:END_DATE is null or uml.userMessage.entityId < :END_DATE)                             "),
 
@@ -97,7 +121,7 @@ import java.util.Date;
                 query = "SELECT new eu.domibus.api.model.UserMessageLogDto(um.entityId,um.messageId,uml.backend,um.action.value, um.service.type, um.service.value,p)      " + // need this property in WSPlugin
                         "FROM UserMessageLog uml                                                                        " +
                         "INNER JOIN uml.userMessage um                                                                  " +
-                        "left join um.messageProperties p on p.name = 'finalRecipient'                                  " +
+                        "left join um.messageProperties p on p.name = 'finalRecipient'                                     " +
                         "where uml.messageStatus IN :MSG_STATUSES                                                       " +
                         "and um.mpc = :MPC                                                                              " +
                         "and uml.deleted is null                                                                        " +
@@ -107,7 +131,7 @@ import java.util.Date;
                 query = "SELECT new eu.domibus.api.model.UserMessageLogDto(um.entityId,um.messageId,uml.backend,um.action.value, um.service.type, um.service.value,p)      " + // need this property in WSPlugin
                         "FROM UserMessageLog uml                                                                        " +
                         "INNER JOIN uml.userMessage um                                                                  " +
-                        "left join um.messageProperties p on p.name = 'finalRecipient'                                  " +
+                        "left join um.messageProperties p on p.name = 'finalRecipient'                                     " +
                         "where uml.messageStatus IN :MSG_STATUSES                                                       " +
                         "and um.mpc = :MPC                                                                              " +
                         "and uml.downloaded is not null and uml.downloaded < :DATE                                      " +
@@ -116,7 +140,7 @@ import java.util.Date;
                 query = "SELECT new eu.domibus.api.model.UserMessageLogDto(um.entityId,um.messageId,uml.backend,um.action.value, um.service.type, um.service.value,p)      " + // need this property in WSPlugin
                         "FROM UserMessageLog uml                                                                        " +
                         "INNER JOIN uml.userMessage um                                                                  " +
-                        "left join um.messageProperties p on p.name = 'finalRecipient'                                  " +
+                        "left join um.messageProperties p on p.name = 'finalRecipient'                                     " +
                         "where uml.messageStatus IN :MSG_STATUSES                                                       " +
                         "and um.mpc = :MPC                                                                              " +
                         "and uml.modificationTime is not null                                                           " +
@@ -140,6 +164,13 @@ import java.util.Date;
                         "and uml.modificationTime is not null                                                           " +
                         "and uml.modificationTime < :DATE                                                               " +
                         "and ((:EARCHIVE_IS_ACTIVE = true and uml.archived is not null) or :EARCHIVE_IS_ACTIVE = false)"),
+        @NamedQuery(name = "UserMessageLog.findCreatedUserMessagesOlderThan",
+                query = "SELECT new eu.domibus.api.model.UserMessageLogDto(um.entityId,um.messageId,uml.backend,um.action.value, um.service.type, um.service.value)" +
+                        "FROM UserMessageLog uml                                                                        " +
+                        "INNER JOIN uml.userMessage um                                                                  " +
+                        "where uml.messageStatus = :MSG_STATUS                                                          " +
+                        "and um.timestamp is not null                                                                   " +
+                        "and um.timestamp < :DATE                                                                       "),
         @NamedQuery(name = "UserMessageLog.findAllMessages",
                 query = "SELECT um.entityId                 as " + UserMessageLogDto.ENTITY_ID + "             ,     " +
                         "       um.messageId                as " + UserMessageLogDto.MESSAGE_ID + "            ,     " +
@@ -201,14 +232,13 @@ import java.util.Date;
                         "   uml.messageStatus = :DELETED_STATUS                    " +
                         "WHERE uml.entityId IN( :ENTITY_IDS )                       "),
         @NamedQuery(name = "UserMessageLog.findUnsentAndWaitingForRetryMessages",
-                query = "select new eu.domibus.api.model.UserMessageLogDto(um.entityId, um.messageId, uml.backend) " +
+                query = "select new eu.domibus.api.model.UserMessageLogDto(um.entityId, um.messageId, uml.backend, uml.acknowledged, uml.messageStatus.messageStatus) " +
                         "FROM UserMessageLog uml " +
                         "INNER JOIN uml.userMessage um " +
                         "where uml.received <= :MINUTES_AGO_TIMESTAMP " +
                         "and (uml.restored is null or uml.restored <= :MINUTES_AGO_TIMESTAMP) " +
                         "and (uml.messageStatus = :SEND_ENQUEUED or uml.messageStatus = :WAITING_FOR_RETRY) " +
                         "and uml.entityId < :MAX_ENTITY_ID " +
-                        "and uml.acknowledged is null " + // this is only a preventive measure, as WFR and SEND_ENQUEUED messages should not normally have the 'acknowledged' timestamp set
                         "order by uml.entityId asc"), // ensure consistent ordering when retrying messages (prioritize older messages)
         @NamedQuery(name = "UserMessageLog.countUnsentAndWaitingForRetryMessages",
                 query = "select count(um.messageId) " +
@@ -217,13 +247,18 @@ import java.util.Date;
                         "where uml.received <= :MINUTES_AGO_TIMESTAMP " +
                         "and (uml.restored is null or uml.restored <= :MINUTES_AGO_TIMESTAMP) " +
                         "and (uml.messageStatus = :SEND_ENQUEUED or uml.messageStatus = :WAITING_FOR_RETRY) " +
-                        "and uml.entityId < :MAX_ENTITY_ID " +
-                        "and uml.acknowledged is null"), // this is only a preventive measure, as WFR and SEND_ENQUEUED messages should not normally have the 'acknowledged' timestamp set
+                        "and uml.entityId < :MAX_ENTITY_ID"),
 })
 public class UserMessageLog extends AbstractNoGeneratedPkEntity implements Reprogrammable {
 
+    public static final String FINAL_RECIPIENT_PROPERTY = "finalRecipient";
+    public static final String ORIGINAL_SENDER_PROPERTY = "originalSender";
+
     @Column(name = "BACKEND")
     private String backend;
+
+    @Column(name = "AUTO_SEND_IF_COMPLETE")
+    private Boolean autoSendIfComplete;
 
     @Column(name = "RECEIVED")
     @Temporal(TemporalType.TIMESTAMP)
@@ -338,6 +373,14 @@ public class UserMessageLog extends AbstractNoGeneratedPkEntity implements Repro
 
     public void setBackend(String backend) {
         this.backend = backend;
+    }
+
+    public Boolean getAutoSendIfComplete() {
+        return autoSendIfComplete;
+    }
+
+    public void setAutoSendIfComplete(Boolean autoSendIfComplete) {
+        this.autoSendIfComplete = autoSendIfComplete;
     }
 
     public Date getReceived() {

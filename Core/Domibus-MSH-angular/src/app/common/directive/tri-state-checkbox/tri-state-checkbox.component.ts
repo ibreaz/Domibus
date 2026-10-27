@@ -28,7 +28,7 @@ export class TriStateCheckboxComponent implements ControlValueAccessor {
   private onTouched: () => void;
 
   writeValue(value: any) {
-    this.value = value || this.tape[0];
+    this.value = value === undefined ? this.tape[0] : value;
   }
 
   setDisabledState(disabled: boolean) {

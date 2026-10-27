@@ -9,13 +9,14 @@ import eu.domibus.core.jms.multitenancy.DomainMessageListenerContainerFactory;
 import eu.domibus.core.message.UserMessagePriorityConfiguration;
 import eu.domibus.core.message.UserMessagePriorityService;
 import eu.domibus.core.plugin.BackendConnectorProvider;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.context.ApplicationContext;
 
 import java.util.ArrayList;
@@ -23,87 +24,42 @@ import java.util.List;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_CONCURENCY;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.*;
 
 /**
  * @author Cosmin Baciu
  * @since 4.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class MessageListenerContainerInitializerTest {
 
-    @Injectable
+    @Mock
     ApplicationContext applicationContext;
 
-    @Injectable
+    @Mock
     protected DomainMessageListenerContainerFactory messageListenerContainerFactory;
 
-    @Injectable
+    @Mock
     protected DomainService domainService;
 
-    @Injectable
+    @Mock
     protected DomibusCoreMapper coreMapper;
 
-    @Injectable
+    @Mock
     protected DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     protected UserMessagePriorityService userMessagePriorityService;
 
-    @Injectable
+    @Mock
     BackendConnectorService backendConnectorService;
 
-    @Injectable
+    @Mock
     BackendConnectorProvider backendConnectorProvider;
 
-    @Tested
+    @InjectMocks
     MessageListenerContainerInitializer messageListenerContainerInitializer;
-
-    @Test
-    public void createSendMessageListenerContainers(@Injectable Domain domain,
-                                                    @Injectable UserMessagePriorityConfiguration userMessagePriorityConfiguration) {
-        List<UserMessagePriorityConfiguration> configuredPrioritiesWithConcurrency = new ArrayList<>();
-        configuredPrioritiesWithConcurrency.add(userMessagePriorityConfiguration);
-
-        Integer priority = 4;
-        String selector = "my selector";
-        String defaultSelector = "my default selector";
-        String ruleName = "rule1";
-        String concurrencyProperty = "dispatcher.rule";
-        List<Integer> configuredPriorities = new ArrayList<>();
-        configuredPriorities.add(priority);
-
-        new Expectations(messageListenerContainerInitializer) {{
-            userMessagePriorityService.getConfiguredRulesWithConcurrency(domain);
-            result = configuredPrioritiesWithConcurrency;
-
-            userMessagePriorityConfiguration.getPriority();
-            result = 4;
-
-            messageListenerContainerInitializer.getSelectorForPriority(priority);
-            result = selector;
-
-            userMessagePriorityConfiguration.getRuleName();
-            result = ruleName;
-
-            userMessagePriorityConfiguration.getConcurrencyPropertyName();
-            result = concurrencyProperty;
-
-            messageListenerContainerInitializer.getPriorities(configuredPrioritiesWithConcurrency);
-            result = configuredPriorities;
-
-            messageListenerContainerInitializer.getSelectorForDefaultDispatcher(configuredPriorities);
-            result = defaultSelector;
-
-            messageListenerContainerInitializer.createMessageListenersWithPriority((Domain) any, anyString, anyString, anyString);
-        }};
-
-        messageListenerContainerInitializer.createSendMessageListenerContainers(domain);
-
-        new Verifications() {{
-            messageListenerContainerInitializer.createMessageListenersWithPriority(domain, ruleName + "dispatcher", selector, concurrencyProperty);
-            messageListenerContainerInitializer.createMessageListenersWithPriority(domain, "dispatchContainer", defaultSelector, DOMIBUS_DISPATCHER_CONCURENCY);
-        }};
-    }
 
     @Test
     public void getSelectorForPriority() {

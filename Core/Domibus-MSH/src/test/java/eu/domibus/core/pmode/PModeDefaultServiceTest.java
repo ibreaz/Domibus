@@ -13,59 +13,56 @@ import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryLookupService;
 import eu.domibus.core.pmode.validation.PModeValidationHelper;
 import eu.domibus.messaging.XmlProcessingException;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+
+import static org.mockito.Mockito.*;
 
 /**
  * @author Cosmin Baciu
  * @since 3.3
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class PModeDefaultServiceTest {
 
-    @Tested
+    @InjectMocks
     PModeDefaultService pModeDefaultService;
 
-    @Injectable
+    @Mock
     private MpcService mpcService;
-    @Injectable
+    @Mock
     private UserMessageService userMessageService;
-    @Injectable
+    @Mock
     private PullMessageService pullMessageService;
-    @Injectable
+    @Mock
     private PModeProvider pModeProvider;
-    @Injectable
+    @Mock
     private PModeValidationHelper pModeValidationHelper;
-    @Injectable
+    @Mock
     private DomibusPropertyProvider domibusPropertyProvider;
-    @Injectable
+    @Mock
     private DynamicDiscoveryLookupService dynamicDiscoveryLookupService;
-    @Injectable
+    @Mock
     private MessageExchangeService messageExchangeService;
 
 
-
     @Test
-    public void testGetLegConfiguration(@Injectable final UserMessage userMessage,
-                                        @Injectable final eu.domibus.common.model.configuration.LegConfiguration legConfigurationEntity) throws Exception {
+    public void testGetLegConfiguration(@Mock final UserMessage userMessage,
+            @Mock final eu.domibus.common.model.configuration.LegConfiguration legConfigurationEntity) throws Exception {
         final String legName = "leg1";
-        new Expectations() {{
-            pModeProvider.getLegConfigurationByName(legName);
-            result = legConfigurationEntity;
+        when(pModeProvider.getLegConfigurationByName(legName)).thenReturn(legConfigurationEntity);
 
-        }};
+        PModeDefaultService spyService = spy(pModeDefaultService);
 
-        pModeDefaultService.getLegConfiguration(legName);
-
-        new Verifications() {{
-            pModeDefaultService.convert(legConfigurationEntity);
-        }};
+        spyService.getLegConfiguration(legName);
+        verify(spyService).convert(legConfigurationEntity);
     }
 
     @Test
@@ -74,15 +71,8 @@ public class PModeDefaultServiceTest {
         byte[] file = new byte[]{1, 0, 1};
         XmlProcessingException xmlProcessingException = new XmlProcessingException("UnitTest1");
         xmlProcessingException.getErrors().add("error1");
-
-        new Expectations() {{
-            pModeProvider.updatePModes((byte[]) any, anyString);
-            result = xmlProcessingException;
-
-            //noinspection ThrowableNotThrown
-            pModeValidationHelper.getPModeValidationException(xmlProcessingException, "Failed to upload the PMode file due to: ");
-            result = new PModeValidationException("Failed to upload the PMode file due to: ", null);
-        }};
+        when(pModeProvider.updatePModes(any(byte[].class), anyString())).thenThrow(xmlProcessingException);
+        when(pModeValidationHelper.getPModeValidationException(xmlProcessingException, "Failed to upload the PMode file due to: ")).thenThrow(new PModeValidationException("Failed to upload the PMode file due to: ", null));
 
         // When
         try {

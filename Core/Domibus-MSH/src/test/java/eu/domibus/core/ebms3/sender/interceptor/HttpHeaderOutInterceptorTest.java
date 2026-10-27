@@ -2,12 +2,16 @@ package eu.domibus.core.ebms3.sender.interceptor;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.domibus.api.property.DomibusPropertyProvider;
-import mockit.Injectable;
-import mockit.Tested;
 import org.apache.cxf.message.Message;
 import org.apache.cxf.message.MessageImpl;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -18,14 +22,16 @@ import java.util.Map;
  * @author Catalin Enache
  * @since 4.2
  */
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class HttpHeaderOutInterceptorTest {
 
-    @Injectable
+    @Mock
     private DomibusPropertyProvider domibusPropertyProvider;
-    @Injectable
+    @Mock
     private ObjectMapper domibusJsonMapper;
 
-    @Tested
+    @InjectMocks
     HttpHeaderInInterceptor httpHeaderInInterceptor;
 
     @Test

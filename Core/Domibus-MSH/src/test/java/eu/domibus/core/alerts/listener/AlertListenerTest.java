@@ -1,54 +1,54 @@
 package eu.domibus.core.alerts.listener;
 
-import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.util.DatabaseUtil;
 import eu.domibus.core.alerts.model.service.Alert;
 import eu.domibus.core.alerts.service.AlertDispatcherService;
-import mockit.Injectable;
-import mockit.Mocked;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 /**
  * @author Thomas Dussart
  * @since 4.0
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class AlertListenerTest {
 
-    @Injectable
+    @Mock
     private AlertDispatcherService alertDispatcherService;
 
-    @Injectable
+    @Mock
     private DomainContextProvider domainContextProvider;
 
-    @Injectable
+    @Mock
     private DatabaseUtil databaseUtil;
 
-    @Tested
+    @InjectMocks
     private AlertListener alertListener;
 
     @Test
-    public void onAlertWithDomain(@Mocked final Alert alert) {
+    public void onAlertWithDomain(@Mock final Alert alert) {
         final String domain = "domain";
         alertListener.onAlert(alert, domain);
-        new Verifications(){{
-            domainContextProvider.setCurrentDomain(domain); times=1;
-            alertDispatcherService.dispatch(alert);
-        }};
+        verify(domainContextProvider).setCurrentDomain(domain);
+        verify(alertDispatcherService).dispatch(alert);
     }
 
     @Test
-    public void onAlertWithSuper(@Mocked final Alert alert) {
+    public void onAlertWithSuper(@Mock final Alert alert) {
         final String domain = null;
         alertListener.onAlert(alert, domain);
-        new Verifications(){{
-            domainContextProvider.setCurrentDomain(withAny(new Domain())); times=0;
-            alertDispatcherService.dispatch(alert);
-        }};
+        verify(domainContextProvider, never()).setCurrentDomain(anyString());
+        verify(alertDispatcherService).dispatch(alert);
     }
 }

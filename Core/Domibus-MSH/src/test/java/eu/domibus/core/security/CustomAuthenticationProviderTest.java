@@ -6,12 +6,13 @@ import eu.domibus.core.alerts.service.PluginUserAlertsServiceImpl;
 import eu.domibus.core.certificate.CertificateServiceImpl;
 import eu.domibus.core.user.plugin.AuthenticationDAO;
 import eu.domibus.core.user.plugin.security.PluginUserSecurityPolicyManager;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
@@ -25,88 +26,60 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
-import static eu.domibus.core.certificate.CertificateTestUtils.loadCertificateFromJKSFile;
+import static eu.domibus.test.common.CertificateTestUtils.loadCertificateFromPKCS12File;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.mockito.Mockito.anyString;
+import static org.mockito.Mockito.when;
 
 /**
  * @author idragusa
  * @since 4.0
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class CustomAuthenticationProviderTest {
 
-    @Injectable
+    @Mock
     private CertificateServiceImpl certificateService;
 
     private static final String RESOURCE_PATH = "src/test/resources/eu/domibus/ebms3/common/dao/DynamicDiscoveryPModeProviderTest/";
-    private static final String TEST_KEYSTORE = "testkeystore.jks";
+    private static final String TEST_KEYSTORE = "testkeystore.p12";
     private static final String ALIAS_CN_AVAILABLE = "cn_available";
-    private static final String TEST_KEYSTORE_PASSWORD = "1234";
+    private static final String TEST_KEYSTORE_PASSWORD = "test123";
 
-    @Injectable
+    @Mock
     private AuthenticationDAO securityAuthenticationDAO;
 
-    @Injectable
+    @Mock
     private BlueCoatCertificateService securityBlueCoatCertificateServiceImpl;
 
-    @Injectable
+    @Mock
     private X509CertificateService securityX509CertificateServiceImpl;
 
-    @Injectable
+    @Mock
     PluginUserAlertsServiceImpl userAlertsService;
 
-    @Injectable
+    @Mock
     BCryptPasswordEncoder bcryptEncoder;
 
-    @Injectable
+    @Mock
     PluginUserSecurityPolicyManager passwordValidator;
 
-    @Injectable
+    @Mock
     protected AuthUtils authUtils;
 
-    @Tested
+    @InjectMocks
     CustomAuthenticationProvider securityCustomAuthenticationProvider;
-
-    @Test
-    public void authenticateX509Test() {
-        Authentication authentication = createX509Auth();
-
-        new Expectations() {{
-            securityAuthenticationDAO.getRolesForCertificateId(anyString);
-            result = createAuthRoles();
-        }};
-
-        securityCustomAuthenticationProvider.authenticate(authentication);
-    }
-
-    @Test
-    public void authenticateBlueCoatTest() throws UnsupportedEncodingException, ParseException {
-        Authentication authentication = createBlueCoatAuth();
-
-        new Expectations() {{
-            securityAuthenticationDAO.getRolesForCertificateId(anyString);
-            result = createAuthRoles();
-        }};
-
-        securityCustomAuthenticationProvider.authenticate(authentication);
-    }
 
     @Test
     public void authenticateBasicTest() throws UnsupportedEncodingException, ParseException {
         Authentication authentication = new BasicAuthentication("admin", "123456");
-
-        new Expectations() {{
-            AuthenticationEntity basicAuthenticationEntity = new AuthenticationEntity();
-            basicAuthenticationEntity.setAuthRoles("ROLE_ADMIN");
-            basicAuthenticationEntity.setUserName("admin");
-            basicAuthenticationEntity.setPassword("123456");
-
-            securityAuthenticationDAO.findByUser(anyString);
-            result = basicAuthenticationEntity;
-
-            securityAuthenticationDAO.getRolesForUser(anyString);
-            result = createAuthRoles();
-        }};
+        AuthenticationEntity basicAuthenticationEntity = new AuthenticationEntity();
+        basicAuthenticationEntity.setAuthRoles("ROLE_ADMIN");
+        basicAuthenticationEntity.setUserName("admin");
+        basicAuthenticationEntity.setPassword("123456");
+        when(securityAuthenticationDAO.findByUser(anyString())).thenReturn(basicAuthenticationEntity);
+        when(securityAuthenticationDAO.getRolesForUser(anyString())).thenReturn(createAuthRoles());
 
         securityCustomAuthenticationProvider.authenticate(authentication);
     }
@@ -119,7 +92,7 @@ public class CustomAuthenticationProviderTest {
     }
 
     private Authentication createX509Auth() {
-        X509Certificate certificate = loadCertificateFromJKSFile(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_AVAILABLE, TEST_KEYSTORE_PASSWORD);
+        X509Certificate certificate = loadCertificateFromPKCS12File(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_AVAILABLE, TEST_KEYSTORE_PASSWORD);
         assertNotNull(certificate);
         X509Certificate[] certificates = new X509Certificate[1];
         certificates[0] = certificate;

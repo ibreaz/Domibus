@@ -1,30 +1,33 @@
 package eu.domibus.plugin.fs.jaxb;
 
 import eu.domibus.plugin.convert.StringToTemporalAccessorConverter;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.apache.commons.lang3.reflect.FieldUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+
+import static org.mockito.Mockito.when;
 
 /**
  * @author Soumya Chandran
  * @since 4.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class) @MockitoSettings(strictness = Strictness.WARN)
 public class TimeAdapterTest {
 
-    @Injectable
+    @Mock
     private StringToTemporalAccessorConverter converter;
 
-    @Tested(availableDuringSetup = true)
+    @InjectMocks
     private TimeAdapter timeAdapter;
 
     @BeforeEach
@@ -36,10 +39,7 @@ public class TimeAdapterTest {
     public void testUnmarshall_returnsNullTimeForNullInputString() throws Exception {
         // GIVEN
         String input = null;
-        new Expectations() {{
-            converter.convert(input);
-            result = null;
-        }};
+        when(converter.convert(input)).thenReturn(null);
 
         // WHEN
         LocalTime result = timeAdapter.unmarshal(input);
@@ -49,13 +49,10 @@ public class TimeAdapterTest {
     }
 
     @Test
-    public void testUnmarshall_returnsParsedTimeForNonNullInputString(@Injectable LocalTime parsedTime) throws Exception {
+    public void testUnmarshall_returnsParsedTimeForNonNullInputString(@Mock LocalTime parsedTime) throws Exception {
         // GIVEN
         String input = "09:34:36";
-        new Expectations() {{
-            converter.convert(input);
-            result = parsedTime;
-        }};
+        when(converter.convert(input)).thenReturn(parsedTime);
 
         // WHEN
         LocalTime result = timeAdapter.unmarshal(input);
@@ -78,13 +75,10 @@ public class TimeAdapterTest {
 
 
     @Test
-    public void testMarshall_returnsFormattedTimeForNonNullInputTime(@Injectable LocalTime input) throws Exception {
+    public void testMarshall_returnsFormattedTimeForNonNullInputTime(@Mock LocalTime input) throws Exception {
         // GIVEN
         String formattedTime = "09:34:36";
-        new Expectations() {{
-            input.format(DateTimeFormatter.ISO_TIME);
-            result = formattedTime;
-        }};
+        when(input.format(DateTimeFormatter.ISO_TIME)).thenReturn(formattedTime);
 
         // WHEN
         String result = timeAdapter.marshal(input);

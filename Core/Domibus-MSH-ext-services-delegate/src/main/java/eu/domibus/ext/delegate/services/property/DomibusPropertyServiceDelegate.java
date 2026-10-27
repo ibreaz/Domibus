@@ -2,7 +2,7 @@ package eu.domibus.ext.delegate.services.property;
 
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainService;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.common.NotificationType;
 import eu.domibus.ext.delegate.mapper.DomibusExtMapper;
 import eu.domibus.ext.domain.DomainDTO;
@@ -26,7 +26,7 @@ public class DomibusPropertyServiceDelegate implements DomibusPropertyExtService
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DomibusPropertyServiceDelegate.class);
 
-    final protected DomibusPropertyProvider domibusPropertyProvider;
+    final protected DomibusPropertyManager domibusPropertyProvider;
 
     final protected DomainService domainService;
 
@@ -34,7 +34,7 @@ public class DomibusPropertyServiceDelegate implements DomibusPropertyExtService
 
     final protected DomainContextExtService domainContextService;
 
-    public DomibusPropertyServiceDelegate(DomibusPropertyProvider domibusPropertyProvider,
+    public DomibusPropertyServiceDelegate(DomibusPropertyManager domibusPropertyProvider,
                                           DomainService domainService,
                                           DomibusExtMapper domibusExtMapper,
                                           DomainContextExtService domainContextService) {
@@ -57,6 +57,16 @@ public class DomibusPropertyServiceDelegate implements DomibusPropertyExtService
     @Override
     public Integer getIntegerProperty(String propertyName) {
         return domibusPropertyProvider.getIntegerProperty((propertyName));
+    }
+
+    @Override
+    public Long getLongProperty(String propertyName) {
+        return domibusPropertyProvider.getLongProperty(propertyName);
+    }
+
+    @Override
+    public Double getDecimalProperty(String propertyName) {
+        return domibusPropertyProvider.getDecimalProperty(propertyName);
     }
 
     @Override
@@ -117,6 +127,26 @@ public class DomibusPropertyServiceDelegate implements DomibusPropertyExtService
     }
 
     @Override
+    public void setBooleanProperty(String propertyName, Boolean propertyValue) {
+        domibusPropertyProvider.setBooleanProperty(propertyName, propertyValue);
+    }
+
+    @Override
+    public void setIntegerProperty(String propertyName, Integer propertyValue) {
+        domibusPropertyProvider.setIntegerProperty(propertyName, propertyValue);
+    }
+
+    @Override
+    public void setLongProperty(String propertyName, Long propertyValue) {
+        domibusPropertyProvider.setLongProperty(propertyName, propertyValue);
+    }
+
+    @Override
+    public void setDecimalProperty(String propertyName, Double propertyValue) {
+        domibusPropertyProvider.setDecimalProperty(propertyName, propertyValue);
+    }
+
+    @Override
     public boolean containsDomainPropertyKey(DomainDTO domainDTO, String propertyName) {
         final Domain domain = domibusExtMapper.domainDTOToDomain(domainDTO);
         return domibusPropertyProvider.containsDomainPropertyKey(domain, propertyName);
@@ -131,6 +161,30 @@ public class DomibusPropertyServiceDelegate implements DomibusPropertyExtService
     public void setProperty(DomainDTO domain, String propertyName, String propertyValue, boolean broadcast) {
         final Domain domibusDomain = domibusExtMapper.domainDTOToDomain(domain);
         domibusPropertyProvider.setProperty(domibusDomain, propertyName, propertyValue, broadcast);
+    }
+
+    @Override
+    public void setBooleanProperty(DomainDTO domain, String propertyName, Boolean propertyValue, boolean broadcast) {
+        final Domain domibusDomain = domibusExtMapper.domainDTOToDomain(domain);
+        domibusPropertyProvider.setProperty(domibusDomain, propertyName, String.valueOf(propertyValue), broadcast);
+    }
+
+    @Override
+    public void setIntegerProperty(DomainDTO domain, String propertyName, Integer propertyValue, boolean broadcast) {
+        final Domain domibusDomain = domibusExtMapper.domainDTOToDomain(domain);
+        domibusPropertyProvider.setProperty(domibusDomain, propertyName, String.valueOf(propertyValue), broadcast);
+    }
+
+    @Override
+    public void setLongProperty(DomainDTO domain, String propertyName, Long propertyValue, boolean broadcast) {
+        final Domain domibusDomain = domibusExtMapper.domainDTOToDomain(domain);
+        domibusPropertyProvider.setProperty(domibusDomain, propertyName, String.valueOf(propertyValue), broadcast);
+    }
+
+    @Override
+    public void setDecimalProperty(DomainDTO domain, String propertyName, Double propertyValue, boolean broadcast) {
+        final Domain domibusDomain = domibusExtMapper.domainDTOToDomain(domain);
+        domibusPropertyProvider.setProperty(domibusDomain, propertyName, String.valueOf(propertyValue), broadcast);
     }
 
     @Override

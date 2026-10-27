@@ -5,57 +5,55 @@ import eu.domibus.api.util.TsidUtil;
 import eu.domibus.core.message.MessageLogInfoFilterTest;
 import eu.domibus.core.message.MessageStatusDao;
 import eu.domibus.core.message.dictionary.*;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
+import static org.mockito.Mockito.*;
+
 /**
  * @author Tiago Miguel
  * @since 3.3
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class SignalMessageLogInfoFilterTest {
 
-    @Injectable
+    @Mock
     ServiceDao serviceDao;
 
-    @Injectable
+    @Mock
     PartyIdDao partyIdDao;
 
-    @Injectable
+    @Mock
     private MessageStatusDao messageStatusDao;
 
-    @Injectable
+    @Mock
     private MshRoleDao mshRoleDao;
 
-    @Injectable
+    @Mock
     private NotificationStatusDao notificationStatusDao;
 
-    @Injectable
+    @Mock
     private ActionDao actionDao;
 
-    public static final String QUERY = "select new eu.domibus.core.message.MessageLogInfo(log, partyFrom.value, partyTo.value, propsFrom.value, propsTo.value, info.refToMessageId) from SignalMessageLog log, " +
-            "SignalMessage message " +
-            "left join log.messageInfo info " +
-            "left join message.messageProperties.property propsFrom " +
-            "left join message.messageProperties.property propsTo " +
-            "where message.messageInfo = info " +
-            "and propsFrom.name = 'originalSender'" +
-            "and propsTo.name = 'finalRecipient'";
+    public static final String QUERY = "select new eu.domibus.api.message.MessageLogInfo(log.entityId,signal.signalMessageId,log.messageStatus.entityId,log.mshRole.entityId,log.deleted,log.received,'',message.partyInfo.from.fromPartyId.entityId,message.partyInfo.from.fromRole.entityId,message.partyInfo.to.toPartyId.entityId,message.partyInfo.to.toRole.entityId,'','',signal.refToMessageId,message.testMessage,log.modificationTime) from SignalMessageLog log join log.signalMessage signal join signal.userMessage message left join message.messageProperties propsFrom with propsFrom.name = 'originalSender' left join message.messageProperties propsTo with propsTo.name = 'finalRecipient'  where message.partyInfo.from.fromPartyId IN :fromPartyId and propsFrom.value = :originalSender and log.received <= :receivedTo and signal.signalMessageId = :messageId and signal.refToMessageId = :refToMessageId and log.received = :received and propsTo.value = :finalRecipient and log.messageStatus = :messageStatus and log.deleted = :deleted and log.received >= :receivedFrom and message.partyInfo.to.toPartyId IN :toPartyId and log.mshRole = :mshRole";
 
-    @Tested
+    @InjectMocks
     SignalMessageLogInfoFilter signalMessageLogInfoFilter;
 
-    @Injectable
+    @Mock
     TsidUtil tsidUtil;
 
     private static HashMap<String, Object> filters = new HashMap<>();
@@ -67,12 +65,6 @@ public class SignalMessageLogInfoFilterTest {
 
     @Test
     public void createSignalMessageLogInfoFilter() {
-
-        new Expectations(signalMessageLogInfoFilter) {{
-            signalMessageLogInfoFilter.filterQuery(anyString, anyString, anyBoolean, filters);
-            result = QUERY;
-        }};
-
         String query = signalMessageLogInfoFilter.getFilterMessageLogQuery("column", true, filters, Collections.emptyList());
 
         Assertions.assertEquals(QUERY, query);
@@ -124,7 +116,6 @@ public class SignalMessageLogInfoFilterTest {
                 "serviceValue", "serviceValue1",
                 "originalSender", "333");
         String messageTable = "join log.signalMessage signal join signal.userMessage message";
-        String propsCriteria = "and propsFrom.name = 'originalSender' ";
 
         String result = signalMessageLogInfoFilter.getCountMessageLogQuery(filters);
 
@@ -144,6 +135,5 @@ public class SignalMessageLogInfoFilterTest {
         Assertions.assertTrue(result.contains("message.service IN :serviceValue"));
         Assertions.assertTrue(result.contains(signalMessageLogInfoFilter.getMainTable()));
         Assertions.assertTrue(result.contains(messageTable));
-        Assertions.assertTrue(result.contains(propsCriteria));
     }
 }

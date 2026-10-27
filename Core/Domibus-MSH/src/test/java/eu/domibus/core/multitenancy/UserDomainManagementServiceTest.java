@@ -8,35 +8,41 @@ import eu.domibus.core.multitenancy.dao.UserDomainDao;
 import eu.domibus.core.user.plugin.AuthenticationDAO;
 import eu.domibus.core.user.ui.User;
 import eu.domibus.core.user.ui.UserDao;
-import mockit.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import static java.util.Arrays.asList;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * @author François Gautier
  * @version 5.1
  */
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class UserDomainManagementServiceTest {
 
-    @Injectable
+    @Mock
     protected DomibusTaskExecutor domainTaskExecutor;
 
-    @Injectable
+    @Mock
     protected UserDomainDao userDomainDao;
-    @Injectable
+    @Mock
 
     protected DomibusLocalCacheService domibusLocalCacheService;
-    @Injectable
+    @Mock
     private AuthenticationDAO authenticationDAO;
-    @Injectable
+    @Mock
     private UserDao userDao;
-    @Tested
+    @InjectMocks
     UserDomainManagementService userDomainManagementService;
     private Domain domain;
 
@@ -49,25 +55,14 @@ public class UserDomainManagementServiceTest {
     @Test
     public void addDomain() {
         ReflectionTestUtils.setField(userDomainManagementService, "domainTaskExecutor", new DomibusTaskExecutorTestImpl());
-        new Expectations() {{
-            authenticationDAO.findAll();
-            result = asList(getPluginUser("pluginUser1"),
-                    getPluginUser("pluginUser2"));
-            userDao.listUsers();
-            result = asList(getUser("user1"), getUser("user2"));
-        }};
+        when(authenticationDAO.findAll()).thenReturn(asList(getPluginUser("pluginUser1"),
+                getPluginUser("pluginUser2")));
+        when(userDao.listUsers()).thenReturn(asList(getUser("user1"), getUser("user2")));
         userDomainManagementService.onDomainAdded(domain);
-
-        new Verifications() {{
-            userDomainDao.updateOrCreateUserDomain("pluginUser1", domain.getCode());
-            times = 1;
-            userDomainDao.updateOrCreateUserDomain("pluginUser2", domain.getCode());
-            times = 1;
-            userDomainDao.updateOrCreateUserDomain("user1", domain.getCode());
-            times = 1;
-            userDomainDao.updateOrCreateUserDomain("user2", domain.getCode());
-            times = 1;
-        }};
+        verify(userDomainDao).updateOrCreateUserDomain("pluginUser1", domain.getCode());
+        verify(userDomainDao).updateOrCreateUserDomain("pluginUser2", domain.getCode());
+        verify(userDomainDao).updateOrCreateUserDomain("user1", domain.getCode());
+        verify(userDomainDao).updateOrCreateUserDomain("user2", domain.getCode());
     }
 
     private User getUser(String userName) {
@@ -85,18 +80,10 @@ public class UserDomainManagementServiceTest {
     @Test
     public void removeDomain() throws Exception {
         ReflectionTestUtils.setField(userDomainManagementService, "domainTaskExecutor", new DomibusTaskExecutorTestImpl());
-
-        new Expectations() {{
-            userDomainDao.deleteByDomain(domain.getCode());
-            result = 2;
-        }};
+        when(userDomainDao.deleteByDomain(domain.getCode())).thenReturn(2);
 
         userDomainManagementService.onDomainRemoved(domain);
-
-        new FullVerifications() {{
-            domibusLocalCacheService.clearCache(DomibusLocalCacheService.USER_DOMAIN_CACHE);
-            times = 1;
-        }};
+        verify(domibusLocalCacheService).clearCache(DomibusLocalCacheService.USER_DOMAIN_CACHE);
     }
 
 }

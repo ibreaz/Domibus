@@ -23,15 +23,75 @@
   height: 50px;
   width: 40px;
 }
-.connection-monitor-status {
-  display: inline-block;
-  height: 58px;
-}
-.connection-monitor-status mat-slide-toggle {
-  margin-top: 12px;
-}
-
 ::ng-deep .ngx-datatable.material .datatable-body .datatable-body-row .datatable-body-cell .mat-mdc-icon-button {
   height: 30px !important;
   margin-top: 0px !important;
+}
+.party-name {
+  font-weight: bold;
+}
+.party-identifier {
+  display: block;
+  font-weight: normal;
+}
+
+.operational-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  justify-content: center;
+  min-height: 58px;
+}
+
+.operational-setting {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  font-size: 13px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.operational-setting-indicator {
+  background-color: #bdbdbd;
+  border-radius: 50%;
+  display: inline-block;
+  height: 8px;
+  margin-right: 7px;
+  width: 8px;
+}
+
+.operational-setting-indicator.enabled {
+  background-color: #2196f3;
+}
+
+.connection-filters {
+  display: flex;
+  align-items: center;
+  gap: 30px;
+  margin: 20px 10px 4px;
+}
+
+.responder-party-filter {
+  width: 320px !important;
+}
+
+.sender-party-id-selector {
+  margin-left: auto;
+  width: 300px !important;
+}
+
+.sender-party-id-selector mat-select {
+  width: 100% !important;
+}
+
+@media (max-width: 900px) {
+  .connection-filters {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .sender-party-id-selector {
+    margin-left: 0;
+  }
 }

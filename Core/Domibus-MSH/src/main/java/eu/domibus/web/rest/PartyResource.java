@@ -9,14 +9,14 @@ import eu.domibus.api.pki.CertificateService;
 import eu.domibus.api.pki.DomibusCertificateException;
 import eu.domibus.api.pki.MultiDomainCryptoService;
 import eu.domibus.api.pmode.ValidationIssue;
-import eu.domibus.api.security.TrustStoreEntry;
+import eu.domibus.api.security.StoreEntry;
 import eu.domibus.core.converter.PartyCoreMapper;
 import eu.domibus.core.party.*;
 import eu.domibus.core.pmode.validation.PModeValidationHelper;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.web.rest.ro.PartyFilterRequestRO;
-import eu.domibus.web.rest.ro.TrustStoreRO;
+import eu.domibus.web.rest.ro.StoreEntryRO;
 import eu.domibus.web.rest.ro.ValidationResponseRO;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.http.ResponseEntity;
@@ -238,15 +238,15 @@ public class PartyResource extends BaseResource {
     }
 
     @GetMapping(value = "/{partyName}/certificate")
-    public ResponseEntity<TrustStoreRO> getCertificateForParty(@PathVariable(name = "partyName") String partyName) {
+    public ResponseEntity<StoreEntryRO> getCertificateForParty(@PathVariable(name = "partyName") String partyName) {
         try {
             X509Certificate cert = multiDomainCertificateProvider.getCertificateFromTruststore(domainProvider.getCurrentDomain(), partyName);
-            TrustStoreEntry entry = certificateService.createTrustStoreEntry(cert, partyName);
+            StoreEntry entry = certificateService.createStoreEntry(cert, partyName);
             if (entry == null) {
                 LOG.debug("Certificate entry not found for party name [{}].", partyName);
                 return ResponseEntity.notFound().build();
             }
-            TrustStoreRO res = partyCoreMapper.trustStoreEntryToTrustStoreRO(entry);
+            StoreEntryRO res = partyCoreMapper.storeEntryToStoreEntryRO(entry);
             return ResponseEntity.ok(res);
         } catch (KeyStoreException e) {
             LOG.error("Failed to get certificate from truststore", e);
@@ -255,7 +255,7 @@ public class PartyResource extends BaseResource {
     }
 
     @PutMapping(value = "/{partyName}/certificate")
-    public TrustStoreRO convertCertificateContent(@PathVariable(name = "partyName") String partyName,
+    public StoreEntryRO convertCertificateContent(@PathVariable(name = "partyName") String partyName,
                                                   @RequestBody CertificateContentRo certificate) {
         if (certificate == null) {
             throw new IllegalArgumentException("Certificate parameter must be provided");
@@ -264,7 +264,7 @@ public class PartyResource extends BaseResource {
         String content = certificate.getContent();
         LOG.debug("certificate base 64 received [{}] ", content);
 
-        TrustStoreEntry cert = null;
+        StoreEntry cert = null;
         try {
             cert = certificateService.convertCertificateContent(content);
         } catch (DomibusCertificateException e) {
@@ -274,7 +274,7 @@ public class PartyResource extends BaseResource {
             throw new IllegalArgumentException("Certificate could not be parsed");
         }
 
-        return partyCoreMapper.trustStoreEntryToTrustStoreRO(cert);
+        return partyCoreMapper.storeEntryToStoreEntryRO(cert);
     }
 
 }

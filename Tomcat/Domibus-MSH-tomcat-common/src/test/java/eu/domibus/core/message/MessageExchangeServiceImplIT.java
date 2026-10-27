@@ -73,9 +73,9 @@ public class MessageExchangeServiceImplIT extends AbstractTomcatTestIT {
 
     @BeforeEach
     public void setUp() throws Exception {
-        domibusPropertyProvider.setProperty(DOMIBUS_PULL_REQUEST_FREQUENCY_RECOVERY_TIME, "2");
-        domibusPropertyProvider.setProperty(DOMIBUS_PULL_REQUEST_FREQUENCY_ERROR_COUNT, "3");
-        domibusPropertyProvider.setProperty(DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE, "2");
+        domibusPropertyProvider.setLongProperty(DOMIBUS_PULL_REQUEST_FREQUENCY_RECOVERY_TIME, 2L);
+        domibusPropertyProvider.setLongProperty(DOMIBUS_PULL_REQUEST_FREQUENCY_ERROR_COUNT, 3L);
+        domibusPropertyProvider.setLongProperty(DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE, 2L);
 
         savedJmsManager = ReflectionTestUtils.getField(pullMessageService, "jmsManager");
         ReflectionTestUtils.setField(pullMessageService, "jmsManager", new JMSManagerImpl() {
@@ -90,7 +90,7 @@ public class MessageExchangeServiceImplIT extends AbstractTomcatTestIT {
                 } catch (JMSException e) {
                     throw new RuntimeException(e);
                 }
-                sender.processPullRequest(mqMessage);
+                sender.processOutgoingPullRequest(mqMessage);
             }
         });
 
@@ -99,9 +99,9 @@ public class MessageExchangeServiceImplIT extends AbstractTomcatTestIT {
     @AfterEach
     public void tearDown() throws Exception {
         ReflectionTestUtils.setField(pullMessageService, "jmsManager", savedJmsManager);
-        domibusPropertyProvider.setProperty(DOMIBUS_PULL_REQUEST_FREQUENCY_RECOVERY_TIME, "0");
-        domibusPropertyProvider.setProperty(DOMIBUS_PULL_REQUEST_FREQUENCY_ERROR_COUNT, "10");
-        domibusPropertyProvider.setProperty(DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE, "1");
+        domibusPropertyProvider.setLongProperty(DOMIBUS_PULL_REQUEST_FREQUENCY_RECOVERY_TIME, 0L);
+        domibusPropertyProvider.setLongProperty(DOMIBUS_PULL_REQUEST_FREQUENCY_ERROR_COUNT, 10L);
+        domibusPropertyProvider.setLongProperty(DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE, 1L);
 
         uploadPMode();
     }

@@ -1,5 +1,7 @@
 package eu.domibus.web.rest.ro;
 
+import eu.domibus.api.validators.MessageIdWhiteListed;
+
 import java.io.Serializable;
 
 /**
@@ -9,6 +11,7 @@ import java.io.Serializable;
 
 public class LatestIncomingMessageRequestRO implements Serializable {
     private String partyId;
+    @MessageIdWhiteListed
     private String userMessageId;
 
     private String senderPartyId;

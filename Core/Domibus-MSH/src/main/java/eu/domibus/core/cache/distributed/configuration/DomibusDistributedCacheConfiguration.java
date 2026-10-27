@@ -10,10 +10,12 @@ import eu.domibus.common.DomibusCacheConstants;
 import eu.domibus.core.cache.distributed.DistributedCacheDao;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import eu.domibus.plugin.environment.DomibusEnvironmentUtil;
 import org.apache.commons.lang3.BooleanUtils;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -34,6 +36,7 @@ public class DomibusDistributedCacheConfiguration {
     public static final String DOMIBUS_CLUSTER = "domibusDistributedCacheCluster";
 
     protected DomibusPropertyProvider domibusPropertyProvider;
+
     protected DomibusDistributedCacheConfigurationHelper distributedCacheConfigurationHelper;
 
     public DomibusDistributedCacheConfiguration(DomibusPropertyProvider domibusPropertyProvider, DomibusDistributedCacheConfigurationHelper distributedCacheConfigurationHelper) {
@@ -58,11 +61,16 @@ public class DomibusDistributedCacheConfiguration {
         return new DistributedCacheDao(hazelcastInstance, domibusPropertyProvider, distributedCacheConfigurationHelper);
     }
 
-    @Bean
-    public HazelcastInstance hazelcastInstance() {
+    @Bean(destroyMethod = "shutdown")
+    public HazelcastInstance hazelcastInstance(Environment environment) {
         Config config = new Config();
         config.setClusterName(DOMIBUS_CLUSTER);
         config.setProperty("hazelcast.logging.type", "slf4j");
+        if (DomibusEnvironmentUtil.INSTANCE.isTomcat(environment)) {
+            // Spring must keep Hazelcast available until Tomcat's graceful drain has finished.
+            config.setProperty("hazelcast.shutdownhook.enabled", "false");
+            LOG.debug("Disabled the Hazelcast JVM shutdown hook; Spring will shut down the distributed cache");
+        }
 
         NetworkConfig networkConfig = new NetworkConfig();
         final Integer hazelcastPort = domibusPropertyProvider.getIntegerProperty(DOMIBUS_DISTRIBUTED_CACHE_PORT);

@@ -1,6 +1,7 @@
 package eu.domibus.core.ebms3.sender;
 
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
+import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.message.SignalMessageSoapEnvelopeSpiDelegate;
 import eu.domibus.api.message.UserMessageSoapEnvelopeSpiDelegate;
 import eu.domibus.api.model.*;
@@ -8,256 +9,341 @@ import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pmode.PModeService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.ChainCertificateInvalidException;
+import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.api.security.SecurityProfileConfiguration;
+import eu.domibus.api.security.SecurityProfileException;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.common.model.configuration.Party;
+import eu.domibus.common.model.configuration.Security;
 import eu.domibus.core.crypto.SecurityProfileProviderImpl;
+import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.sender.client.MSHDispatcher;
 import eu.domibus.core.ebms3.sender.retry.SmartRetryService;
 import eu.domibus.core.ebms3.ws.policy.PolicyService;
 import eu.domibus.core.error.ErrorLogService;
+import eu.domibus.core.jms.recovery.JmsPostCommitException;
+import eu.domibus.core.jms.recovery.JmsRecoveryService;
 import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.message.MessageExchangeService;
+import eu.domibus.core.message.PartInfoDao;
 import eu.domibus.core.message.UserMessageServiceHelper;
 import eu.domibus.core.message.reliability.ReliabilityChecker;
 import eu.domibus.core.message.reliability.ReliabilityDTO;
 import eu.domibus.core.message.reliability.ReliabilityService;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.util.SoapUtil;
+import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.apache.neethi.Policy;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+import org.springframework.jms.connection.SynchedLocalTransactionFailedException;
+import org.springframework.test.util.ReflectionTestUtils;
 
+import jakarta.jms.JMSException;
 import jakarta.xml.soap.SOAPMessage;
 import java.util.UUID;
+import java.util.function.Consumer;
+
+import static eu.domibus.logging.DomibusMessageCode.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
 
 /**
  * @author Catalin Enache
  * @since 4.1
  */
 @SuppressWarnings("ResultOfMethodCallIgnored")
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class AbstractUserMessageSenderTest {
 
-    @Tested
-    AbstractUserMessageSender abstractUserMessageSender;
+    UserMessageSender abstractUserMessageSender;
 
-    @Injectable
+    @Mock
     protected UserMessageSoapEnvelopeSpiDelegate userMessageSoapEnvelopeSpiDelegate;
 
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     SecurityProfileProviderImpl securityProfileProvider;
 
-    @Injectable
+    @Mock
     protected PModeProvider pModeProvider;
 
-    @Injectable
+    @Mock
     DomainContextProvider domainContextProvider;
 
-    @Injectable
+    @Mock
     protected PModeService pModeService;
 
-    @Injectable
+    @Mock
+    protected PartInfoDao partInfoDao;
+
+    @Mock
     protected MSHDispatcher mshDispatcher;
 
-    @Injectable
+    @Mock
     protected EbMS3MessageBuilder messageBuilder;
 
-    @Injectable
+    @Mock
     protected ReliabilityChecker reliabilityChecker;
 
-    @Injectable
+    @Mock
     protected ResponseHandler responseHandler;
 
-    @Injectable
+    @Mock
     protected MessageExchangeService messageExchangeService;
 
-    @Injectable
+    @Mock
     protected PolicyService policyService;
 
-    @Injectable
+    @Mock
     protected ReliabilityService reliabilityService;
 
-    @Injectable
+    @Mock
+    protected JmsRecoveryService jmsRecoveryService;
+
+    @Mock
+    DomibusLogger domibusLogger;
+
+    @Mock
     protected ErrorLogService errorLogService;
 
-    @Injectable
+    @Mock
     SoapUtil soapUtil;
 
-    @Injectable
+    @Mock
     protected UserMessageServiceHelper userMessageServiceHelper;
 
-    @Injectable
+    @Mock
     MessageSenderService messageSenderService;
 
-    @Injectable
+    @Mock
     SmartRetryService smartRetryService;
 
-    @Injectable
+    @Mock
+    eu.domibus.api.payload.PartInfoService partInfoService;
+
+    @Mock
     protected SignalMessageSoapEnvelopeSpiDelegate signalMessageSoapEnvelopeSpiDelegate;
 
     private final String messageId = UUID.randomUUID().toString();
 
     private final String senderName = "domibus-blue";
+
     private final String receiverName = "domibus-red";
+
     private final MessageExchangeConfiguration messageExchangeConfiguration = new MessageExchangeConfiguration("", "blue_gw", "red_gw", "testService", "tc1Action",  "pushTestLeg");
+
     private final String pModeKey = messageExchangeConfiguration.getPmodeKey();
 
-    @Test
-    public void testSendMessage(@Injectable Messaging messaging,
-                                @Injectable UserMessage userMessage,
-                                @Injectable UserMessageLog userMessageLog,
-                                @Injectable LegConfiguration legConfiguration,
-                                @Injectable Policy policy,
-                                @Injectable Party senderParty,
-                                @Injectable Party receiverParty,
-                                @Injectable SOAPMessage soapMessage,
-                                @Injectable SOAPMessage response,
-                                @Injectable ResponseResult responseResult,
-                                @Injectable SecurityProfileConfiguration securityProfileConfiguration) throws Exception {
+    @BeforeEach
+    public void setUp() {
+        // UserMessageSender has a mandatory constructor argument (PartInfoDao); when Mockito
+        // performs constructor injection it skips field injection entirely, leaving all the
+        // parent's @Autowired collaborators null. Wire them explicitly instead.
+        abstractUserMessageSender = new UserMessageSender(partInfoDao);
+        ReflectionTestUtils.setField(abstractUserMessageSender, "userMessageSoapEnvelopeSpiDelegate", userMessageSoapEnvelopeSpiDelegate);
+        ReflectionTestUtils.setField(abstractUserMessageSender, "pModeProvider", pModeProvider);
+        ReflectionTestUtils.setField(abstractUserMessageSender, "pModeService", pModeService);
+        ReflectionTestUtils.setField(abstractUserMessageSender, "domibusPropertyProvider", domibusPropertyProvider);
+        ReflectionTestUtils.setField(abstractUserMessageSender, "soapUtil", soapUtil);
+        ReflectionTestUtils.setField(abstractUserMessageSender, "mshDispatcher", mshDispatcher);
+        ReflectionTestUtils.setField(abstractUserMessageSender, "messageBuilder", messageBuilder);
+        ReflectionTestUtils.setField(abstractUserMessageSender, "reliabilityChecker", reliabilityChecker);
+        ReflectionTestUtils.setField(abstractUserMessageSender, "responseHandler", responseHandler);
+        ReflectionTestUtils.setField(abstractUserMessageSender, "messageExchangeService", messageExchangeService);
+        ReflectionTestUtils.setField(abstractUserMessageSender, "policyService", policyService);
+        ReflectionTestUtils.setField(abstractUserMessageSender, "reliabilityService", reliabilityService);
+        ReflectionTestUtils.setField(abstractUserMessageSender, "jmsRecoveryService", jmsRecoveryService);
+        ReflectionTestUtils.setField(abstractUserMessageSender, "errorLogService", errorLogService);
+        ReflectionTestUtils.setField(abstractUserMessageSender, "userMessageServiceHelper", userMessageServiceHelper);
+        ReflectionTestUtils.setField(abstractUserMessageSender, "smartRetryService", smartRetryService);
+        ReflectionTestUtils.setField(abstractUserMessageSender, "signalMessageSoapEnvelopeSpiDelegate", signalMessageSoapEnvelopeSpiDelegate);
+        ReflectionTestUtils.setField(abstractUserMessageSender, "securityProfileProvider", securityProfileProvider);
+        doAnswer(invocation -> {
+            invocation.getArgument(1, Runnable.class).run();
+            return null;
+        }).when(jmsRecoveryService).executeWithJmsRecovery(anyString(), any(Runnable.class), any());
+    }
 
-        final ReliabilityChecker.CheckResult reliabilityCheckSuccessful = ReliabilityChecker.CheckResult.SEND_FAIL;
-        String messageId = "123";
-        String finalRecipient = "0151:123";
-        String receiverURL = "http://localhost";
+    @ParameterizedTest
+    @EnumSource(value = ReliabilityChecker.CheckResult.class, names = "PULL_FAILED", mode = EnumSource.Mode.EXCLUDE)
+    void everyPushReliabilityOutcomeUsesJmsRecovery(ReliabilityChecker.CheckResult outcome) throws Exception {
+        UserMessage userMessage = mock(UserMessage.class, RETURNS_DEEP_STUBS);
+        UserMessageLog userMessageLog = mock(UserMessageLog.class);
+        UserMessageSender sender = prepareSender(userMessage, outcome);
 
-        new Expectations(abstractUserMessageSender) {{
-            userMessage.getMessageId();
-            result = messageId;
+        sender.sendMessage(userMessage, userMessageLog);
 
-            abstractUserMessageSender.getLog();
-            result = DomibusLoggerFactory.getLogger(AbstractUserMessageSenderTest.class);
+        verify(reliabilityChecker).check(any(SOAPMessage.class), any(SOAPMessage.class), any(ResponseResult.class), any());
+        verify(jmsRecoveryService).executeWithJmsRecovery(eq(messageId), any(Runnable.class), any());
+        ArgumentCaptor<ReliabilityDTO> reliability = ArgumentCaptor.forClass(ReliabilityDTO.class);
+        verify(reliabilityService).handleReliability(reliability.capture());
+        Assertions.assertEquals(outcome, reliability.getValue().getReliabilityCheck());
+    }
 
-            userMessage.getMessageId();
-            result = messageId;
+    @ParameterizedTest
+    @CsvSource({"OK, false", "OK, true", "SEND_FAIL, false", "WAITING_FOR_CALLBACK, false", "ABORT, false"})
+    void postCommitJmsFailureStillLogsCommittedOutcome(ReliabilityChecker.CheckResult outcome, boolean testMessage) throws Exception {
+        UserMessage userMessage = mock(UserMessage.class, RETURNS_DEEP_STUBS);
+        UserMessageLog userMessageLog = mock(UserMessageLog.class);
+        UserMessageSender sender = prepareSender(userMessage, outcome);
+        when(userMessage.isTestMessage()).thenReturn(testMessage);
+        JmsPostCommitException failure = new JmsPostCommitException(
+                new SynchedLocalTransactionFailedException("Injected JMS commit failure", new JMSException("Broker unavailable")));
+        doAnswer(invocation -> {
+            invocation.getArgument(1, Runnable.class).run();
+            Consumer<JmsPostCommitException> failureHandler = invocation.getArgument(2);
+            failureHandler.accept(failure);
+            return null;
+        }).when(jmsRecoveryService).executeWithJmsRecovery(eq(messageId), any(Runnable.class), any());
 
-            pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH, null, null);
-            result = messageExchangeConfiguration;
+        Assertions.assertDoesNotThrow(() -> sender.sendMessage(userMessage, userMessageLog));
 
-            pModeProvider.getLegConfigurationByName("pushTestLeg");
-            result = legConfiguration;
+        verify(reliabilityService).handleReliability(any(ReliabilityDTO.class));
+        verify(domibusLogger).warn(anyString(), eq(messageId), same(failure));
+        if (outcome == ReliabilityChecker.CheckResult.OK) {
+            verify(domibusLogger).businessInfo(BUS_MESSAGE_RECEIPT_RECEIVED_SUCCESS, ProcessingType.PUSH);
+            verify(domibusLogger).businessInfo(testMessage ? BUS_TEST_MESSAGE_SEND_SUCCESS : BUS_MESSAGE_SEND_SUCCESS,
+                    ProcessingType.PUSH, senderName, receiverName);
+            verify(domibusLogger, never()).businessInfo(testMessage ? BUS_MESSAGE_SEND_SUCCESS : BUS_TEST_MESSAGE_SEND_SUCCESS,
+                    ProcessingType.PUSH, senderName, receiverName);
+            verify(domibusLogger, never()).businessError(BUS_MESSAGE_RECEIPT_RECEIVED_FAILED, null, ProcessingType.PUSH);
+        } else {
+            verify(domibusLogger).businessError(BUS_MESSAGE_RECEIPT_RECEIVED_FAILED, null, ProcessingType.PUSH);
+            verifyNoSuccessBusinessLogs();
+        }
+    }
 
-            pModeProvider.getPartyByName("blue_gw");
-            result = senderParty;
+    @ParameterizedTest
+    @CsvSource({"OK, false", "OK, true", "SEND_FAIL, false", "SEND_FAIL, true"})
+    void unhandledReliabilityFailuresPropagateWithoutBusinessOutcomeLogs(ReliabilityChecker.CheckResult outcome, boolean jmsCommitFailure) throws Exception {
+        UserMessage userMessage = mock(UserMessage.class, RETURNS_DEEP_STUBS);
+        UserMessageLog userMessageLog = mock(UserMessageLog.class);
+        UserMessageSender sender = prepareSender(userMessage, outcome);
+        RuntimeException failure = jmsCommitFailure
+                ? new SynchedLocalTransactionFailedException("Unrecognized JMS commit failure", new JMSException("Broker unavailable"))
+                : new DomibusCoreException("Reliability transaction failed");
+        doThrow(failure).when(reliabilityService).handleReliability(any(ReliabilityDTO.class));
 
-            pModeProvider.getPartyByName("red_gw");
-            result = receiverParty;
+        Assertions.assertSame(failure, Assertions.assertThrows(RuntimeException.class,
+                () -> sender.sendMessage(userMessage, userMessageLog)));
 
-            receiverParty.getName();
-            result = receiverName;
+        verifyNoSuccessBusinessLogs();
+        verify(domibusLogger, never()).businessError(BUS_MESSAGE_RECEIPT_RECEIVED_FAILED, null, ProcessingType.PUSH);
+    }
 
-            senderParty.getName();
-            result = senderName;
+    private void verifyNoSuccessBusinessLogs() {
+        verify(domibusLogger, never()).businessInfo(BUS_MESSAGE_RECEIPT_RECEIVED_SUCCESS, ProcessingType.PUSH);
+        verify(domibusLogger, never()).businessInfo(BUS_MESSAGE_SEND_SUCCESS, ProcessingType.PUSH, senderName, receiverName);
+        verify(domibusLogger, never()).businessInfo(BUS_TEST_MESSAGE_SEND_SUCCESS, ProcessingType.PUSH, senderName, receiverName);
+    }
 
-            abstractUserMessageSender.createSOAPMessage(userMessage, legConfiguration);
-            result = soapMessage;
+    private UserMessageSender prepareSender(UserMessage userMessage, ReliabilityChecker.CheckResult outcome) throws Exception {
+        LegConfiguration legConfiguration = mock(LegConfiguration.class);
+        Party senderParty = mock(Party.class);
+        Party receiverParty = mock(Party.class);
+        SOAPMessage request = mock(SOAPMessage.class);
+        SOAPMessage response = mock(SOAPMessage.class);
+        ResponseResult responseResult = mock(ResponseResult.class);
+        SecurityProfileConfiguration profile = mock(SecurityProfileConfiguration.class, RETURNS_DEEP_STUBS);
+        UserMessageSender sender = spy(abstractUserMessageSender);
+        doReturn(domibusLogger).when(sender).getLog();
+        when(userMessage.getMessageId()).thenReturn(messageId);
+        when(userMessage.getPartyInfo().getFromParty()).thenReturn(senderName);
+        when(userMessage.getPartyInfo().getToParty()).thenReturn(receiverName);
+        when(pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH, null, null)).thenReturn(messageExchangeConfiguration);
+        when(pModeProvider.getLegConfigurationByName("pushTestLeg")).thenReturn(legConfiguration);
+        when(legConfiguration.getSecurity()).thenReturn(mock(Security.class));
+        when(pModeProvider.getPartyByName("blue_gw")).thenReturn(senderParty);
+        when(pModeProvider.getPartyByName("red_gw")).thenReturn(receiverParty);
+        when(receiverParty.getName()).thenReturn(receiverName);
+        when(securityProfileProvider.getSecurityProfileConfigurationForSending(legConfiguration, receiverParty)).thenReturn(profile);
+        when(policyService.isNoSecurityPolicy(profile)).thenReturn(true);
+        doReturn(request).when(sender).createSOAPMessage(userMessage, legConfiguration);
+        when(userMessageSoapEnvelopeSpiDelegate.beforeSigningAndEncryption(request)).thenReturn(request);
+        when(pModeService.getReceiverPartyEndpoint(receiverParty.getName(), receiverParty.getEndpoint(), receiverParty.isDynamic(), userMessage, null)).thenReturn("http://localhost");
+        when(mshDispatcher.dispatch(request, "http://localhost", false, profile, legConfiguration, pModeKey)).thenReturn(response);
+        when(responseHandler.verifyResponse(response, messageId)).thenReturn(responseResult);
+        when(reliabilityChecker.check(request, response, responseResult, legConfiguration.getReliability())).thenReturn(outcome);
 
-            userMessageServiceHelper.getFinalRecipientValue(userMessage);
-            result = finalRecipient;
-
-            userMessageSoapEnvelopeSpiDelegate.beforeSigningAndEncryption(soapMessage);
-            result = soapMessage;
-
-            pModeService.getReceiverPartyEndpoint(receiverName, receiverParty.getEndpoint(), finalRecipient,  null);
-            result = receiverURL;
-
-            mshDispatcher.dispatch(soapMessage, receiverURL, false, securityProfileConfiguration, legConfiguration, pModeKey);
-            result = response;
-
-            responseHandler.verifyResponse(response, messageId);
-            result = responseResult;
-
-            reliabilityChecker.check(soapMessage, response, responseResult, legConfiguration.getReliability());
-            result = reliabilityCheckSuccessful;
-
-        }};
-
-        //tested method
-        abstractUserMessageSender.sendMessage(userMessage, userMessageLog);
-
-        new FullVerifications(abstractUserMessageSender) {{
-            LegConfiguration legConfigurationActual;
-            String receiverPartyNameActual;
-            SecurityProfileConfiguration capturedSecurityProfileConfiguration = null;
-
-            messageExchangeService.verifyReceiverCertificate(capturedSecurityProfileConfiguration = withCapture(), legConfigurationActual = withCapture(), receiverPartyNameActual = withCapture());
-//            Assertions.assertEquals(legConfiguration.getName(), legConfigurationActual.getName());
-            Assertions.assertEquals(receiverName, receiverPartyNameActual);
-
-
-            String senderPartyNameActual;
-
-            messageExchangeService.verifySenderCertificate(capturedSecurityProfileConfiguration = withCapture(), legConfigurationActual = withCapture(), senderPartyNameActual = withCapture());
-//            Assertions.assertEquals(legConfiguration.getName(), legConfigurationActual.getName());
-            Assertions.assertEquals(senderName, senderPartyNameActual);
-
-            ReliabilityDTO checkResultActual;
-
-            reliabilityService.handleReliability(checkResultActual = withCapture());
-            Assertions.assertEquals(reliabilityCheckSuccessful, checkResultActual.getReliabilityCheck());
-
-        }};
+        return sender;
     }
 
     @Test
-    public void testSendMessage_ChainCertificateInvalid_Exception(@Injectable final Messaging messaging,
-                                                                  @Injectable final UserMessage userMessage,
-                                                                  @Injectable final UserMessageLog userMessageLog,
-                                                                  @Injectable final LegConfiguration legConfiguration,
-                                                                  @Injectable final Party senderParty,
-                                                                  @Injectable final Party receiverParty,
-                                                                  @Injectable SOAPMessage response,
-                                                                  @Injectable SecurityProfileConfiguration securityProfileConfiguration) throws Exception {
+    public void testSendMessage_ChainCertificateInvalid_Exception(@Mock final Messaging messaging,
+            @Mock final UserMessage userMessage,
+            @Mock final UserMessageLog userMessageLog,
+            @Mock final LegConfiguration legConfiguration,
+            @Mock final Security security,
+            @Mock final Party senderParty,
+            @Mock final Party receiverParty,
+            @Mock SOAPMessage response,
+            @Mock SecurityProfileConfiguration securityProfileConfiguration) throws Exception {
         final String chainExceptionMessage = "certificate invalid";
         final ChainCertificateInvalidException chainCertificateInvalidException = new ChainCertificateInvalidException(DomibusCoreErrorCode.DOM_001, chainExceptionMessage);
         final ReliabilityChecker.CheckResult reliabilityCheckSuccessful = ReliabilityChecker.CheckResult.SEND_FAIL;
-
-
-        new Expectations(abstractUserMessageSender) {{
-
-            abstractUserMessageSender.getLog();
-            result = DomibusLoggerFactory.getLogger(AbstractUserMessageSenderTest.class);
-
-            userMessage.getMessageId();
-            result = messageId;
-
-            pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH, null, null);
-            result = messageExchangeConfiguration;
-
-            pModeProvider.getLegConfigurationByName("pushTestLeg");
-            result = legConfiguration;
-
-            pModeProvider.getPartyByName("blue_gw");
-            result = senderParty;
-
-            pModeProvider.getPartyByName("red_gw");
-            result = receiverParty;
-
-            receiverParty.getName();
-            result = receiverName;
-
-            messageExchangeService.verifyReceiverCertificate(securityProfileConfiguration, legConfiguration, receiverParty.getName());
-            result = chainCertificateInvalidException;
-        }};
+        when(userMessage.getMessageId()).thenReturn(messageId);
+        when(pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH, null, null)).thenReturn(messageExchangeConfiguration);
+        when(pModeProvider.getLegConfigurationByName("pushTestLeg")).thenReturn(legConfiguration);
+        when(pModeProvider.getPartyByName("blue_gw")).thenReturn(senderParty);
+        when(pModeProvider.getPartyByName("red_gw")).thenReturn(receiverParty);
+        when(receiverParty.getName()).thenReturn(receiverName);
+        when(securityProfileProvider.getSecurityProfileConfigurationForSending(legConfiguration, receiverParty)).thenReturn(securityProfileConfiguration);
+        when(securityProfileConfiguration.getSecurityProfile()).thenReturn(new SecurityProfile(SecurityProfile.RSA, "RSA", 1));
+        doThrow(chainCertificateInvalidException).when(messageExchangeService).verifyReceiverCertificate(securityProfileConfiguration, legConfiguration, receiverName);
 
         //tested method
         abstractUserMessageSender.sendMessage(userMessage, userMessageLog);
+        ArgumentCaptor<ReliabilityDTO> reliabilityDTOArgumentCaptor = ArgumentCaptor.forClass(ReliabilityDTO.class);
+        verify(reliabilityService).handleReliability(reliabilityDTOArgumentCaptor.capture());
+        Assertions.assertEquals(reliabilityCheckSuccessful, reliabilityDTOArgumentCaptor.getValue().getReliabilityCheck());
+        verify(errorLogService).createErrorLog(messageId, ErrorCode.EBMS_0004, chainCertificateInvalidException.getMessage(), MSHRole.SENDING, userMessage);
+    }
 
-        new FullVerifications(abstractUserMessageSender) {{
-            ReliabilityDTO checkResultActual;
-            reliabilityService.handleReliability(checkResultActual = withCapture());
-            errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0004, chainCertificateInvalidException.getMessage(), MSHRole.SENDING, userMessage);
-            Assertions.assertEquals(reliabilityCheckSuccessful, checkResultActual.getReliabilityCheck());
+    @Test
+    public void testSendMessage_MissingSecurityProfile_PreservesMappedErrorAndCause(
+            @Mock UserMessage userMessage, @Mock UserMessageLog userMessageLog,
+            @Mock LegConfiguration legConfiguration, @Mock Party senderParty,
+            @Mock Party receiverParty) throws Exception {
+        final SecurityProfileException missingConfiguration = new SecurityProfileException(
+                "Security Profile configuration was not found for security profile: missing-profile");
+        when(userMessage.getMessageId()).thenReturn(messageId);
+        when(pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH, null, null))
+                .thenReturn(messageExchangeConfiguration);
+        when(pModeProvider.getLegConfigurationByName("pushTestLeg")).thenReturn(legConfiguration);
+        when(pModeProvider.getPartyByName("blue_gw")).thenReturn(senderParty);
+        when(pModeProvider.getPartyByName("red_gw")).thenReturn(receiverParty);
+        when(securityProfileProvider.getSecurityProfileConfigurationForSending(legConfiguration, receiverParty))
+                .thenThrow(missingConfiguration);
 
-        }};
+        abstractUserMessageSender.sendMessage(userMessage, userMessageLog);
+
+        final ArgumentCaptor<EbMS3Exception> errorCaptor = ArgumentCaptor.forClass(EbMS3Exception.class);
+        verify(reliabilityChecker).handleEbms3Exception(errorCaptor.capture(), same(userMessage));
+        final EbMS3Exception error = errorCaptor.getValue();
+        Assertions.assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0010, error.getEbMS3ErrorCode());
+        Assertions.assertEquals("No security configuration found", error.getMessage());
+        Assertions.assertSame(missingConfiguration, error.getCause());
+        final ArgumentCaptor<ReliabilityDTO> reliabilityCaptor = ArgumentCaptor.forClass(ReliabilityDTO.class);
+        verify(reliabilityService).handleReliability(reliabilityCaptor.capture());
+        Assertions.assertEquals(ReliabilityChecker.CheckResult.SEND_FAIL, reliabilityCaptor.getValue().getReliabilityCheck());
+        Assertions.assertSame(error, reliabilityCaptor.getValue().getThrowable());
+        verifyNoInteractions(mshDispatcher, messageExchangeService);
     }
 
     private UserMessage getUserMessage() {
@@ -294,74 +380,44 @@ public class AbstractUserMessageSenderTest {
 
 
     @Test
-    public void testSendMessage_DispatchError_Exception(final @Injectable Messaging messaging,
-                                                        @Injectable final UserMessage userMessage,
-                                                        @Injectable final UserMessageLog userMessageLog,
-                                                        @Injectable final LegConfiguration legConfiguration,
-                                                        @Injectable final Policy policy,
-                                                        @Injectable final Party senderParty,
-                                                        @Injectable final Party receiverParty,
-                                                        @Injectable final SOAPMessage soapMessage,
-                                                        @Injectable SOAPMessage response,
-                                                        @Injectable ResponseResult responseResult,
-                                                        @Injectable SecurityProfileConfiguration securityProfileConfiguration) throws Exception {
+    public void testSendMessage_DispatchError_Exception(final @Mock Messaging messaging,
+            @Mock final UserMessage userMessage,
+            @Mock final UserMessageLog userMessageLog,
+            @Mock final LegConfiguration legConfiguration,
+            @Mock final Policy policy,
+            @Mock final Party senderParty,
+            @Mock final Party receiverParty,
+            @Mock final SOAPMessage soapMessage,
+            @Mock SOAPMessage response,
+            @Mock ResponseResult responseResult,
+            @Mock SecurityProfileConfiguration securityProfileConfiguration) throws Exception {
 
         final ReliabilityChecker.CheckResult reliabilityCheckSuccessful = ReliabilityChecker.CheckResult.SEND_FAIL;
 
         String attemptError = "OutOfMemory mock error occurred while dispatching messages";
         String finalRecipient = "0151:123";
         String receiverURL = "http://localhost";
-
-        new Expectations(abstractUserMessageSender) {{
-
-            userMessage.getMessageId();
-            result = messageId;
-
-            abstractUserMessageSender.getLog();
-            result = DomibusLoggerFactory.getLogger(AbstractUserMessageSenderTest.class);
-
-            pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH, null, null);
-            result = messageExchangeConfiguration;
-
-            pModeProvider.getLegConfigurationByName("pushTestLeg");
-            result = legConfiguration;
-
-            pModeProvider.getPartyByName("blue_gw");
-            result = senderParty;
-
-            pModeProvider.getPartyByName("red_gw");
-            result = receiverParty;
-
-            receiverParty.getName();
-            result = receiverName;
-
-            senderParty.getName();
-            result = senderName;
-
-            abstractUserMessageSender.createSOAPMessage(userMessage, legConfiguration);
-            result = soapMessage;
-
-            userMessageSoapEnvelopeSpiDelegate.beforeSigningAndEncryption(soapMessage);
-            result = soapMessage;
-
-            userMessageServiceHelper.getFinalRecipientValue(userMessage);
-            result = finalRecipient;
-
-            pModeService.getReceiverPartyEndpoint(receiverParty.getName(), receiverParty.getEndpoint(), finalRecipient, null);
-            result = receiverURL;
-
-            mshDispatcher.dispatch(soapMessage, receiverURL, false, securityProfileConfiguration, legConfiguration, pModeKey);
-            result = new OutOfMemoryError(attemptError);
-
-        }};
+        when(userMessage.getMessageId()).thenReturn(messageId);
+        UserMessageSender spySender = spy(abstractUserMessageSender);
+        doReturn(DomibusLoggerFactory.getLogger(AbstractUserMessageSenderTest.class)).when(spySender).getLog();
+        when(pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH, null, null)).thenReturn(messageExchangeConfiguration);
+        when(pModeProvider.getLegConfigurationByName("pushTestLeg")).thenReturn(legConfiguration);
+        when(pModeProvider.getPartyByName("blue_gw")).thenReturn(senderParty);
+        when(pModeProvider.getPartyByName("red_gw")).thenReturn(receiverParty);
+        when(receiverParty.getName()).thenReturn(receiverName);
+        when(senderParty.getName()).thenReturn(senderName);
+        when(securityProfileProvider.getSecurityProfileConfigurationForSending(legConfiguration, receiverParty)).thenReturn(securityProfileConfiguration);
+        when(securityProfileConfiguration.getSecurityProfile()).thenReturn(new SecurityProfile(SecurityProfile.RSA, "RSA", 1));
+        doReturn(soapMessage).when(spySender).createSOAPMessage(userMessage, legConfiguration);
+        when(userMessageSoapEnvelopeSpiDelegate.beforeSigningAndEncryption(soapMessage)).thenReturn(soapMessage);
+        when(pModeService.getReceiverPartyEndpoint(receiverParty.getName(), receiverParty.getEndpoint(), receiverParty.isDynamic(), userMessage, null)).thenReturn(receiverURL);
+        when(mshDispatcher.dispatch(soapMessage, receiverURL, false, securityProfileConfiguration, legConfiguration, pModeKey)).thenThrow(new OutOfMemoryError(attemptError));
 
         //tested method
-        abstractUserMessageSender.sendMessage(userMessage, userMessageLog);
+        spySender.sendMessage(userMessage, userMessageLog);
 
-        new Verifications() {{
-            ReliabilityDTO checkResultActual;
-            reliabilityService.handleReliability(checkResultActual = withCapture());
-            Assertions.assertEquals(reliabilityCheckSuccessful, checkResultActual.getReliabilityCheck());
-        }};
+        ArgumentCaptor<ReliabilityDTO> reliabilityCaptor = ArgumentCaptor.forClass(ReliabilityDTO.class);
+        verify(reliabilityService).handleReliability(reliabilityCaptor.capture());
+        Assertions.assertEquals(reliabilityCheckSuccessful, reliabilityCaptor.getValue().getReliabilityCheck());
     }
 }

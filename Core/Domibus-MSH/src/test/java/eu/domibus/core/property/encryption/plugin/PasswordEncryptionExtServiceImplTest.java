@@ -8,98 +8,83 @@ import eu.domibus.api.property.encryption.PasswordEncryptionService;
 import eu.domibus.core.converter.DomibusCoreMapper;
 import eu.domibus.core.property.encryption.PasswordEncryptionContextFactory;
 import eu.domibus.ext.services.PluginPasswordEncryptionContext;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+
+import java.io.File;
 
 import static eu.domibus.ext.domain.DomainDTO.DEFAULT_DOMAIN;
+import static org.mockito.Mockito.*;
 
 /**
  * @author Cosmin Baciu
  * @since 4.1.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class PasswordEncryptionExtServiceImplTest {
 
-    @Tested
+    @InjectMocks
     protected PasswordEncryptionExtServiceImpl passwordEncryptionExtService;
 
-    @Injectable
+    @Mock
     protected PasswordEncryptionService passwordEncryptionService;
 
-    @Injectable
+    @Mock
     protected PasswordDecryptionService passwordDecryptionService;
 
-    @Injectable
+    @Mock
     protected PasswordEncryptionContextFactory passwordEncryptionContextFactory;
 
-    @Injectable
+    @Mock
     protected DomibusCoreMapper coreMapper;
 
     @Test
-    public void encryptPasswordsInFilePositive(@Injectable PluginPasswordEncryptionContext pluginPasswordEncryptionContext,
-                                               @Injectable Domain domain,
-                                               @Injectable PasswordEncryptionContext passwordEncryptionContext) {
-        new Expectations() {{
-            pluginPasswordEncryptionContext.isEncryptionActive();
-            result = true;
+    public void encryptPasswordsInFilePositive(@Mock PluginPasswordEncryptionContext pluginPasswordEncryptionContext,
+            @Mock Domain domain,
+            @Mock PasswordEncryptionContext passwordEncryptionContext) {
 
-            pluginPasswordEncryptionContext.getConfigurationFile();
-            result = "conf.properties";
+        when(pluginPasswordEncryptionContext.isEncryptionActive()).thenReturn(true);
 
-            coreMapper.domainDTOToDomain(pluginPasswordEncryptionContext.getDomain());
-            result = domain;
+        when(pluginPasswordEncryptionContext.getConfigurationFile()).thenReturn(new File("conf.properties"));
 
-            passwordEncryptionContextFactory.getPasswordEncryptionContext(domain);
-            result = passwordEncryptionContext;
+        when(coreMapper.domainDTOToDomain(pluginPasswordEncryptionContext.getDomain())).thenReturn(domain);
 
-        }};
+        when(passwordEncryptionContextFactory.getPasswordEncryptionContext(domain)).thenReturn(passwordEncryptionContext);
 
         passwordEncryptionExtService.encryptPasswordsInFile(pluginPasswordEncryptionContext);
-
-        new Verifications() {{
-            passwordEncryptionService.encryptPasswords((PasswordEncryptionContext) any);
-        }};
+        verify(passwordEncryptionService).encryptPasswords(any(PasswordEncryptionContext.class));
     }
 
     @Test
-    public void encryptPasswordsInFileNoFile(@Injectable PluginPasswordEncryptionContext pluginPasswordEncryptionContext,
-                                             @Injectable Domain domain,
-                                             @Injectable PasswordEncryptionContext passwordEncryptionContext,
-                                             @Mocked PluginPasswordEncryptionContextDelegate pluginPasswordEncryptionContextDelegate) {
-        new Expectations() {{
-            pluginPasswordEncryptionContext.isEncryptionActive();
-            result = true;
+    public void encryptPasswordsInFileNoFile(@Mock PluginPasswordEncryptionContext pluginPasswordEncryptionContext,
+            @Mock Domain domain,
+            @Mock PasswordEncryptionContext passwordEncryptionContext,
+            @Mock PluginPasswordEncryptionContextDelegate pluginPasswordEncryptionContextDelegate) {
 
-            pluginPasswordEncryptionContext.getConfigurationFile();
-            result = null;
-        }};
+        when(pluginPasswordEncryptionContext.isEncryptionActive()).thenReturn(true);
+
+        when(pluginPasswordEncryptionContext.getConfigurationFile()).thenReturn(null);
 
         passwordEncryptionExtService.encryptPasswordsInFile(pluginPasswordEncryptionContext);
-
-        new Verifications() {{
-            passwordEncryptionService.encryptPasswords(pluginPasswordEncryptionContextDelegate);
-            times = 0;
-        }};
+        verify(passwordEncryptionService, never()).encryptPasswords(pluginPasswordEncryptionContextDelegate);
     }
 
     @Test
-    public void encryptPasswordsInFileNotActive(@Injectable PluginPasswordEncryptionContext pluginPasswordEncryptionContext,
-                                                @Injectable Domain domain,
-                                                @Injectable PasswordEncryptionContext passwordEncryptionContext,
-                                                @Mocked PluginPasswordEncryptionContextDelegate pluginPasswordEncryptionContextDelegate) {
-        new Expectations() {{
-            pluginPasswordEncryptionContext.isEncryptionActive();
-            result = false;
-        }};
+    public void encryptPasswordsInFileNotActive(@Mock PluginPasswordEncryptionContext pluginPasswordEncryptionContext,
+            @Mock Domain domain,
+            @Mock PasswordEncryptionContext passwordEncryptionContext,
+            @Mock PluginPasswordEncryptionContextDelegate pluginPasswordEncryptionContextDelegate) {
+
+        when(pluginPasswordEncryptionContext.isEncryptionActive()).thenReturn(false);
 
         passwordEncryptionExtService.encryptPasswordsInFile(pluginPasswordEncryptionContext);
-
-        new Verifications() {{
-            passwordEncryptionService.encryptPasswords(pluginPasswordEncryptionContextDelegate);
-            times = 0;
-        }};
+        verify(passwordEncryptionService, never()).encryptPasswords(pluginPasswordEncryptionContextDelegate);
     }
 
     @Test
@@ -107,29 +92,21 @@ public class PasswordEncryptionExtServiceImplTest {
         String propertyValue = "";
 
         passwordEncryptionExtService.isValueEncrypted(propertyValue);
-
-        new FullVerifications() {{
-            passwordEncryptionService.isValueEncrypted(propertyValue);
-        }};
+        verify(passwordEncryptionService).isValueEncrypted(propertyValue);
     }
 
     @Test
-    public void encryptProperty(@Injectable String propertyName,
-                                @Injectable String encryptedFormatValue,
-                                @Injectable Domain domain,
-                                @Injectable PasswordEncryptionResult passwordEncryptionResult) {
-        new Expectations() {{
-            coreMapper.domainDTOToDomain(DEFAULT_DOMAIN);
-            result = domain;
+    public void encryptProperty(@Mock Domain domain,
+            @Mock PasswordEncryptionResult passwordEncryptionResult) {
 
-            passwordEncryptionService.encryptProperty(domain, propertyName, encryptedFormatValue);
-            result = passwordEncryptionResult;
-        }};
+        String propertyName = "domibus.property.name";
+        String encryptedFormatValue = "ENC(encryptedValue)";
+
+        when(coreMapper.domainDTOToDomain(DEFAULT_DOMAIN)).thenReturn(domain);
+
+        when(passwordEncryptionService.encryptProperty(domain, propertyName, encryptedFormatValue)).thenReturn(passwordEncryptionResult);
 
         passwordEncryptionExtService.encryptProperty(DEFAULT_DOMAIN, propertyName, encryptedFormatValue);
-
-        new FullVerifications() {{
-            coreMapper.passwordEncryptionResultToPasswordEncryptionResultDTO(passwordEncryptionResult);
-        }};
+        verify(coreMapper).passwordEncryptionResultToPasswordEncryptionResultDTO(passwordEncryptionResult);
     }
 }

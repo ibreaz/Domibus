@@ -3,11 +3,11 @@ package eu.domibus.plugin.ws.webservice.deprecated;
 import eu.domibus.plugin.webService.generated.RetrieveMessageFault;
 import eu.domibus.plugin.ws.webservice.WebServiceOperation;
 import eu.domibus.test.common.SoapSampleUtil;
-import mockit.Expectations;
-import mockit.FullVerifications;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.apache.cxf.binding.soap.SoapFault;
 import org.apache.cxf.binding.soap.SoapMessage;
 import org.apache.cxf.message.ExchangeImpl;
@@ -15,6 +15,7 @@ import org.apache.cxf.service.model.BindingOperationInfo;
 import org.apache.cxf.service.model.OperationInfo;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -30,14 +31,14 @@ import static org.junit.jupiter.api.Assertions.*;
  * @since 4.1.4
  */
 @SuppressWarnings({"ThrowableNotThrown", "ResultOfMethodCallIgnored"})
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
 @Deprecated
 public class WSPluginFaultOutInterceptorTest {
 
-    @Tested
+    @InjectMocks
     private WSPluginFaultOutInterceptor wsPluginFaultOutInterceptor;
 
-    @Injectable
+    @Mock
     private WebServicePluginExceptionFactory webServicePluginExceptionFactory;
     private final static String messageId = "43bb6883-77d2-4a41-bac4-52a485d50084@domibus.eu";
 
@@ -54,129 +55,85 @@ public class WSPluginFaultOutInterceptorTest {
 
     @Test
     public void handleMessageWithNoException() {
-        new Expectations(wsPluginFaultOutInterceptor) {{
-            wsPluginFaultOutInterceptor.getExceptionContent(message);
-            result = null;
-            times = 1;
-        }};
+        WSPluginFaultOutInterceptor spy = Mockito.spy(wsPluginFaultOutInterceptor);
+        Mockito.doReturn(null).when(spy).getExceptionContent(message);
 
-        wsPluginFaultOutInterceptor.handleMessage(message);
+        spy.handleMessage(message);
 
-        new FullVerifications() {
-        };
+        Mockito.verify(spy, Mockito.times(1)).handleMessage(message);
+        Mockito.verify(spy, Mockito.times(1)).getExceptionContent(message);
+        Mockito.verifyNoMoreInteractions(spy);
     }
 
     @Test
     public void handleMessageWithException_forbiddenCode() {
-        new Expectations(wsPluginFaultOutInterceptor) {{
-            wsPluginFaultOutInterceptor.getExceptionContent(message);
-            //result = soapFault throw the exception instead of returning the object
-            returns(soapFault, null);
-            times = 1;
+        WSPluginFaultOutInterceptor spy = Mockito.spy(wsPluginFaultOutInterceptor);
+        Mockito.doReturn(soapFault).when(spy).getExceptionContent(message);
+        Mockito.doReturn(true).when(spy).soapFaultHasForbiddenCode(soapFault);
+        Mockito.doReturn("Nope").when(spy).getMethodName(message);
+        // soapFault is a real SoapFault here, whose cause is already null
 
-            wsPluginFaultOutInterceptor.soapFaultHasForbiddenCode(soapFault);
-            result = true;
-            times = 1;
+        spy.handleMessage(message);
 
-            soapFault.getCause();
-            times = 1;
-
-            message.setContent(Exception.class, any);
-            times = 1;
-
-            wsPluginFaultOutInterceptor.getMethodName(message);
-            result = "Nope";
-            times = 1;
-        }};
-
-        wsPluginFaultOutInterceptor.handleMessage(message);
-
-        new FullVerifications() {
-        };
+        Mockito.verify(spy, Mockito.times(1)).getExceptionContent(message);
+        Mockito.verify(spy, Mockito.times(1)).soapFaultHasForbiddenCode(soapFault);
+        Mockito.verify(spy, Mockito.times(1)).getMethodName(message);
     }
 
     @Test
     public void handleMessageWithException_UnknownMethod() {
-        new Expectations(wsPluginFaultOutInterceptor) {{
-            wsPluginFaultOutInterceptor.getExceptionContent(message);
-            //result = soapFault throw the exception instead of returning the object
-            returns(soapFault, null);
-            times = 1;
+        WSPluginFaultOutInterceptor spy = Mockito.spy(wsPluginFaultOutInterceptor);
+        Mockito.doReturn(soapFault).when(spy).getExceptionContent(message);
+        Mockito.doReturn(false).when(spy).soapFaultHasForbiddenCode(soapFault);
+        Mockito.doReturn("Nope").when(spy).getMethodName(message);
 
-            wsPluginFaultOutInterceptor.soapFaultHasForbiddenCode(soapFault);
-            result = false;
-            times = 1;
+        spy.handleMessage(message);
 
-            wsPluginFaultOutInterceptor.getMethodName(message);
-            result = "Nope";
-            times = 1;
-        }};
-
-        wsPluginFaultOutInterceptor.handleMessage(message);
-
-        new FullVerifications() {
-        };
+        Mockito.verify(spy, Mockito.times(1)).getExceptionContent(message);
+        Mockito.verify(spy, Mockito.times(1)).soapFaultHasForbiddenCode(soapFault);
+        Mockito.verify(spy, Mockito.times(1)).getMethodName(message);
     }
 
     @Test
     public void handleMessageWithException_RETRIEVE_MESSAGE() {
-        new Expectations(wsPluginFaultOutInterceptor) {{
-            wsPluginFaultOutInterceptor.getExceptionContent(message);
-            //result = soapFault throw the exception instead of returning the object
-            returns(soapFault, null);
-            times = 1;
+        WSPluginFaultOutInterceptor spy = Mockito.spy(wsPluginFaultOutInterceptor);
+        Mockito.doReturn(soapFault).when(spy).getExceptionContent(message);
+        Mockito.doReturn(false).when(spy).soapFaultHasForbiddenCode(soapFault);
+        Mockito.doReturn(WebServiceOperation.RETRIEVE_MESSAGE).when(spy).getMethodName(message);
+        Mockito.doNothing().when(spy).handleRetrieveMessage(message, soapFault);
 
-            wsPluginFaultOutInterceptor.soapFaultHasForbiddenCode(soapFault);
-            result = false;
-            times = 1;
+        spy.handleMessage(message);
 
-            wsPluginFaultOutInterceptor.getMethodName(message);
-            result = WebServiceOperation.RETRIEVE_MESSAGE;
-            times = 1;
-
-            wsPluginFaultOutInterceptor.handleRetrieveMessage(message, soapFault);
-            times = 1;
-        }};
-
-        wsPluginFaultOutInterceptor.handleMessage(message);
-
-        new FullVerifications() {
-        };
+        Mockito.verify(spy, Mockito.times(1)).getExceptionContent(message);
+        Mockito.verify(spy, Mockito.times(1)).soapFaultHasForbiddenCode(soapFault);
+        Mockito.verify(spy, Mockito.times(1)).getMethodName(message);
+        Mockito.verify(spy, Mockito.times(1)).handleRetrieveMessage(message, soapFault);
     }
 
-    @Test
-    public void soapFaultHasForbiddenCode(@Injectable org.apache.cxf.common.i18n.Message message) {
-        ReflectionTestUtils.setField(soapFault, "message", message);
-        new Expectations() {{
-            message.getCode();
-            result = "TEST";
-        }};
-        boolean result = wsPluginFaultOutInterceptor.soapFaultHasForbiddenCode(soapFault);
+    @Mock
+    org.apache.cxf.common.i18n.Message cxfMessage;
 
+    @Test
+    public void soapFaultHasForbiddenCode() {
+        ReflectionTestUtils.setField(soapFault, "message", cxfMessage);
+        Mockito.when(cxfMessage.getCode()).thenReturn("TEST");
+        boolean result = wsPluginFaultOutInterceptor.soapFaultHasForbiddenCode(soapFault);
         Assertions.assertFalse(result);
     }
 
     @Test
-    public void soapFaultHasForbiddenCode_XML_STREAM_EXC(@Injectable org.apache.cxf.common.i18n.Message message) {
-        ReflectionTestUtils.setField(soapFault, "message", message);
-        new Expectations() {{
-            message.getCode();
-            result = "XML_STREAM_EXC";
-        }};
+    public void soapFaultHasForbiddenCode_XML_STREAM_EXC() {
+        ReflectionTestUtils.setField(soapFault, "message", cxfMessage);
+        Mockito.when(cxfMessage.getCode()).thenReturn("XML_STREAM_EXC");
         boolean result = wsPluginFaultOutInterceptor.soapFaultHasForbiddenCode(soapFault);
-
         assertTrue(result);
     }
 
     @Test
-    public void soapFaultHasForbiddenCode_XML_WRITE_EXC(@Injectable org.apache.cxf.common.i18n.Message message) {
-        ReflectionTestUtils.setField(soapFault, "message", message);
-        new Expectations() {{
-            message.getCode();
-            result = "XML_WRITE_EXC";
-        }};
+    public void soapFaultHasForbiddenCode_XML_WRITE_EXC() {
+        ReflectionTestUtils.setField(soapFault, "message", cxfMessage);
+        Mockito.when(cxfMessage.getCode()).thenReturn("XML_WRITE_EXC");
         boolean result = wsPluginFaultOutInterceptor.soapFaultHasForbiddenCode(soapFault);
-
         assertTrue(result);
     }
 
@@ -184,36 +141,26 @@ public class WSPluginFaultOutInterceptorTest {
     public void handleRetrieveMessage() {
         UnexpectedRollbackException cause = new UnexpectedRollbackException("TEST");
         Exception exception = new Exception(cause);
+        WSPluginFaultOutInterceptor spy = Mockito.spy(wsPluginFaultOutInterceptor);
+        Mockito.doNothing().when(spy).handleRetrieveMessageUnexpectedRollbackException(message, exception, cause);
 
-        new Expectations(wsPluginFaultOutInterceptor) {{
-            wsPluginFaultOutInterceptor.handleRetrieveMessageUnexpectedRollbackException(message, exception, cause);
-            times = 1;
-        }};
+        spy.handleRetrieveMessage(message, exception);
 
-        wsPluginFaultOutInterceptor.handleRetrieveMessage(message, exception);
-
-        new FullVerifications() {
-        };
+        Mockito.verify(spy, Mockito.times(1)).handleRetrieveMessageUnexpectedRollbackException(message, exception, cause);
     }
 
     @Test
     public void handleRetrieveMessageUnexpectedRollbackException() {
         Exception exception = new Exception("Exception Message");
-        UnexpectedRollbackException cause;
+        UnexpectedRollbackException cause = new UnexpectedRollbackException("TEST");
         String errorMessage = "customMessage";
-        new Expectations(wsPluginFaultOutInterceptor) {{
-            wsPluginFaultOutInterceptor.getRetrieveMessageErrorMessage((UnexpectedRollbackException) any, anyString);
-            result = errorMessage;
+        WSPluginFaultOutInterceptor spy = Mockito.spy(wsPluginFaultOutInterceptor);
+        Mockito.doReturn(errorMessage).when(spy).getRetrieveMessageErrorMessage(Mockito.any(UnexpectedRollbackException.class), Mockito.nullable(String.class));
+        Mockito.lenient().when(webServicePluginExceptionFactory.createFault(Mockito.nullable(String.class))).thenReturn(WebServicePluginImpl.WEBSERVICE_OF.createFaultDetail());
 
-            webServicePluginExceptionFactory.createFault("Error retrieving message");
-            result = WebServicePluginImpl.WEBSERVICE_OF.createFaultDetail();
-        }};
-
-        wsPluginFaultOutInterceptor.handleRetrieveMessageUnexpectedRollbackException(message, exception, new UnexpectedRollbackException("TEST"));
+        spy.handleRetrieveMessageUnexpectedRollbackException(message, exception, cause);
 
         assertInstanceOf(RetrieveMessageFault.class, message.getContent(Exception.class).getCause());
-
-        new FullVerifications() {};
     }
 
     @Test
@@ -221,36 +168,31 @@ public class WSPluginFaultOutInterceptorTest {
         String messageId = "123";
         UnexpectedRollbackException unexpectedRollbackException = new UnexpectedRollbackException("TEST", new OptimisticLockException());
 
-
         String retrieveMessageErrorMessage = wsPluginFaultOutInterceptor.getRetrieveMessageErrorMessage(unexpectedRollbackException, messageId);
         assertTrue(retrieveMessageErrorMessage.contains("An attempt was made to download message"));
-        new FullVerifications() {
-        };
     }
 
+    @Mock
+    BindingOperationInfo bindingOperationInfo;
+    @Mock
+    OperationInfo operationInfo;
+
     @Test
-    public void getMethodName(@Injectable BindingOperationInfo bindingOperationInfo, @Injectable OperationInfo operationInfo) {
+    public void getMethodName() {
         String methodName = "myMethodName";
 
         ExchangeImpl e = new ExchangeImpl();
         message.setExchange(e);
         ReflectionTestUtils.setField(e, "bindingOp", bindingOperationInfo);
-        new Expectations() {{
-            bindingOperationInfo.getOperationInfo();
-            result = operationInfo;
-
-            operationInfo.getInputName();
-            result = methodName;
-        }};
+        Mockito.when(bindingOperationInfo.getOperationInfo()).thenReturn(operationInfo);
+        Mockito.when(operationInfo.getInputName()).thenReturn(methodName);
 
         String result = wsPluginFaultOutInterceptor.getMethodName(message);
         Assertions.assertEquals(methodName, result);
-        new FullVerifications() {
-        };
     }
 
     @Test
-    public void getMethodName_exchangeNull(@Injectable OperationInfo operationInfo) {
+    public void getMethodName_exchangeNull() {
         message.setExchange(null);
 
         String result = wsPluginFaultOutInterceptor.getMethodName(message);
@@ -258,26 +200,20 @@ public class WSPluginFaultOutInterceptorTest {
     }
 
     @Test
-    public void getMethodName_bindingOperationInfoNull(@Injectable OperationInfo operationInfo) {
+    public void getMethodName_bindingOperationInfoNull() {
         String result = wsPluginFaultOutInterceptor.getMethodName(message);
         Assertions.assertNull(result);
     }
 
     @Test
-    public void getMethodName_operationInfoNull(@Injectable BindingOperationInfo bindingOperationInfo) {
+    public void getMethodName_operationInfoNull() {
         ExchangeImpl e = new ExchangeImpl();
         message.setExchange(e);
         ReflectionTestUtils.setField(e, "bindingOp", bindingOperationInfo);
-
-        new Expectations() {{
-            bindingOperationInfo.getOperationInfo();
-            result = null;
-        }};
+        Mockito.when(bindingOperationInfo.getOperationInfo()).thenReturn(null);
 
         String result = wsPluginFaultOutInterceptor.getMethodName(message);
         Assertions.assertNull(result);
-        new FullVerifications() {
-        };
     }
 
     @Test
@@ -289,7 +225,5 @@ public class WSPluginFaultOutInterceptorTest {
         Exception exceptionContent = wsPluginFaultOutInterceptor.getExceptionContent(message);
 
         assertEquals(exception, exceptionContent);
-        new FullVerifications() {
-        };
     }
 }

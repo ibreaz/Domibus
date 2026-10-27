@@ -99,7 +99,7 @@ class FSPluginTestIT extends AbstractFSPluginTestIT {
         // reset default values
         domibusPropertyProvider.setProperty(currentDomain, LOCATION, "/tmp/fs_plugin_data/default");
         domibusPropertyProvider.setProperty(currentDomain, SENT_ACTION, "delete");
-        domibusPropertyProvider.setProperty(currentDomain, SEND_DELAY, "2000");
+        domibusPropertyProvider.setLongProperty(currentDomain, SEND_DELAY, 2000L);
 
         if(pluginUser != null) {
             itTestsService.removePluginUser(pluginUser);
@@ -129,7 +129,7 @@ class FSPluginTestIT extends AbstractFSPluginTestIT {
         FileUtils.writeByteArrayToFile(file, "hello".getBytes(StandardCharsets.UTF_8));
 
         //disable the timestamp verification
-        domibusPropertyProvider.setProperty(currentDomain, SEND_DELAY, "0");
+        domibusPropertyProvider.setLongProperty(currentDomain, SEND_DELAY, 0L);
 
         //modify the JMS manager to process the file directly
         Object savedJmsManager = null;

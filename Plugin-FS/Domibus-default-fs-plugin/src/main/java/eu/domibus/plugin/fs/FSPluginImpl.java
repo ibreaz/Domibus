@@ -45,14 +45,21 @@ import java.util.stream.Collectors;
 import static eu.domibus.common.MessageStatus.*;
 import static eu.domibus.plugin.fs.property.FSPluginPropertiesMetadataManagerImpl.*;
 
+import eu.domibus.plugin.DomibusPluginApiVersionProvider;
+
 /**
  * File system backend integration plugin.
  *
  * @author FERNANDES Henrique, GONCALVES Bruno
  */
-public class FSPluginImpl extends AbstractBackendConnector<FSMessage, FSMessage> {
+public class FSPluginImpl extends AbstractBackendConnector<FSMessage, FSMessage> implements DomibusPluginApiVersionProvider {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(FSPluginImpl.class);
+
+    @Override
+    public String getDomibusPluginApiVersion() {
+        return readVersionProperty("domibus/versions/domibus-fs-plugin-api-version.properties", "domibus.fs-plugin.api.version");
+    }
 
     public static final String[] FSPLUGIN_JOB_NAMES = TriggerChangeListener.CRON_PROPERTY_NAMES_TO_JOB_MAP.values().toArray(new String[]{}); //NOSONAR
 
@@ -208,7 +215,7 @@ public class FSPluginImpl extends AbstractBackendConnector<FSMessage, FSMessage>
              FileObject incomingFolderByMessageId = fsFilesManager.getEnsureChildFolder(incomingFolderByRecipient, messageIdFolder)) {
 
             //let's write the metadata file first
-            try (FileObject fileObject = incomingFolderByMessageId.resolveFile(FSSendMessagesService.METADATA_FILE_NAME);
+            try (FileObject fileObject = incomingFolderByMessageId.resolveFile(FSSendMessagesService.METADATA_FILE_NAME, NameScope.CHILD);
                  FileContent fileContent = fileObject.getContent()) {
 
                 writeMetadata(fileContent.getOutputStream(), fsMessage.getMetadata());
@@ -255,7 +262,7 @@ public class FSPluginImpl extends AbstractBackendConnector<FSMessage, FSMessage>
             String contentId = entry.getKey();
             String fileName = getFileName(contentId, fsPayload, incomingFolderByMessageId);
 
-            try (FileObject fileObject = incomingFolderByMessageId.resolveFile(sanitizeFileName(fileName));
+            try (FileObject fileObject = incomingFolderByMessageId.resolveFile(sanitizeFileName(fileName), NameScope.CHILD);
                  FileContent fileContent = fileObject.getContent();
                  OutputStream outputStream = fileContent.getOutputStream()) {
                 dataHandler.writeTo(outputStream);
@@ -453,7 +460,7 @@ public class FSPluginImpl extends AbstractBackendConnector<FSMessage, FSMessage>
                     String baseName = targetFileMessage.getName().getBaseName();
                     String newName = fsFileNameHelper.stripStatusSuffix(baseName);
                     try (FileObject sentDirectory = fsFilesManager.getEnsureChildFolder(rootDir, sentDirectoryLocation);
-                         FileObject archivedFile = sentDirectory.resolveFile(newName)) {
+                         FileObject archivedFile = sentDirectory.resolveFile(newName, NameScope.CHILD)) {
 
                         fsFilesManager.moveFile(targetFileMessage, archivedFile);
 

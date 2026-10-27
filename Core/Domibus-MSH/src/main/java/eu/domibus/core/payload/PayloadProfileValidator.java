@@ -4,6 +4,7 @@ import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.model.PartProperty;
 import eu.domibus.api.model.Property;
 import eu.domibus.api.model.UserMessage;
+import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.common.model.configuration.Payload;
@@ -14,6 +15,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
 import eu.domibus.messaging.MessageConstants;
+import org.springframework.context.annotation.Lazy;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
@@ -33,6 +35,11 @@ import static eu.domibus.common.model.configuration.Payload.REGEX_MARKER;
 public class PayloadProfileValidator {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(PayloadProfileValidator.class);
+    private final PartInfoService partInfoService;
+
+    public PayloadProfileValidator(@Lazy PartInfoService partInfoService) {
+        this.partInfoService = partInfoService;
+    }
 
     public void validate(final UserMessage userMessage, List<PartInfo> partInfoList, final LegConfiguration legConfiguration) throws EbMS3Exception {
         final boolean isCompressEnabledInPMode = legConfiguration.isCompressPayloads();
@@ -159,10 +166,27 @@ public class PayloadProfileValidator {
         return profiled;
     }
 
-    private static void validatePayloadProfiling(PartInfo partInfo, Payload profiled, UserMessage userMessage) throws EbMS3Exception {
-        boolean mimeMismatch = profiled.getMimeType() != null &&
-                !match(profiled.getMimeType(), StringUtils.trimToEmpty(getMime(partInfo)));
+    private void validatePayloadProfiling(PartInfo partInfo, Payload profiled, UserMessage userMessage) throws EbMS3Exception {
+        String mimeFromPartInfo = StringUtils.trimToEmpty(getMime(partInfo));
+        String mimeFromProfile = profiled.getMimeType();
+        boolean missingPayloadContent = isMissingPayloadContent(partInfo);
+        boolean referencePayload = StringUtils.isNotBlank(partInfo.getFileName());
+        boolean hasDeclaredMimeType = StringUtils.isNotBlank(mimeFromPartInfo);
+
+        if(LOG.isDebugEnabled()) {
+            LOG.debug("DEBUG validatePayloadProfiling: href=[{}], expected MimeType=[{}], actual MimeType from property=[{}], DataHandler contentType=[{}]", partInfo.getHref(), mimeFromProfile, mimeFromPartInfo,
+                    partInfo.getPayloadDatahandler() != null ? partInfo.getPayloadDatahandler().getContentType() : "null");
+        }
+
+        boolean mimeMismatch = (!missingPayloadContent || referencePayload || hasDeclaredMimeType)
+            && mimeFromProfile != null
+            && !match(mimeFromProfile, mimeFromPartInfo);
         boolean inBodyMismatch = partInfo.isInBody() != profiled.isInBody();
+
+        if (missingPayloadContent && !referencePayload && !hasDeclaredMimeType) {
+            LOG.debug("Skipping MIME payload profile validation for manual-upload placeholder with missing content and no declared MimeType: href=[{}], expected MimeType=[{}], actual MimeType=[{}]",
+                partInfo.getHref(), mimeFromProfile, mimeFromPartInfo);
+        }
 
         if (mimeMismatch || inBodyMismatch) {
             throw EbMS3ExceptionBuilder.getInstance()
@@ -173,7 +197,11 @@ public class PayloadProfileValidator {
         }
     }
 
-    private static boolean match(String valueWithRegex, String value) {
+    private boolean isMissingPayloadContent(PartInfo partInfo) {
+        return partInfoService.hasMissingContent(partInfo);
+    }
+
+    private boolean match(String valueWithRegex, String value) {
         return StringUtils.equalsIgnoreCase(valueWithRegex, value) || Pattern.matches(StringUtils.removeStart(StringUtils.removeEnd(valueWithRegex, ")"), REGEX_MARKER), value);
     }
 
@@ -184,9 +212,14 @@ public class PayloadProfileValidator {
             for (final Property partProperty : partProperties) {
                 if (Property.MIME_TYPE.equalsIgnoreCase(partProperty.getName())) {
                     mime = partProperty.getValue();
+                    LOG.debug("DEBUG getMime: Found MimeType property=[{}] for PartInfo href=[{}]", mime, partInfo.getHref());
                     break;
                 }
             }
+        }
+        if (mime == null) {
+            LOG.warn("No MimeType property found for PartInfo href=[{}], DataHandler contentType=[{}]", partInfo.getHref(),
+                partInfo.getPayloadDatahandler() != null ? partInfo.getPayloadDatahandler().getContentType() : "null");
         }
         return mime;
     }

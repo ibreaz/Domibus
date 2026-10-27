@@ -1,6 +1,7 @@
 
 package eu.domibus.plugin;
 
+import eu.domibus.api.diagnostics.VersionInfo;
 import eu.domibus.common.*;
 import eu.domibus.messaging.DuplicateMessageException;
 import eu.domibus.messaging.MessageNotFoundException;
@@ -203,6 +204,15 @@ public interface BackendConnector<U, T> {
     String getName();
 
     /**
+     * Returns the version details of the plugin artifact backing this connector.
+     *
+     * @return plugin version info loaded from the connector artifact metadata
+     */
+    default VersionInfo getVersionInfo() {
+        return null;
+    }
+
+    /**
      * Configured notifications sent to the plugin, depending on their MODE (PULL or PUSH)
      *
      * @return the plugin notifications
@@ -262,6 +272,23 @@ public interface BackendConnector<U, T> {
      * @param event The event containing the details of the payload processed event
      */
     void payloadProcessedEvent(PayloadProcessedEvent event);
+
+    /**
+     * Notifies the plugins when payload processing (upload or download) fails.
+     * This event provides explicit error information with strong typing.
+     * 
+     * <p>Default implementation does nothing, allowing existing plugins to continue
+     * working without modification. New plugins should implement this method to
+     * handle processing failures explicitly.</p>
+     * 
+     * @param event The event containing failure details (messageId, contentId, error, type)
+     * @since 5.2
+     */
+    default void payloadProcessingFailed(PayloadProcessingFailedEvent event) {
+        // Default implementation: do nothing
+        // Existing plugins (WS, FS) don't need to handle this
+        // New plugins (REST) should override this method
+    }
 
     /**
      * This method gets called when an outgoing message associated with an associated

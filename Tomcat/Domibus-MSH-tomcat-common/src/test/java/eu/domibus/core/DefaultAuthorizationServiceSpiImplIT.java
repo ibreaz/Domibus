@@ -33,7 +33,6 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
     @Autowired
     CertificateTestUtils certificateTestUtils;
 
-
     @BeforeEach
     public void setUp() throws Exception {
         PROPERTY_OLD_VALUE = domibusPropertyProvider.getProperty(DOMIBUS_SENDER_TRUST_VALIDATION_EXPRESSION);
@@ -51,7 +50,6 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
         PKIUtil pkiUtil = new PKIUtil();
 
         domibusPropertyProvider.setProperty(domainContextProvider.getCurrentDomain(), DOMIBUS_SENDER_TRUST_VALIDATION_EXPRESSION, TRUST_EXP);
-
 
         final X509Certificate signingCertificate = pkiUtil.createCertificateWithSubject(BigInteger.valueOf(111), certificateSubject);
 

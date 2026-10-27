@@ -98,7 +98,7 @@ public class RetryServiceIT extends AbstractTomcatTestIT {
 
     @Test
     void bulkExpirePullMessages_WaitingForReceipt()  {
-        userMessageLog.setMessageStatus(messageStatusDao.findOrCreate(MessageStatus.WAITING_FOR_RECEIPT));
+        userMessageLog.setMessageStatus(messageStatusDao.findByValue(MessageStatus.WAITING_FOR_RECEIPT));
 
         userMessageLogDao.update(userMessageLog);
 
@@ -119,7 +119,7 @@ public class RetryServiceIT extends AbstractTomcatTestIT {
     @Test
     void resetWaitingForReceiptPullMessages_sendFailed()  {
         Integer saved = domibusPropertyProvider.getIntegerProperty(DOMIBUS_PULL_RECEIPT_TIMEOUT);
-        domibusPropertyProvider.setProperty(DOMIBUS_PULL_RECEIPT_TIMEOUT, "1");
+        domibusPropertyProvider.setIntegerProperty(DOMIBUS_PULL_RECEIPT_TIMEOUT, 1);
         int sendAttempts = 1000;
         executeInTransaction(() -> {
             MessagingLock lock = messagingLockDao.getLock(messageOneId);
@@ -145,7 +145,7 @@ public class RetryServiceIT extends AbstractTomcatTestIT {
         assertEquals(MessageStatus.SEND_FAILURE, userMessageLogDao.getMessageStatusById(messageOneId));
         checkSendFailureNotificationProducer("[resetWaitingForReceiptPullMessages]: Message has no more attempt or is expired. Send Attempts: ["+sendAttempts+"]; Send Attempts max:");
 
-        domibusPropertyProvider.setProperty(DOMIBUS_PULL_RECEIPT_TIMEOUT, saved+"");
+        domibusPropertyProvider.setIntegerProperty(DOMIBUS_PULL_RECEIPT_TIMEOUT, saved);
     }
 
     @Test

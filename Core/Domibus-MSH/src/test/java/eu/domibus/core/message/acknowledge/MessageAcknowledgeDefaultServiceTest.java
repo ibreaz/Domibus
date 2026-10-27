@@ -5,13 +5,14 @@ import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.security.AuthUtils;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageServiceHelper;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Spy;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.sql.Timestamp;
 import java.util.ArrayList;
@@ -19,36 +20,42 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 /**
  * @author Cosmin Baciu
  * @since 3.3
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class MessageAcknowledgeDefaultServiceTest {
 
-    @Tested
+    @Spy
+    @InjectMocks
     MessageAcknowledgeDefaultService messageAcknowledgeDefaultService;
 
-    @Injectable
+    @Mock
     MessageAcknowledgementDao messageAcknowledgementDao;
 
-    @Injectable
+    @Mock
     AuthUtils authUtils;
 
-    @Injectable
+    @Mock
     MessageAcknowledgeConverter messageAcknowledgeConverter;
 
-    @Injectable
+    @Mock
     UserMessageServiceHelper userMessageServiceHelper;
 
-    @Injectable
+    @Mock
     MessageAcknowledgementPropertyDao messageAcknowledgementPropertyDao;
 
-    @Injectable
+    @Mock
     UserMessageDao userMessageDao;
 
     @Test
-    public void testAcknowledgeMessageDelivered(@Injectable final MessageAcknowledgementEntity entity) {
+    public void testAcknowledgeMessageDelivered(@Mock final MessageAcknowledgementEntity entity) {
         final String messageId = "1";
         final Timestamp acknowledgeTimestamp = new Timestamp(System.currentTimeMillis());
         final String finalRecipient = "C4";
@@ -57,44 +64,31 @@ public class MessageAcknowledgeDefaultServiceTest {
 
         final UserMessage userMessage = new UserMessage();
         final String localAccessPointId = "C3";
-
-        new Expectations(messageAcknowledgeDefaultService) {{
-            messageAcknowledgeDefaultService.getUserMessage(messageId, MSHRole.RECEIVING);
-            result = userMessage;
-
-            messageAcknowledgeDefaultService.getLocalAccessPointId(userMessage);
-            result = localAccessPointId;
-
-            userMessageServiceHelper.getFinalRecipientValue(userMessage);
-            result = finalRecipient;
-
-            messageAcknowledgeDefaultService.acknowledgeMessage(userMessage, acknowledgeTimestamp, localAccessPointId, finalRecipient, properties, true);
-
-        }};
+        doReturn(userMessage).when(messageAcknowledgeDefaultService).getUserMessage(messageId, MSHRole.RECEIVING);
+        doReturn(localAccessPointId).when(messageAcknowledgeDefaultService).getLocalAccessPointId(userMessage);
+        when(userMessageServiceHelper.getFinalRecipientValue(userMessage)).thenReturn(finalRecipient);
 
         messageAcknowledgeDefaultService.acknowledgeMessageDelivered(messageId, acknowledgeTimestamp, properties, true);
+
+        verify(messageAcknowledgeDefaultService).acknowledgeMessage(userMessage, acknowledgeTimestamp, localAccessPointId, finalRecipient, properties, true);
     }
 
 
     @Test
-    public void testAcknowledgeMessageDeliveredWithNoProperties(@Injectable final MessageAcknowledgementEntity entity) {
+    public void testAcknowledgeMessageDeliveredWithNoProperties(@Mock final MessageAcknowledgementEntity entity) {
         final String messageId = "1";
         final Timestamp acknowledgeTimestamp = new Timestamp(System.currentTimeMillis());
 
-        new Expectations(messageAcknowledgeDefaultService) {{
-            messageAcknowledgeDefaultService.acknowledgeMessageDelivered(messageId, acknowledgeTimestamp, null, true);
-
-        }};
+        // the 2-arg overload delegates to the 4-arg one, which is what this test asserts
+        doReturn(null).when(messageAcknowledgeDefaultService).acknowledgeMessageDelivered(messageId, acknowledgeTimestamp, null, true);
 
         messageAcknowledgeDefaultService.acknowledgeMessageDelivered(messageId, acknowledgeTimestamp);
-
-        new Verifications() {{
-            messageAcknowledgeDefaultService.acknowledgeMessageDelivered(messageId, acknowledgeTimestamp, null, true);
-        }};
+        verify(messageAcknowledgeDefaultService).acknowledgeMessageDelivered(messageId, acknowledgeTimestamp, null, true);
+        verify(messageAcknowledgeDefaultService).acknowledgeMessageDelivered(messageId, acknowledgeTimestamp, null, true);
     }
 
     @Test
-    public void testAcknowledgeMessageProcessed(@Injectable final MessageAcknowledgementEntity entity) {
+    public void testAcknowledgeMessageProcessed(@Mock final MessageAcknowledgementEntity entity) {
         final UserMessage userMessage = new UserMessage();
         final String localAccessPointId = "C3";
 
@@ -103,22 +97,13 @@ public class MessageAcknowledgeDefaultServiceTest {
         final String finalRecipient = "C4";
         final Map<String, String> properties = new HashMap<>();
         properties.put("prop1", "value1");
-
-        new Expectations(messageAcknowledgeDefaultService) {{
-            messageAcknowledgeDefaultService.getUserMessage(messageId, MSHRole.RECEIVING);
-            result = userMessage;
-
-            messageAcknowledgeDefaultService.getLocalAccessPointId(userMessage);
-            result = localAccessPointId;
-
-            userMessageServiceHelper.getFinalRecipientValue(userMessage);
-            result = finalRecipient;
-
-            messageAcknowledgeDefaultService.acknowledgeMessage(userMessage, acknowledgeTimestamp, finalRecipient, localAccessPointId, properties, true);
-
-        }};
+        doReturn(userMessage).when(messageAcknowledgeDefaultService).getUserMessage(messageId, MSHRole.RECEIVING);
+        doReturn(localAccessPointId).when(messageAcknowledgeDefaultService).getLocalAccessPointId(userMessage);
+        when(userMessageServiceHelper.getFinalRecipientValue(userMessage)).thenReturn(finalRecipient);
 
         messageAcknowledgeDefaultService.acknowledgeMessageProcessed(messageId, acknowledgeTimestamp, properties);
+
+        verify(messageAcknowledgeDefaultService).acknowledgeMessage(userMessage, acknowledgeTimestamp, finalRecipient, localAccessPointId, properties, true);
     }
 
     @Test
@@ -127,24 +112,15 @@ public class MessageAcknowledgeDefaultServiceTest {
         final List<MessageAcknowledgementEntity> messageAcknowledgements = new ArrayList<>();
         messageAcknowledgements.add(new MessageAcknowledgementEntity());
         messageAcknowledgements.add(new MessageAcknowledgementEntity());
-
-
-        new Expectations(messageAcknowledgeDefaultService) {{
-            messageAcknowledgementDao.findByMessageId(messageId, MSHRole.RECEIVING);
-            result = messageAcknowledgements;
-
-        }};
+        when(messageAcknowledgementDao.findByMessageId(messageId, MSHRole.RECEIVING)).thenReturn(messageAcknowledgements);
 
         messageAcknowledgeDefaultService.getAcknowledgedMessages(messageId);
-
-        new Verifications() {{
-            messageAcknowledgeConverter.convert(messageAcknowledgements);
-        }};
+        verify(messageAcknowledgeConverter).convert(messageAcknowledgements);
     }
 
     @Test
-    public void testAcknowledgeMessage(@Injectable final UserMessage userMessage,
-                                       @Injectable final MessageAcknowledgementEntity entity) {
+    public void testAcknowledgeMessage(@Mock final UserMessage userMessage,
+            @Mock final MessageAcknowledgementEntity entity) {
         final String messageId = "1";
         final Timestamp acknowledgeTimestamp = new Timestamp(System.currentTimeMillis());
         final String from = "C3";
@@ -152,22 +128,11 @@ public class MessageAcknowledgeDefaultServiceTest {
         final Map<String, String> properties = new HashMap<>();
         properties.put("prop1", "value1");
         final String user = "baciuco";
-
-
-        new Expectations(messageAcknowledgeDefaultService) {{
-            authUtils.getAuthenticatedUser();
-            result = user;
-
-            messageAcknowledgeConverter.create(user, userMessage, acknowledgeTimestamp, from, to);
-            result = entity;
-
-        }};
+        when(authUtils.getAuthenticatedUser()).thenReturn(user);
+        when(messageAcknowledgeConverter.create(user, userMessage, acknowledgeTimestamp, from, to)).thenReturn(entity);
 
         messageAcknowledgeDefaultService.acknowledgeMessage(userMessage, acknowledgeTimestamp, from, to, properties, true);
-
-        new Verifications() {{
-            messageAcknowledgementDao.create(entity);
-            messageAcknowledgeConverter.convert(entity, properties);
-        }};
+        verify(messageAcknowledgementDao).create(entity);
+        verify(messageAcknowledgeConverter).convert(entity, properties);
     }
 }

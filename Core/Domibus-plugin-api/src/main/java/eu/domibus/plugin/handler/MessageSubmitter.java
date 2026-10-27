@@ -1,6 +1,7 @@
 
 package eu.domibus.plugin.handler;
 
+import eu.domibus.messaging.DomibusStoppingException;
 import eu.domibus.messaging.MessagingProcessingException;
 import eu.domibus.plugin.Submission;
 
@@ -18,6 +19,8 @@ public interface MessageSubmitter {
      * @param submitterName the name of the submitter
      * @return the messageId of the submitted message
      * @throws MessagingProcessingException if the message was rejected by the Domibus MSH
+     * @throws DomibusStoppingException if shutdown rejects the submission before acceptance;
+     *                                  preserve its input and retry on an available node
      * @deprecated since 5.2 Use instead {@link #submitMessage(Submission messageData, String submitterName)}
      */
     @Deprecated(since = "5.2")
@@ -30,6 +33,8 @@ public interface MessageSubmitter {
      * @param submitterName the name of the submitter
      * @return the result of the submitted message
      * @throws MessagingProcessingException if the message was rejected by the Domibus MSH
+     * @throws DomibusStoppingException if shutdown rejects the submission before acceptance;
+     *                                  preserve its input and retry on an available node
      */
     MessageSubmitResult submitMessage(Submission messageData, String submitterName) throws MessagingProcessingException;
 }

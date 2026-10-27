@@ -1,146 +1,457 @@
 package eu.domibus.core.spring;
 
-import ch.qos.logback.classic.LoggerContext;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.AppenderBase;
 import eu.domibus.core.plugin.classloader.PluginClassLoader;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.slf4j.ILoggerFactory;
-import org.slf4j.LoggerFactory;
-import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.web.context.ContextLoaderListener;
-import org.springframework.web.context.WebApplicationContext;
-
-import jakarta.servlet.ServletContext;
+import eu.domibus.core.shutdown.DomibusShutdownCoordinator;
+import eu.domibus.core.shutdown.DomibusShutdownService;
 import jakarta.servlet.ServletContextEvent;
-import java.io.File;
+import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.DisposableBean;
+import org.springframework.jms.listener.DefaultMessageListenerContainer;
+import org.springframework.mock.env.MockEnvironment;
+import org.springframework.mock.web.MockServletContext;
+import org.springframework.web.context.support.GenericWebApplicationContext;
+
 import java.io.IOException;
-import java.net.MalformedURLException;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 /**
- * @author François Gautier
- * @since 4.2
- * <p>
- * Methods
- * {@link DomibusContextLoaderListener#shutdownPluginClassLoader}
- * {@link DomibusContextLoaderListener#shutdownLogger}
- * are NOT tested separately because it's hard to partially mocked local method
- * AND super method {@link ContextLoaderListener#contextDestroyed}
+ * @author Cosmin Baciu
+ * @since 5.2.2
  */
-@ExtendWith(JMockitExtension.class)
-public class DomibusContextLoaderListenerTest {
+class DomibusContextLoaderListenerTest {
 
-    DomibusContextLoaderListener domibusContextLoaderListener;
+    @Test
+    void closesApplicationThenPluginClassLoaderThenLoggingExactlyOnce() throws Exception {
+        List<String> closed = new CopyOnWriteArrayList<>();
+        DomibusShutdownService service = service(10);
+        try (GenericWebApplicationContext context = application(service, closed)) {
+            DomibusShutdownCoordinator coordinator = context.getBean(DomibusShutdownCoordinator.class);
+            PluginClassLoader plugins = pluginClassLoader(context, closed);
+            RecordingListener listener = new RecordingListener(context, plugins, closed);
+            ServletContextEvent event = new ServletContextEvent(context.getServletContext());
+            listener.contextInitialized(event);
 
-    MockedPluginClassLoader pluginClassLoader;
+            listener.contextDestroyed(event);
+            listener.contextDestroyed(event);
 
-    @Injectable
-    WebApplicationContext context;
+            assertEquals(List.of("application resource", "plugin classloader", "logging"), closed);
+            assertEquals(DomibusShutdownCoordinator.Outcome.COMPLETED, coordinator.getOutcome());
+            assertFalse(context.isActive());
+            verify(plugins).close();
+        }
+    }
 
-    @Injectable
-    LoggerContext loggerContext;
+    @Test
+    void keepsDependenciesAndLoggingAvailableDuringTheFixedGracePeriod() throws Exception {
+        List<String> closed = new CopyOnWriteArrayList<>();
+        DomibusShutdownService service = service(5, 1);
+        CountDownLatch intakeStopped = new CountDownLatch(1);
+        try (GenericWebApplicationContext context = application(service, closed);
+             ExecutorService executor = Executors.newSingleThreadExecutor()) {
+            DefaultMessageListenerContainer consumer = mock(DefaultMessageListenerContainer.class);
+            doAnswer(invocation -> {
+                intakeStopped.countDown();
+                return null;
+            }).when(consumer).shutdown();
+            context.getBeanFactory().registerSingleton("consumer", consumer);
+            PluginClassLoader plugins = pluginClassLoader(context, closed);
+            RecordingListener listener = new RecordingListener(context, plugins, closed);
+            ServletContextEvent event = new ServletContextEvent(context.getServletContext());
+            listener.contextInitialized(event);
 
-    @BeforeEach
-    public void setUp() throws MalformedURLException {
-        pluginClassLoader = new MockedPluginClassLoader(new HashSet<>(), null);
-        domibusContextLoaderListener = new DomibusContextLoaderListener(context, pluginClassLoader);
-        // Since we mock the LoggerFactory, we have to mock the DomibusLogger
-        new MockUp<LoggerFactory>() {
-            @Mock
-            ILoggerFactory getILoggerFactory() {
-                return loggerContext;
+            Future<?> shutdown = executor.submit(() -> listener.contextDestroyed(event));
+            boolean intakeStoppedInTime = intakeStopped.await(2, TimeUnit.SECONDS);
+            assertTrue(intakeStoppedInTime);
+            assertTrue(context.isActive());
+            assertTrue(closed.isEmpty());
+            assertFalse(shutdown.isDone());
+            shutdown.get(3, TimeUnit.SECONDS);
+
+            assertEquals(List.of("application resource", "plugin classloader", "logging"), closed);
+        }
+    }
+
+    @Test
+    void incompleteListenerShutdownPreservesDependenciesPluginClassesAndLogging() throws Exception {
+        List<String> closed = new CopyOnWriteArrayList<>();
+        DomibusShutdownService service = service(1);
+        CountDownLatch releaseProvider = new CountDownLatch(1);
+        try (GenericWebApplicationContext context = application(service, closed)) {
+            DefaultMessageListenerContainer consumer = mock(DefaultMessageListenerContainer.class);
+            doAnswer(invocation -> {
+                while (releaseProvider.getCount() != 0) {
+                    try {
+                        releaseProvider.await();
+                    } catch (InterruptedException ignored) {
+                        // Model a provider which cannot finish its native shutdown before the deadline.
+                    }
+                }
+                return null;
+            }).when(consumer).shutdown();
+            context.getBeanFactory().registerSingleton("consumer", consumer);
+            DomibusShutdownCoordinator coordinator = context.getBean(DomibusShutdownCoordinator.class);
+            PluginClassLoader plugins = pluginClassLoader(context, closed);
+            RecordingListener listener = new RecordingListener(context, plugins, closed);
+            ServletContextEvent event = new ServletContextEvent(context.getServletContext());
+            listener.contextInitialized(event);
+            try {
+                long started = System.nanoTime();
+
+                listener.contextDestroyed(event);
+
+                long elapsedNanos = System.nanoTime() - started;
+                long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(elapsedNanos);
+                assertTrue(elapsedMillis < 5000, "The callback must return at the deadline");
+                assertTrue(context.isActive());
+                assertTrue(closed.isEmpty());
+                assertEquals(DomibusShutdownCoordinator.Outcome.TIMED_OUT, coordinator.getOutcome());
+                verify(plugins, never()).close();
+            } finally {
+                releaseProvider.countDown();
+            }
+        }
+    }
+
+    @Test
+    void incompleteStartupStillReleasesPluginClassesAndLogging() throws Exception {
+        List<String> closed = new CopyOnWriteArrayList<>();
+        GenericWebApplicationContext context = new GenericWebApplicationContext();
+        MockServletContext mockServletContext = new MockServletContext();
+        context.setServletContext(mockServletContext);
+        PluginClassLoader plugins = pluginClassLoader(context, closed);
+        RecordingListener listener = new RecordingListener(context, plugins, closed);
+
+        ServletContextEvent event = new ServletContextEvent(context.getServletContext());
+        assertDoesNotThrow(() -> listener.contextDestroyed(event));
+
+        assertEquals(List.of("plugin classloader", "logging"), closed);
+        verify(plugins).close();
+    }
+
+    @Test
+    void applicationTeardownSharesTheDeadlineAndLoggingWaitsForBlockedResourceCleanup() throws Exception {
+        List<String> closed = new CopyOnWriteArrayList<>();
+        DomibusShutdownService service = service(1);
+        CountDownLatch resourceStopping = new CountDownLatch(1);
+        CountDownLatch releaseResource = new CountDownLatch(1);
+        GenericWebApplicationContext context = new GenericWebApplicationContext();
+        MockServletContext mockServletContext = new MockServletContext();
+        context.setServletContext(mockServletContext);
+        DomibusShutdownCoordinator coordinator = new DomibusShutdownCoordinator(context, service);
+        context.registerBean("shutdownService", DomibusShutdownService.class, () -> service);
+        context.registerBean("shutdownCoordinator", DomibusShutdownCoordinator.class, () -> coordinator);
+        context.registerBean("slowResource", DisposableBean.class, () -> () -> {
+            resourceStopping.countDown();
+            boolean resourceReleased = releaseResource.await(3, TimeUnit.SECONDS);
+            assertTrue(resourceReleased);
+            closed.add("application resource");
+        });
+        context.refresh();
+        PluginClassLoader plugins = pluginClassLoader(context, closed);
+        RecordingListener listener = new RecordingListener(context, plugins, closed);
+        ServletContextEvent event = new ServletContextEvent(context.getServletContext());
+        listener.contextInitialized(event);
+        try {
+            long started = System.nanoTime();
+
+            listener.contextDestroyed(event);
+
+            boolean resourceStopStarted = resourceStopping.await(0, TimeUnit.SECONDS);
+
+            assertTrue(resourceStopStarted);
+            long elapsedNanos = System.nanoTime() - started;
+            long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(elapsedNanos);
+            assertTrue(elapsedMillis < 5000, "The callback must return at the deadline");
+            assertTrue(closed.isEmpty());
+            assertTrue(service.isStopping());
+            assertEquals(DomibusShutdownCoordinator.Outcome.TIMED_OUT, coordinator.getOutcome());
+        } finally {
+            releaseResource.countDown();
+            boolean loggingStopped = listener.getLoggingStopped().await(2, TimeUnit.SECONDS);
+            assertTrue(loggingStopped);
+            context.close();
+        }
+        assertEquals(List.of("application resource", "plugin classloader", "logging"), closed);
+    }
+
+    @Test
+    void blockedInitialLogCannotPreventTheShutdownDeadlineFromStarting() throws Exception {
+        List<String> closed = new CopyOnWriteArrayList<>();
+        DomibusShutdownService service = service(1);
+        CountDownLatch loggingEntered = new CountDownLatch(1);
+        CountDownLatch releaseLogging = new CountDownLatch(1);
+        AtomicReference<Thread> shutdownWorker = new AtomicReference<>();
+        Logger logger = (Logger) LoggerFactory.getLogger(DomibusContextLoaderListener.class);
+        Level previousLevel = logger.getLevel();
+        AppenderBase<ILoggingEvent> blocked = new AppenderBase<>() {
+            @Override
+            protected void append(ILoggingEvent event) {
+                if (!event.getFormattedMessage().equals("DomibusContextLoaderListener contextDestroyed")) return;
+                shutdownWorker.set(Thread.currentThread());
+                loggingEntered.countDown();
+                while (releaseLogging.getCount() != 0) {
+                    try {
+                        releaseLogging.await();
+                    } catch (InterruptedException ignored) {
+                        // Simulate a full async queue whose downstream sink is unresponsive.
+                    }
+                }
             }
         };
-    }
+        blocked.start();
+        logger.setLevel(Level.INFO);
+        logger.addAppender(blocked);
+        try (GenericWebApplicationContext context = application(service, closed);
+             ExecutorService executor = Executors.newSingleThreadExecutor()) {
+            PluginClassLoader plugins = pluginClassLoader(context, closed);
+            RecordingListener listener = new RecordingListener(context, plugins, closed);
+            ServletContextEvent event = new ServletContextEvent(context.getServletContext());
+            listener.contextInitialized(event);
+            try {
+                Future<?> stopped = executor.submit(() -> listener.contextDestroyed(event));
+                boolean loggingStarted = loggingEntered.await(2, TimeUnit.SECONDS);
+                assertTrue(loggingStarted);
 
-    @Test
-    public void contextDestroyed_ok(@Injectable ServletContextEvent servletContextEvent,
-                                    @Injectable ContextLoaderListener contextLoaderListener,
-                                    @Injectable ServletContext servletContext) {
+                stopped.get(5, TimeUnit.SECONDS);
 
-        new Expectations() {{
-            servletContextEvent.getServletContext();
-            result = servletContext;
-        }};
-
-        domibusContextLoaderListener.contextDestroyed(servletContextEvent);
-
-        Assertions.assertTrue(pluginClassLoader.isCloseBeingCalled());
-        new Verifications() {{
-            loggerContext.stop();
-            times = 1;
-        }};
-    }
-
-    @Test
-    public void contextDestroyed_pluginClassLoaderNull() throws IOException {
-        ReflectionTestUtils.setField(domibusContextLoaderListener, "pluginClassLoader", null);
-
-        domibusContextLoaderListener.shutdownPluginClassLoader();
-
-        Assertions.assertFalse(pluginClassLoader.isCloseBeingCalled());
-        new Verifications() {{
-            pluginClassLoader.close();
-            times = 1;
-        }};
-    }
-
-    @Test
-    @Disabled("EDELIVERY-6896 fails when run test class")
-    public void contextDestroyed_exception(@Injectable ServletContextEvent servletContextEvent,
-                                           @Injectable ContextLoaderListener contextLoaderListener,
-                                           @Injectable ServletContext servletContext) {
-        pluginClassLoader.throwExceptionOnClose();
-
-        new Expectations() {{
-            servletContextEvent.getServletContext();
-            result = servletContext;
-        }};
-
-        domibusContextLoaderListener.contextDestroyed(servletContextEvent);
-
-        Assertions.assertTrue(pluginClassLoader.isCloseBeingCalled());
-        new Verifications() {{
-            loggerContext.stop();
-            times = 1;
-        }};
-    }
-
-    /**
-     * As JMockit cannot mock the class {@link ClassLoader}
-     * see https://github.com/jmockit/jmockit1/blob/master/main/test/mockit/JREMockingTest.java
-     * for unmockable classes from the JRE
-     */
-    static class MockedPluginClassLoader extends PluginClassLoader {
-        boolean closeBeingCalled = false;
-        boolean throwExceptionOnClose = false;
-
-        public MockedPluginClassLoader(Set<File> files, ClassLoader parent) throws MalformedURLException {
-            super(files, parent);
+                assertTrue(service.isStopping());
+                assertTrue(context.isActive());
+                assertTrue(closed.isEmpty());
+            } finally {
+                releaseLogging.countDown();
+                Thread worker = shutdownWorker.get();
+                if (worker != null) {
+                    worker.join(2000);
+                    assertFalse(worker.isAlive(), "Expired shutdown preparation should finish without starting teardown");
+                }
+            }
+            assertTrue(context.isActive());
+            assertTrue(closed.isEmpty());
+            assertEquals(1, listener.getLoggingStopped().getCount());
+        } finally {
+            releaseLogging.countDown();
+            logger.detachAppender(blocked);
+            logger.setLevel(previousLevel);
+            blocked.stop();
         }
+    }
 
-        /**
-         * And that, my little children, is how you are doing mocking back in the days
-         */
-        public void close() throws IOException {
-            closeBeingCalled = true;
-            if (throwExceptionOnClose) {
-                throw new IOException("Test");
+    @Test
+    void finalOutcomeWaitsUntilLoggingFinishesStopping() throws Exception {
+        List<String> closed = new CopyOnWriteArrayList<>();
+        DomibusShutdownService service = service(10);
+        CountDownLatch loggingEntered = new CountDownLatch(1);
+        CountDownLatch releaseLogging = new CountDownLatch(1);
+        try (GenericWebApplicationContext context = new GenericWebApplicationContext();
+             ExecutorService executor = Executors.newSingleThreadExecutor()) {
+            MockServletContext mockServletContext = new MockServletContext();
+            context.setServletContext(mockServletContext);
+            DomibusShutdownCoordinator shutdownCoordinator = new DomibusShutdownCoordinator(context, service);
+            DomibusShutdownCoordinator coordinator = spy(shutdownCoordinator);
+            doAnswer(invocation -> {
+                closed.add("final outcome");
+                return invocation.callRealMethod();
+            }).when(coordinator).printOutcome();
+            context.registerBean("shutdownService", DomibusShutdownService.class, () -> service);
+            context.registerBean("shutdownCoordinator", DomibusShutdownCoordinator.class, () -> coordinator);
+            context.registerBean("databaseConnectionPool", DisposableBean.class,
+                    () -> () -> closed.add("application resource"));
+            context.refresh();
+            PluginClassLoader plugins = pluginClassLoader(context, closed);
+            DomibusContextLoaderListener listener = new DomibusContextLoaderListener(context, plugins) {
+                @Override
+                protected void shutdownLoggingContext() {
+                    loggingEntered.countDown();
+                    try {
+                        boolean loggingReleased = releaseLogging.await(3, TimeUnit.SECONDS);
+                        assertTrue(loggingReleased);
+                    } catch (InterruptedException failure) {
+                        Thread.currentThread().interrupt();
+                        throw new AssertionError(failure);
+                    }
+                    closed.add("logging");
+                }
+            };
+            ServletContextEvent event = new ServletContextEvent(context.getServletContext());
+            listener.contextInitialized(event);
+            Future<?> stopped = executor.submit(() -> listener.contextDestroyed(event));
+            try {
+                boolean loggingStarted = loggingEntered.await(2, TimeUnit.SECONDS);
+                assertTrue(loggingStarted);
+                assertFalse(stopped.isDone());
+                verify(coordinator, never()).printOutcome();
+            } finally {
+                releaseLogging.countDown();
+                stopped.get(2, TimeUnit.SECONDS);
+            }
+
+            verify(coordinator).printOutcome();
+            assertEquals(List.of("application resource", "plugin classloader", "logging", "final outcome"), closed);
+        }
+    }
+
+    @Test
+    void blockedLoggingStopDoesNotExtendTheContainerCallbackDeadline() throws Exception {
+        List<String> closed = new CopyOnWriteArrayList<>();
+        DomibusShutdownService service = service(1);
+        CountDownLatch loggingEntered = new CountDownLatch(1);
+        CountDownLatch releaseLogging = new CountDownLatch(1);
+        try (GenericWebApplicationContext context = application(service, closed)) {
+            DomibusShutdownCoordinator coordinator = context.getBean(DomibusShutdownCoordinator.class);
+            PluginClassLoader plugins = pluginClassLoader(context, closed);
+            RecordingListener listener = new RecordingListener(context, plugins, closed) {
+                @Override
+                protected void shutdownLoggingContext() {
+                    loggingEntered.countDown();
+                    try {
+                        boolean loggingReleased = releaseLogging.await(10, TimeUnit.SECONDS);
+                        assertTrue(loggingReleased);
+                    } catch (InterruptedException failure) {
+                        Thread.currentThread().interrupt();
+                        throw new AssertionError(failure);
+                    }
+                    super.shutdownLoggingContext();
+                }
+            };
+            ServletContextEvent event = new ServletContextEvent(context.getServletContext());
+            listener.contextInitialized(event);
+            try {
+                long started = System.nanoTime();
+
+                listener.contextDestroyed(event);
+
+                long elapsedNanos = System.nanoTime() - started;
+                long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(elapsedNanos);
+                assertTrue(elapsedMillis < 3000, "A blocked appender must not extend the container callback deadline");
+                assertEquals(0, loggingEntered.getCount());
+                assertEquals(1, listener.getLoggingStopped().getCount());
+                assertEquals(List.of("application resource", "plugin classloader"), closed);
+                assertEquals(DomibusShutdownCoordinator.Outcome.TIMED_OUT, coordinator.getOutcome());
+            } finally {
+                releaseLogging.countDown();
+                boolean loggingStopped = listener.getLoggingStopped().await(2, TimeUnit.SECONDS);
+                assertTrue(loggingStopped);
             }
         }
+    }
 
-        public boolean isCloseBeingCalled() {
-            return closeBeingCalled;
+    @Test
+    void pluginClassLoaderReleaseFailureProducesFailedOutcomeBeforeLoggingStops() throws Exception {
+        List<String> closed = new CopyOnWriteArrayList<>();
+        DomibusShutdownService service = service(10);
+        try (GenericWebApplicationContext context = application(service, closed)) {
+            DomibusShutdownCoordinator coordinator = context.getBean(DomibusShutdownCoordinator.class);
+            PluginClassLoader plugins = mock(PluginClassLoader.class);
+            IOException closeFailure = new IOException("Plugin jar could not be released");
+            doThrow(closeFailure).when(plugins).close();
+            RecordingListener listener = new RecordingListener(context, plugins, closed);
+            ServletContextEvent event = new ServletContextEvent(context.getServletContext());
+            listener.contextInitialized(event);
+
+            listener.contextDestroyed(event);
+
+            assertEquals(List.of("application resource", "logging"), closed);
+            assertEquals(DomibusShutdownCoordinator.Outcome.FAILED, coordinator.getOutcome());
+        }
+    }
+
+    @Test
+    void otherApplicationServersKeepLegacyCleanupAfterPluginClassLoaderFailure() throws Exception {
+        List<String> closed = new CopyOnWriteArrayList<>();
+        MockEnvironment mockEnvironment = new MockEnvironment()
+                .withProperty("domibus.environment.server.name", "weblogic");
+        DomibusShutdownService service = new DomibusShutdownService(mockEnvironment);
+        try (GenericWebApplicationContext context = application(service, closed)) {
+            PluginClassLoader plugins = mock(PluginClassLoader.class);
+            IOException closeFailure = new IOException("Plugin jar could not be released");
+            doThrow(closeFailure).when(plugins).close();
+            RecordingListener listener = new RecordingListener(context, plugins, closed);
+            ServletContextEvent event = new ServletContextEvent(context.getServletContext());
+            listener.contextInitialized(event);
+
+            assertDoesNotThrow(() -> listener.contextDestroyed(event));
+
+            assertEquals(List.of("application resource", "logging"), closed);
+        }
+    }
+
+    private DomibusShutdownService service(long seconds) {
+        return service(seconds, 0);
+    }
+
+    private DomibusShutdownService service(long seconds, long gracePeriodSeconds) {
+        String timeoutSeconds = Long.toString(seconds);
+        String graceSeconds = Long.toString(gracePeriodSeconds);
+        MockEnvironment mockEnvironment = new MockEnvironment()
+                .withProperty("domibus.environment.server.name", "tomcat")
+                .withProperty("domibus.shutdown.timeout", timeoutSeconds)
+                .withProperty("domibus.shutdown.grace.period", graceSeconds);
+        return new DomibusShutdownService(mockEnvironment);
+    }
+
+    private GenericWebApplicationContext application(DomibusShutdownService service, List<String> closed) {
+        GenericWebApplicationContext context = new GenericWebApplicationContext();
+        MockServletContext mockServletContext = new MockServletContext();
+        context.setServletContext(mockServletContext);
+        DomibusShutdownCoordinator coordinator = new DomibusShutdownCoordinator(context, service);
+        context.registerBean("shutdownService", DomibusShutdownService.class, () -> service);
+        context.registerBean("shutdownCoordinator", DomibusShutdownCoordinator.class, () -> coordinator);
+        context.registerBean("databaseConnectionPool", DisposableBean.class, () -> () -> {
+            closed.add("application resource");
+        });
+        context.refresh();
+        return context;
+    }
+
+    private PluginClassLoader pluginClassLoader(GenericWebApplicationContext context, List<String> closed) throws Exception {
+        PluginClassLoader plugins = mock(PluginClassLoader.class);
+        doAnswer(invocation -> {
+            assertFalse(context.isActive());
+            closed.add("plugin classloader");
+            return null;
+        }).when(plugins).close();
+        return plugins;
+    }
+
+    private static class RecordingListener extends DomibusContextLoaderListener {
+        private final List<String> closed;
+
+        private final CountDownLatch loggingStopped = new CountDownLatch(1);
+
+        private RecordingListener(GenericWebApplicationContext context, PluginClassLoader plugins, List<String> closed) {
+            super(context, plugins);
+            this.closed = closed;
         }
 
-        public void throwExceptionOnClose() {
-            throwExceptionOnClose = true;
+        private CountDownLatch getLoggingStopped() {
+            return loggingStopped;
+        }
+
+        @Override
+        protected void shutdownLogging() {
+            closed.add("logging");
+            loggingStopped.countDown();
+        }
+
+        @Override
+        protected void shutdownLoggingContext() {
+            closed.add("logging");
+            loggingStopped.countDown();
         }
     }
 }

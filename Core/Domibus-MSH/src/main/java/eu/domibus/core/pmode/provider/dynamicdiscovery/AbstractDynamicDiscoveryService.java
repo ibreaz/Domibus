@@ -1,6 +1,5 @@
 package eu.domibus.core.pmode.provider.dynamicdiscovery;
 
-import eu.domibus.api.cache.DomibusLocalCacheService;
 import eu.domibus.api.crypto.TLSMshCertificateManager;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.exceptions.DomibusCoreException;
@@ -18,7 +17,8 @@ import eu.domibus.api.security.X509CertificateService;
 import eu.domibus.api.spring.SpringContextProvider;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.api.util.DomibusStringUtil;
-import eu.domibus.common.DomibusCacheConstants;
+import eu.domibus.core.cache.DomibusCacheKey;
+import eu.domibus.core.cache.DomibusCacheService;
 import eu.domibus.core.crypto.TLSGenericSSLContextImpl;
 import eu.domibus.core.exception.ConfigurationException;
 import eu.domibus.core.message.UserMessageServiceHelper;
@@ -48,7 +48,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.time.DateFormatUtils;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.context.ApplicationContext;
 
 import javax.net.ssl.SSLContext;
@@ -82,6 +81,9 @@ public abstract class AbstractDynamicDiscoveryService implements DynamicDiscover
     protected DomainContextProvider domainProvider;
 
     @Autowired
+    private PartyToLookupKeyProvider partyToLookupKeyProvider;
+
+    @Autowired
     DateUtil dateUtil;
 
     @Autowired
@@ -104,6 +106,9 @@ public abstract class AbstractDynamicDiscoveryService implements DynamicDiscover
 
     @Autowired
     protected DomibusHttpRoutePlanner domibusHttpRoutePlanner;
+
+    @Autowired
+    protected DynamicDiscoveryHttpClientConfigurer dynamicDiscoveryHttpClientConfigurer;
 
     @Autowired
     private X509CertificateService x509CertificateService;
@@ -147,6 +152,9 @@ public abstract class AbstractDynamicDiscoveryService implements DynamicDiscover
     @Autowired
     TLSMshCertificateManager tlsMshCertificateManager;
 
+    @Autowired
+    DomibusCacheService domibusCacheService;
+
     protected final Map<Domain, eu.europa.ec.dynamicdiscovery.service.impl.DynamicDiscoveryService> dynamicDiscoveryClientPerDomainMap = new HashMap<>();
 
     /**
@@ -168,13 +176,23 @@ public abstract class AbstractDynamicDiscoveryService implements DynamicDiscover
     protected abstract List<IExtension> getSMPExtensions();
 
 
-    @Cacheable(cacheManager = DomibusCacheConstants.CACHE_MANAGER, value = DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, key = "#lookupKey")
     public EndpointInfo lookupInformation(final String lookupKey,
                                           final String dynamicDiscoveryIdentifierValue,
                                           final String dynamicDiscoveryIdentifierType,
                                           final String documentId,
                                           final String processId,
                                           final String processIdScheme) {
+        DomibusCacheKey.DynamicDiscovery cacheKey = new DomibusCacheKey.DynamicDiscovery(lookupKey);
+        return domibusCacheService.getDynamicDiscoveryEndpoint(cacheKey,
+                () -> lookupInformationUncached(dynamicDiscoveryIdentifierValue, dynamicDiscoveryIdentifierType,
+                        documentId, processId, processIdScheme));
+    }
+
+    private EndpointInfo lookupInformationUncached(final String dynamicDiscoveryIdentifierValue,
+                                                   final String dynamicDiscoveryIdentifierType,
+                                                   final String documentId,
+                                                   final String processId,
+                                                   final String processIdScheme) {
 
         LOG.info("[SMP] Do the lookup by participant identifier [{}] and scheme [{}], document identifier [{}], process identifier [{}] and scheme [{}]",
                 dynamicDiscoveryIdentifierValue,
@@ -356,8 +374,9 @@ public abstract class AbstractDynamicDiscoveryService implements DynamicDiscover
             LOG.debug("Using JWT authorization url [{}]", authorizationUrl);
 
             // configure JWT authorization token fetcher
-            final JWTAuthorizationTokenFetcher.Builder jWTAuthorizationTokenFetcherBuilder = new JWTAuthorizationTokenFetcher.Builder()
-                    .clientId("clientId")
+            final JWTAuthorizationTokenFetcher.Builder jWTAuthorizationTokenFetcherBuilder =
+                    dynamicDiscoveryHttpClientConfigurer.configure(new JWTAuthorizationTokenFetcher.Builder())
+                    .clientId(clientId)
                     .scopes(scope);
 
 
@@ -527,12 +546,17 @@ public abstract class AbstractDynamicDiscoveryService implements DynamicDiscover
      */
     @Override
     public String getLookupKeyCacheKeyForDynamicDiscovery(UserMessage userMessage, DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
-        if (DynamicDiscoveryValueSource.FINAL_RECIPIENT == dynamicDiscoveryValueSource) {
+        if (dynamicDiscoveryValueSource == null) {
+            throw new ConfigurationException("Could not get lookup key for dynamic discovery. Unrecognized DynamicDiscoveryValueSource: " + dynamicDiscoveryValueSource);
+        }
+        if (dynamicDiscoveryValueSource.isFinalRecipientLookup()) {
             return getFinalRecipientLookupKeyForDynamicDiscovery(userMessage);
         }
-        if (DynamicDiscoveryValueSource.PARTY_TO == dynamicDiscoveryValueSource) {
-            return getPartyToLookupKeyForDynamicDiscovery(userMessage);
+        if (dynamicDiscoveryValueSource.isPartyToLookup()) {
+            return partyToLookupKeyProvider.getLookupKey(userMessage);
         }
+        // Both current enum values return above. Reject any future source that matches
+        // neither lookup mode, rather than silently using an unrelated lookup key.
         throw new ConfigurationException("Could not get lookup key for dynamic discovery. Unrecognized DynamicDiscoveryValueSource: " + dynamicDiscoveryValueSource);
     }
 
@@ -541,40 +565,19 @@ public abstract class AbstractDynamicDiscoveryService implements DynamicDiscover
      * Method returns cache key for dynamic discovery lookup when using final recipient.
      *
      * @param userMessage
-     * @return cache key string with format: #domain + #participantId + #participantIdScheme + #documentId + #processId + #processIdScheme";
+     * @return cache key in the legacy FINAL_RECIPIENT format
      */
     protected String getFinalRecipientLookupKeyForDynamicDiscovery(UserMessage userMessage) {
         final String finalRecipientValue = userMessageServiceHelper.getFinalRecipientValue(userMessage);
         final String finalRecipientType = userMessageServiceHelper.getFinalRecipientType(userMessage);
 
-        // create key
-        //"#domain + #participantId + #participantIdScheme + #documentId + #processId + #processIdScheme";
-        String cacheKey = domainProvider.getCurrentDomain().getCode() +
+        // Cache key: domain + participantId + participantIdScheme + documentId + processId + processIdScheme.
+        return domainProvider.getCurrentDomain().getCode() +
                 finalRecipientValue +
                 finalRecipientType +
                 userMessage.getActionValue() +
                 userMessage.getService().getValue() +
                 userMessage.getService().getType();
-        return cacheKey;
-    }
-
-    /**
-     * Method returns cache key for dynamic discovery lookup when using final recipient.
-     *
-     * @param userMessage
-     * @return cache key string with format: #domain + #partyTo + #documentId + #processId + #processIdScheme";
-     */
-    private String getPartyToLookupKeyForDynamicDiscovery(UserMessage userMessage) {
-        final String toParty = userMessage.getPartyInfo().getToParty();
-
-        // create key
-        //"#domain + #partyTo + #documentId + #processId + #processIdScheme";
-        String cacheKey = domainProvider.getCurrentDomain().getCode() +
-                toParty +
-                userMessage.getActionValue() +
-                userMessage.getService().getValue() +
-                userMessage.getService().getType();
-        return cacheKey;
     }
 
     protected List<DNSLookupType> getDnsLookupTypes() {

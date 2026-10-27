@@ -1,46 +1,56 @@
 package eu.domibus.plugin.fs.property;
 
-import eu.domibus.ext.exceptions.DomibusPropertyExtException;
+import eu.domibus.ext.domain.DomainDTO;
 import eu.domibus.ext.services.*;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Spy;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.when;
 
 /**
  * @author Cosmin Baciu
  * @since 4.1
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class) @MockitoSettings(strictness = Strictness.WARN)
 public class FSPluginPropertiesTest {
 
-    @Injectable
+    @Mock
     protected PasswordEncryptionExtService pluginPasswordEncryptionService;
 
-    @Injectable
+    @Mock
     protected DomainExtService domainExtService;
 
-    @Injectable
+    @Mock
     protected DomibusConfigurationExtService domibusConfigurationExtService;
 
-    @Injectable
+    @Mock
     DomainContextExtService domainContextExtService;
 
-    @Tested
-    @Injectable
     protected FSPluginPropertiesMetadataManagerImpl fsPluginPropertiesMetadataManager;
 
-    @Injectable
+    @Mock
     DomibusPropertyExtService domibusPropertyExtService;
 
-    @Tested
+    @Spy
+    ComposablePropertyMetadataResolver composablePropertyMetadataResolver;
+
+    @InjectMocks
     FSPluginProperties fsPluginProperties;
 
+    @BeforeEach
+    void setup() {
+        fsPluginPropertiesMetadataManager = new FSPluginPropertiesMetadataManagerImpl();
+        fsPluginProperties.fsPluginPropertiesMetadataManager = fsPluginPropertiesMetadataManager;
+    }
 
     @Test
     public void testHasKnownProperty() {
@@ -58,10 +68,10 @@ public class FSPluginPropertiesTest {
     public void testUnknownProperty() {
         final String propertyName = "fsplugin.messages.location.unknown";
 
-
         final Boolean isKnownFSProperty = fsPluginProperties.hasKnownProperty(propertyName);
         Assertions.assertEquals(false, isKnownFSProperty);
- 
+
+        when(domainExtService.getDomain("default")).thenReturn(DomainDTO.DEFAULT_DOMAIN);
         String value = fsPluginProperties.getKnownPropertyValue("default", propertyName);
         Assertions.assertTrue(StringUtils.isBlank(value));
     }

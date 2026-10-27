@@ -109,18 +109,25 @@ public class DomibusJMSActiveMQConnectionManager {
             throw new DomibusJMSException(DomibusCoreErrorCode.DOM_001, "At least one ActiveMQ broker instance is required");
         }
 
-        Optional<DomibusJMSActiveMQBroker> domibusActiveMQBroker = brokerCluster.stream()
-                .filter(DomibusJMSActiveMQBroker::isOnline)
-                .filter(this::isMasterSafely)
-                .findFirst();
+        Optional<DomibusJMSActiveMQBroker> domibusActiveMQBroker = findMaster();
+        if (domibusActiveMQBroker.isEmpty()) {
+            // Reconnect stale JMX proxies and retry within this request after a broker takeover.
+            refreshBrokerCluster();
+            domibusActiveMQBroker = findMaster();
+        }
 
         return domibusActiveMQBroker.orElseThrow(() -> {
             LOG.debug("No master ActiveMQ broker available at this time");
 
-            refreshBrokerCluster();
-
             return new DomibusJMSException(DomibusCoreErrorCode.DOM_001, "No master ActiveMQ broker available");
         });
+    }
+
+    private Optional<DomibusJMSActiveMQBroker> findMaster() {
+        return brokerCluster.stream()
+                .filter(DomibusJMSActiveMQBroker::isOnline)
+                .filter(this::isMasterSafely)
+                .findFirst();
     }
 
     private void refreshBrokerCluster() {

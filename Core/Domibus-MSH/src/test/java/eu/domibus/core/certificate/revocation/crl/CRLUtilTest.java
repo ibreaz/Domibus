@@ -3,14 +3,16 @@ package eu.domibus.core.certificate.revocation.crl;
 import eu.domibus.api.util.HttpUtil;
 import eu.domibus.core.certificate.revocation.DomibusCertificateRevocationCheckException;
 import eu.domibus.test.common.PKIUtil;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Spy;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.cache.CacheManager;
 
 import java.io.ByteArrayInputStream;
@@ -24,20 +26,23 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.mockito.Mockito.when;
 
 /**
  * Created by Cosmin Baciu on 07-Jul-16.
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class CRLUtilTest {
 
-    @Tested
+    @InjectMocks
+    @Spy
     private CRLUtil crlUtil;
 
-    @Injectable
+    @Mock
     private HttpUtil httpUtil;
 
-    @Injectable
+    @Mock
     private CacheManager cacheManager;
 
     private PKIUtil pkiUtil = new PKIUtil();
@@ -48,32 +53,26 @@ public class CRLUtilTest {
     }
 
     @Test
-    void testDownloadCRLWithNullUrl(@Injectable final URL crlUrl) throws Exception {
+    void testDownloadCRLWithNullUrl(@Mock final URL crlUrl) throws Exception {
         final String crlUrlString = "file://test";
-        new Expectations(crlUtil) {{
-            crlUtil.getCrlURL(crlUrlString);
-            result = null;
-        }};
+        when(crlUtil.getCrlURL(crlUrlString)).thenReturn(null);
 
-        Assertions.assertThrows(DomibusCertificateRevocationCheckException.class, () -> crlUtil.downloadCRL(crlUrlString, false));
+        Assertions.assertThrows(DomibusCertificateRevocationCheckException.class, () -> crlUtil.downloadCRL(crlUrlString, false, 0));
     }
 
     @Test
-    public void testDownloadCRL(@Injectable final URL crlUrl) throws Exception {
+    public void testDownloadCRL(@Mock final URL crlUrl) throws Exception {
         X509CRL crl = pkiUtil.createCRL(Arrays.asList(new BigInteger("0400000000011E44A5E405", 16),
                 new BigInteger("0400000000011E44A5E404", 16)));
         final ByteArrayInputStream inputStream = new ByteArrayInputStream(crl.getEncoded());
 
         final String crlUrlString = "file://test";
-        new Expectations(crlUtil) {{
-            crlUrl.openStream();
-            result = inputStream;
 
-            crlUtil.getCrlURL(crlUrlString);
-            result = crlUrl;
-        }};
+        when(crlUrl.openStream()).thenReturn(inputStream);
 
-        X509CRL x509CRL = crlUtil.downloadCRL(crlUrlString, false);
+        when(crlUtil.getCrlURL(crlUrlString)).thenReturn(crlUrl);
+
+        X509CRL x509CRL = crlUtil.downloadCRL(crlUrlString, false, 0);
         assertNotNull(x509CRL);
         assertEquals(crl, x509CRL);
     }
@@ -82,10 +81,7 @@ public class CRLUtilTest {
     public void testGetCrlUrl() throws Exception {
         //prepare
         final String classPathResource = "test.crl";
-        new Expectations(crlUtil) {{
-            crlUtil.getResourceFromClasspath(classPathResource);
-            result = new URL("file://test");
-        }};
+        when(crlUtil.getResourceFromClasspath(classPathResource)).thenReturn(new URL("file://test"));
 
         //test
         URL httpCrlURL = crlUtil.getCrlURL("http://domain.crl");
@@ -129,12 +125,6 @@ public class CRLUtilTest {
 
         System.out.println(x509CRL);
     }
-
-//    public void test_isCertificateRevokedFromLDAP() throws Exception {
-//        final String ldapURL = "ldap://ldap.sbca.telesec.de/CN=Shared%20Business%20CA%204,OU=T-Systems%20Trust%20Center,O=T-Systems%20International%20GmbH,C=DE?CertificateRevocationList";
-//
-//        crlUtil.ce
-//    }
 
     @Test
     void testDownloadCRLFromLDAP_WrongUrl() {

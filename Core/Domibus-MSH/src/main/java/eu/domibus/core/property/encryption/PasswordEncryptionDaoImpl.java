@@ -38,7 +38,7 @@ public class PasswordEncryptionDaoImpl implements PasswordEncryptionDao {
         this.encryptionUtil = encryptionUtil;
     }
 
-    @Cacheable(cacheManager = DomibusCacheConstants.CACHE_MANAGER, value = "encryptionKey", key = "#encryptedKeyLocation")
+    @Cacheable(cacheManager = DomibusCacheConstants.CACHE_MANAGER, value = "encryptionKey")
     @Override
     public PasswordEncryptionSecret getSecret(String encryptedKeyLocation) {
         LOG.debug("Getting the secret key from file [{}]", encryptedKeyLocation);

@@ -16,9 +16,24 @@ resources:
       DomibusFairShareRequestClass:
         Target: '@@PROP:Target@@'
         FairShare: 50
+      UiRestFairShareRequestClass:
+        Target: '@@PROP:Target@@'
+        FairShare: 100
+    MinThreadsConstraint:
+      UiRestMinThreadsConstraint:
+        Count: 2
+        Target: '@@PROP:Target@@'
     MaxThreadsConstraint:
       MshMaxThreadsConstraint:
         Count: 30
+        Target: '@@PROP:Target@@'
+      # CXF request threads wait for MSH invocations; their constraints must be independent.
+      CxfServletMaxThreadsConstraint:
+        # Initial value to tune alongside MSH concurrency and server capacity.
+        Count: 30
+        Target: '@@PROP:Target@@'
+      UiRestMaxThreadsConstraint:
+        Count: 10
         Target: '@@PROP:Target@@'
     WorkManager:
       DomibusWorkManager:
@@ -29,6 +44,14 @@ resources:
         Target: '@@PROP:Target@@'
       MshWorkManager:
         MaxThreadsConstraint: MshMaxThreadsConstraint
+        Target: '@@PROP:Target@@'
+      CxfServletWorkManager:
+        MaxThreadsConstraint: CxfServletMaxThreadsConstraint
+        Target: '@@PROP:Target@@'
+      UiRestWorkManager:
+        FairShareRequestClass: UiRestFairShareRequestClass
+        MinThreadsConstraint: UiRestMinThreadsConstraint
+        MaxThreadsConstraint: UiRestMaxThreadsConstraint
         Target: '@@PROP:Target@@'
   JDBCSystemResource:
     eDeliveryDs:

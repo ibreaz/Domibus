@@ -8,7 +8,6 @@ import eu.domibus.api.property.DomibusPropertyException;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.*;
 import eu.domibus.core.crypto.dto.ValidationCertificateInfo;
-import eu.domibus.core.util.DomibusEncryptionException;
 import eu.domibus.core.util.WarningUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -140,7 +139,7 @@ public class SecurityProfileValidatorService {
         }
         CertificatePurpose certificatePurpose = securityProfileService.extractCertificatePurpose(alias);
         if (certificatePurpose == null) {
-            String exceptionMessage = format("Could not extract certificate purpose from alias [%s]. Available purposes are sign, encrypt, decrypt", alias);
+            String exceptionMessage = format(SecurityProfileServiceImpl.INVALID_SECURITY_PROFILE_ALIAS_MESSAGE, alias);
             throw new CertificateException(DomibusCoreErrorCode.DOM_005, exceptionMessage);
         }
         return certificatePurpose;
@@ -262,6 +261,13 @@ public class SecurityProfileValidatorService {
     }
 
     public void validateSecurityProfileConfiguration(SecurityProfileConfiguration securityProfileConfiguration) {
+        // a configuration without a security profile is structurally broken (every construction path must set one);
+        // this must fail fast here rather than propagate a config that would NPE on later use
+        if (securityProfileConfiguration.getSecurityProfile() == null) {
+            throw new SecurityProfileException("Security profile configuration is missing its security profile" +
+                    (securityProfileConfiguration.getDomain() != null ? " for domain [" + securityProfileConfiguration.getDomain().getCode() + "]" : ""));
+        }
+
         // if the security profile configuration appears invalid, we log a warning but we don't throw an exception
         // (because this particular configuration might not even be used at runtime)
         if (securityProfileConfiguration.isEncryptionEnabled()) {

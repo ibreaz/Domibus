@@ -4,8 +4,6 @@ import eu.domibus.ext.services.DomibusConfigurationExtService;
 import eu.domibus.plugin.fs.FSFilesManager;
 import eu.domibus.plugin.fs.exception.FSSetUpException;
 import eu.domibus.plugin.fs.property.FSPluginProperties;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.apache.commons.vfs2.FileObject;
 import org.apache.commons.vfs2.FileSystemException;
 import org.apache.commons.vfs2.FileSystemManager;
@@ -14,28 +12,37 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.io.IOException;
+
+import static org.mockito.Mockito.*;
 
 /**
  * @author FERNANDES Henrique, GONCALVES Bruno
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class FSPurgeFailedServiceTest {
 
-    @Tested
+    @InjectMocks
     private FSPurgeFailedService instance;
 
-    @Injectable
+    @Mock
     private FSPluginProperties fsPluginProperties;
 
-    @Injectable
+    @Mock
     private FSFilesManager fsFilesManager;
 
-    @Injectable
+    @Mock
     private FSDomainService fsMultiTenancyService;
 
-    @Injectable
+    @Mock
     private DomibusConfigurationExtService domibusConfigurationExtService;
 
     private FileObject rootDir;
@@ -64,7 +71,7 @@ public class FSPurgeFailedServiceTest {
     }
 
     @AfterEach
-public void tearDown() throws FileSystemException {
+    public void tearDown() throws FileSystemException {
         rootDir.close();
         failedFolder.close();
     }
@@ -72,53 +79,29 @@ public void tearDown() throws FileSystemException {
     @Test
     public void testPurgeMessages() throws FileSystemException, FSSetUpException {
         final String domain = FSSendMessagesService.DEFAULT_DOMAIN;
-
-        new Expectations( instance) {{
-            fsMultiTenancyService.getFSPluginDomain();
-            result = domain;
-
-            fsFilesManager.setUpFileSystem(FSSendMessagesService.DEFAULT_DOMAIN);
-            result = rootDir;
-
-            fsFilesManager.getEnsureChildFolder(rootDir, FSFilesManager.FAILED_FOLDER);
-            result = failedFolder;
-
-            fsFilesManager.findAllDescendantFiles(failedFolder);
-            result = new FileObject[]{recentFile, oldFile};
-
-            fsPluginProperties.getFailedPurgeExpired(FSSendMessagesService.DEFAULT_DOMAIN);
-            result = 20;
-
-            fsFilesManager.isFileOlderThan(recentFile, 20);
-            result = false;
-
-            fsFilesManager.isFileOlderThan(oldFile, 20);
-            result = true;
-        }};
+        when(fsMultiTenancyService.getFSPluginDomain()).thenReturn(domain);
+        when(fsFilesManager.setUpFileSystem(FSSendMessagesService.DEFAULT_DOMAIN)).thenReturn(rootDir);
+        when(fsFilesManager.getEnsureChildFolder(rootDir, FSFilesManager.FAILED_FOLDER)).thenReturn(failedFolder);
+        when(fsFilesManager.findAllDescendantFiles(failedFolder)).thenReturn(new FileObject[]{oldFile, recentFile});
+        when(fsPluginProperties.getFailedPurgeExpired(FSSendMessagesService.DEFAULT_DOMAIN)).thenReturn(20);
+        when(fsFilesManager.isFileOlderThan(recentFile, 20)).thenReturn(false);
+        when(fsFilesManager.isFileOlderThan(oldFile, 20)).thenReturn(true);
 
         instance.purgeMessages(() -> false);
 
-        new VerificationsInOrder() {{
-            fsFilesManager.deleteFile(oldFile);
-        }};
+        InOrder inOrder = inOrder(fsFilesManager);
+        inOrder.verify(fsFilesManager).deleteFile(oldFile);
     }
 
     @Test
     public void testPurgeMessages_Domain1_BadConfiguration() throws FileSystemException, FSSetUpException {
-        new Expectations( instance) {{
-            fsMultiTenancyService.getFSPluginDomain();
-            result = "DOMAIN1";
 
-            fsFilesManager.setUpFileSystem("DOMAIN1");
-            result = new FSSetUpException("Test-forced exception");
-        }};
+        when(fsMultiTenancyService.getFSPluginDomain()).thenReturn("DOMAIN1");
+
+        when(fsFilesManager.setUpFileSystem("DOMAIN1")).thenThrow(new FSSetUpException("Test-forced exception"));
 
         instance.purgeMessages(() -> false);
-
-        new Verifications() {{
-            fsFilesManager.deleteFile(withAny(oldFile));
-            maxTimes = 0;
-        }};
+        verify(fsFilesManager, atMost(0)).deleteFile(any());
     }
 
 }

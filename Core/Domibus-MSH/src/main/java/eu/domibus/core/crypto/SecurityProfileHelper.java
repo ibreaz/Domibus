@@ -11,14 +11,13 @@ import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.wss4j.common.ConfigurationConstants;
 import org.apache.wss4j.dom.handler.WSHandlerConstants;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.HashMap;
 import java.util.Map;
 
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_PROFILE;
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_PROFILES_ACTIVE;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
+import static eu.domibus.core.crypto.spi.AbstractCryptoServiceSpi.KEYSTORE_PERSISTENCE_TYPE_PKCS11;
 
 /**
  * @author Cosmin Baciu
@@ -72,7 +71,7 @@ public class SecurityProfileHelper {
 
     }
 
-    private String getSecurityProfilePropertyNamePrefix(String securityProfileCode) {
+    public String getSecurityProfilePropertyNamePrefix(String securityProfileCode) {
         return DOMIBUS_SECURITY_PROFILE + "." + securityProfileCode;
     }
 

@@ -27,7 +27,7 @@ export class MessageFilterComponent extends mix(BaseListComponent).with(Modifiab
 
   static readonly MESSAGE_FILTER_URL: string = 'rest/internal/admin/messagefilters';
 
-  backendConnectors: { name: string, active: boolean, enabledPropertyName: string }[];
+  backendConnectors: { name: string, active: boolean, enabledPropertyName: string, version: string }[];
   rowNumber: number;
   areFiltersPersisted: boolean;
 
@@ -62,13 +62,14 @@ export class MessageFilterComponent extends mix(BaseListComponent).with(Modifiab
             continue;
           }
           let backendEntry = new BackendFilterEntry(currentFilter.entityId, i, currentFilter.backendName, currentFilter.routingCriterias,
-            currentFilter.persisted, currentFilter.active, currentFilter.enabledPropertyName);
+            currentFilter.persisted, currentFilter.active, currentFilter.enabledPropertyName, currentFilter.version);
           newRows.push(backendEntry);
           if (!this.backendConnectors.some(el => el.name == backendEntry.backendName)) {
             this.backendConnectors.push({
               name: backendEntry.backendName,
               active: backendEntry.active,
-              enabledPropertyName: backendEntry.enabledPropertyName
+              enabledPropertyName: backendEntry.enabledPropertyName,
+              version: currentFilter.version
             });
           }
         }
@@ -100,7 +101,7 @@ export class MessageFilterComponent extends mix(BaseListComponent).with(Modifiab
     let activeConnectors = this.backendConnectors.filter(bConn => bConn.active);
     let activeConnector = activeConnectors[0];
     let backendEntry = new BackendFilterEntry(0, this.rows.length + 1, activeConnector.name, [], false,
-      activeConnector.active, null);
+      activeConnector.active, null, activeConnector.version);
     const ok = await this.dialogsService.openAndThen(EditMessageFilterComponent, {
       data: {
         backendConnectors: activeConnectors,
@@ -281,6 +282,8 @@ export class MessageFilterComponent extends mix(BaseListComponent).with(Modifiab
 
   async manageBackends() {
     await this.dialogsService.openAndThen(ManageBackendsComponent, {
+      width: '980px',
+      maxWidth: '92vw',
       data: {
         backendConnectors: this.backendConnectors,
       }

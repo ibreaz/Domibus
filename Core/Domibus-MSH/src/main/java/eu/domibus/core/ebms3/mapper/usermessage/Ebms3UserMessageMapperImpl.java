@@ -77,7 +77,7 @@ public class Ebms3UserMessageMapperImpl implements Ebms3UserMessageMapper {
         userMessage.setMessageId(messageInfo.getMessageId());
         userMessage.setRefToMessageId(messageInfo.getRefToMessageId());
         userMessage.setTimestamp(messageInfo.getTimestamp());
-        userMessage.setMshRole(mshRoleDao.findOrCreate(MSHRole.RECEIVING));
+        userMessage.setMshRole(mshRoleDao.findByValue(MSHRole.RECEIVING));
 
         final Ebms3CollaborationInfo collaborationInfo = ebms3UserMessage.getCollaborationInfo();
 

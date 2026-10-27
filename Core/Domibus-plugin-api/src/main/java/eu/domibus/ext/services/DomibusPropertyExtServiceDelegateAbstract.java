@@ -10,7 +10,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 import java.io.File;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 
 /**
  * @author Ion Perpegel
@@ -31,6 +33,9 @@ public abstract class DomibusPropertyExtServiceDelegateAbstract implements Domib
 
     @Autowired
     protected DomibusConfigurationExtService domibusConfigurationExtService;
+
+    @Autowired
+    protected ComposablePropertyMetadataResolver composablePropertyMetadataResolver;
 
     public abstract Map<String, DomibusPropertyMetadataDTO> getKnownProperties();
 
@@ -151,18 +156,32 @@ public abstract class DomibusPropertyExtServiceDelegateAbstract implements Domib
 
     @Override
     public void setKnownPropertyValue(String domainCode, String propertyName, String propertyValue, boolean broadcast) {
-        if (StringUtils.equals(propertyValue, getKnownPropertyValue(domainCode, propertyName))) {
-            LOG.info("The property [{}] has already the value [{}] on domain [{}]; exiting.", propertyName, propertyValue, domainCode);
-            return;
-        }
-        DomibusPropertyMetadataDTO propMeta = getPropertyMetadataIfExists(propertyName);
-        if (propMeta.isStoredGlobally()) {
-            final DomainDTO domain = domainExtService.getDomain(domainCode);
-            domibusPropertyExtService.setProperty(domain, propertyName, propertyValue, broadcast);
-        } else {
-            LOG.debug("Property [{}] is not stored globally so onSetLocalPropertyValue is called.", propertyName);
-            onSetLocalPropertyValue(domainCode, propertyName, propertyValue, broadcast);
-        }
+        setKnownDomainPropertyValue(domainCode, propertyName, propertyValue, broadcast,
+                (domain, name, value, shouldBroadcast) -> domibusPropertyExtService.setProperty(domain, name, value, shouldBroadcast));
+    }
+
+    @Override
+    public void setKnownBooleanPropertyValue(String domainCode, String propertyName, Boolean propertyValue, boolean broadcast) {
+        setKnownDomainPropertyValue(domainCode, propertyName, propertyValue, broadcast,
+                (domain, name, value, shouldBroadcast) -> domibusPropertyExtService.setBooleanProperty(domain, name, value, shouldBroadcast));
+    }
+
+    @Override
+    public void setKnownIntegerPropertyValue(String domainCode, String propertyName, Integer propertyValue, boolean broadcast) {
+        setKnownDomainPropertyValue(domainCode, propertyName, propertyValue, broadcast,
+                (domain, name, value, shouldBroadcast) -> domibusPropertyExtService.setIntegerProperty(domain, name, value, shouldBroadcast));
+    }
+
+    @Override
+    public void setKnownLongPropertyValue(String domainCode, String propertyName, Long propertyValue, boolean broadcast) {
+        setKnownDomainPropertyValue(domainCode, propertyName, propertyValue, broadcast,
+                (domain, name, value, shouldBroadcast) -> domibusPropertyExtService.setLongProperty(domain, name, value, shouldBroadcast));
+    }
+
+    @Override
+    public void setKnownDecimalPropertyValue(String domainCode, String propertyName, Double propertyValue, boolean broadcast) {
+        setKnownDomainPropertyValue(domainCode, propertyName, propertyValue, broadcast,
+                (domain, name, value, shouldBroadcast) -> domibusPropertyExtService.setDecimalProperty(domain, name, value, shouldBroadcast));
     }
 
     /**
@@ -178,17 +197,32 @@ public abstract class DomibusPropertyExtServiceDelegateAbstract implements Domib
 
     @Override
     public void setKnownPropertyValue(String propertyName, String propertyValue) {
-        if (StringUtils.equals(propertyValue, getKnownPropertyValue(propertyName))) {
-            LOG.info("The property [{}] has already the value [{}]; exiting.", propertyName, propertyValue);
-            return;
-        }
-        DomibusPropertyMetadataDTO propMeta = getPropertyMetadataIfExists(propertyName);
-        if (propMeta.isStoredGlobally()) {
-            domibusPropertyExtService.setProperty(propertyName, propertyValue);
-        } else {
-            LOG.debug("Property [{}] is not stored globally so onSetLocalPropertyValue is called.", propertyName);
-            onSetLocalPropertyValue(propertyName, propertyValue);
-        }
+        setKnownGlobalPropertyValue(propertyName, propertyValue,
+                (name, value) -> domibusPropertyExtService.setProperty(name, value));
+    }
+
+    @Override
+    public void setKnownBooleanPropertyValue(String propertyName, Boolean propertyValue) {
+        setKnownGlobalPropertyValue(propertyName, propertyValue,
+                (name, value) -> domibusPropertyExtService.setBooleanProperty(name, value));
+    }
+
+    @Override
+    public void setKnownIntegerPropertyValue(String propertyName, Integer propertyValue) {
+        setKnownGlobalPropertyValue(propertyName, propertyValue,
+                (name, value) -> domibusPropertyExtService.setIntegerProperty(name, value));
+    }
+
+    @Override
+    public void setKnownLongPropertyValue(String propertyName, Long propertyValue) {
+        setKnownGlobalPropertyValue(propertyName, propertyValue,
+                (name, value) -> domibusPropertyExtService.setLongProperty(name, value));
+    }
+
+    @Override
+    public void setKnownDecimalPropertyValue(String propertyName, Double propertyValue) {
+        setKnownGlobalPropertyValue(propertyName, propertyValue,
+                (name, value) -> domibusPropertyExtService.setDecimalProperty(name, value));
     }
 
     protected abstract String getPropertiesFileName();
@@ -252,21 +286,101 @@ public abstract class DomibusPropertyExtServiceDelegateAbstract implements Domib
         LOG.warn("Property [{}] is not stored globally and not handled locally.", propertyName);
     }
 
+    protected <T> void setKnownGlobalPropertyValue(String propertyName, T propertyValue, BiConsumer<String, T> globalSetter) {
+        String stringValue = toPropertyValue(propertyValue);
+        if (Objects.equals(getKnownPropertyValue(propertyName), stringValue)) {
+            LOG.info("The property [{}] has already the value [{}]; exiting.", propertyName, propertyValue);
+            return;
+        }
+
+        DomibusPropertyMetadataDTO propMeta = getPropertyMetadataSafely(propertyName);
+        if (propMeta == null) {
+            LOG.warn("Metadata not found for property [{}] so we fallback to core property provider.", propertyName);
+            globalSetter.accept(propertyName, propertyValue);
+            return;
+        }
+        if (propMeta.isStoredGlobally()) {
+            globalSetter.accept(propertyName, propertyValue);
+            return;
+        }
+
+        LOG.debug("Property [{}] is not stored globally so onSetLocalPropertyValue is called.", propertyName);
+        onSetLocalPropertyValue(propertyName, stringValue);
+    }
+
+    protected <T> void setKnownDomainPropertyValue(String domainCode, String propertyName, T propertyValue, boolean broadcast,
+                                                   DomainPropertyValueSetter<T> domainSetter) {
+        String stringValue = toPropertyValue(propertyValue);
+        if (Objects.equals(getKnownPropertyValue(domainCode, propertyName), stringValue)) {
+            LOG.info("The property [{}] has already the value [{}] on domain [{}]; exiting.", propertyName, propertyValue, domainCode);
+            return;
+        }
+
+        DomibusPropertyMetadataDTO propMeta = getPropertyMetadataSafely(propertyName);
+        if (propMeta == null) {
+            LOG.warn("Metadata not found for property [{}] so we fallback to core property provider on domain [{}].", propertyName, domainCode);
+            domainSetter.set(domainExtService.getDomain(domainCode), propertyName, propertyValue, broadcast);
+            return;
+        }
+        if (propMeta.isStoredGlobally()) {
+            domainSetter.set(domainExtService.getDomain(domainCode), propertyName, propertyValue, broadcast);
+            return;
+        }
+
+        LOG.debug("Property [{}] is not stored globally so onSetLocalPropertyValue is called.", propertyName);
+        onSetLocalPropertyValue(domainCode, propertyName, stringValue, broadcast);
+    }
+
+    protected String toPropertyValue(Object propertyValue) {
+        return propertyValue == null ? null : String.valueOf(propertyValue);
+    }
+
+    @FunctionalInterface
+    protected interface DomainPropertyValueSetter<T> {
+        void set(DomainDTO domain, String propertyName, T propertyValue, boolean broadcast);
+    }
+
     @Override
     public boolean hasKnownProperty(String name) {
-        return getKnownProperties().containsKey(name);
+        if (getKnownProperties().containsKey(name)) {
+            LOG.debug("Property [{}] found by exact known-properties lookup.", name);
+            return true;
+        }
+
+        DomibusPropertyMetadataDTO composableMetadata = getComposablePropertyMetadata(name);
+        if (composableMetadata != null) {
+            LOG.debug("Property [{}] found by composable metadata lookup.", name);
+            return true;
+        }
+
+        LOG.debug("Property [{}] not found in exact or composable known-properties lookup.", name);
+        return false;
     }
 
     protected DomibusPropertyMetadataDTO getPropertyMetadataIfExists(String propertyName) {
         checkPropertyExists(propertyName);
-        return getKnownProperties().get(propertyName);
+        return getPropertyMetadataSafely(propertyName);
     }
 
     protected DomibusPropertyMetadataDTO getPropertyMetadataSafely(String propertyName) {
-        if (!hasKnownProperty(propertyName)) {
-            return null;
+        DomibusPropertyMetadataDTO exactMetadata = getKnownProperties().get(propertyName);
+        if (exactMetadata != null) {
+            LOG.debug("Returning exact metadata for property [{}].", propertyName);
+            return exactMetadata;
         }
-        return getKnownProperties().get(propertyName);
+
+        DomibusPropertyMetadataDTO composableMetadata = getComposablePropertyMetadata(propertyName);
+        if (composableMetadata != null) {
+            LOG.debug("Returning composable metadata for property [{}].", propertyName);
+            return composableMetadata;
+        }
+
+        LOG.debug("No metadata found for property [{}].", propertyName);
+        return null;
+    }
+
+    protected DomibusPropertyMetadataDTO getComposablePropertyMetadata(String propertyName) {
+        return composablePropertyMetadataResolver.getMatchingValue(getKnownProperties(), propertyName);
     }
 
     protected void checkPropertyExists(String propertyName) {

@@ -1,8 +1,10 @@
 package eu.domibus.core.message.pull;
 
 import eu.domibus.api.ebms3.model.*;
+import eu.domibus.api.ebms3.model.mf.Ebms3MessageFragmentType;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.message.UserMessageException;
+import eu.domibus.api.message.validation.UserMessageValidatorSpiService;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.model.ProcessingType;
@@ -28,6 +30,7 @@ import eu.domibus.core.multitenancy.DomibusDomainException;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.pulling.PullRequestDao;
+import eu.domibus.core.security.AuthorizationServiceImpl;
 import eu.domibus.core.status.DomibusStatusService;
 import eu.domibus.core.util.MessageUtil;
 import eu.domibus.logging.DomibusLogger;
@@ -124,10 +127,16 @@ public class PullRequestSender {
     @Autowired
     protected UserMessagePayloadService userMessagePayloadService;
 
+    @Autowired
+    protected AuthorizationServiceImpl authorizationService;
+
+    @Autowired
+    protected UserMessageValidatorSpiService userMessageValidatorSpiService;
+
     @Timer(clazz = PullRequestSender.class, value = "outgoing_pull_request")
     @Counter(clazz = PullRequestSender.class, value = "outgoing_pull_request")
     @MDCKey({MDC_MESSAGE_ID, MDC_MESSAGE_ROLE, MDC_MESSAGE_ENTITY_ID, MDC_FROM, MDC_TO, MDC_SERVICE, MDC_ACTION, MDC_CONVERSATION_ID})
-    public void processPullRequest(final Message map) {
+    public void processOutgoingPullRequest(final Message map) {
         if (domibusStatusService.isNotReady()) {
             LOG.debug("Domibus is not ready, skipping sending pull request");
             discardOutgoingPullRequest(map);
@@ -211,7 +220,7 @@ public class PullRequestSender {
             pullFrequencyHelper.success(legConfiguration.getDefaultMpc().getName());
 
             partInfos = userMessagePayloadService.handlePayloads(response, ebms3Messaging, null);
-            handleResponse(response, userMessage, partInfos, securityProfileConfiguration.getSecurityProfile());
+            handleResponse(response, userMessage, partInfos, securityProfileConfiguration);
 
             try {
                 LOG.debug("Schedule sending pull receipt for message [{}]", messageId);
@@ -273,14 +282,23 @@ public class PullRequestSender {
         }
     }
 
-    protected void handleResponse(final SOAPMessage response, UserMessage userMessage, List<PartInfo> partInfos, SecurityProfile securityProfile) throws TransformerException, SOAPException, IOException, JAXBException, EbMS3Exception {
+    protected void handleResponse(final SOAPMessage response, UserMessage userMessage, List<PartInfo> partInfos, SecurityProfileConfiguration securityProfileConfiguration) throws TransformerException, SOAPException, IOException, JAXBException, EbMS3Exception {
         LOG.trace("handle message");
+
+        final SecurityProfile securityProfile = securityProfileConfiguration.getSecurityProfile();
 
         // Find legConfiguration for the received UserMessage
         MessageExchangeConfiguration exchangeConfig = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.RECEIVING, ProcessingType.PULL, securityProfile, null);
         LOG.debug("Message exchange configuration for received userMessage is [{}]", exchangeConfig);
 
-        userMessageHandlerService.handleNewUserMessage(exchangeConfig, ProcessingType.PULL, response, userMessage, null, partInfos);
+        Ebms3MessageFragmentType ebms3MessageFragmentType = null; // TODO: EDELIVERY-4092 We'll have a non-null fragmentType here when handling Split-and-Join with PULL
+
+        userMessageValidatorSpiService.validate(response, userMessage, partInfos);
+        authorizationService.authorizeUserMessage(response, userMessage, securityProfile);
+
+        //a legacy configuration means security profiles are not used, so no security profile is recorded
+        final String securityProfileForLog = securityProfileConfiguration.isLegacyConfiguration() ? null : securityProfile.getCode();
+        userMessageHandlerService.handleNewUserMessage(exchangeConfig, ProcessingType.PULL, response, userMessage, ebms3MessageFragmentType, partInfos, securityProfileForLog);
 
         Boolean testMessage = testMessageValidator.checkTestMessage(userMessage);
         LOG.businessInfo(testMessage ? DomibusMessageCode.BUS_TEST_MESSAGE_RECEIVED : DomibusMessageCode.BUS_MESSAGE_RECEIVED,

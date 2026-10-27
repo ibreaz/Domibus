@@ -116,12 +116,12 @@ export class BaseTruststoreComponent extends mix(BaseListComponent).with(ClientP
   }
 
   async getTrustStoreEntries() {
-    const trustStoreList = await this.trustStoreService.getEntries(this.LIST_ENTRIES_URL);
-    const trustStoreEntries: TrustStoreEntry[] = trustStoreList['trustStoreList'];
+    const storeList = await this.trustStoreService.getEntries(this.LIST_ENTRIES_URL);
+    const trustStoreEntries: TrustStoreEntry[] = storeList['storeEntries'];
 
     this.storeExists = true;
-    this.isReadOnly = trustStoreList['readOnly'];
-    this.isDownloadable = trustStoreList['downloadable'];
+    this.isReadOnly = storeList['readOnly'];
+    this.isDownloadable = storeList['downloadable'];
 
     for (const el of trustStoreEntries) {
       const dateDiffToExpiry = (new Date(el.validUntil).getTime() - new Date().getTime());

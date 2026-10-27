@@ -1,8 +1,8 @@
 package eu.domibus.api.pki;
 
-import eu.domibus.api.multitenancy.Domain;
+import eu.domibus.api.crypto.CryptoException;
 import eu.domibus.api.pmode.ValidationIssue;
-import eu.domibus.api.security.TrustStoreEntry;
+import eu.domibus.api.security.StoreEntry;
 
 import javax.naming.InvalidNameException;
 import java.security.KeyStore;
@@ -76,7 +76,7 @@ public interface CertificateService {
      * @return a certificate entry
      * @throws KeyStoreException if the trust store was not initialized
      */
-    TrustStoreEntry createTrustStoreEntry(X509Certificate cert, String alias) throws KeyStoreException;
+    StoreEntry createStoreEntry(X509Certificate cert, String alias) throws KeyStoreException;
 
     /**
      * Given a list of certificates, returns a string containing the certificates in a 64 base encoded format and
@@ -120,7 +120,7 @@ public interface CertificateService {
      * @return a certificate entry
      * @throws CertificateException if the base64 string cannot be converted to a certificate entry
      */
-    TrustStoreEntry convertCertificateContent(String certificateContent);
+    StoreEntry convertCertificateContent(String certificateContent);
 
     boolean replaceStore(KeyStoreContentInfo storeInfo, KeystorePersistenceInfo persistenceInfo, boolean checkEqual);
 
@@ -134,9 +134,9 @@ public interface CertificateService {
      * @param store the store
      * @return the list of certificates and their names
      */
-    List<TrustStoreEntry> getStoreEntries(KeyStore store);
+    List<StoreEntry> getStoreEntries(KeyStore store);
 
-    List<TrustStoreEntry> getStoreEntries(KeystorePersistenceInfo keystorePersistenceInfo);
+    List<StoreEntry> getStoreEntries(KeystorePersistenceInfo keystorePersistenceInfo);
 
     /**
      * Adds the specified certificate to the truststore pointed by the parameters
@@ -149,48 +149,66 @@ public interface CertificateService {
      */
     boolean addCertificate(KeystorePersistenceInfo keystorePersistenceInfo, byte[] certificateContent, String alias, boolean overwrite);
 
-    /**
-     * Adds the specified certificates to the truststore pointed by the parameters
-     *
-     * @param keystorePersistenceInfo    the location of the trust on disc
-     * @param certificates the list of certificate entries( name and value)
-     * @param overwrite    if overwrite an existing certificate
-     *
-     * @return true if at least one was added
-     */
-    boolean addCertificates(KeystorePersistenceInfo keystorePersistenceInfo, List<CertificateEntry> certificates, boolean overwrite);
-
     boolean addCertificates(KeyStore keyStore, List<CertificateEntry> certificates, boolean overwrite);
 
     /**
-     * Removes the specified certificate from the truststore pointed by the parameters
+     * Removes the specified entry - private key pair or trusted certificate - from the store pointed by the parameters
      *
      * @param keystorePersistenceInfo the location of the trust on disc
      * @param alias     the certificate name
      *
      * @return the id of the store with {@param trustName}.
      */
-    boolean removeCertificate(KeystorePersistenceInfo keystorePersistenceInfo, String alias);
+    boolean removeEntry(KeystorePersistenceInfo keystorePersistenceInfo, String alias);
 
-    /**
-     * Removes the specified certificates from the truststore pointed by the parameters
-     *
-     * @param keystorePersistenceInfo the location of the trust on disc
-     * @param aliases   the list of certificate names
-     *
-     * @return the id of the store with {@param trustName}.
-     */
-    boolean removeCertificates(KeystorePersistenceInfo keystorePersistenceInfo, List<String> aliases);
-
-    boolean removeCertificates(KeyStore keyStore, List<String> aliases);
+    boolean removeEntries(KeyStore keyStore, List<String> aliases);
 
     KeyStoreContentInfo getStoreContent(KeystorePersistenceInfo keystorePersistenceInfo);
 
     KeyStore loadStore(KeyStoreContentInfo storeInfo);
 
-    KeyStoreContentInfo getStoreContent(KeyStore store, String storeName, String password);
+    /**
+     * Copies all the entries from the source keystore to the destination one.
+     *
+     * <p>All the entries being copied are protected using the password of the destination keystore. The source keystore
+     * password is optional.</p>
+     *
+     * @param srcStore the source keytore
+     * @param destStore the destination keystore
+     * @param srcStorePassword optional source keystore password; may be {@code null}, when the source is not password
+     *                         protected (e.g a runtime temporary keystore created while using the EXT API)
+     * @param destKeyEntryPassword the keystore password used to protect the destination entries
+     * @return {@code true} if any entries have been copied into the destination keystore; otherwise, {@code false}
+     */
+    boolean copyStoreContent(KeyStore srcStore, KeyStore destStore, String srcStorePassword, String destKeyEntryPassword);
 
-    void saveStoresFromDBToDisk(KeystorePersistenceInfo keystorePersistenceInfo, List<Domain> domains);
+    /**
+     * Copies all the key entries present under the provided aliases from the source keystore to the destination one. If
+     * no aliases are provided, all of the aliases present in the source keystore are considered when copying.
+     *
+     * <p>All the entries being copied are protected using the password of the destination keystore. The source keystore
+     * password is optional.</p>
+     *
+     * @param srcStore the source keytore
+     * @param destStore the destination keystore
+     * @param srcStorePassword optional source keystore password; may be {@code null}, when the source is not password
+     *                         protected (e.g a runtime temporary keystore created while using the EXT API)
+     * @param destKeyEntryPassword the keystore password used to protect the destination entries
+     * @return {@code true} if any key entries have been copied into the destination keystore; otherwise, {@code false}
+     */
+    boolean copyKeyEntries(KeyStore srcStore, KeyStore destStore, String srcStorePassword, String destKeyEntryPassword, String... aliases);
+
+    /**
+     * Copies all the certificate entries present under the provided aliases from the source keystore to the destination
+     * one. If no aliases are provided, all of the aliases present in the source keystore are considered when copying
+     *
+     * @param srcStore the source keytore
+     * @param destStore the destination keystore
+     * @return {@code true} if any certificate entries have been copied to the destination keystore; otherwise, {@code false}
+     */
+    boolean copyCertificateEntries(KeyStore srcStore, KeyStore destStore, String... aliases);
+
+    KeyStoreContentInfo getStoreContent(KeyStore store, String storeName, String password);
 
     /**
      * Generates and returns a SHA-256 fingerprint hash from the provided certificate.
@@ -241,4 +259,51 @@ public interface CertificateService {
      *                                     Also thrown if duplicate certificates are detected.
      */
     List<ValidationIssue> checkDuplicateCertificates(KeyStore store);
+
+    /**
+     * Checks whether the given keystore contains the specified alias.
+     *
+     * @param keystore the keystore to inspect
+     * @param alias    the alias to look for
+     * @return {@code true} only if the alias exists in the keystore; otherwise, {@code false}.
+     *
+     * @throws IllegalArgumentException when the provided keystore or alias is {@code null}
+     * @throws CryptoException when a keystore error occurs
+     */
+    boolean containsAlias(KeyStore keystore, String alias) throws IllegalArgumentException, CryptoException;
+
+    /**
+     * Checks whether the given keystore alias is a key entry.
+     *
+     * @param keystore the keystore to inspect
+     * @param alias    the alias to look for
+     * @return {@code true} only if the alias is a key entry; otherwise, {@code false}.
+     *
+     * @throws IllegalArgumentException when the provided keystore or alias is {@code null}
+     * @throws CryptoException when a keystore error occurs
+     */
+    boolean isKeyEntry(KeyStore keystore, String alias) throws IllegalArgumentException, CryptoException;
+
+    /**
+     * Checks whether the given keystore alias is a certificate entry.
+     *
+     * @param keystore the keystore to inspect
+     * @param alias    the alias to look for
+     * @return {@code true} only if the alias is a certificate entry; otherwise, {@code false}.
+     *
+     * @throws IllegalArgumentException when the provided keystore or alias is {@code null}
+     * @throws CryptoException when a keystore error occurs
+     */
+    boolean isCertificateEntry(KeyStore keystore, String alias) throws IllegalArgumentException, CryptoException;
+
+    /**
+     * Returns the keystore aliases as a {@link List list} of {@code String}s.
+     *
+     * @param keystore the keystore to inspect
+     * @return a List of all the aliases present in the keystore or an empty list when the keystore is empty.
+     *
+     * @throws IllegalArgumentException when the provided keystore is {@code null}
+     * @throws CryptoException when a keystore error occurs
+     */
+    List<String> getAliases(KeyStore keystore) throws IllegalArgumentException, CryptoException;
 }

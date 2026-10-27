@@ -16,12 +16,18 @@ import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import jakarta.activation.DataHandler;
+import jakarta.activation.URLDataSource;
+import java.net.MalformedURLException;
+import java.net.URL;
 import java.util.*;
+
+import org.springframework.stereotype.Service;
 
 /**
  * @author Christian Koch, Stefan Mueller
  */
-@org.springframework.stereotype.Service
+@Service
 public class SubmissionAS4Transformer implements MessageTransformer<Submission> {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(SubmissionAS4Transformer.class);
@@ -72,7 +78,7 @@ public class SubmissionAS4Transformer implements MessageTransformer<Submission> 
         this.generateCollaborationInfo(submission, result);
         this.generateMessageProperties(submission, result);
 
-        final MSHRoleEntity mshRoleEntity = mshRoleDao.findOrCreate(MSHRole.SENDING);
+        final MSHRoleEntity mshRoleEntity = mshRoleDao.findByValue(MSHRole.SENDING);
         result.setMshRole(mshRoleEntity);
 
         return result;
@@ -181,6 +187,18 @@ public class SubmissionAS4Transformer implements MessageTransformer<Submission> 
             partInfo.setHref(payload.getContentId());
             partInfo.setLength(payload.getPayloadSize());
             partInfo.setFileName(payload.getFilepath());
+            final Submission.Description payloadDescription = payload.getDescription();
+            if (payloadDescription != null) {
+                Description description = new Description();
+                description.setValue(payloadDescription.getValue());
+                if (payloadDescription.getLang() != null) {
+                    description.setLang(payloadDescription.getLang().getLanguage());
+                }
+                partInfo.setDescription(description);
+            }
+            final PayloadType payloadType = resolvePayloadType(payload);
+            final PayloadProcessingState initialState = resolveInitialPayloadProcessingState(payload);
+            PayloadProcessingSupport.apply(partInfo, payloadType, initialState);
 
             Set<PartProperty> properties = new HashSet<>();
             for (final Submission.TypedProperty entry : payload.getPayloadProperties()) {
@@ -256,6 +274,7 @@ public class SubmissionAS4Transformer implements MessageTransformer<Submission> 
             payload.setFilepath(partInfo.getFileName());
         }
         payload.setPayloadEntityId(partInfo.getEntityId());
+        payload.setPayloadSize(partInfo.getLength());
         result.addPayload(payload);
     }
 
@@ -271,6 +290,23 @@ public class SubmissionAS4Transformer implements MessageTransformer<Submission> 
             throw new DomibusJMSException(e);
         }
         return transformFromSubmission(submission);
+    }
+
+    private PayloadType resolvePayloadType(Submission.Payload payload) {
+        if (payload.getPayloadDatahandler() != null) {
+            return PayloadType.INLINE;
+        }
+        if (StringUtils.isNotBlank(payload.getFilepath())) {
+            return PayloadType.REFERENCE;
+        }
+        return PayloadType.MANUAL_UPLOAD;
+    }
+
+    private PayloadProcessingState resolveInitialPayloadProcessingState(Submission.Payload payload) {
+        if (payload.getPayloadDatahandler() != null) {
+            return PayloadProcessingState.COMPLETED;
+        }
+        return PayloadProcessingState.NOT_STARTED;
     }
 
 }

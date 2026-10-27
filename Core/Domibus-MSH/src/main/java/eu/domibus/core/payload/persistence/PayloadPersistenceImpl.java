@@ -6,10 +6,7 @@ import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.multitenancy.DomainsAware;
-import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.payload.encryption.PayloadEncryptionService;
-import eu.domibus.api.util.DateUtil;
-import eu.domibus.api.util.TsidUtil;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.message.compression.CompressionService;
@@ -20,6 +17,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
 import org.apache.commons.io.IOUtils;
+import org.apache.commons.io.output.CountingOutputStream;
 import org.apache.commons.lang3.BooleanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -27,6 +25,7 @@ import org.springframework.stereotype.Service;
 import javax.crypto.Cipher;
 import javax.crypto.CipherOutputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -58,9 +57,6 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
     protected CompressionService compressionService;
 
     @Autowired
-    protected DateUtil dateUtil;
-
-    @Autowired
     protected PayloadPersistenceHelper payloadPersistenceHelper;
 
     @Autowired
@@ -75,10 +71,6 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
     @Autowired
     protected DomainContextProvider domainContextProvider;
 
-    @Autowired
-    protected TsidUtil tsidUtil;
-    @Autowired
-    private PartInfoService partInfoService;
     @Autowired
     private DomibusPropertyProviderImpl domibusPropertyProvider;
 
@@ -106,9 +98,7 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
     protected void saveIncomingPayload(PartInfo partInfo, final boolean encryptionActive) throws IOException {
         final DomibusPayloadManagerSpi domibusPayloadManagerSpiForCurrentDomain = domibusPayloadManagerSpiProvider.getDomibusPayloadManagerSpiForCurrentDomain();
         final String payloadManagerSpiForCurrentDomainIdentifier = domibusPayloadManagerSpiForCurrentDomain.getIdentifier();
-
         LOG.debug("Saving incoming payload [{}] using persistence [{}]", partInfo.getHref(), payloadManagerSpiForCurrentDomainIdentifier);
-
         final String payloadRelativeLocation = createPayloadRelativeLocation();
 
         final boolean storedInDatabase = domibusPayloadManagerSpiForCurrentDomain.arePayloadsStoredInDomibusDatabase();
@@ -134,7 +124,7 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
         }
 
         LOG.debug("Finished saving incoming payload [{}]", partInfo.getHref());
-        if(storedInDatabase) {
+        if (storedInDatabase) {
             LOG.businessInfo(DomibusMessageCode.BUS_PAYLOAD_PERSISTED_IN_DB, partInfo.getHref());
         } else {
             LOG.businessInfo(DomibusMessageCode.BUS_PAYLOAD_PERSISTED_ON_FILE_SYSTEM, partInfo.getHref());
@@ -145,10 +135,9 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
         final String uuid = UUID.randomUUID() + PAYLOAD_EXTENSION;
         Integer addedMinutes = domibusPropertyProvider.getIntegerProperty(DOMIBUS_PAYLOAD_FILE_SYSTEM_FOLDER_ADDED_MINUTES);
         ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
-        String relativePath = partInfoService.getPayloadFolder(now.plusMinutes(addedMinutes)) + uuid;
-        if(LOG.isDebugEnabled()) {
-            LOG.debug("Created relative location [{}] with time [{}] + [{}]", relativePath, now.format(DateTimeFormatter.ISO_ZONED_DATE_TIME), addedMinutes);
-        }
+        String relativePath = payloadPersistenceHelper.getPayloadFolder(now.plusMinutes(addedMinutes)) + uuid;
+        LOG.debug("Created relative location [{}] with time [{}] + [{}]", relativePath, now.format(DateTimeFormatter.ISO_ZONED_DATE_TIME), addedMinutes);
+
         return relativePath;
     }
 
@@ -184,10 +173,10 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
             LOG.debug("Done writing file [{}]. Written [{}] bytes.", relativeFileLocation, total);
 
             if (domibusPayloadManagerSpiForCurrentDomain.arePayloadsStoredInDomibusDatabase()) {
-                if (BooleanUtils.isTrue(compressed)) {
-                    // if the GZipOutputStream is not closed, the originalOutputStream.toByteArray() will not be complete
-                    outputStream.close();
-                }
+                // Finalize wrapper streams before reading DB bytes so compression trailers and AEAD tags are written.
+                outputStream.flush();
+                outputStream.close();
+                outputStream = null;
                 //we need to get the byte array from the underlying ByteArrayOutputStream so that we can write the bytes in the database
                 ByteArrayOutputStream byteArrayOutputStream = (ByteArrayOutputStream) originalOutputStream;
                 final byte[] byteArray = byteArrayOutputStream.toByteArray();
@@ -205,24 +194,43 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
 
     @Override
     public void storeOutgoingPayload(PartInfo partInfo, UserMessage userMessage, LegConfiguration legConfiguration, String backendName) throws IOException, EbMS3Exception {
+        storeOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, eu.domibus.common.PayloadType.INLINE);
+    }
+
+    @Override
+    public void storeOutgoingPayload(PartInfo partInfo, UserMessage userMessage, LegConfiguration legConfiguration, String backendName, eu.domibus.common.PayloadType payloadType) throws IOException, EbMS3Exception {
         //message fragment files are already saved on the file system
         if (!userMessage.isMessageFragment()) {
-            saveOutgoingPayload(partInfo, userMessage, legConfiguration, backendName);
+            saveOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, payloadType);
         }
     }
 
     protected void saveOutgoingPayload(PartInfo partInfo,
                                        UserMessage userMessage,
                                        LegConfiguration legConfiguration,
-                                       String backendName) throws IOException, EbMS3Exception {
+                                       String backendName,
+                                       eu.domibus.common.PayloadType payloadType) throws IOException, EbMS3Exception {
         final DomibusPayloadManagerSpi domibusPayloadManagerSpiForCurrentDomain = domibusPayloadManagerSpiProvider.getDomibusPayloadManagerSpiForCurrentDomain();
         final String payloadManagerSpiForCurrentDomainIdentifier = domibusPayloadManagerSpiForCurrentDomain.getIdentifier();
 
         LOG.debug("Saving outgoing payload [{}] for file", partInfo.getHref());
         final String originalFileName = partInfo.getFileName();
-        try (InputStream is = partInfo.getPayloadDatahandler().getInputStream()) {
 
-            backendNotificationService.notifyPayloadSubmitted(userMessage, originalFileName, partInfo, backendName, legConfiguration.isAsyncNotification());
+        // Convert PayloadType from plugin API to internal API for notification service
+        final eu.domibus.api.model.PayloadType internalPayloadType = eu.domibus.api.model.PayloadType.valueOf(payloadType.name());
+        eu.domibus.api.model.PayloadProcessingSupport.apply(partInfo, internalPayloadType, eu.domibus.api.model.PayloadProcessingState.IN_PROGRESS);
+
+        try (InputStream is = partInfo.getPayloadDatahandler().getInputStream()) {
+            // PayloadSubmittedEvent ownership:
+            // - INLINE: emitted here (submission path)
+            // - MANUAL_UPLOAD: emitted here (upload request path)
+            // - REFERENCE: emitted by AsyncPayloadDownloadServiceImpl when async download starts
+            //   (skip here to avoid duplicate PayloadSubmittedEvent for REFERENCE)
+            if (internalPayloadType != eu.domibus.api.model.PayloadType.REFERENCE) {
+                backendNotificationService.notifyPayloadSubmitted(userMessage, originalFileName, partInfo, backendName, legConfiguration.isAsyncNotification(), internalPayloadType);
+            } else {
+                LOG.debug("Skipping PayloadSubmittedEvent for REFERENCE - async download service will emit it");
+            }
 
             final boolean storedInDatabase = domibusPayloadManagerSpiForCurrentDomain.arePayloadsStoredInDomibusDatabase();
             final String payloadRelativeLocation = createPayloadRelativeLocation();
@@ -242,10 +250,22 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
                 partInfo.setFileName(absolutePayloadLocation);
             }
             payloadPersistenceHelper.validatePayloadSize(partInfo, false);
+            eu.domibus.api.model.PayloadProcessingSupport.apply(partInfo, internalPayloadType, eu.domibus.api.model.PayloadProcessingState.COMPLETED);
             LOG.debug("Finished saving outgoing payload [{}] for file", partInfo.getHref());
         }
-        backendNotificationService.notifyPayloadProcessed(userMessage, originalFileName, partInfo, backendName, legConfiguration.isAsyncNotification());
 
+        // PayloadProcessedEvent ownership:
+        // - INLINE: emitted here after payload is stored
+        // - MANUAL_UPLOAD: emitted by PartInfoServiceImpl after DB commit
+        // - REFERENCE: emitted by PartInfoServiceImpl after DB commit
+        //
+        // This ensures one PayloadProcessedEvent per payload, emitted from the flow that owns
+        // final status transition for that payload type.
+        if (internalPayloadType == eu.domibus.api.model.PayloadType.INLINE) {
+            backendNotificationService.notifyPayloadProcessed(userMessage, originalFileName, partInfo, backendName, legConfiguration.isAsyncNotification(), internalPayloadType);
+        } else {
+            LOG.debug("Skipping PayloadProcessedEvent for {} - will be sent by PartInfoServiceImpl after DB commit", internalPayloadType);
+        }
     }
 
     protected FileWriteResult saveOutgoingFile(String relativeFileLocation,
@@ -261,11 +281,13 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
         final Domain currentDomain = domainContextProvider.getCurrentDomain();
 
         OutputStream originalOutputStream = null;
+        CountingOutputStream countingOutputStream = null;
         OutputStream outputStream = null;
         long totalWrittenBytes = 0;
         try {
             originalOutputStream = domibusPayloadManagerSpiForCurrentDomain.getStreamForStoringPayload(currentDomain.getCode(), relativeFileLocation);//NOSONAR the stream is closed in the finally block
-            outputStream = originalOutputStream;
+            countingOutputStream = new CountingOutputStream(originalOutputStream);
+            outputStream = countingOutputStream;
 
             if (encryptionActive) {
                 LOG.debug("Using encryption for file [{}]", relativeFileLocation);
@@ -278,7 +300,8 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
                 outputStream = new GZIPOutputStream(outputStream); //NOSONAR the stream is closed in the finally block
             }
 
-            totalWrittenBytes = IOUtils.copy(is, outputStream, PayloadPersistence.DEFAULT_BUFFER_SIZE);
+            PayloadSizeValidatingOutputStream validatingOutputStream = new PayloadSizeValidatingOutputStream(outputStream, partInfo);
+            totalWrittenBytes = IOUtils.copy(is, validatingOutputStream, PayloadPersistence.DEFAULT_BUFFER_SIZE);
             LOG.debug("Done writing file [{}]. Written [{}] bytes.", partInfo.getHref(), totalWrittenBytes);
         } finally {
             if (outputStream != null) {
@@ -287,12 +310,18 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
             }
         }
 
+        // This represents the final size written to the disk/database (after compression and/or encryption, if any).
+        long finalWrittenBytes = countingOutputStream.getByteCount();
+
         if (domibusPayloadManagerSpiForCurrentDomain.arePayloadsStoredInDomibusDatabase()) {
+            LOG.info("Outgoing payload sizes for message [{}]: original=[{}] bytes, final=[{}] bytes", userMessage.getMessageId(), totalWrittenBytes, finalWrittenBytes);
             //we need to get the byte array from the underlying ByteArrayOutputStream so that we can write the bytes in the database
             ByteArrayOutputStream byteArrayOutputStream = (ByteArrayOutputStream) originalOutputStream;
             final byte[] byteArray = byteArrayOutputStream.toByteArray();
             return new FileWriteResult(totalWrittenBytes, byteArray);
         } else {
+            String fileName = new java.io.File(relativeFileLocation).getName();
+            LOG.info("Done writing file [{}]. Original size: [{}] bytes, Final size: [{}] bytes.", fileName, totalWrittenBytes, finalWrittenBytes);
             return new FileWriteResult(totalWrittenBytes, null);
         }
     }
@@ -310,6 +339,34 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
     @Override
     public void onDomainRemoved(Domain domain) {
 
+    }
+
+    private class PayloadSizeValidatingOutputStream extends FilterOutputStream {
+
+        private final PartInfo partInfo;
+        private long totalWrittenBytes;
+
+        private PayloadSizeValidatingOutputStream(OutputStream outputStream, PartInfo partInfo) {
+            super(outputStream);
+            this.partInfo = partInfo;
+        }
+
+        @Override
+        public void write(int value) throws IOException {
+            validateNextWrite(1);
+            out.write(value);
+        }
+
+        @Override
+        public void write(byte[] buffer, int offset, int length) throws IOException {
+            validateNextWrite(length);
+            out.write(buffer, offset, length);
+        }
+
+        private void validateNextWrite(int bytesToWrite) {
+            totalWrittenBytes += bytesToWrite;
+            payloadPersistenceHelper.validatePayloadSize(partInfo, totalWrittenBytes, false);
+        }
     }
 
     private static class FileWriteResult {

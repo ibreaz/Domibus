@@ -158,8 +158,8 @@ public class DomibusLocalCacheServiceImpl implements DomibusLocalCacheService {
 
         final Iterator iterator = ((javax.cache.Cache) cache.getNativeCache()).iterator();
         while (iterator.hasNext()) {
-            javax.cache.Cache.Entry<String, Object> next = (javax.cache.Cache.Entry<String, Object>) iterator.next();
-            final String key = next.getKey();
+            javax.cache.Cache.Entry<Object, Object> next = (javax.cache.Cache.Entry<Object, Object>) iterator.next();
+            final String key = String.valueOf(next.getKey());
             final Object value = next.getValue();
             result.put(key, value);
         }

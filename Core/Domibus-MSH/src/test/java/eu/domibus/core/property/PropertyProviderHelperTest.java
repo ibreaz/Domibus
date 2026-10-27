@@ -2,14 +2,15 @@ package eu.domibus.core.property;
 
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.property.DomibusPropertyException;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
+import eu.domibus.api.property.DomibusPropertyMetadata;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.MutablePropertySources;
@@ -22,17 +23,19 @@ import java.util.Set;
 import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.*;
 
 /**
  * @author Ion Perpegel
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class PropertyProviderHelperTest {
 
-    @Tested
+    @InjectMocks
     PropertyProviderHelper propertyProviderHelper;
 
-    @Injectable
+    @Mock
     ConfigurableEnvironment environment;
 
     private String propertyName = "domibus.property.name";
@@ -40,23 +43,29 @@ public class PropertyProviderHelperTest {
     private Domain domain = new Domain("domain1", "Domain 1");
 
     @Test
-    public void filterPropertiesName(@Injectable PropertySource propertySource,
-                                     @Injectable Predicate<String> predicate) {
+    public void filterPropertiesName(@Mock PropertySource propertySource,
+            @Mock Predicate<String> predicate) {
         MutablePropertySources propertySources = new MutablePropertySources();
         propertySources.addFirst(propertySource);
+        when(environment.getPropertySources()).thenReturn(propertySources);
 
-        new Expectations(propertyProviderHelper) {{
-            environment.getPropertySources();
-            result = propertySources;
+        PropertyProviderHelper spyHelper = spy(propertyProviderHelper);
 
-            propertyProviderHelper.filterPropertySource((Predicate<String>) any, (PropertySource) any);
-        }};
+        spyHelper.filterPropertyNames(predicate);
+        verify(spyHelper).filterPropertySource(predicate, propertySource);
 
-        propertyProviderHelper.filterPropertyNames(predicate);
+        verify(spyHelper).filterPropertySource(any(Predicate.class), any(PropertySource.class));
+    }
 
-        new Verifications() {{
-            propertyProviderHelper.filterPropertySource(predicate, propertySource);
-        }};
+    @Test
+    public void getCacheKeyValue_globalMetadata_usesGlobalPrefix() {
+        DomibusPropertyMetadata propertyMetadata = mock(DomibusPropertyMetadata.class);
+        when(propertyMetadata.isDomain()).thenReturn(false);
+        when(propertyMetadata.getName()).thenReturn(propertyName);
+
+        String cacheKey = propertyProviderHelper.getCacheKeyValue(domain, propertyMetadata);
+
+        assertEquals("global:" + propertyName, cacheKey);
     }
 
 }

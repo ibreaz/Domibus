@@ -5,8 +5,6 @@ import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.plugin.fs.exception.FSPluginException;
 import eu.domibus.plugin.fs.exception.FSSetUpException;
 import eu.domibus.plugin.fs.property.FSPluginProperties;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.vfs2.*;
@@ -15,7 +13,11 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import jakarta.activation.DataHandler;
 import java.io.IOException;
 import java.io.InputStream;
@@ -23,15 +25,15 @@ import java.io.InputStream;
 /**
  * @author FERNANDES Henrique, GONCALVES Bruno
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class) @MockitoSettings(strictness = Strictness.WARN)
 public class FSFilesManagerTest {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(FSFilesManagerTest.class);
 
-    @Tested
+    @InjectMocks
     private FSFilesManager instance;
 
-    @Injectable
+    @Mock
     private FSPluginProperties fsPluginProperties;
 
     private FileObject rootDir;
@@ -42,10 +44,10 @@ public class FSFilesManagerTest {
 
     private FileObject outgoingFolder;
 
-    @Injectable
+    @Mock
     private FileObject mockedRootDir;
 
-    @Injectable
+    @Mock
     protected FSFileNameHelper fsFileNameHelper;
 
     // TODO [EDELIVERY-11854] Fix merging issue

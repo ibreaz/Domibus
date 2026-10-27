@@ -4,7 +4,7 @@ import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.earchive.*;
 import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.multitenancy.DomainService;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.common.MessageDaoTestUtil;
 import eu.domibus.core.earchive.job.EArchivingRetentionService;
 import eu.domibus.core.earchive.listener.EArchiveListener;
@@ -55,7 +55,7 @@ public class EArchivingRetentionServiceIT extends AbstractTomcatTestIT {
     EArchivingRetentionService eArchivingRetentionService;
 
     @Autowired
-    protected DomibusPropertyProvider domibusPropertyProvider;
+    protected DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     protected EArchiveFileStorageProvider storageProvider;
@@ -80,8 +80,8 @@ public class EArchivingRetentionServiceIT extends AbstractTomcatTestIT {
 
         domibusPropertyProvider.setProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_EARCHIVE_STORAGE_LOCATION, temp.getAbsolutePath());
         domibusPropertyProvider.setProperty(DOMIBUS_EARCHIVE_STORAGE_LOCATION, temp.getAbsolutePath());
-        domibusPropertyProvider.setProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_EARCHIVE_ACTIVE, "true");
-        domibusPropertyProvider.setProperty(DOMIBUS_EARCHIVE_ACTIVE, "true");
+        domibusPropertyProvider.setBooleanProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_EARCHIVE_ACTIVE, true);
+        domibusPropertyProvider.setBooleanProperty(DOMIBUS_EARCHIVE_ACTIVE, true);
 
         storageProvider.initialize();
 
@@ -193,7 +193,7 @@ public class EArchivingRetentionServiceIT extends AbstractTomcatTestIT {
                 LOG.error("Error reading eark structure for batch [{}]", batch4.getBatchId(), e);
             }
 
-            domibusPropertyProvider.setProperty(DOMIBUS_EARCHIVE_RETENTION_DELETE_DB, "false");
+            domibusPropertyProvider.setBooleanProperty(DOMIBUS_EARCHIVE_RETENTION_DELETE_DB, false);
 
             eArchivingRetentionService.cleanStoredBatches(() -> false);
         });

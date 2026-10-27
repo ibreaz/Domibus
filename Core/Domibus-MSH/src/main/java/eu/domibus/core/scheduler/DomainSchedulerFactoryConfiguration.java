@@ -1,6 +1,8 @@
 package eu.domibus.core.scheduler;
 
 import eu.domibus.api.datasource.DataSourceConstants;
+import eu.domibus.api.exceptions.DomibusCoreErrorCode;
+import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomainService;
@@ -10,6 +12,7 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.DbSchemaUtil;
 import eu.domibus.core.alerts.job.AlertCleanerJob;
 import eu.domibus.core.alerts.job.AlertRetryJob;
+import eu.domibus.core.jms.recovery.JmsRecoveryJob;
 import eu.domibus.core.alerts.job.multitenancy.AlertCleanerSuperJob;
 import eu.domibus.core.alerts.job.multitenancy.AlertRetrySuperJob;
 import eu.domibus.core.certificate.SaveCertificateAndLogRevocationJob;
@@ -96,7 +99,7 @@ public class DomainSchedulerFactoryConfiguration {
 
     @Autowired
     @Qualifier(DOMIBUS_TASK_EXECUTOR_BEAN_NAME)
-    protected Executor executor;
+    protected Executor domibusTaskExecutor;
 
     @Autowired
     protected ApplicationContext applicationContext;
@@ -235,6 +238,32 @@ public class DomainSchedulerFactoryConfiguration {
         LOG.debug("pullRequestTrigger configured with cronExpression [{}]", propertyValue);
         obj.setStartDelay(JOB_START_DELAY_IN_MS);
         return obj;
+    }
+
+    @Bean
+    public JobDetailFactoryBean jmsRecoveryJob() {
+        JobDetailFactoryBean job = new JobDetailFactoryBean();
+        job.setJobClass(JmsRecoveryJob.class);
+        job.setDurability(true);
+        return job;
+    }
+
+    @Bean
+    @Scope(BeanDefinition.SCOPE_PROTOTYPE)
+    public CronTriggerFactoryBean jmsRecoveryTrigger() {
+        Domain domain = domainContextProvider.getCurrentDomainSafely();
+        if (domain == null) {
+            LOG.debug("Skipping JMS recovery trigger creation: no domain context is available; recovery is scheduled per domain");
+            return null;
+        }
+        CronTriggerFactoryBean trigger = new CronTriggerFactoryBean();
+        trigger.setJobDetail(jmsRecoveryJob().getObject());
+        String cronExpression = domibusPropertyProvider.getProperty(DOMIBUS_JMS_RECOVERY_CRON);
+        trigger.setCronExpression(cronExpression);
+        trigger.setStartDelay(JOB_START_DELAY_IN_MS);
+        LOG.debug("Configured JMS recovery trigger for domain [{}] with cron expression [{}] and start delay [{}] ms",
+                domain.getCode(), cronExpression, JOB_START_DELAY_IN_MS);
+        return trigger;
     }
 
     @Bean
@@ -758,7 +787,9 @@ public class DomainSchedulerFactoryConfiguration {
     private SchedulerFactoryBean schedulerFactory(String schedulerName, String tablePrefix, Domain domain) {
         SchedulerFactoryBean scheduler = new SchedulerFactoryBean();
         scheduler.setSchedulerName(schedulerName);
-        scheduler.setTaskExecutor(executor);
+        // Use the normal Domibus task executor for threads running scheduled job code.
+        // Quartz's own long-lived infrastructure threads manage scheduling; they use the long-running executor through DomibusQuartzThreadExecutor, configured below.
+        scheduler.setTaskExecutor(domibusTaskExecutor);
         scheduler.setAutoStartup(false);
         scheduler.setApplicationContext(applicationContext);
         scheduler.setWaitForJobsToCompleteOnShutdown(true);
@@ -819,11 +850,13 @@ public class DomainSchedulerFactoryConfiguration {
      */
     protected String getGeneralSchemaPrefix() {
         if (domibusPropertyProvider.isSingleTenantAware()) {
-            throw new UnsupportedOperationException("There is no scheduling tables prefix for a general schema in single tenancy");
+            throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001,
+                    "There is no scheduling tables prefix for a general schema in single tenancy");
         }
         final String generalSchema = dbSchemaUtil.getGeneralSchema();
         if (StringUtils.isEmpty(generalSchema)) {
-            throw new IllegalArgumentException("Could not get the general database schema");
+            throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001,
+                    "Could not get the general database schema");
         }
         return getSchemaPrefix(generalSchema);
     }
@@ -841,7 +874,8 @@ public class DomainSchedulerFactoryConfiguration {
         }
         final String databaseSchema = dbSchemaUtil.getDatabaseSchema(domain);
         if (StringUtils.isEmpty(databaseSchema)) {
-            throw new IllegalArgumentException("Could not get the database schema for domain [" + domain + "]");
+            throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001,
+                    "Could not get the database schema for domain [" + domain + "]");
         }
         return getSchemaPrefix(databaseSchema);
     }
@@ -854,7 +888,8 @@ public class DomainSchedulerFactoryConfiguration {
      */
     private String getSchemaPrefix(String schema) {
         if (StringUtils.isEmpty(schema)) {
-            throw new IllegalArgumentException("Could not get the scheduling tables prefix because the schema name is empty");
+            throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001,
+                    "Could not get the scheduling tables prefix because the schema name is empty");
         }
         return schema + ".QRTZ_";
     }

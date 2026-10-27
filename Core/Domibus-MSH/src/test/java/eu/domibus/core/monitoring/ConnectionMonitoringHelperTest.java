@@ -1,33 +1,37 @@
 package eu.domibus.core.monitoring;
 
 import eu.domibus.api.party.PartyService;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.core.pmode.provider.PModeProvider;
 
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.util.Arrays;
 import java.util.List;
 
-@ExtendWith(JMockitExtension.class)
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class ConnectionMonitoringHelperTest {
 
-    @Tested
+    @InjectMocks
     ConnectionMonitoringHelper connectionMonitoringHelper;
 
-    @Injectable
-    DomibusPropertyProvider domibusPropertyProvider;
+    @Mock
+    DomibusPropertyManager domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     PartyService partyService;
 
-    @Injectable
+    @Mock
     PModeProvider pModeProvider;
 
     @Test
@@ -38,17 +42,9 @@ public class ConnectionMonitoringHelperTest {
         String enabledPair = "self>partyId1,self>partyId2";
         List<String> senderPartyIds = Arrays.asList(selfParty);
         List<String> destinationPartyIds = Arrays.asList(partyId1, partyId2);
-
-        new Expectations() {{
-            partyService.getGatewayPartyIdentifier();
-            result = selfParty;
-
-            partyService.getGatewayPartyIdentifiers();
-            result = senderPartyIds;
-
-            partyService.findPushToPartyNamesForTest();
-            result = destinationPartyIds;
-        }};
+        when(partyService.getGatewayPartyIdentifier()).thenReturn(selfParty);
+        when(partyService.getGatewayPartyIdentifiers()).thenReturn(senderPartyIds);
+        when(partyService.findPushToPartyNamesForTest()).thenReturn(destinationPartyIds);
 
         String res = connectionMonitoringHelper.fixParties(Arrays.asList(partyId1, partyId2));
         Assertions.assertEquals(enabledPair, res);

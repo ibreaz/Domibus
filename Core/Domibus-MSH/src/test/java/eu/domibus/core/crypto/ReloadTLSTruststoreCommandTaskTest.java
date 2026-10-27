@@ -3,25 +3,31 @@ package eu.domibus.core.crypto;
 import eu.domibus.api.cluster.Command;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.util.HashMap;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class ReloadTLSTruststoreCommandTaskTest {
 
-    @Tested
+    @InjectMocks
     ReloadTLSTruststoreCommandTask reloadTLSTruststoreCommandTask;
 
-    @Injectable
+    @Mock
     TLSMshCertificateManagerHelper tlsMshCertificateManagerHelper;
 
-    @Injectable
+    @Mock
     DomainContextProvider domainContextProvider;
 
     @Test
@@ -35,18 +41,12 @@ public class ReloadTLSTruststoreCommandTaskTest {
     }
 
     @Test
-    public void execute(@Injectable Domain domain, @Injectable String domainCode) {
-        new Expectations() {{
-            domainContextProvider.getCurrentDomain();
-            result = domain;
-            domain.getCode();
-            result = domainCode;
-        }};
+    public void execute(@Mock Domain domain) {
+        String domainCode = "testDomain";
+        when(domainContextProvider.getCurrentDomain()).thenReturn(domain);
+        when(domain.getCode()).thenReturn(domainCode);
 
         reloadTLSTruststoreCommandTask.execute(new HashMap<>());
-
-        new Verifications() {{
-            tlsMshCertificateManagerHelper.resetCache(domainCode);
-        }};
+        verify(tlsMshCertificateManagerHelper).resetCache(domainCode);
     }
 }

@@ -10,12 +10,11 @@ import eu.domibus.api.util.MultiPartFileUtil;
 import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import eu.domibus.web.rest.ro.TrustStoreRO;
+import eu.domibus.web.rest.ro.StoreEntryRO;
 import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Disabled;
 import org.junit.platform.commons.util.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ByteArrayResource;
@@ -78,17 +77,17 @@ public class TLSMshTruststoreResourceIT extends BaseResourceIT {
 
     @Test
     public void testTruststoreEntries_ok() {
-        List<TrustStoreRO> trustStoreROS = tlsMshTruststoreResource.getTLSTruststoreEntries().getTrustStoreList();
+        List<StoreEntryRO> trustStoreROS = tlsMshTruststoreResource.getTLSTruststoreEntries().getStoreEntries();
 
-        for (TrustStoreRO trustStoreRO : trustStoreROS) {
-            Assertions.assertNotNull(trustStoreRO.getName(), "Certificate name should be populated in TrustStoreRO:");
-            Assertions.assertNotNull(trustStoreRO.getSubject(), "Certificate subject should be populated in TrustStoreRO:");
-            Assertions.assertNotNull(trustStoreRO.getIssuer(), "Certificate issuer should be populated in TrustStoreRO:");
-            Assertions.assertNotNull(trustStoreRO.getValidFrom(), "Certificate validity from should be populated in TrustStoreRO:");
-            Assertions.assertNotNull(trustStoreRO.getValidUntil(), "Certificate validity until should be populated in TrustStoreRO:");
-            Assertions.assertNotNull(trustStoreRO.getFingerprints(), "Certificate fingerprints should be populated in TrustStoreRO:");
-            Assertions.assertNotNull(trustStoreRO.getCertificateExpiryAlertDays(), "Certificate imminent expiry alert days should be populated in TrustStoreRO:");
-            Assertions.assertEquals(60, trustStoreRO.getCertificateExpiryAlertDays(), "Certificate imminent expiry alert days should be populated in TrustStoreRO:");
+        for (StoreEntryRO trustStoreRO : trustStoreROS) {
+            Assertions.assertNotNull(trustStoreRO.getName(), "Certificate name should be populated in StoreEntryRO:");
+            Assertions.assertNotNull(trustStoreRO.getSubject(), "Certificate subject should be populated in StoreEntryRO:");
+            Assertions.assertNotNull(trustStoreRO.getIssuer(), "Certificate issuer should be populated in StoreEntryRO:");
+            Assertions.assertNotNull(trustStoreRO.getValidFrom(), "Certificate validity from should be populated in StoreEntryRO:");
+            Assertions.assertNotNull(trustStoreRO.getValidUntil(), "Certificate validity until should be populated in StoreEntryRO:");
+            Assertions.assertNotNull(trustStoreRO.getFingerprints(), "Certificate fingerprints should be populated in StoreEntryRO:");
+            Assertions.assertNotNull(trustStoreRO.getCertificateExpiryAlertDays(), "Certificate imminent expiry alert days should be populated in StoreEntryRO:");
+            Assertions.assertEquals(60, trustStoreRO.getCertificateExpiryAlertDays(), "Certificate imminent expiry alert days should be populated in StoreEntryRO:");
         }
     }
 
@@ -101,34 +100,34 @@ public class TLSMshTruststoreResourceIT extends BaseResourceIT {
             tlsMshTruststoreResource.uploadTLSTruststoreFile(truststoreFile, "", false);
             Assertions.fail();
         } catch (RequestValidationException ex) {
-            Assertions.assertEquals("[DOM_001]:Failed to upload the truststoreFile file since its password was empty.", ex.getMessage());
+            Assertions.assertEquals("[DOM_001]:Failed to upload the store file since its password was empty.", ex.getMessage());
         }
     }
 
     @Test
     public void replaceTrust_NotValid() {
         byte[] content = {1, 0, 1};
-        String filename = "file.jks";
+        String filename = "file.p12";
         MockMultipartFile truststoreFile = new MockMultipartFile("file", filename, "octetstream", content);
         try {
             tlsMshTruststoreResource.uploadTLSTruststoreFile(truststoreFile, "test123", false);
             Assertions.fail();
         } catch (CryptoException ex) {
-            Assertions.assertTrue(ex.getMessage().contains("[DOM_001]:Error while replacing the store [TLS.MSH.truststore] with content of the file named [file.jks]."));
+            Assertions.assertTrue(ex.getMessage().contains("[DOM_001]:Error while replacing the store [TLS.MSH.truststore] with content of the file named [file.p12]."));
         }
     }
 
     @Test
     public void replaceExisting() throws IOException {
-        List<TrustStoreRO> entries = tlsMshTruststoreResource.getTLSTruststoreEntries().getTrustStoreList();
+        List<StoreEntryRO> entries = tlsMshTruststoreResource.getTLSTruststoreEntries().getStoreEntries();
         Assertions.assertEquals(2, entries.size());
 
-        try (InputStream resourceAsStream = this.getClass().getClassLoader().getResourceAsStream("keystores/gateway_truststore2.jks")) {
-            MultipartFile multiPartFile = new MockMultipartFile("tls_truststore.jks", "tls_truststore.jks",
+        try (InputStream resourceAsStream = this.getClass().getClassLoader().getResourceAsStream("keystores/gateway_truststore2.p12")) {
+            MultipartFile multiPartFile = new MockMultipartFile("tls_truststore.p12", "tls_truststore.p12",
                     "octetstream", IOUtils.toByteArray(resourceAsStream));
             tlsMshTruststoreResource.uploadTLSTruststoreFile(multiPartFile, "test123", false);
 
-            List<TrustStoreRO> newEntries = tlsMshTruststoreResource.getTLSTruststoreEntries().getTrustStoreList();
+            List<StoreEntryRO> newEntries = tlsMshTruststoreResource.getTLSTruststoreEntries().getStoreEntries();
 
             Assertions.assertEquals(9, newEntries.size());
         }
@@ -139,15 +138,15 @@ public class TLSMshTruststoreResourceIT extends BaseResourceIT {
         final String initialTruststoreLocation = domibusPropertyProvider.getProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_LOCATION);
 
         //change the truststore location to a non-existing one
-        String nonExistingTruststore = "keystores/non_existent_gateway_truststore_" + UUID.randomUUID() + ".jks";
+        String nonExistingTruststore = "keystores/non_existent_gateway_truststore_" + UUID.randomUUID() + ".p12";
         domibusPropertyProvider.setProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_LOCATION, nonExistingTruststore);
 
-        try (InputStream resourceAsStream = this.getClass().getClassLoader().getResourceAsStream("keystores/gateway_truststore2.jks")) {
-            MultipartFile multiPartFile = new MockMultipartFile("gateway_truststore2.jks", "gateway_truststore2.jks",
+        try (InputStream resourceAsStream = this.getClass().getClassLoader().getResourceAsStream("keystores/gateway_truststore2.p12")) {
+            MultipartFile multiPartFile = new MockMultipartFile("gateway_truststore2.p12", "gateway_truststore2.p12",
                     "octetstream", IOUtils.toByteArray(resourceAsStream));
             tlsMshTruststoreResource.uploadTLSTruststoreFile(multiPartFile, "test123", false);
 
-            List<TrustStoreRO> newEntries = tlsMshTruststoreResource.getTLSTruststoreEntries().getTrustStoreList();
+            List<StoreEntryRO> newEntries = tlsMshTruststoreResource.getTLSTruststoreEntries().getStoreEntries();
 
             Assertions.assertEquals(9, newEntries.size());
         } finally {
@@ -161,14 +160,14 @@ public class TLSMshTruststoreResourceIT extends BaseResourceIT {
     @Test
     public void setAnew() throws IOException {
 
-        try (InputStream resourceAsStream = this.getClass().getClassLoader().getResourceAsStream("keystores/gateway_truststore_original.jks")) {
-            MultipartFile multiPartFile = new MockMultipartFile("gateway_truststore.jks", "gateway_truststore.jks",
+        try (InputStream resourceAsStream = this.getClass().getClassLoader().getResourceAsStream("keystores/gateway_truststore_original.p12")) {
+            MultipartFile multiPartFile = new MockMultipartFile("gateway_truststore.p12", "gateway_truststore.p12",
                     "octetstream", IOUtils.toByteArray(resourceAsStream));
             try {
                 tlsMshTruststoreResource.uploadTLSTruststoreFile(multiPartFile, "test123", false);
                 Assertions.fail();
             } catch (CryptoException ex) {
-                Assertions.assertTrue(ex.getMessage().contains("[DOM_001]:Current store [TLS.MSH.truststore] was not replaced with the content of the file [gateway_truststore.jks] because they are identical."));
+                Assertions.assertTrue(ex.getMessage().contains("[DOM_001]:Current store [TLS.MSH.truststore] was not replaced with the content of the file [gateway_truststore.p12] because they are identical."));
             }
         }
     }
@@ -183,10 +182,10 @@ public class TLSMshTruststoreResourceIT extends BaseResourceIT {
     @Transactional
     @WithMockUser(username = TEST_ADMIN_USERNAME, roles = {"ADMIN"})
     public void uploadTrustStore() throws Exception {
-//        uploadTrustStore("keystores/default.jks", "default.jks");
+//        uploadTrustStore("keystores/default.p12", "default.p12");
 
         MvcResult result;
-        result = uploadTrustStore("keystores/gateway_truststore2.jks", "gateway_truststore2.jks");
+        result = uploadTrustStore("keystores/gateway_truststore2.p12", "gateway_truststore2.p12");
         String content = result.getResponse().getContentAsString();
         Assertions.assertEquals("\"TLS MSH truststore file has been successfully replaced.\"", content);
     }
@@ -204,7 +203,7 @@ public class TLSMshTruststoreResourceIT extends BaseResourceIT {
         MvcResult result;
         KeyStore keystore;
         try (InputStream resourceAsStream = this.getClass().getClassLoader().getResourceAsStream(name)) {
-            keystore = KeyStore.getInstance("jks");
+            keystore = KeyStore.getInstance("pkcs12");
             keystore.load(resourceAsStream, "test123".toCharArray());
         }
         LOG.info("upload truststore with aliases [{}]", getAliases(keystore));
@@ -228,7 +227,7 @@ public class TLSMshTruststoreResourceIT extends BaseResourceIT {
     @Transactional
     @WithMockUser(username = TEST_ADMIN_USERNAME, roles = {"ADMIN"})
     public void downloadTrustStore() throws Exception {
-        uploadTrustStore("keystores/default.jks", "default.jks");
+        uploadTrustStore("keystores/default.p12", "default.p12");
 
         // when
         MvcResult result = mockMvc.perform(get(TEST_ENDPOINT_RESOURCE)
@@ -265,16 +264,16 @@ public class TLSMshTruststoreResourceIT extends BaseResourceIT {
     private void resetInitialTruststore() {
         try {
             String storePassword = "test123";
-            String relativePath = KEYSTORES + "/gateway_truststore_original.jks";
+            String relativePath = KEYSTORES + "/gateway_truststore_original.p12";
 
             Path path = Paths.get(domibusConfigurationService.getConfigLocation(), relativePath);
             byte[] content = Files.readAllBytes(path);
 
-            domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_LOCATION, KEYSTORES + "/mykeystore.jks");
-            domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_TYPE, "jks");
+            domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_LOCATION, KEYSTORES + "/mykeystore.p12");
+            domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_TYPE, "pkcs12");
             domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_PASSWORD, "test123");
 
-            KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(TLS_MSH_TRUSTSTORE_NAME, KEYSTORES + "/mykeystore.jks", content, storePassword);
+            KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(TLS_MSH_TRUSTSTORE_NAME, KEYSTORES + "/mykeystore.p12", content, storePassword, false);
             tlsMshTruststoreResource.doUploadStore(storeInfo);
         } catch (Exception e) {
             LOG.info("Error restoring initial keystore", e);

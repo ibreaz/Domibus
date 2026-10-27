@@ -33,4 +33,22 @@ public class DomibusPropertiesPropertySource extends PropertiesPropertySource {
         }
         this.source.put(name, value);
     }
+
+    public void removeProperty(String name) {
+        this.source.remove(name);
+    }
+
+    /**
+     * @param propertyName the property to find
+     * @param detailMessageIfNull optional message why this property is required
+     * @return the value of the property if not null
+     * @throws DomibusPropertyException if the property value is null
+     */
+    public Object getNotNullProperty(String propertyName, String detailMessageIfNull) {
+        Object value = super.getProperty(propertyName);
+        if (value == null) {
+            throw new DomibusPropertyException("Property " + propertyName + " should be set" + (detailMessageIfNull == null ? "" : ":" + detailMessageIfNull));
+        }
+        return value;
+    }
 }

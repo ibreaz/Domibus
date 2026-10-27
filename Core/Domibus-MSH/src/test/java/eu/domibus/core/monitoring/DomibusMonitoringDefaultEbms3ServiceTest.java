@@ -6,38 +6,44 @@ import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.scheduler.DomibusScheduler;
 import eu.domibus.core.user.UserService;
 import eu.domibus.api.property.DomibusConfigurationService;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.util.ArrayList;
 import java.util.List;
+
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 /**
  * @author Soumya Chandran (azhikso)
  * @since 4.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class DomibusMonitoringDefaultEbms3ServiceTest {
-    @Tested
+    @InjectMocks
     DomibusMonitoringDefaultService domibusMonitoringDefaultService;
 
-    @Injectable
+    @Mock
     UserService userManagementService;
 
-    @Injectable
+    @Mock
     JMSManager jmsManager;
 
-    @Injectable
+    @Mock
     DomibusScheduler domibusQuartzScheduler;
 
-    @Injectable
+    @Mock
     DomibusConfigurationService domibusConfigurationService;
 
-    @Injectable
+    @Mock
     DomainContextProvider domainContextProvider;
 
     private static final String DB_STATUS_FILTER = "db";
@@ -55,26 +61,20 @@ public class DomibusMonitoringDefaultEbms3ServiceTest {
         dataBaseInfo.setStatus(MonitoringStatus.NORMAL);
         List<String> filter = new ArrayList<>();
         filter.add(DB_STATUS_FILTER);
-        new Expectations() {{
-            userManagementService.findUsers();
-            times =1;
-        }};
-       MonitoringInfo monitoringInfo = domibusMonitoringDefaultService.getMonitoringDetails(filter);
+        MonitoringInfo monitoringInfo = domibusMonitoringDefaultService.getMonitoringDetails(filter);
 
         Assertions.assertNotNull(monitoringInfo);
+        verify(userManagementService).findUsers();
     }
 
     @Test
-    public void getDomibusStatusJMSBrokerTest(){
+    public void getDomibusStatusJMSBrokerTest() {
         JmsBrokerInfo jmsBrokerInfo = new JmsBrokerInfo();
         jmsBrokerInfo.setName(JMS_STATUS_FILTER);
         jmsBrokerInfo.setStatus(MonitoringStatus.NORMAL);
         List<String> filter = new ArrayList<>();
         filter.add(JMS_STATUS_FILTER);
-        new Expectations() {{
-            jmsManager.getDestinationSize("pull");
-            result = 5;
-        }};
+        when(jmsManager.getDestinationSize("pull")).thenReturn(5L);
 
         MonitoringInfo monitoringInfo = domibusMonitoringDefaultService.getMonitoringDetails(filter);
 
@@ -96,12 +96,8 @@ public class DomibusMonitoringDefaultEbms3ServiceTest {
         quartzInfo.setQuartzSchedulerDetails(schedulers);
         List<String> filter = new ArrayList<>();
         filter.add(QUARTZ_STATUS_FILTER);
-        new Expectations() {{
-            domibusConfigurationService.isMultiTenantAware();
-            result = false;
-            domibusQuartzScheduler.getQuartzInfo();
-            result = quartzInfo;
-        }};
+        when(domibusConfigurationService.isMultiTenantAware()).thenReturn(false);
+        when(domibusQuartzScheduler.getQuartzInfo()).thenReturn(quartzInfo);
 
         MonitoringInfo monitoringInfo = domibusMonitoringDefaultService.getMonitoringDetails(filter);
 
@@ -123,40 +119,29 @@ public class DomibusMonitoringDefaultEbms3ServiceTest {
         quartzInfo.setQuartzSchedulerDetails(schedulers);
         List<String> filter = new ArrayList<>();
         filter.add(ALL_STATUS_FILTER);
-        new Expectations() {{
-            userManagementService.findUsers();
-            times =1;
-            jmsManager.getDestinationSize("pull");
-            result = 5;
-            domibusConfigurationService.isMultiTenantAware();
-            result = false;
-            domibusQuartzScheduler.getQuartzInfo();
-            result = quartzInfo;
-        }};
+        when(jmsManager.getDestinationSize("pull")).thenReturn(5L);
+        when(domibusConfigurationService.isMultiTenantAware()).thenReturn(false);
+        when(domibusQuartzScheduler.getQuartzInfo()).thenReturn(quartzInfo);
 
         MonitoringInfo monitoringInfo = domibusMonitoringDefaultService.getMonitoringDetails(filter);
 
         Assertions.assertNotNull(monitoringInfo);
+        verify(userManagementService).findUsers();
     }
+
     @Test
     public void getDataBaseDetailsTest() {
-        new Expectations(domibusMonitoringDefaultService) {{
-            userManagementService.findUsers();
-            times =1;
-        }};
 
         DataBaseInfo dataBaseInfo = domibusMonitoringDefaultService.getDataBaseDetails();
 
         Assertions.assertNotNull(dataBaseInfo);
+        verify(userManagementService).findUsers();
     }
 
     @Test
     public void getJMSBrokerDetailsTest() {
 
-        new Expectations() {{
-            jmsManager.getDestinationSize("pull");
-            result = 5;
-        }};
+        when(jmsManager.getDestinationSize("pull")).thenReturn(5L);
 
         JmsBrokerInfo jmsBrokerInfo = domibusMonitoringDefaultService.getJMSBrokerDetails();
 
@@ -175,12 +160,8 @@ public class DomibusMonitoringDefaultEbms3ServiceTest {
         List<QuartzSchedulerDetails> schedulers = new ArrayList<>();
         schedulers.add(schedulerDetails);
         quartzInfo.setQuartzSchedulerDetails(schedulers);
-        new Expectations() {{
-            domibusConfigurationService.isMultiTenantAware();
-            result = false;
-            domibusQuartzScheduler.getQuartzInfo();
-            result = quartzInfo;
-        }};
+        when(domibusConfigurationService.isMultiTenantAware()).thenReturn(false);
+        when(domibusQuartzScheduler.getQuartzInfo()).thenReturn(quartzInfo);
 
         QuartzInfo quartzInfoResult = domibusMonitoringDefaultService.getQuartzInfo();
 

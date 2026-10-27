@@ -97,7 +97,7 @@ class FSPluginPropertiesWriteIT extends AbstractFSPluginTestIT {
 
     @Test
     void testDisableDomain() {
-        DomibusPropertyException ex = Assertions.assertThrows(DomibusPropertyException.class, () -> fsPluginProperties.setKnownPropertyValue(DOMAIN_ENABLED, "false"));
+        DomibusPropertyException ex = Assertions.assertThrows(DomibusPropertyException.class, () -> fsPluginProperties.setKnownBooleanPropertyValue(DOMAIN_ENABLED, false));
         Assertions.assertEquals("Cannot disable the plugin [backendFSPlugin] on domain [default] because there won't remain any enabled plugins.",
                 ex.getCause().getMessage());
     }

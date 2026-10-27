@@ -62,7 +62,6 @@ public interface DomibusPropertyProvider {
      */
     List<String> getNestedProperties(String prefix);
 
-
     List<String> getNestedProperties(Domain domain, String prefix);
 
     /**
@@ -131,52 +130,11 @@ public interface DomibusPropertyProvider {
     boolean containsPropertyKey(String propertyName);
 
     /**
-     * Replaces/Sets the current property value in the current domain
-     * In case the value cannot be set because the property change listener fails, the DomibusPropertyException is raised
-     *
-     * @param propertyName  the property name whose value is set
-     * @param propertyValue the new property value
-     * @throws DomibusPropertyException in case the value cannot be set because the property change listener fails
-     */
-    void setProperty(String propertyName, String propertyValue) throws DomibusPropertyException;
-
-    /**
-     * Sets a new property value for the given property, in the given domain.
-     * In case the value cannot be set because the property change listener fails or if the domain is null, the DomibusPropertyException is raised
-     *
-     * @param domain        the domain of the property
-     * @param propertyName  the name of the property
-     * @param propertyValue the new value of the property
-     * @throws DomibusPropertyException in case the value cannot be set because the property change listener fails
-     */
-    void setProperty(Domain domain, String propertyName, String propertyValue) throws DomibusPropertyException;
-
-    /**
-     * Sets a new property value for the given property, in the given domain.
-     * In case the value cannot be set because the property change listener fails or if the domain is null, the DomibusPropertyException is raised
-     *
-     * @param domain        the domain of the property
-     * @param propertyName  the name of the property
-     * @param propertyValue the new value of the property
-     * @param broadcast     Specifies if the property change needs to be broadcasted to all nodes in the cluster
-     * @throws DomibusPropertyException in case the value cannot be set because the property change listener fails or if the domain is null
-     */
-    void setProperty(Domain domain, String propertyName, String propertyValue, boolean broadcast) throws DomibusPropertyException;
-
-    /**
      * Retrieves the type of the property
      * @param propertyName  the name of the property
      * @return the type of the property
      */
     DomibusPropertyMetadata.Type getPropertyType(String propertyName);
-
-    void loadProperties(Domain domain);
-
-    void loadProperties(Domain domain, String propertiesFilePath);
-
-    void removeProperties(Domain domibusDomain);
-
-    void removeProperties(Domain domibusDomain, String propertiesFilePath);
 
     /**
      * Looks up a comma-separated property value and returns a list of its individual values by splitting it using the
@@ -212,4 +170,6 @@ public interface DomibusPropertyProvider {
     boolean isMultiTenantAware();
 
     boolean isSingleTenantAware();
+
+    boolean isHsmDomain();
 }

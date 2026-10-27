@@ -4,7 +4,6 @@ import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.pmode.PModeConstants;
 import eu.domibus.api.security.SecurityProfileConfiguration;
-import eu.domibus.core.message.SoapService;
 import eu.domibus.messaging.XmlProcessingException;
 import eu.domibus.test.common.SoapSampleUtil;
 import org.apache.cxf.binding.soap.SoapMessage;
@@ -46,7 +45,7 @@ public class SetPolicyInInterceptorIT extends AbstractTomcatTestIT {
 
         // we disable encryption for this test because the message does not contain encrypted parts and otherwise the policy validation would fail
         String encryptionEnabled = domibusPropertyProvider.getProperty("domibus.security.encryption.enabled");
-        domibusPropertyProvider.setProperty("domibus.security.encryption.enabled", "false");
+        domibusPropertyProvider.setBooleanProperty("domibus.security.encryption.enabled", false);
 
         try {
             SoapMessage sm = soapSampleUtil.createSoapMessage(filename, UUID.randomUUID() + "@domibus.eu");
@@ -125,19 +124,19 @@ public class SetPolicyInInterceptorIT extends AbstractTomcatTestIT {
         final Domain currentDomain = domainContextProvider.getCurrentDomain();
 
         //we enable 2 security profiles before activating the security profiles; this is needed so that the security profiles are correctly initialized
-        domibusPropertyProvider.setProperty(currentDomain, "domibus.security.profile.rsa_ski.enabled", "true");
-        domibusPropertyProvider.setProperty(currentDomain, "domibus.security.profile.rsa_bst.enabled", "true");
+        domibusPropertyProvider.setBooleanProperty(currentDomain, "domibus.security.profile.rsa_ski.enabled", true);
+        domibusPropertyProvider.setBooleanProperty(currentDomain, "domibus.security.profile.rsa_bst.enabled", true);
 
-        domibusPropertyProvider.setProperty(currentDomain, DOMIBUS_SECURITY_PROFILES_ACTIVE, "true");
+        domibusPropertyProvider.setBooleanProperty(currentDomain, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
     }
 
     private void disableSecurityProfiles() {
         final Domain currentDomain = domainContextProvider.getCurrentDomain();
 
-        domibusPropertyProvider.setProperty(currentDomain, DOMIBUS_SECURITY_PROFILES_ACTIVE, "false");
+        domibusPropertyProvider.setBooleanProperty(currentDomain, DOMIBUS_SECURITY_PROFILES_ACTIVE, false);
         //we disable the 2 security profiles we enabled above
-        domibusPropertyProvider.setProperty(currentDomain, "domibus.security.profile.rsa_ski.enabled", "false");
-        domibusPropertyProvider.setProperty(currentDomain, "domibus.security.profile.rsa_bst.enabled", "false");
+        domibusPropertyProvider.setBooleanProperty(currentDomain, "domibus.security.profile.rsa_ski.enabled", false);
+        domibusPropertyProvider.setBooleanProperty(currentDomain, "domibus.security.profile.rsa_bst.enabled", false);
     }
 
 }

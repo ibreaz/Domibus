@@ -1,19 +1,15 @@
 package eu.domibus.core.pmode.validation.validators;
 
 import eu.domibus.api.pmode.ValidationIssue;
-import eu.domibus.common.model.configuration.Attachment;
-import eu.domibus.common.model.configuration.Configuration;
-import eu.domibus.common.model.configuration.Payload;
-import eu.domibus.common.model.configuration.PayloadProfile;
+import eu.domibus.common.model.configuration.*;
 import eu.domibus.core.pmode.validation.PModeValidationHelper;
-import mockit.Expectations;
-import mockit.FullVerifications;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.*;
 
@@ -21,91 +17,69 @@ import java.util.*;
  * @author Catalin Enache
  * @since 4.2
  */
-@SuppressWarnings("ResultOfMethodCallIgnored")
-@ExtendWith(JMockitExtension.class)
+
+@ExtendWith(MockitoExtension.class)
 class PayloadProfilesValidatorTest {
 
-    @Tested
+    @InjectMocks
     PayloadProfilesValidator payloadProfilesValidator;
 
-    @Injectable
+    @Mock
     PModeValidationHelper pModeValidationHelper;
 
     @Test
-    void test_validate(final @Injectable Configuration configuration) {
+    void test_validate() {
+        Configuration configuration = Mockito.mock(Configuration.class);
+        BusinessProcesses businessProcesses = Mockito.mock(BusinessProcesses.class);
+        Mockito.when(configuration.getBusinessProcesses()).thenReturn(businessProcesses);
 
         PayloadProfile payloadProfile = getPayloadProfile(20L);
+        Set<PayloadProfile> payloadProfileList = Collections.singleton(payloadProfile);
 
-        final Set<PayloadProfile> payloadProfileList = Collections.singleton(payloadProfile);
+        Mockito.when(businessProcesses.getPayloadProfiles()).thenReturn(payloadProfileList);
+        Mockito.when(businessProcesses.getPayloads()).thenReturn(new HashSet<>());
 
-        new Expectations() {{
-            configuration.getBusinessProcesses().getPayloadProfiles();
-            result = payloadProfileList;
+        PayloadProfilesValidator spyValidator = Mockito.spy(payloadProfilesValidator);
+        Mockito.doReturn(Collections.emptyList()).when(spyValidator).validatePayloadProfile(Mockito.eq(payloadProfile), Mockito.anySet());
 
-            configuration.getBusinessProcesses().getPayloads();
-            result = new HashSet<>();
-        }};
-
-        List<ValidationIssue> validate = payloadProfilesValidator.validate(configuration);
+        List<ValidationIssue> validate = spyValidator.validate(configuration);
         Assertions.assertEquals(0, validate.size());
-
-        new FullVerifications() {{
-            payloadProfilesValidator.validatePayloadProfile(payloadProfile, (Set<Payload>) any);
-        }};
+        Mockito.verify(spyValidator).validatePayloadProfile(payloadProfile, new HashSet<>());
     }
 
     @Test
-    void test_validateEmptyPayloadProfile(final @Injectable Configuration configuration) {
-
-
-        new Expectations(payloadProfilesValidator) {{
-            configuration.getBusinessProcesses().getPayloadProfiles();
-            result = null;
-
-            configuration.getBusinessProcesses().getPayloads();
-            result = new HashSet<>();
-        }};
-
+    void test_validateEmptyPayloadProfile() {
+        Configuration configuration = Mockito.mock(Configuration.class);
+        BusinessProcesses businessProcesses = Mockito.mock(BusinessProcesses.class);
+        Mockito.when(configuration.getBusinessProcesses()).thenReturn(businessProcesses);
+        Mockito.when(businessProcesses.getPayloadProfiles()).thenReturn(null);
+        Mockito.when(businessProcesses.getPayloads()).thenReturn(new HashSet<>());
 
         List<ValidationIssue> validate = payloadProfilesValidator.validate(configuration);
         Assertions.assertEquals(0, validate.size());
-
-        new FullVerifications() {
-        };
+        Mockito.verifyNoInteractions(pModeValidationHelper);
     }
 
     @Test
     void test_validatePayloadProfile() {
-        final List<Attachment> attachmentList = new ArrayList<>();
+        List<Attachment> attachmentList = new ArrayList<>();
         PayloadProfile payloadProfile = getPayloadProfile(400L);
-
-        new Expectations() {{
-            pModeValidationHelper.getAttributeValue(payloadProfile, "attachment", List.class);
-            result = attachmentList;
-        }};
-
+        Mockito.when(pModeValidationHelper.getAttributeValue(payloadProfile, "attachment", List.class)).thenReturn(attachmentList);
         List<ValidationIssue> validationIssues = payloadProfilesValidator.validatePayloadProfile(payloadProfile, new HashSet<>());
         Assertions.assertEquals(0, validationIssues.size());
-
-        new FullVerifications() {
-        };
+        Mockito.verify(pModeValidationHelper).getAttributeValue(payloadProfile, "attachment", List.class);
     }
 
     @Test
     void test_validatePayloadProfile_MaxSizeNegative() {
         PayloadProfile payloadProfile = getPayloadProfile(-20L);
-
-        new Expectations(payloadProfilesValidator) {{
-            pModeValidationHelper.getAttributeValue(payloadProfile, "attachment", List.class);
-            result = Collections.singletonList(getAttachment("businessContentAttachment"));
-        }};
-
+        List<Attachment> attachments = Collections.singletonList(getAttachment("businessContentAttachment"));
+        Mockito.when(pModeValidationHelper.getAttributeValue(payloadProfile, "attachment", List.class)).thenReturn(attachments);
+        Mockito.when(pModeValidationHelper.createValidationIssue(Mockito.anyString(), Mockito.nullable(String.class), Mockito.nullable(String.class), Mockito.nullable(String.class)))
+                .thenReturn(Mockito.mock(ValidationIssue.class));
         List<ValidationIssue> validationIssues = payloadProfilesValidator.validatePayloadProfile(payloadProfile, Collections.singleton(getPayload("test payload")));
         Assertions.assertEquals(1, validationIssues.size());
-
-        new FullVerifications(payloadProfilesValidator) {{
-            pModeValidationHelper.createValidationIssue(anyString, anyString, anyString, anyString);
-        }};
+        Mockito.verify(pModeValidationHelper).createValidationIssue(Mockito.anyString(), Mockito.nullable(String.class), Mockito.nullable(String.class), Mockito.nullable(String.class));
     }
 
     @Test
@@ -113,40 +87,25 @@ class PayloadProfilesValidatorTest {
         final String message = "message";
         final String name = "name";
         PayloadProfile payloadProfile = getPayloadProfile(20L);
-
-        //tested method
         payloadProfilesValidator.createIssue(payloadProfile, name, message);
-
-        new FullVerifications() {{
-            pModeValidationHelper.createValidationIssue(message, name, payloadProfile.getName());
-        }};
+        Mockito.verify(pModeValidationHelper).createValidationIssue(message, name, payloadProfile.getName());
     }
 
     @Test
     void test_validatePayloadProfileCaseInsensitive() {
-
         List<Attachment> attachmentList = new ArrayList<>();
         attachmentList.add(getAttachment("businessContentAttachment"));
         Set<Payload> validPayloads = new HashSet<>();
         validPayloads.add(getPayload("BusinessContentAttachment"));
         PayloadProfile payloadProfile = getPayloadProfile(20L);
-
-        new Expectations() {{
-            pModeValidationHelper.getAttributeValue(payloadProfile, "attachment", List.class);
-            result = attachmentList;
-        }};
-
+        Mockito.when(pModeValidationHelper.getAttributeValue(payloadProfile, "attachment", List.class)).thenReturn(attachmentList);
         List<ValidationIssue> validationIssues = payloadProfilesValidator.validatePayloadProfile(payloadProfile, validPayloads);
-
         Assertions.assertEquals(0, validationIssues.size());
-
-        new FullVerifications() {
-        };
+        Mockito.verify(pModeValidationHelper).getAttributeValue(payloadProfile, "attachment", List.class);
     }
 
     @Test
     void test_validatePayloadProfileCaseRegex_ok() {
-
         List<Attachment> attachmentList = new ArrayList<>();
         attachmentList.add(getAttachment("businessContentAttachment"));
         attachmentList.add(getAttachment("message"));
@@ -154,22 +113,14 @@ class PayloadProfilesValidatorTest {
         validPayloads.add(getPayload("BusinessContentAttachment", "cid", "mimetype"));
         validPayloads.add(getPayload("message", "regex(.*)", "regex(.*)"));
         PayloadProfile payloadProfile = getPayloadProfile(20L);
-
-        new Expectations() {{
-            pModeValidationHelper.getAttributeValue(payloadProfile, "attachment", List.class);
-            result = attachmentList;
-        }};
-
+        Mockito.when(pModeValidationHelper.getAttributeValue(payloadProfile, "attachment", List.class)).thenReturn(attachmentList);
         List<ValidationIssue> validationIssues = payloadProfilesValidator.validatePayloadProfile(payloadProfile, validPayloads);
-
         Assertions.assertEquals(0, validationIssues.size());
-        new FullVerifications() {
-        };
+        Mockito.verify(pModeValidationHelper).getAttributeValue(payloadProfile, "attachment", List.class);
     }
 
     @Test
     void test_validatePayloadProfileCaseRegex_nok() {
-
         List<Attachment> attachmentList = new ArrayList<>();
         attachmentList.add(getAttachment("businessContentAttachment"));
         attachmentList.add(getAttachment("message"));
@@ -179,21 +130,14 @@ class PayloadProfilesValidatorTest {
         validPayloads.add(getPayload("message", "regex(.*)", "regex(.*)"));
         validPayloads.add(getPayload("message2", "regex(.*)", "regex(.*)"));
         PayloadProfile payloadProfile = getPayloadProfile(20L);
-
-        new Expectations() {{
-            pModeValidationHelper.getAttributeValue(payloadProfile, "attachment", List.class);
-            result = attachmentList;
-
-            pModeValidationHelper.createValidationIssue(anyString, anyString, anyString);
-            times = 2;
-        }};
-
+        Mockito.when(pModeValidationHelper.getAttributeValue(payloadProfile, "attachment", List.class)).thenReturn(attachmentList);
+        // both regex issues go through the three-argument overload
+        Mockito.when(pModeValidationHelper.createValidationIssue(Mockito.anyString(), Mockito.nullable(String.class), Mockito.nullable(String.class)))
+                .thenReturn(Mockito.mock(ValidationIssue.class));
         List<ValidationIssue> validationIssues = payloadProfilesValidator.validatePayloadProfile(payloadProfile, validPayloads);
-
         Assertions.assertEquals(2, validationIssues.size());
-
-        new FullVerifications() {
-        };
+        Mockito.verify(pModeValidationHelper).getAttributeValue(payloadProfile, "attachment", List.class);
+        Mockito.verify(pModeValidationHelper, Mockito.times(2)).createValidationIssue(Mockito.anyString(), Mockito.nullable(String.class), Mockito.nullable(String.class));
     }
 
     private PayloadProfile getPayloadProfile(Long value) {

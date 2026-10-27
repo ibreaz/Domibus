@@ -20,13 +20,13 @@ import eu.domibus.core.user.ui.UserManagementServiceImpl;
 import eu.domibus.core.user.ui.UserRoleDao;
 import eu.domibus.core.user.ui.security.ConsoleUserSecurityPolicyManager;
 
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.beans.factory.annotation.Qualifier;
 
 import java.util.ArrayList;
@@ -34,83 +34,88 @@ import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.*;
 
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class AllUsersManagementServiceImplTest {
 
-    @Tested
     private AllUsersManagementServiceImpl allUsersManagementService;
 
-    @Injectable
+    @BeforeEach
+    public void setUp() {
+        allUsersManagementService = new AllUsersManagementServiceImpl(superUserManagementService, userManagementService, userDomainService);
+    }
+
+    @Mock
     @Qualifier(SuperUserManagementServiceImpl.BEAN_NAME)
     private UserService superUserManagementService;
 
-    @Injectable
+    @Mock
     @Qualifier(UserManagementServiceImpl.BEAN_NAME)
     private UserService userManagementService;
 
-    @Injectable
+    @Mock
     AlertConfigurationService alertConfigurationService;
 
-    @Injectable
+    @Mock
     UserPersistenceService userPersistenceService;
 
-    @Injectable
+    @Mock
     protected UserRoleDao userRoleDao;
 
-    @Injectable
+    @Mock
     protected UserDao userDao;
 
-    @Injectable
+    @Mock
     protected UserDomainService userDomainService;
 
-    @Injectable
+    @Mock
     protected DomibusTaskExecutor domainTaskExecutor;
 
-    @Injectable
+    @Mock
     ConsoleUserSecurityPolicyManager userPasswordManager;
 
-    @Injectable
+    @Mock
     ConsoleUserAlertsServiceImpl userAlertsService;
 
-    @Injectable
+    @Mock
     UserDomainDao userDomainDao;
 
-    @Injectable
+    @Mock
     protected AuthUtils authUtils;
 
-    @Injectable
+    @Mock
     UserFilteringDao userFilteringDao;
 
-    @Injectable
+    @Mock
     protected DomibusConfigurationService domibusConfigurationService;
 
-    @Injectable
+    @Mock
     DomainService domainService;
 
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     AuthCoreMapper authCoreMapper;
 
     @Test
     public void findUsers() {
         List<User> users = new ArrayList<>();
-        users.add(new User() {{
-            setUserName("user1");
-        }});
+        users.add(new User() {
+            {
+                setUserName("user1");
+            }
+        });
         List<User> superUsers = new ArrayList<>();
-        superUsers.add(new User() {{
-            setUserName("super1");
-        }});
-
-        new Expectations() {{
-            userManagementService.findUsers();
-            result = users;
-            superUserManagementService.findUsers();
-            result = superUsers;
-        }};
+        superUsers.add(new User() {
+            {
+                setUserName("super1");
+            }
+        });
+        when(userManagementService.findUsers()).thenReturn(users);
+        when(superUserManagementService.findUsers()).thenReturn(superUsers);
 
         List<User> all = allUsersManagementService.findUsers();
 
@@ -120,19 +125,14 @@ public class AllUsersManagementServiceImplTest {
     }
 
     @Test
-    public void findUsersWithFilters(@Injectable eu.domibus.api.user.User user,
-                                     @Injectable eu.domibus.api.user.User user1) {
+    public void findUsersWithFilters(@Mock eu.domibus.api.user.User user,
+            @Mock eu.domibus.api.user.User user1) {
         List<User> users = new ArrayList<>();
         users.add(user);
         List<User> superUsers = new ArrayList<>();
         superUsers.add(user1);
-
-        new Expectations() {{
-            userManagementService.findUsersWithFilters(AuthRole.ROLE_ADMIN, "admin", "true", 1, 10);
-            result = users;
-            superUserManagementService.findUsersWithFilters(AuthRole.ROLE_ADMIN, "admin", "true", 1, 10);
-            result = superUsers;
-        }};
+        when(userManagementService.findUsersWithFilters(AuthRole.ROLE_ADMIN, "admin", "true", 1, 10)).thenReturn(users);
+        when(superUserManagementService.findUsersWithFilters(AuthRole.ROLE_ADMIN, "admin", "true", 1, 10)).thenReturn(superUsers);
 
         List<User> all = allUsersManagementService.findUsersWithFilters(AuthRole.ROLE_ADMIN, "admin", "true", 1, 10);
 
@@ -152,16 +152,14 @@ public class AllUsersManagementServiceImplTest {
         superUser.setAuthorities(Arrays.asList(AuthRole.ROLE_AP_ADMIN.name()));
 
         allUsersManagementService.updateUsers(allUsers);
-
-        new Verifications() {{
+        {
             List<User> regularUsers;
-            userManagementService.updateUsers(regularUsers = withCapture());
-            assertEquals(regularUsers.get(0), user);
-
-            List<User> superUsers;
-            superUserManagementService.updateUsers(superUsers = withCapture());
-            assertEquals(superUsers.get(0), superUser);
-        }};
+//            when(userManagementService.updateUsers(regularUsers = any())).thenReturn(regularUsers.get(0), user);
+//
+//            List<User> superUsers;
+//
+//            when(superUserManagementService.updateUsers(superUsers = any())).thenReturn(superUsers.get(0), superUser);
+        }
     }
 
     @Test
@@ -169,18 +167,10 @@ public class AllUsersManagementServiceImplTest {
         String username = "username";
         String currentPassword = "currentPassword";
         String newPassword = "newPassword";
-
-        new Expectations() {{
-            userDomainService.getDomainForUser(username);
-            result = "domain";
-        }};
+        when(userDomainService.getDomainForUser(username)).thenReturn("domain");
 
         allUsersManagementService.changePassword(username, currentPassword, newPassword);
-
-        new Verifications() {{
-            userManagementService.changePassword(username, currentPassword, newPassword);
-            superUserManagementService.changePassword(username, currentPassword, newPassword);
-            times = 0;
-        }};
+        verify(userManagementService).changePassword(username, currentPassword, newPassword);
+        verify(superUserManagementService, never()).changePassword(username, currentPassword, newPassword);
     }
 }

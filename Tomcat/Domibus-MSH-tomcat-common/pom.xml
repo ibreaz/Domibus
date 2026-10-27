@@ -5,8 +5,9 @@
 
     <parent>
         <groupId>eu.domibus</groupId>
-        <artifactId>tomcat</artifactId>
-        <version>5.2.2-JEE-10-SNAPSHOT</version>
+        <artifactId>domibus</artifactId>
+        <version>5.2.2-JEE10-SNAPSHOT</version>
+        <relativePath>../../pom.xml</relativePath>
     </parent>
 
     <artifactId>domibus-MSH-tomcat-common</artifactId>
@@ -73,6 +74,14 @@
         </dependency>
 
         <!-- End Domibus modules -->
+
+        <!-- Tomcat supplies these APIs; the lifecycle bridge must run before servlet destruction. -->
+        <dependency>
+            <groupId>org.apache.tomcat.embed</groupId>
+            <artifactId>tomcat-embed-core</artifactId>
+            <version>${tomcat-embed.version}</version>
+            <scope>provided</scope>
+        </dependency>
 
         <!-- Spring -->
         <dependency>
@@ -267,11 +276,6 @@
             <scope>test</scope>
         </dependency>
         <dependency>
-            <groupId>org.jmockit</groupId>
-            <artifactId>jmockit</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter-api</artifactId>
             <scope>test</scope>
@@ -387,6 +391,35 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-failsafe-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>default</id>
+                        <goals>
+                            <goal>integration-test</goal>
+                        </goals>
+                        <configuration>
+                            <excludes>
+                                <exclude>**/*HsmIT.java</exclude>
+                            </excludes>
+                        </configuration>
+                    </execution>
+                    <!-- Isolated JVM for HSM integration tests 
+                        (custom @TestPropertySource causes a Spring app context refresh
+                         leading to an H2 in-memory schema race condition)-->
+                    <execution>
+                        <id>hsm-its</id>
+                        <goals>
+                            <goal>integration-test</goal>
+                        </goals>
+                        <configuration>
+                            <includes combine.self="override">
+                                <include>**/*HsmIT.java</include>
+                            </includes>
+                            <reuseForks>false</reuseForks>
+                            <forkCount>1</forkCount>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -419,6 +452,43 @@
                                 </resource>
                             </resources>
                         </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <plugin>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>validate-sql-scripts</id>
+                        <phase>process-resources</phase>
+                        <configuration>
+                            <target>
+                                <!-- Validate domibus-h2.sql contains at least one CREATE TABLE -->
+                                <loadfile property="h2sql"
+                                          srcfile="${project.build.outputDirectory}/sql-scripts/domibus-h2.sql"/>
+                                <fail message="domibus-h2.sql does not contain any CREATE TABLE statement – the file may be empty or incomplete!">
+                                    <condition>
+                                        <not>
+                                            <contains string="${h2sql}" substring="CREATE TABLE"/>
+                                        </not>
+                                    </condition>
+                                </fail>
+                                <!-- Validate domibus-h2-data.sql contains at least one INSERT -->
+                                <loadfile property="h2datasql"
+                                          srcfile="${project.build.outputDirectory}/sql-scripts/domibus-h2-data.sql"/>
+                                <fail message="domibus-h2-data.sql does not contain any INSERT statement – the file may be empty or incomplete!">
+                                    <condition>
+                                        <not>
+                                            <contains string="${h2datasql}" substring="INSERT"/>
+                                        </not>
+                                    </condition>
+                                </fail>
+                            </target>
+                        </configuration>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
                     </execution>
                 </executions>
             </plugin>

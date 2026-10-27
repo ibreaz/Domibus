@@ -1,8 +1,8 @@
 package eu.domibus.core.property;
 
 import eu.domibus.api.multitenancy.Domain;
-import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomainService;
+import eu.domibus.api.multitenancy.DomibusTaskExecutor;
 import eu.domibus.api.multitenancy.DomainsAware;
 import eu.domibus.api.pki.MultiDomainCryptoService;
 import eu.domibus.api.pki.SecurityProfileProvider;
@@ -17,6 +17,7 @@ import eu.domibus.core.util.WarningUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.codec.digest.DigestUtils;
+import org.apache.commons.lang3.Strings;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -28,8 +29,8 @@ import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.util.List;
 
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static eu.domibus.api.property.DomibusPropertyProvider.DOMIBUS_PROPERTY_FILE;
+import static eu.domibus.core.crypto.DefaultDomainCryptoServiceSpiImpl.CERTIFICATE_SUFFIX_FOR_HSM;
 
 /**
  * Created by idragusa on 4/14/16.
@@ -56,7 +57,7 @@ public class GatewayConfigurationValidator implements DomainsAware {
     protected DomibusPropertyProvider domibusPropertyProvider;
 
     @Autowired
-    protected DomainContextProvider domainContextProvider;
+    protected DomibusTaskExecutor domibusTaskExecutor;
 
     public void validateConfiguration() {
         LOG.info("Checking Domibus configuration");
@@ -92,16 +93,15 @@ public class GatewayConfigurationValidator implements DomainsAware {
         validateCertificates(domains);
     }
 
+    /**
+     * Validates each domain on a worker thread so its temporary domain context does not alter the caller's context.
+     * {@link DomibusTaskExecutor#submit(Runnable, Domain)} waits for completion and clears only the worker context.
+     */
     private void validateCertificates(List<Domain> domains) {
         LOG.info("Started checking gateway configuration.");
 
         for (Domain domain : domains) {
-            domainContextProvider.setCurrentDomain(domain);
-            try {
-                validateCerts(domain);
-            } finally {
-                domainContextProvider.clearCurrentDomain();
-            }
+            domibusTaskExecutor.submit(() -> validateCerts(domain), domain);
         }
 
         LOG.info("Finished checking gateway configuration.");
@@ -155,6 +155,9 @@ public class GatewayConfigurationValidator implements DomainsAware {
     }
 
     private void validateAlias(String certificateAlias, KeyStore keyStore, Domain domain) {
+        if (domibusPropertyProvider.isHsmDomain()) {
+            certificateAlias = Strings.CS.removeEnd(certificateAlias, CERTIFICATE_SUFFIX_FOR_HSM);
+        }
         try {
             if (keyStore.containsAlias(certificateAlias)) {
                 debugOutput(domain, "CERTIFICATE WITH THE FOLLOWING ALIAS WAS FOUND: " + certificateAlias);

@@ -1,6 +1,7 @@
 package eu.domibus.web.rest.ro;
 
 import eu.domibus.api.routing.RoutingCriteria;
+import eu.domibus.api.validators.SkipWhiteListed;
 
 import org.apache.commons.lang3.builder.EqualsBuilder;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
@@ -28,6 +29,9 @@ public class MessageFilterRO implements Serializable {
     private boolean active;
 
     private String enabledPropertyName;
+
+    @SkipWhiteListed
+    private String version;
 
     public String getEntityId() {
         return entityId;
@@ -85,6 +89,14 @@ public class MessageFilterRO implements Serializable {
         this.enabledPropertyName = enabledPropertyName;
     }
 
+    public String getVersion() {
+        return version;
+    }
+
+    public void setVersion(String version) {
+        this.version = version;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -100,6 +112,7 @@ public class MessageFilterRO implements Serializable {
                 .append(routingCriterias, that.routingCriterias)
                 .append(backendName, that.backendName)
                 .append(enabledPropertyName, that.enabledPropertyName)
+                .append(version, that.version)
                 .isEquals();
     }
 
@@ -111,6 +124,7 @@ public class MessageFilterRO implements Serializable {
                 .append(routingCriterias)
                 .append(backendName)
                 .append(enabledPropertyName)
+                .append(version)
                 .append(isPersisted)
                 .toHashCode();
     }
@@ -124,6 +138,7 @@ public class MessageFilterRO implements Serializable {
                 ", backendName='" + backendName + '\'' +
                 ", isPersisted=" + isPersisted +
                 ", enabledPropertyName=" + enabledPropertyName +
+                ", version='" + version + '\'' +
                 '}';
     }
 }

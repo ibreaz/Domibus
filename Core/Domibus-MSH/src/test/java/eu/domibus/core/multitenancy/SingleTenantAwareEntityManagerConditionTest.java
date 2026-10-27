@@ -2,38 +2,40 @@ package eu.domibus.core.multitenancy;
 
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.core.jpa.SingleTenantAwareEntityManagerCondition;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.context.annotation.ConditionContext;
 import org.springframework.core.env.Environment;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.when;
 
 /**
  * @author Sebastian-Ion TINCU
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class SingleTenantAwareEntityManagerConditionTest {
 
-    @Tested
+    @InjectMocks
     private SingleTenantAwareEntityManagerCondition singleTenantAwareEntityManagerCondition;
 
-    @Injectable
+    @Mock
     private ConditionContext context;
 
-    @Injectable
+    @Mock
     private Environment environment;
 
     @Test
     public void testMatches_falseWhenNoEnvironment() {
-        new Expectations() {{
-           context.getEnvironment(); result = null;
-        }};
+
+        when(context.getEnvironment()).thenReturn(null);
 
         boolean matches = singleTenantAwareEntityManagerCondition.matches(context, null);
 
@@ -42,10 +44,10 @@ public class SingleTenantAwareEntityManagerConditionTest {
 
     @Test
     public void testMatches_trueWhenEnvironmentDoesNotContainTheMultitenancyProperty() {
-        new Expectations() {{
-           context.getEnvironment(); result = environment;
-           environment.getProperty(DomainService.GENERAL_SCHEMA_PROPERTY); result = null;
-        }};
+
+        when(context.getEnvironment()).thenReturn(environment);
+
+        when(environment.getProperty(DomainService.GENERAL_SCHEMA_PROPERTY)).thenReturn(null);
 
         boolean matches = singleTenantAwareEntityManagerCondition.matches(context, null);
 
@@ -54,10 +56,10 @@ public class SingleTenantAwareEntityManagerConditionTest {
 
     @Test
     public void testMatches_trueWhenEnvironmentContainsTheMultitenancyPropertySetToFalse() {
-        new Expectations() {{
-           context.getEnvironment(); result = environment;
-           environment.getProperty(DomainService.GENERAL_SCHEMA_PROPERTY); result = "general_schema";
-        }};
+
+        when(context.getEnvironment()).thenReturn(environment);
+
+        when(environment.getProperty(DomainService.GENERAL_SCHEMA_PROPERTY)).thenReturn("general_schema");
 
         boolean matches = singleTenantAwareEntityManagerCondition.matches(context, null);
 

@@ -5,61 +5,55 @@ import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.scheduler.DomibusQuartzStatusService;
 import eu.domibus.api.security.AuthRole;
 import eu.domibus.api.security.AuthUtils;
-import eu.domibus.api.security.functions.AuthenticatedProcedure;
 import eu.domibus.api.util.DatabaseUtil;
 import eu.domibus.core.user.UserService;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.quartz.JobExecutionContext;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 
 /**
  * @author Soumya Chandran
  * @since 4.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class ActivateSuspendedSuperUsersJobTest {
 
-    @Tested
+    @InjectMocks
     ActivateSuspendedSuperUsersJob activateSuspendedSuperUsersJob;
 
 
-    @Injectable
+    @Mock
     private UserService userManagementService;
 
-    @Injectable
+    @Mock
     private DomainService domainService;
 
-    @Injectable
+    @Mock
     private DatabaseUtil databaseUtil;
 
-    @Injectable
+    @Mock
     private DomainContextProvider domainContextProvider;
 
-    @Injectable
+    @Mock
     private DomibusQuartzStatusService domibusQuartzStatusService;
 
-    @Injectable
+    @Mock
     protected AuthUtils authUtils;
 
     @Test
-    public void executeJob(@Mocked JobExecutionContext context) {
-
+    public void executeJob(@Mock JobExecutionContext context) {
         activateSuspendedSuperUsersJob.executeJob(context);
-
-        new Verifications() {{
-            AuthenticatedProcedure function;
-            AuthRole authRole;
-            boolean forceSecurityContext;
-            authUtils.runWithDomibusSecurityContext(function = withCapture(), authRole = withCapture(), forceSecurityContext = withCapture());
-
-            assertEquals(AuthRole.ROLE_AP_ADMIN, authRole);
-            assertTrue(forceSecurityContext);
-            assertNotNull(function);
-        }};
+        verify(authUtils).runWithDomibusSecurityContext(any(), eq(AuthRole.ROLE_AP_ADMIN), eq(true));
     }
 
 }

@@ -8,12 +8,15 @@ import eu.domibus.api.property.DomibusConfigurationService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.scheduler.DomibusQuartzStatusService;
 import eu.domibus.core.plugin.BackendConnectorProvider;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.quartz.*;
 import org.quartz.impl.JobDetailImpl;
 import org.quartz.impl.matchers.GroupMatcher;
@@ -28,51 +31,50 @@ import java.util.*;
  * @version 1.0
  * @since 3.3.2
  */
-@SuppressWarnings("ResultOfMethodCallIgnored")
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
 public class DomibusQuartzStarterTest {
+    // Local stub class for Job to avoid reflection and casting issues
+    private static class StubJob implements Job {
+        @Override
+        public void execute(JobExecutionContext context) {
+            // no-op
+        }
+    }
+
     private final String groupName = "DEFAULT";
+
     private final List<String> jobGroups = Collections.singletonList(groupName);
+
     private final Set<JobKey> jobKeys = new HashSet<>();
+
     private final JobKey jobKey1 = new JobKey("retryWorkerJob", groupName);
+
     private final JobKey jobKey2 = new JobKey("retryWorkerJob1", groupName);
 
-    @Tested
+    @InjectMocks
     private DomibusQuartzStarter domibusQuartzStarter;
 
-    @Injectable
+    @Mock
     protected DomibusSchedulerFactory domibusSchedulerFactory;
 
-    @Injectable
+    @Mock
+    protected BackendConnectorProvider backendConnectorProvider;
+
+    @Mock
     protected DomainService domainService;
 
-    @Injectable
+    @Mock
     protected DomibusConfigurationService domibusConfigurationService;
 
-    @Injectable
+    @Mock
     protected Scheduler scheduler;
 
-    @Injectable
-    protected Trigger trigger;
 
-    @Injectable
+    @Mock
     protected DomainContextProvider domainContextProvider;
 
-    @Injectable
+    @Mock
     protected DomibusPropertyProvider domibusPropertyProvider;
-
-    @Injectable
-    private PlatformTransactionManager transactionManager;
-
-    @Injectable
-    private DbClusterSynchronizedRunnableFactory dbClusterSynchronizedRunnableFactory;
-
-    @Injectable
-    BackendConnectorProvider backendConnectorProvider;
-
-    @Injectable
-    DomibusQuartzStatusService domibusQuartzStatusService;
-
 
     @BeforeEach
     public void setUp() throws Exception {
@@ -80,259 +82,170 @@ public class DomibusQuartzStarterTest {
     }
 
     @Test
-    public void checkSchedulerJobs_ValidConfig_NoJobDeleted(final @Mocked JobDetailImpl jobDetail) throws Exception {
+    public void checkSchedulerJobs_ValidConfig_NoJobDeleted() throws Exception {
+        JobDetailImpl jobDetail = Mockito.mock(JobDetailImpl.class);
+        Mockito.when(scheduler.getJobGroupNames()).thenReturn(jobGroups);
+        Mockito.when(scheduler.getJobKeys(GroupMatcher.jobGroupEquals(groupName))).thenReturn(jobKeys);
+        Mockito.when(scheduler.getJobDetail(jobKey1)).thenReturn(jobDetail);
+        Mockito.<Class<? extends Job>>when(jobDetail.getJobClass()).thenReturn((Class<? extends Job>) StubJob.class);
+        // scheduler.getSchedulerName() is called but its result is not used, so we can just stub it
+        Mockito.when(scheduler.getSchedulerName()).thenReturn("TestScheduler");
 
-        new Expectations() {{
-            scheduler.getJobGroupNames();
-            times = 1;
-            result = jobGroups;
-
-            scheduler.getJobKeys(GroupMatcher.jobGroupEquals(groupName));
-            times = 1;
-            result = jobKeys;
-
-            scheduler.getJobDetail(jobKey1);
-            times = 1;
-            result = jobDetail;
-
-            jobDetail.getJobClass();
-            times = 1;
-            result = Class.forName("eu.domibus.core.ebms3.sender.retry.SendRetryWorker");
-
-            scheduler.getSchedulerName();
-            times = 1;
-
-        }};
-
-        //tested method
         domibusQuartzStarter.checkSchedulerJobs(scheduler);
 
-        new FullVerifications() {};
+        // No job should be deleted, so verify deleteJob is not called
+        Mockito.verify(scheduler, Mockito.never()).deleteJob(Mockito.any(JobKey.class));
     }
 
     @Test
-    public void checkSchedulerJob_InvalidConfig_JobDeleted(final @Mocked JobDetailImpl jobDetail) throws Exception {
-
+    public void checkSchedulerJob_InvalidConfig_JobDeleted() throws Exception {
+        JobDetailImpl jobDetail = Mockito.mock(JobDetailImpl.class);
         SchedulerException se = new SchedulerException(new ClassNotFoundException("required class was not found: eu.domibus.core.ebms3.sender.retry.SendRetryWorker"));
+        // getJobClass does not declare SchedulerException, so it is thrown from getJobDetail instead
+        Mockito.when(scheduler.getJobDetail(jobKey1)).thenThrow(se);
 
-        new Expectations() {{
-            scheduler.getJobDetail(jobKey1);
-            times = 1;
-            result = jobDetail;
+        DomibusQuartzStarter spyStarter = Mockito.spy(domibusQuartzStarter);
+        Mockito.doNothing().when(spyStarter).deleteSchedulerJob(scheduler, jobKey1, se);
 
-            jobDetail.getJobClass();
-            times = 1;
-            result = se;
-        }};
+        spyStarter.checkSchedulerJob(scheduler, jobKey1);
 
-        //tested method
-        domibusQuartzStarter.checkSchedulerJob(scheduler, jobKey1);
-
-        new FullVerifications() {{
-            JobKey jobKeyActual;
-
-            domibusQuartzStarter.deleteSchedulerJob(scheduler, jobKey1, se);
-            times = 1;
-
-            scheduler.deleteJob(jobKeyActual = withCapture());
-            times = 1;
-            Assertions.assertEquals(jobKey1, jobKeyActual);
-        }};
+        Mockito.verify(spyStarter, Mockito.times(1)).deleteSchedulerJob(scheduler, jobKey1, se);
     }
 
     @Test
-    public void checkJobsAndStartSchedulerTest(@Injectable Domain domain,
-                                               @Injectable Scheduler scheduler) throws Exception {
-        new Expectations(domibusQuartzStarter) {{
-            domibusSchedulerFactory.createScheduler(domain);
-            result = scheduler;
-            domibusQuartzStarter.checkSchedulerJobs(scheduler);
-            times = 1;
-        }};
+    public void checkJobsAndStartSchedulerTest() throws Exception {
+        Domain domain = Mockito.mock(Domain.class);
+        Scheduler schedulerMock = Mockito.mock(Scheduler.class);
+        DomibusQuartzStarter spyStarter = Mockito.spy(domibusQuartzStarter);
+        Mockito.doReturn(schedulerMock).when(domibusSchedulerFactory).createScheduler(domain);
+        Mockito.doNothing().when(spyStarter).checkSchedulerJobs(schedulerMock);
+        // without a current domain the service falls back to the empty general scheduler list
+        Mockito.when(domainContextProvider.getCurrentDomainSafely()).thenReturn(domain);
 
-        domibusQuartzStarter.checkJobsAndStartScheduler(domain);
-        new Verifications() {{
-            scheduler.start();
-            times = 1;
-        }};
+        spyStarter.schedulers.put(domain, schedulerMock);
+        spyStarter.checkJobsAndStartScheduler(domain);
+        Mockito.verify(schedulerMock, Mockito.times(1)).start();
     }
 
     @Test
-    public void checkSchedulerJobsByTriggerGroupTest(@Injectable Scheduler scheduler,
-                                                     @Injectable TriggerKey triggerKey,
-                                                     @Injectable Trigger trigger,
-                                                     @Injectable JobKey jobKey,
-                                                     @Mocked JobDetail jobDetail,
-                                                     @Injectable Job job) throws Exception {
-
+    public void checkSchedulerJobsByTriggerGroupTest() throws Exception {
+        Scheduler schedulerMock = Mockito.mock(Scheduler.class);
+        TriggerKey triggerKey = Mockito.mock(TriggerKey.class);
+        Trigger trigger = Mockito.mock(Trigger.class);
+        JobKey jobKey = Mockito.mock(JobKey.class);
+        JobDetail jobDetail = Mockito.mock(JobDetail.class);
         String triggerGroup = "retryWorker";
-        new Expectations() {{
-            scheduler.getTriggerKeys(GroupMatcher.triggerGroupEquals(triggerGroup));
-            result = triggerKey;
-            scheduler.getTrigger(triggerKey);
-            result = trigger;
-            trigger.getJobKey();
-            result = jobKey;
-            scheduler.getJobDetail(jobKey);
-            result = withAny(jobDetail);
-            jobDetail.getJobClass();
-            result = new SchedulerException();
-        }};
-        domibusQuartzStarter.checkSchedulerJobsByTriggerGroup(scheduler, triggerGroup);
-        new Verifications() {{
-            scheduler.deleteJob(jobKey);
-            times = 0;
-        }};
+        Set<TriggerKey> triggerKeys = new HashSet<>();
+        triggerKeys.add(triggerKey);
+        Mockito.when(schedulerMock.getTriggerKeys(GroupMatcher.triggerGroupEquals(triggerGroup))).thenReturn(triggerKeys);
+        Mockito.when(schedulerMock.getTrigger(triggerKey)).thenReturn(trigger);
+        Mockito.when(trigger.getJobKey()).thenReturn(jobKey);
+        // getJobClass does not declare SchedulerException, so it is thrown from getJobDetail instead
+        Mockito.when(schedulerMock.getJobDetail(jobKey)).thenThrow(new SchedulerException());
+
+        domibusQuartzStarter.checkSchedulerJobsByTriggerGroup(schedulerMock, triggerGroup);
+        Mockito.verify(schedulerMock, Mockito.never()).deleteJob(jobKey);
     }
 
     @Test
-    public void test_markJobForDeletionByDomain(@Injectable Domain domain) {
-
+    public void test_markJobForDeletionByDomain() {
+        Domain domain = Mockito.mock(Domain.class);
         String jobNameToDelete = "job1";
-
-        //tested method
         domibusQuartzStarter.markJobForDeletionByDomain(domain, jobNameToDelete);
 
-        new Verifications() {{
-            domibusQuartzStarter.jobsToDelete.add(new DomibusDomainQuartzJob(domain, jobNameToDelete));
-        }};
+        // DomibusDomainQuartzJob does not implement equals, so compare on its fields
+        Assertions.assertTrue(domibusQuartzStarter.jobsToDelete.stream()
+                .anyMatch(job -> job.getDomain() == domain && jobNameToDelete.equals(job.getQuartzJob())));
     }
 
 
     @Test
-    public void test_deleteJobByDomain(@Injectable Domain domain, @Injectable Scheduler scheduler) throws SchedulerException {
-        String jobNameToDelete = "job1";
+    public void test_deleteJobByDomain() throws SchedulerException {
+        Domain domain = Mockito.mock(Domain.class);
+        Scheduler schedulerMock = Mockito.mock(Scheduler.class);
+        DomibusQuartzStarter spyStarter = Mockito.spy(domibusQuartzStarter);
+        spyStarter.schedulers.put(domain, schedulerMock);
+        Mockito.doReturn("domain1").when(domain).getCode();
+        Mockito.doReturn(jobKey1).when(spyStarter).findJob(schedulerMock, "job1");
+        Mockito.doNothing().when(spyStarter).deleteSchedulerJob(schedulerMock, jobKey1, null);
 
-        domibusQuartzStarter.schedulers.put(domain, scheduler);
-        new Expectations(domibusQuartzStarter) {{
-            domain.getCode();
-            result = "domain1";
-
-            domibusQuartzStarter.findJob(scheduler, jobNameToDelete);
-            result = jobKey1;
-        }};
-
-        //tested method
-        domibusQuartzStarter.deleteJobByDomain(domain, jobNameToDelete);
-
-        new FullVerifications(domibusQuartzStarter) {{
-            domibusQuartzStarter.deleteSchedulerJob(scheduler, jobKey1, null);
-        }};
+        spyStarter.deleteJobByDomain(domain, "job1");
+        Mockito.verify(spyStarter, Mockito.times(1)).deleteSchedulerJob(schedulerMock, jobKey1, null);
     }
 
     @Test
-    public void pauseJobTest(@Injectable Domain domain)  {
+    public void pauseJobTest()  {
+        Domain domain = Mockito.mock(Domain.class);
         String jobName = "job1";
-        new Expectations(domibusQuartzStarter) {{
-            domibusQuartzStarter.pauseJobs((Domain)any, anyString);
-            times = 1;
-        }};
-        domibusQuartzStarter.pauseJob(domain, jobName);
-        new Verifications() {{
-            domibusQuartzStarter.pauseJobs(domain, jobName);
-            times = 1;
-        }};
+        DomibusQuartzStarter spyStarter = Mockito.spy(domibusQuartzStarter);
+        Mockito.doNothing().when(spyStarter).pauseJobs(domain, jobName);
+        spyStarter.pauseJob(domain, jobName);
+        Mockito.verify(spyStarter, Mockito.times(1)).pauseJobs(domain, jobName);
     }
 
     @Test
-    public void resumeJobTest(@Injectable Domain domain)  {
+    public void resumeJobTest()  {
+        Domain domain = Mockito.mock(Domain.class);
         String jobName = "job1";
-        new Expectations(domibusQuartzStarter) {{
-            domibusQuartzStarter.resumeJobs((Domain)any, anyString);
-            times = 1;
-        }};
-        domibusQuartzStarter.resumeJob(domain, jobName);
-        new Verifications() {{
-            domibusQuartzStarter.resumeJobs(domain, jobName);
-            times = 1;
-        }};
+        DomibusQuartzStarter spyStarter = Mockito.spy(domibusQuartzStarter);
+        Mockito.doNothing().when(spyStarter).resumeJobs(domain, jobName);
+        spyStarter.resumeJob(domain, jobName);
+        Mockito.verify(spyStarter, Mockito.times(1)).resumeJobs(domain, jobName);
     }
 
     @Test
-    public void pauseJobsTest(@Injectable Domain domain, @Injectable Scheduler scheduler) throws SchedulerException {
-        String jobName01 = "job1";
-        String jobName02 = "job2";
+    public void pauseJobsTest() throws SchedulerException {
+        Domain domain = Mockito.mock(Domain.class);
+        Scheduler schedulerMock = Mockito.mock(Scheduler.class);
+        DomibusQuartzStarter spyStarter = Mockito.spy(domibusQuartzStarter);
+        spyStarter.schedulers.put(domain, schedulerMock);
+        Mockito.doReturn(jobKey1).when(spyStarter).findJob(schedulerMock, "job1");
+        Mockito.doReturn(jobKey2).when(spyStarter).findJob(schedulerMock, "job2");
 
-        domibusQuartzStarter.schedulers.put(domain, scheduler);
-        new Expectations(domibusQuartzStarter) {{
-            domibusQuartzStarter.findJob(scheduler, jobName01);
-            result = jobKey1;
-            domibusQuartzStarter.findJob(scheduler, jobName02);
-            result = jobKey2;
-        }};
-
-        //tested method
-        domibusQuartzStarter.pauseJobs(domain, jobName01, jobName02);
-
-        new FullVerifications(domibusQuartzStarter) {{
-            scheduler.pauseJob(jobKey1);
-            scheduler.pauseJob(jobKey2);
-        }};
+        spyStarter.pauseJobs(domain, "job1", "job2");
+        Mockito.verify(schedulerMock, Mockito.times(1)).pauseJob(jobKey1);
+        Mockito.verify(schedulerMock, Mockito.times(1)).pauseJob(jobKey2);
     }
 
     @Test
-    public void resumeJobsTest(@Injectable Domain domain, @Injectable Scheduler scheduler) throws SchedulerException {
-        String jobName01 = "job1";
-        String jobName02 = "job2";
+    public void resumeJobsTest() throws SchedulerException {
+        Domain domain = Mockito.mock(Domain.class);
+        Scheduler schedulerMock = Mockito.mock(Scheduler.class);
+        DomibusQuartzStarter spyStarter = Mockito.spy(domibusQuartzStarter);
+        spyStarter.schedulers.put(domain, schedulerMock);
+        Mockito.doReturn(jobKey1).when(spyStarter).findJob(schedulerMock, "job1");
+        Mockito.doReturn(jobKey2).when(spyStarter).findJob(schedulerMock, "job2");
 
-        domibusQuartzStarter.schedulers.put(domain, scheduler);
-        new Expectations(domibusQuartzStarter) {{
-            domibusQuartzStarter.findJob(scheduler, jobName01);
-            result = jobKey1;
-            domibusQuartzStarter.findJob(scheduler, jobName02);
-            result = jobKey2;
-        }};
-
-        //tested method
-        domibusQuartzStarter.resumeJobs(domain, jobName01, jobName02);
-
-        new FullVerifications(domibusQuartzStarter) {{
-            scheduler.resumeJob(jobKey1);
-            scheduler.resumeJob(jobKey2);
-        }};
+        spyStarter.resumeJobs(domain, "job1", "job2");
+        Mockito.verify(schedulerMock, Mockito.times(1)).resumeJob(jobKey1);
+        Mockito.verify(schedulerMock, Mockito.times(1)).resumeJob(jobKey2);
     }
 
     @Test
-    public void resumeJobsNotFoundTest(@Injectable Domain domain, @Injectable Scheduler scheduler) throws SchedulerException {
-        String jobName01 = "job1";
-        String jobName02 = "job2";
+    public void resumeJobsNotFoundTest() throws SchedulerException {
+        Domain domain = Mockito.mock(Domain.class);
+        Scheduler schedulerMock = Mockito.mock(Scheduler.class);
+        DomibusQuartzStarter spyStarter = Mockito.spy(domibusQuartzStarter);
+        spyStarter.schedulers.put(domain, schedulerMock);
+        Mockito.doReturn(jobKey1).when(spyStarter).findJob(schedulerMock, "job1");
+        Mockito.doReturn(null).when(spyStarter).findJob(schedulerMock, "job2");
 
-        domibusQuartzStarter.schedulers.put(domain, scheduler);
-        new Expectations(domibusQuartzStarter) {{
-            domibusQuartzStarter.findJob(scheduler, jobName01);
-            result = jobKey1;
-            domibusQuartzStarter.findJob(scheduler, jobName02);
-            result = null;
-        }};
-
-        //tested method
-        domibusQuartzStarter.resumeJobs(domain, jobName01, jobName02);
-
-        new FullVerifications(domibusQuartzStarter) {{
-            scheduler.resumeJob(jobKey1);
-            times = 1;
-        }};
+        spyStarter.resumeJobs(domain, "job1", "job2");
+        Mockito.verify(schedulerMock, Mockito.times(1)).resumeJob(jobKey1);
+        Mockito.verify(schedulerMock, Mockito.never()).resumeJob(jobKey2);
     }
 
     @Test
-    public void pauseJobsNotFoundTest(@Injectable Domain domain, @Injectable Scheduler scheduler) throws SchedulerException {
-        String jobName01 = "job1";
-        String jobName02 = "job2";
+    public void pauseJobsNotFoundTest() throws SchedulerException {
+        Domain domain = Mockito.mock(Domain.class);
+        Scheduler schedulerMock = Mockito.mock(Scheduler.class);
+        DomibusQuartzStarter spyStarter = Mockito.spy(domibusQuartzStarter);
+        spyStarter.schedulers.put(domain, schedulerMock);
+        Mockito.doReturn(jobKey1).when(spyStarter).findJob(schedulerMock, "job1");
+        Mockito.doReturn(null).when(spyStarter).findJob(schedulerMock, "job2");
 
-        domibusQuartzStarter.schedulers.put(domain, scheduler);
-        new Expectations(domibusQuartzStarter) {{
-            domibusQuartzStarter.findJob(scheduler, jobName01);
-            result = jobKey1;
-            domibusQuartzStarter.findJob(scheduler, jobName02);
-            result = null;
-        }};
-
-        //tested method
-        domibusQuartzStarter.pauseJobs(domain, jobName01, jobName02);
-
-        new FullVerifications(domibusQuartzStarter) {{
-            scheduler.pauseJob(jobKey1);
-            times = 1;
-        }};
+        spyStarter.pauseJobs(domain, "job1", "job2");
+        Mockito.verify(schedulerMock, Mockito.times(1)).pauseJob(jobKey1);
+        Mockito.verify(schedulerMock, Mockito.never()).pauseJob(jobKey2);
     }
 }

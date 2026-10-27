@@ -6,7 +6,7 @@
     <parent>
         <groupId>eu.domibus</groupId>
         <artifactId>core</artifactId>
-        <version>5.2.2-JEE-10-SNAPSHOT</version>
+        <version>5.2.2-JEE10-SNAPSHOT</version>
     </parent>
 
     <artifactId>domibus-MSH</artifactId>
@@ -82,10 +82,22 @@
         <dependency>
             <groupId>com.hazelcast</groupId>
             <artifactId>hazelcast</artifactId>
+            <exclusions>
+                <exclusion>
+                    <groupId>com.fasterxml.jackson.core</groupId>
+                    <artifactId>jackson-core</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <dependency>
             <groupId>com.hazelcast</groupId>
             <artifactId>hazelcast-spring</artifactId>
+            <exclusions>
+                <exclusion>
+                    <groupId>com.fasterxml.jackson.core</groupId>
+                    <artifactId>jackson-core</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
 
         <dependency>
@@ -199,6 +211,10 @@
         <dependency>
             <groupId>org.springframework</groupId>
             <artifactId>spring-webmvc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.retry</groupId>
+            <artifactId>spring-retry</artifactId>
         </dependency>
         <!-- End Spring -->
 
@@ -456,11 +472,6 @@
             <scope>test</scope>
         </dependency>
         <dependency>
-            <groupId>org.jmockit</groupId>
-            <artifactId>jmockit</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter-api</artifactId>
             <scope>test</scope>
@@ -591,9 +602,28 @@
 
     <build>
         <resources>
+            <!-- explicitly specify which files should be filtered to avoid unintentional replacements of placeholders like java.io.tmpdir -->
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>false</filtering>
+                <excludes>
+                    <exclude>config/version.properties</exclude>
+                    <exclude>domibus/versions/domibus-configuration-spi-version.properties</exclude>
+                    <exclude>domibus/versions/domibus-iam-spi-version.properties</exclude>
+                    <exclude>domibus/versions/domibus-msh-spi-version.properties</exclude>
+                    <exclude>domibus/versions/domibus-supported-api-ranges.properties</exclude>
+                </excludes>
+            </resource>
             <resource>
                 <directory>src/main/resources</directory>
                 <filtering>true</filtering>
+                <includes>
+                    <include>config/version.properties</include>
+                    <include>domibus/versions/domibus-configuration-spi-version.properties</include>
+                    <include>domibus/versions/domibus-iam-spi-version.properties</include>
+                    <include>domibus/versions/domibus-msh-spi-version.properties</include>
+                    <include>domibus/versions/domibus-supported-api-ranges.properties</include>
+                </includes>
             </resource>
         </resources>
         <testResources>

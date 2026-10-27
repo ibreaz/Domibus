@@ -14,30 +14,39 @@ import eu.domibus.tomcat.activemq.condition.DummyEmbeddedActiveMQCondition;
 import eu.domibus.tomcat.activemq.condition.EmbeddedActiveMQCondition;
 import org.apache.activemq.ActiveMQConnectionFactory;
 import org.apache.activemq.RedeliveryPolicy;
+import org.apache.activemq.command.ActiveMQQueue;
 import org.apache.activemq.xbean.BrokerFactoryBean;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.env.Environment;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
+import static eu.domibus.jms.spi.InternalJMSConstants.SEND_MESSAGE_QUEUE;
 
 /**
  * @author Cosmin Baciu
  * @since 4.1.1
  */
 @Configuration
+@Import(EmbeddedActiveMQXmlConfiguration.class)
 public class DomibusActiveMQConfiguration {
 
     private static final DomibusLogger LOGGER = DomibusLoggerFactory.getLogger(DomibusActiveMQConfiguration.class);
 
-    @Value("${activeMQ.embedded.configurationFile}")
+    @Value("${activeMQ.embedded.configurationFile:}") // Empty default permits omission for external brokers; embedded mode validates this as required.
     String activeMQConfigurationLocation;
 
     @Autowired
     protected DomibusPropertyProvider domibusPropertyProvider;
+
+    @Autowired
+    protected Environment environment;
 
     @Bean(name = "brokerFactory")
     @Conditional(DummyEmbeddedActiveMQCondition.class)
@@ -49,6 +58,7 @@ public class DomibusActiveMQConfiguration {
     @Bean(name = "brokerFactory")
     @Conditional(EmbeddedActiveMQCondition.class)
     public BrokerFactoryBean activeMQBroker() {
+        new EmbeddedActiveMQConfigurationValidator(environment).validate();
         LOGGER.debug("Creating the embedded Active MQ broker from [{}]", activeMQConfigurationLocation);
 
         final DomibusConfigurationManagerSpi domibusConfigurationProvider = DomibusConfigurationManagerSpiProvider.getConfigurationProvider();
@@ -62,7 +72,7 @@ public class DomibusActiveMQConfiguration {
     }
 
     @Bean(name = DomibusJMSActiveMQConfiguration.MQ_CONNECTION_FACTORY)
-    public ActiveMQConnectionFactory activeMQConnectionFactory() {
+    public ActiveMQConnectionFactory activeMQConnectionFactory(@Qualifier(SEND_MESSAGE_QUEUE) ActiveMQQueue sendMessageQueue) {
         ActiveMQConnectionFactory result = new ActiveMQConnectionFactory();
 
         final String brokerURL = domibusPropertyProvider.getProperty(ACTIVE_MQ_TRANSPORT_CONNECTOR_URI);
@@ -87,6 +97,13 @@ public class DomibusActiveMQConfiguration {
         final RedeliveryPolicy defaultRedeliveryPolicy = new RedeliveryPolicy();
         defaultRedeliveryPolicy.setMaximumRedeliveries(0);
         result.getRedeliveryPolicyMap().setDefaultEntry(defaultRedeliveryPolicy);
+
+        // After connection loss, ActiveMQ may redeliver a buffered message that the Domibus listener never processed.
+        // For the dispatch queue, let the listener receive it instead of rejecting it based on its redelivery count.
+        // Rollback still allows no client retries; broker redelivery can nevertheless repeat previously processed work.
+        RedeliveryPolicy dispatchRedeliveryPolicy = defaultRedeliveryPolicy.copy();
+        dispatchRedeliveryPolicy.setPreDispatchCheck(false);
+        result.getRedeliveryPolicyMap().put(sendMessageQueue, dispatchRedeliveryPolicy);
 
         return result;
     }

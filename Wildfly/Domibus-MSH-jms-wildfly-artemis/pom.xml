@@ -6,13 +6,13 @@
     <modelVersion>4.0.0</modelVersion>
     <properties>
         <artemis.version>2.42.0</artemis.version>
-        <netty.version>4.1.129.Final</netty.version> <!--TODO: remove after artemis-core-client is updated to a version that does not have the CVE-2025-55163 vulnerability-->
+        <netty.version>4.1.133.Final</netty.version> <!--TODO: remove after artemis-core-client is updated to a version that does not have the CVE-2025-55163 vulnerability-->
     </properties>
 
     <parent>
         <groupId>eu.domibus</groupId>
         <artifactId>wildfly</artifactId>
-        <version>5.2.2-JEE-10-SNAPSHOT</version>
+        <version>5.2.2-JEE10-SNAPSHOT</version>
     </parent>
     <artifactId>domibus-msh-jms-wildfly-artemis</artifactId>
     <packaging>jar</packaging>
@@ -243,13 +243,20 @@
             <scope>test</scope>
         </dependency>
         <dependency>
-            <groupId>org.jmockit</groupId>
-            <artifactId>jmockit</artifactId>
+            <groupId>jakarta.jms</groupId>
+            <artifactId>jakarta.jms-api</artifactId>
+        </dependency>
+
+        <!-- Mockito for unit testing -->
+        <dependency>
+            <groupId>org.mockito</groupId>
+            <artifactId>mockito-core</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
-            <groupId>jakarta.jms</groupId>
-            <artifactId>jakarta.jms-api</artifactId>
+            <groupId>org.mockito</groupId>
+            <artifactId>mockito-junit-jupiter</artifactId>
+            <scope>test</scope>
         </dependency>
         <!-- End Test dependencies -->
     </dependencies>

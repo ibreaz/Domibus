@@ -5,22 +5,31 @@ import eu.domibus.api.routing.RoutingCriteria;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.web.rest.ro.MessageFilterRO;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
+import eu.domibus.web.rest.ro.UserResponseRO;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.util.Arrays;
+import java.util.List;
 
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class ObjectBlacklistValidatorTest {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(ObjectBlacklistValidatorTest.class);
 
-    @Tested
+    @InjectMocks
     ObjectBlacklistValidator blacklistValidator;
 
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
 
     @Test
@@ -36,11 +45,7 @@ public class ObjectBlacklistValidatorTest {
         ro.setBackendName("jms");
         ro.setIndex(2);
         ro.setRoutingCriterias(Arrays.asList(rt, rt));
-
-        new Expectations(blacklistValidator) {{
-            domibusPropertyProvider.getProperty(FieldBlacklistValidator.BLACKLIST_PROPERTY);
-            result = ";%'\\/";
-        }};
+        when(domibusPropertyProvider.getProperty(FieldBlacklistValidator.BLACKLIST_PROPERTY)).thenReturn(";%'\\/");
 
         blacklistValidator.init();
 
@@ -62,11 +67,7 @@ public class ObjectBlacklistValidatorTest {
         ro.setBackendName("jms");
         ro.setIndex(2);
         ro.setRoutingCriterias(Arrays.asList(rt, rt));
-
-        new Expectations(blacklistValidator) {{
-            domibusPropertyProvider.getProperty(FieldBlacklistValidator.BLACKLIST_PROPERTY);
-            result = ";%'\\/";
-        }};
+        when(domibusPropertyProvider.getProperty(FieldBlacklistValidator.BLACKLIST_PROPERTY)).thenReturn(";%'\\/");
 
         blacklistValidator.init();
 
@@ -90,11 +91,7 @@ public class ObjectBlacklistValidatorTest {
         MessageFilterRO ro2 = new MessageFilterRO();
         ro2.setEntityId("2");
         ro2.setRoutingCriterias(Arrays.asList(rt2));
-
-        new Expectations(blacklistValidator) {{
-            domibusPropertyProvider.getProperty(FieldBlacklistValidator.BLACKLIST_PROPERTY);
-            result = ";%'\\/";
-        }};
+        when(domibusPropertyProvider.getProperty(FieldBlacklistValidator.BLACKLIST_PROPERTY)).thenReturn(";%'\\/");
         blacklistValidator.init();
 
         Thread t2 = new Thread(() -> {
@@ -115,5 +112,17 @@ public class ObjectBlacklistValidatorTest {
         String mess1 = blacklistValidator.getErrorMessage();
         Assertions.assertEquals("Forbidden character detected in property routingCriterias[1]->expression", mess1);
         t2.join();
+    }
+
+    @Test
+    public void testUserDomainNameIsNotValidated() {
+        UserResponseRO user1 = new UserResponseRO();
+        user1.setDomainName("Default");
+        UserResponseRO user2 = new UserResponseRO();
+        user2.setDomainName("Red (test) & co");
+        when(domibusPropertyProvider.getProperty(FieldBlacklistValidator.BLACKLIST_PROPERTY)).thenReturn("'\"(){}[];,+=%&*#<>/\\");
+        blacklistValidator.init();
+
+        Assertions.assertDoesNotThrow(() -> blacklistValidator.validateWithEmptyWhitelist(List.of(user1, user2)));
     }
 }

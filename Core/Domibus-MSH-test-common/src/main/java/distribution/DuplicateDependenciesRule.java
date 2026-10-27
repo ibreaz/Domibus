@@ -14,7 +14,6 @@ import org.apache.maven.enforcer.rule.api.EnforcerRuleHelper;
 import org.apache.maven.project.MavenProject;
 import org.codehaus.plexus.component.configurator.expression.ExpressionEvaluationException;
 
-import javax.annotation.Nonnull;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -40,7 +39,7 @@ public class DuplicateDependenciesRule implements EnforcerRule {
     public static final String WEBLOGIC = "weblogic";
     public static final String WILDFLY = "wildfly";
 
-//    @Inject
+    //    @Inject
     private MavenProject project;
 
     protected ObjectMapper objectMapper = new ObjectMapper();
@@ -53,7 +52,7 @@ public class DuplicateDependenciesRule implements EnforcerRule {
     private List<String> checkAgainstServerDependencies;
 
     @Override
-    public void execute(@Nonnull EnforcerRuleHelper helper) throws EnforcerRuleException {
+    public void execute(EnforcerRuleHelper helper) throws EnforcerRuleException {
         try {
             project = (MavenProject) helper.evaluate("${project}");
         } catch (ExpressionEvaluationException e) {
@@ -110,7 +109,7 @@ public class DuplicateDependenciesRule implements EnforcerRule {
     }
 
     @Override
-    public boolean isResultValid(@Nonnull EnforcerRule cachedRule) {
+    public boolean isResultValid(EnforcerRule cachedRule) {
         return false;
     }
 

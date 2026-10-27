@@ -137,6 +137,51 @@ class MessageResourceIT extends BaseResourceIT {
     }
 
     @Test
+    void checkCanDownload_createdMessageWithMissingAttachment_returnsExplicitError() throws Exception {
+        String draftMessageId = UUID.randomUUID() + "@domibus.eu";
+        messageDaoTestUtil.createDraftMessageWithUnavailableAttachments(draftMessageId, new Date(), List.of("message2"));
+
+        try {
+            MvcResult result = mockMvc.perform(get("/rest/internal/user/message/exists")
+                            .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
+                            .param("messageId", draftMessageId)
+                            .param("mshRole", MSHRole.SENDING.name())
+                    )
+                    .andExpect(status().is4xxClientError())
+                    .andReturn();
+
+            String content = result.getResponse().getContentAsString();
+            Assertions.assertTrue(content.contains("Message attachments are not available for download"));
+            Assertions.assertTrue(content.contains(draftMessageId));
+        } finally {
+            itTestsService.deleteAllMessages(draftMessageId);
+        }
+    }
+
+    @Test
+    void downloadUserMessage_createdMessageWithMissingAttachment_returnsExplicitError() throws Exception {
+        String draftMessageId = UUID.randomUUID() + "@domibus.eu";
+        messageDaoTestUtil.createDraftMessageWithUnavailableAttachments(draftMessageId, new Date(), List.of("message2"));
+
+        try {
+            MvcResult result = mockMvc.perform(get("/rest/internal/user/message/download")
+                            .contentType("text/html; charset=UTF-8")
+                            .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
+                            .param("messageId", draftMessageId)
+                            .param("mshRole", MSHRole.SENDING.name())
+                    )
+                    .andExpect(status().is4xxClientError())
+                    .andReturn();
+
+            String content = result.getResponse().getContentAsString();
+            Assertions.assertTrue(content.contains("Message attachments are not available for download"));
+            Assertions.assertTrue(content.contains(draftMessageId));
+        } finally {
+            itTestsService.deleteAllMessages(draftMessageId);
+        }
+    }
+
+    @Test
     void downloadEnvelopes_OK() throws Exception {
         MvcResult result = mockMvc.perform(get("/rest/internal/user/message/envelopes")
                         .contentType("text/html; charset=UTF-8")
@@ -152,6 +197,29 @@ class MessageResourceIT extends BaseResourceIT {
 
         String content = result.getResponse().getContentAsString();
         Assertions.assertNotNull(content);
+    }
+
+    @Test
+    void downloadEnvelopes_createdMessageWithMissingAttachment_returnsExplicitError() throws Exception {
+        String draftMessageId = UUID.randomUUID() + "@domibus.eu";
+        messageDaoTestUtil.createDraftMessageWithUnavailableAttachments(draftMessageId, new Date(), List.of("message2"));
+
+        try {
+            MvcResult result = mockMvc.perform(get("/rest/internal/user/message/envelopes")
+                            .contentType("text/html; charset=UTF-8")
+                            .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
+                            .param("messageId", draftMessageId)
+                            .param("mshRole", MSHRole.SENDING.name())
+                    )
+                    .andExpect(status().is4xxClientError())
+                    .andReturn();
+
+            String content = result.getResponse().getContentAsString();
+            Assertions.assertTrue(content.contains("Message envelopes are not available for download"));
+            Assertions.assertTrue(content.contains(draftMessageId));
+        } finally {
+            itTestsService.deleteAllMessages(draftMessageId);
+        }
     }
 
     @Test
@@ -189,7 +257,7 @@ class MessageResourceIT extends BaseResourceIT {
         String previousDelayValue = domibusPropertyProvider.getProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES);
         try {
             // Delay is considered from the last modification, which is actually now
-            domibusPropertyProvider.setProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, "0");
+            domibusPropertyProvider.setIntegerProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, 0);
             mockMvc.perform(put(TEST_ENDPOINT_RESTORE_MESSAGE)
                             .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
                             .with(csrfCookie())
@@ -238,7 +306,7 @@ class MessageResourceIT extends BaseResourceIT {
         String previousDelayValue = domibusPropertyProvider.getProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES);
         try {
             // Delay is considered from the last modification, which is actually now
-            domibusPropertyProvider.setProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, "0");
+            domibusPropertyProvider.setIntegerProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, 0);
             mockMvc.perform(put(TEST_ENDPOINT_RESTORE_MESSAGE)
                             .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
                             .with(csrfCookie())

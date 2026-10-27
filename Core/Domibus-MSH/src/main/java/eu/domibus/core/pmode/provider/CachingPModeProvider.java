@@ -18,6 +18,7 @@ import eu.domibus.core.crypto.SecurityProfileProviderImpl;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.exception.ConfigurationException;
+import eu.domibus.core.exception.MessagingExceptionFactory;
 import eu.domibus.core.pmode.CallableMethod;
 import eu.domibus.core.pmode.LongestMatchWithWildcard;
 import eu.domibus.logging.DomibusLogger;
@@ -114,7 +115,7 @@ public abstract class CachingPModeProvider extends PModeProvider {
 
         this.configuration = this.configurationDAO.readEager();
         if (this.configuration == null) {
-            throw new ConfigurationException("Could not load the pMode. Please ensure there is a pMode uploaded.");
+            throw new ConfigurationException(MessagingExceptionFactory.PMODE_NOT_LOADED_MESSAGE);
         }
         LOG.info("PMode Configuration initialized: [{}]", this.configuration.getEntityId());
 
@@ -274,15 +275,51 @@ public abstract class CachingPModeProvider extends PModeProvider {
     @Override
     public String findPartyName(String partyId, String partyIdType) throws EbMS3Exception {
         validateURI(partyId, partyIdType);
-        for (final Party party : findAllParties()) {
-            if (identifiersMatching(partyId, partyIdType, party.getIdentifiers())) {
-                return party.getName();
-            }
+        final Party party = findPartyByIdentifierAndType(partyId, partyIdType);
+        if (party != null) {
+            LOG.debug("Resolved party [{}] for identifier [{}] and type [{}]", party.getName(), partyId, partyIdType);
+            return party.getName();
         }
         throw EbMS3ExceptionBuilder.getInstance()
                 .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0003)
                 .message("No matching party found for type [" + partyIdType + "] and value [" + partyId + "]")
                 .build();
+    }
+
+    /**
+     * Finds a party in the loaded PMode by PartyId/type, searching static parties before dynamic parties.
+     * Uses the existing identifier/type comparison; does not fall back to matching the party name.
+     * Returns null when absent so callers can decide whether discovery/registration is permitted.
+     */
+    protected Party findPartyByIdentifierAndType(String partyIdentifier, String partyIdentifierType) {
+        return findPartyByIdentifierAndType(findAllParties(), partyIdentifier, partyIdentifierType);
+    }
+
+    /** Applies the same static-first identity matching to a supplied PMode before it becomes active. */
+    protected Party findPartyByIdentifierAndType(List<Party> parties, String partyIdentifier, String partyIdentifierType) {
+        final Party staticParty = findPartyByIdentityAndStatus(parties, partyIdentifier, partyIdentifierType, false);
+        if (staticParty != null) {
+            LOG.debug("Using static party [{}] for identifier [{}] and type [{}]", staticParty.getName(), partyIdentifier, partyIdentifierType);
+            return staticParty;
+        }
+        LOG.debug("No static party matches identifier [{}] and type [{}]; searching dynamic parties", partyIdentifier, partyIdentifierType);
+        return findPartyByIdentityAndStatus(parties, partyIdentifier, partyIdentifierType, true);
+    }
+
+    /** Searches either static or dynamic parties by PartyId/type; the caller specifies which to search. */
+    private Party findPartyByIdentityAndStatus(List<Party> parties, String partyIdentifier, String partyIdentifierType, boolean dynamic) {
+        for (Party party : parties) {
+            if (party.isDynamic() != dynamic) {
+                LOG.trace("Skipping party [{}]: dynamic status [{}] differs from requested [{}]", party.getName(), party.isDynamic(), dynamic);
+                continue;
+            }
+            if (identifiersMatching(partyIdentifier, partyIdentifierType, party.getIdentifiers())) {
+                LOG.debug("Found party [{}] with dynamic status [{}] by identifier [{}] and type [{}]", party.getName(), dynamic, partyIdentifier, partyIdentifierType);
+                return party;
+            }
+        }
+        LOG.debug("No party with dynamic status [{}] matches identifier [{}] and type [{}]", dynamic, partyIdentifier, partyIdentifierType);
+        return null;
     }
 
     protected boolean identifiersMatching(String partyId, String partyIdType, List<Identifier> identifiers) {
@@ -711,39 +748,33 @@ public abstract class CachingPModeProvider extends PModeProvider {
         return null;
     }
 
-    public List<Process> findMatchingProcesses(String initiatorPartyId, String responderPartyId, String testService) {
-        Party initiatorParty = getInitiatorParty(initiatorPartyId);
+    public List<Process> findMatchingProcesses(ProcessingType processingType, String senderPartyId, String receiverPartyId, String testService) {
+        Party senderParty = senderPartyId == null ? null : getPartyByIdentifier(senderPartyId);
+        Party receiverParty = receiverPartyId == null ? null : getPartyByIdentifier(receiverPartyId);
+        if (senderPartyId != null && senderParty == null) {
+            throw new ConfigurationException("No matching party found with identifier: " + senderPartyId);
+        }
+        if (receiverPartyId != null && receiverParty == null) {
+            throw new ConfigurationException("No matching party found with identifier: " + receiverPartyId);
+        }
 
-        Party responderParty = getResponderParty(responderPartyId);
+        Party initiatorParty = processingType == ProcessingType.PULL ? receiverParty : senderParty;
+        Party responderParty = processingType == ProcessingType.PULL ? senderParty : receiverParty;
 
         List<Process> processes = doGetConfiguration().getBusinessProcesses().getProcesses();
         return processes.stream()
-                .filter(process -> matchesSenderReceiverAndService(testService, initiatorParty, responderParty, process))
+                .filter(process -> getProcessingType(process) == processingType)
+                .filter(process -> matchesService(process, testService))
+                .filter(process -> matchesInitiatorAndResponder(process, initiatorParty, responderParty))
                 .collect(Collectors.toList());
     }
 
-    private Party getInitiatorParty(String initiatorPartyId) {
-        Party initiatorParty = getPartyByIdentifier(initiatorPartyId);
-        if (initiatorParty == null) {
-            throw new ConfigurationException("No matching party found with identifier: " + initiatorPartyId);
-        }
-        return initiatorParty;
+    private boolean matchesService(Process process, String serviceValue) {
+        return process.getLegs().stream().anyMatch(legConfiguration -> equalsIgnoreCase(legConfiguration.getService().getValue(), serviceValue));
     }
 
-    private Party getResponderParty(String responderPartyId) {
-        Party responderParty = null;
-        if (responderPartyId != null) {
-            responderParty = getPartyByIdentifier(responderPartyId);
-            if (responderParty == null) {
-                throw new ConfigurationException("No matching party found with identifier: " + responderPartyId);
-            }
-        }
-        return responderParty;
-    }
-
-    private boolean matchesSenderReceiverAndService(String testService, Party initiatorParty, Party responderParty, Process process) {
-        return process.getLegs().stream().anyMatch(legConfiguration -> equalsIgnoreCase(legConfiguration.getService().getValue(), testService))
-                && process.getInitiatorParties().stream().anyMatch(party -> equalsIgnoreCase(party.getName(), initiatorParty.getName()))
+    private boolean matchesInitiatorAndResponder(Process process, Party initiatorParty, Party responderParty) {
+        return (initiatorParty == null || process.getInitiatorParties().stream().anyMatch(party -> equalsIgnoreCase(party.getName(), initiatorParty.getName())))
                 && (responderParty == null || process.getResponderParties().stream().anyMatch(party -> equalsIgnoreCase(party.getName(), responderParty.getName())));
     }
 

@@ -8,7 +8,7 @@
     <parent>
         <groupId>eu.domibus</groupId>
         <artifactId>core</artifactId>
-        <version>5.2.2-JEE-10-SNAPSHOT</version>
+        <version>5.2.2-JEE10-SNAPSHOT</version>
     </parent>
     <artifactId>domibus-msh-test</artifactId>
     <packaging>jar</packaging>
@@ -116,12 +116,6 @@
                 <groupId>net.minidev</groupId>
                 <artifactId>json-smart</artifactId>
                 <version>${json-smart.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.jmockit</groupId>
-                <artifactId>jmockit</artifactId>
-                <version>${jmockit.version}</version>
-                <scope>compile</scope>
             </dependency>
             <dependency>
                 <groupId>org.mockito</groupId>
@@ -444,10 +438,6 @@
             <groupId>eu.domibus</groupId>
             <artifactId>domibus-msh-test-common</artifactId>
             <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>org.jmockit</groupId>
-            <artifactId>jmockit</artifactId>
         </dependency>
         <dependency>
             <groupId>org.mockito</groupId>

@@ -86,15 +86,100 @@ public interface DomainCryptoServiceSpi {
 
     boolean isCertificateChainValid(String alias) throws DomibusCertificateSpiException;
 
-    boolean addCertificate(X509Certificate certificate, String alias, boolean overwrite);
+    default boolean addCertificateToTrustStore(X509Certificate certificate, String alias, boolean overwrite) {
+        return addCertificate(certificate, alias, overwrite);
+    }
 
-    void addCertificate(List<CertificateEntrySpi> certificates, boolean overwrite);
+    default void addCertificatesToTrustStore(List<CertificateEntrySpi> certificates, boolean overwrite) {
+        addCertificate(certificates, overwrite);
+    }
 
     X509Certificate getCertificateFromTrustStore(String alias) throws KeyStoreException;
 
-    boolean removeCertificate(String alias);
+    default boolean removeCertificateFromTrustStore(String alias) {
+        return removeCertificate(alias);
+    }
 
-    void removeCertificate(List<String> aliases);
+    default void removeCertificatesFromTrustStore(List<String> aliases) {
+        removeCertificate(aliases);
+    }
+
+    /**
+     * @deprecated use {@link #addCertificateToTrustStore(X509Certificate, String, boolean)} instead
+     */
+    @Deprecated
+    default boolean addCertificate(X509Certificate certificate, String alias, boolean overwrite) {
+        return addCertificateToTrustStore(certificate, alias, overwrite);
+    }
+
+    /**
+     * @deprecated use {@link #addCertificatesToTrustStore(List, boolean)} instead
+     */
+    @Deprecated
+    default void addCertificate(List<CertificateEntrySpi> certificates, boolean overwrite) {
+        addCertificatesToTrustStore(certificates, overwrite);
+    }
+
+    /**
+     * @deprecated use {@link #removeCertificateFromTrustStore(String)} instead
+     */
+    @Deprecated
+    default boolean removeCertificate(String alias) {
+        return removeCertificateFromTrustStore(alias);
+    }
+
+    /**
+     * @deprecated use {@link #removeCertificatesFromTrustStore(List)} instead
+     */
+    @Deprecated
+    default void removeCertificate(List<String> aliases) {
+        removeCertificatesFromTrustStore(aliases);
+    }
+
+    /**
+     * Adds the given entries to the keystore under the specified aliases.
+     *
+     * @param sourceStore the keystore to read from
+     * @param password the keystore password
+     * @param aliases the aliases to copy
+     * @return {@code true} if the keystore was changed, {@code false} otherwise
+     */
+    default boolean addKeyEntriesToKeystore(KeyStore sourceStore, String password, String... aliases) {
+        throw new UnsupportedOperationException("Adding a key entry to the keystore is not supported by this crypto provider.");
+    }
+
+    /**
+     * Removes the given entries from the keystore under the specified aliases.
+     *
+     * @param aliases the aliases to remove
+     * @return {@code true} if the keystore was changed, {@code false} otherwise
+     */
+    default boolean removeKeyEntriesFromKeystore(String... aliases) {
+        throw new UnsupportedOperationException("Removing a key entry from the keystore is not supported by this crypto provider.");
+    }
+
+
+    /**
+     * Adds the given certificate to the keystore under the specified alias.
+     *
+     * @param certificate the certificate to add
+     * @param alias       the alias under which the certificate is stored
+     * @param overwrite   whether an existing entry with the same alias should be overwritten
+     * @return {@code true} if the keystore was changed, {@code false} otherwise
+     */
+    default boolean addCertificateToKeyStore(X509Certificate certificate, String alias, boolean overwrite) {
+        throw new UnsupportedOperationException("Adding a certificate to the keystore is not supported by this crypto provider.");
+    }
+
+    /**
+     * Removes the certificate stored under the specified alias from the keystore.
+     *
+     * @param alias the alias of the certificate to remove
+     * @return {@code true} if the keystore was changed, {@code false} otherwise
+     */
+    default boolean removeCertificateFromKeyStore(String alias) {
+        throw new UnsupportedOperationException("Removing a certificate from the keystore is not supported by this crypto provider.");
+    }
 
     String getIdentifier();
 

@@ -9,6 +9,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
+import java.io.OutputStream;
 import java.nio.file.Path;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_EARCHIVE_STORAGE_LOCATION;
@@ -41,6 +42,11 @@ public class FileSystemEArchiveManagerSpi extends FileSystemFileManagerSpi imple
     @Override
     public String getAbsoluteLocation(String currentDomain, String absoluteFolderLocation) {
         return getAbsoluteEArchiveLocation(currentDomain, absoluteFolderLocation);
+    }
+
+    @Override
+    public OutputStream getStreamForStoringFromBase(String domain, String relativeFileLocation) {
+        return getStreamForStoring(domain, relativeFileLocation);
     }
 
     @Override

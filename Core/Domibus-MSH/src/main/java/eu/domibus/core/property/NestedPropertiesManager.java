@@ -10,10 +10,12 @@ import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.regex.Pattern;
 
 import static eu.domibus.api.property.DomibusPropertyMetadata.NAME_SEPARATOR;
 
@@ -40,24 +42,91 @@ public class NestedPropertiesManager {
         return getNestedProperties(null, propMeta);
     }
 
+    /**
+     * Collects child names across applicable domain, global and super scopes for shared metadata
+     * materialization and retention. This inventory must not be used to establish existence or
+     * visibility in the current domain.
+     */
+    public List<String> getAllDomainsNestedProperties(DomibusPropertyMetadata propertyMetadata) {
+        Set<String> result = new LinkedHashSet<>();
+        boolean multiTenant = propertyProviderHelper.isMultiTenantAware();
+        if (!multiTenant || propertyMetadata.isGlobal() || propertyMetadata.isWithFallback()) {
+            result.addAll(getFirstLevelProperties(propertyMetadata.getName() + NAME_SEPARATOR));
+        }
+        if (multiTenant && propertyMetadata.isSuper()) {
+            result.addAll(getFirstLevelProperties(propertyProviderHelper.getPropertyKeyForSuper(propertyMetadata.getName()) + NAME_SEPARATOR));
+        }
+        addAllDomainsPrefixedProperties(propertyMetadata, result);
+        return new ArrayList<>(result);
+    }
+
+    /**
+     * Resolves child names in one scope, including fallback names only when the metadata allows it.
+     *
+     * @param domain           the explicit domain, or {@code null} to use the current context; an empty context
+     *                         selects global/super usage rather than aggregating all domains
+     * @param propertyMetadata the composable parent metadata
+     * @return names relative to the parent property
+     */
     public List<String> getNestedProperties(Domain domain, DomibusPropertyMetadata propertyMetadata) {
         String propertyPrefix = getPropertyPrefix(domain, propertyMetadata);
         LOG.debug("Getting nested properties for prefix [{}]", propertyPrefix);
 
-        Set<String> result = getFirstLevelProperties(propertyPrefix);
-
-        //adding the fallback properties in case of multi-tenancy
-        if (propertyProviderHelper.isMultiTenantAware() && propertyMetadata.isWithFallback()) {
-            String fallbackPropertyPrefix = propertyMetadata.getName() + ".";
-            Set<String> fallbackPropertiesStartingWithPrefix = getFirstLevelProperties(fallbackPropertyPrefix);
-
-            if(CollectionUtils.isNotEmpty(fallbackPropertiesStartingWithPrefix)) {
-                LOG.debug("Adding fallback properties [{}] starting with prefix [{}]", fallbackPropertiesStartingWithPrefix, fallbackPropertyPrefix);
-                result.addAll(fallbackPropertiesStartingWithPrefix);
-            }
-        }
+        Set<String> result = new LinkedHashSet<>(getFirstLevelProperties(propertyPrefix));
+        addFallbackProperties(propertyMetadata, result);
 
         return new ArrayList<>(result);
+    }
+
+    protected void addAllDomainsPrefixedProperties(DomibusPropertyMetadata propertyMetadata, Set<String> result) {
+        if (!propertyProviderHelper.isMultiTenantAware() || !propertyMetadata.isDomain()) {
+            LOG.trace("Skipping domain-prefixed property scan for property [{}] because multi-tenancy is [{}] and domain usage is [{}].",
+                    propertyMetadata.getName(), propertyProviderHelper.isMultiTenantAware(), propertyMetadata.isDomain());
+            return;
+        }
+        Set<String> domainPrefixedProperties = getDomainPrefixedFirstLevelProperties(propertyMetadata);
+        if (CollectionUtils.isEmpty(domainPrefixedProperties)) {
+            LOG.debug("No domain-prefixed nested properties found for property [{}].", propertyMetadata.getName());
+            return;
+        }
+        LOG.debug("Adding domain-prefixed nested properties [{}] for property [{}].",
+                domainPrefixedProperties, propertyMetadata.getName());
+        result.addAll(domainPrefixedProperties);
+    }
+
+    protected void addFallbackProperties(DomibusPropertyMetadata propertyMetadata, Set<String> result) {
+        if (!propertyProviderHelper.isMultiTenantAware() || !propertyMetadata.isWithFallback()) {
+            LOG.trace("Skipping fallback property scan for property [{}] because multi-tenancy is [{}] and withFallback is [{}].",
+                    propertyMetadata.getName(), propertyProviderHelper.isMultiTenantAware(), propertyMetadata.isWithFallback());
+            return;
+        }
+        String fallbackPropertyPrefix = propertyMetadata.getName() + ".";
+        Set<String> fallbackPropertiesStartingWithPrefix = getFirstLevelProperties(fallbackPropertyPrefix);
+        if (CollectionUtils.isEmpty(fallbackPropertiesStartingWithPrefix)) {
+            LOG.debug("No fallback properties found starting with prefix [{}].", fallbackPropertyPrefix);
+            return;
+        }
+        LOG.debug("Adding fallback properties [{}] starting with prefix [{}]", fallbackPropertiesStartingWithPrefix, fallbackPropertyPrefix);
+        result.addAll(fallbackPropertiesStartingWithPrefix);
+    }
+
+    protected Set<String> getDomainPrefixedFirstLevelProperties(DomibusPropertyMetadata propertyMetadata) {
+        String propertyName = propertyMetadata.getName();
+        String regex = "[^.]+\\." + Pattern.quote(propertyName) + "\\..+";
+        Pattern domainPrefixedPropertyPattern = Pattern.compile(regex);
+
+        Set<String> propertiesStartingWithPrefix = propertyProviderHelper.filterPropertyNames(property -> domainPrefixedPropertyPattern.matcher(property).matches());
+        if (CollectionUtils.isEmpty(propertiesStartingWithPrefix)) {
+            LOG.debug("No domain-prefixed properties found for property [{}]", propertyName);
+            return new LinkedHashSet<>();
+        }
+
+        String propertyPrefix = propertyName + NAME_SEPARATOR;
+        Set<String> result = propertiesStartingWithPrefix.stream()
+                .map(property -> StringUtils.substringAfter(property, propertyPrefix))
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        LOG.debug("Found domain-prefixed first level properties [{}] for property [{}]", result, propertyName);
+        return result;
     }
 
     private Set<String> getFirstLevelProperties(String propertyPrefix) {
@@ -120,7 +189,7 @@ public class NestedPropertiesManager {
                 LOG.trace("In multi-tenancy mode, property [{}] has domain usage, thus returning the property key for domain [{}].", propertyName, currentDomain);
                 return propertyProviderHelper.getPropertyKeyForDomain(currentDomain, propertyName);
             }
-            LOG.error("Property [{}] is not applicable for a specific domain so null was returned.", propertyName);
+            LOG.debug("Property [{}] is not applicable for a specific domain so null was returned.", propertyName);
             return null;
         }
         //current domain being null, it is super or global property (but not both)
@@ -132,7 +201,7 @@ public class NestedPropertiesManager {
             LOG.trace("In multi-tenancy mode, property [{}] has super usage, thus returning the property key for super.", propertyName);
             return propertyProviderHelper.getPropertyKeyForSuper(propertyName);
         }
-        LOG.error("Property [{}] is not applicable for super users so null was returned.", propertyName);
+        LOG.debug("Property [{}] is not applicable for super users so null was returned.", propertyName);
         return null;
     }
 

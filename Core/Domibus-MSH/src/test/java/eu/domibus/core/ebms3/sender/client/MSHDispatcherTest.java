@@ -13,16 +13,12 @@ import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.common.model.configuration.Security;
 import eu.domibus.core.crypto.SecurityProfileServiceImpl;
 import eu.domibus.core.ebms3.EbMS3Exception;
+import eu.domibus.core.ehcache.IgnoreSizeOfWrapper;
 import eu.domibus.core.ebms3.ws.policy.PolicyService;
 import eu.domibus.core.message.nonrepudiation.UserMessageRawEnvelopeDao;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
 import org.apache.cxf.binding.soap.SoapFault;
 import org.apache.cxf.configuration.jsse.TLSClientParameters;
 import org.apache.cxf.endpoint.Client;
@@ -34,6 +30,11 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.xml.sax.SAXException;
 
 import jakarta.xml.bind.JAXBException;
@@ -46,11 +47,15 @@ import jakarta.xml.ws.soap.SOAPFaultException;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 /**
  * @author Arun Raj
  * @since 3.3
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class MSHDispatcherTest {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(MSHDispatcherTest.class);
@@ -68,61 +73,61 @@ public class MSHDispatcherTest {
     private static final String OAE = "OAE";
     private static final String PUSH_TESTCASE1_TC1ACTION = "pushTestcase1tc1Action";
 
-    @Injectable
+    @Mock
     PolicyService policyService;
 
-    @Injectable
+    @Mock
     TLSMshCertificateManager tlsMshCertificateManager;
 
-    @Injectable
+    @Mock
     PModeProvider pModeProvider;
 
-    @Injectable
+    @Mock
     UserMessageRawEnvelopeDao rawEnvelopeLogDao;
 
-    @Injectable
+    @Mock
     CertificateService certificateService;
 
-    @Injectable
+    @Mock
     LegConfiguration legConfiguration;
 
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     Configuration configuration;
 
-    @Injectable
+    @Mock
     jakarta.xml.ws.Service service;
 
-    @Injectable
+    @Mock
     org.apache.cxf.jaxws.DispatchImpl<SOAPMessage> dispatch;
 
-    @Injectable
+    @Mock
     HTTPClientPolicy httpClientPolicy;
 
-    @Injectable
+    @Mock
     Client client;
 
-    @Injectable
+    @Mock
     HTTPConduit httpConduit;
 
-    @Injectable
+    @Mock
     TLSClientParameters tlsClientParameters;
 
-    @Injectable
+    @Mock
     DispatchClientProvider dispatchClientProvider;
 
-    @Injectable
+    @Mock
     DomainContextProvider domainContextProvider;
 
-    @Injectable
+    @Mock
     SecurityProfileServiceImpl securityProfileService;
 
-    @Injectable
+    @Mock
     SecurityProfileProvider securityProfileProvider;
 
-    @Tested
+    @InjectMocks
     MSHDispatcher mshDispatcher;
 
 
@@ -140,32 +145,19 @@ public class MSHDispatcherTest {
      * @throws SAXException
      */
     @Test
-    public void testDispatch_DoNothingSecurityPolicy_HappyFlow(@Injectable final SOAPMessage requestSoapMessage,
-                                                               @Injectable final Policy policy,
-                                                               @Injectable final Dispatch<SOAPMessage> dispatch,
-                                                               @Injectable SecurityProfileConfiguration securityProfileConfiguration) throws InvocationTargetException, NoSuchMethodException, IllegalAccessException, JAXBException, EbMS3Exception, IOException, ParserConfigurationException, SAXException {
+    public void testDispatch_DoNothingSecurityPolicy_HappyFlow(@Mock final SOAPMessage requestSoapMessage,
+            @Mock final Policy policy,
+            @Mock final Dispatch<SOAPMessage> dispatch,
+            @Mock SecurityProfileConfiguration securityProfileConfiguration) throws InvocationTargetException, NoSuchMethodException, IllegalAccessException, JAXBException, EbMS3Exception, IOException, ParserConfigurationException, SAXException {
         final String endPoint = "http://localhost";
-        final String algorithm = "RSA";
         final String pModeKey = "myPmodeKey";
-        final boolean cacheable = true;
         final Domain domain = new Domain("default", "Default");
+        when(domainContextProvider.getCurrentDomain()).thenReturn(domain);
+        when(dispatchClientProvider.getClient(domain.getCode(), endPoint, false, securityProfileConfiguration, pModeKey, false))
+                .thenReturn(new IgnoreSizeOfWrapper<>(dispatch));
 
-        new Expectations(mshDispatcher) {{
-            domainContextProvider.getCurrentDomain();
-            result = domain;
-
-            mshDispatcher.isDispatchClientCacheActivated();
-            result = cacheable;
-
-            dispatchClientProvider.getClient(domain.getCode(), endPoint, false, securityProfileConfiguration, pModeKey, cacheable).get();
-            result = dispatch;
-        }};
-
-        mshDispatcher.dispatch(requestSoapMessage, endPoint, false ,securityProfileConfiguration, legConfiguration, pModeKey);
-
-        new Verifications() {{
-            dispatch.invoke(requestSoapMessage);
-        }};
+        mshDispatcher.dispatch(requestSoapMessage, endPoint, false, securityProfileConfiguration, legConfiguration, pModeKey);
+        verify(dispatch).invoke(requestSoapMessage);
 
     }
 
@@ -184,26 +176,17 @@ public class MSHDispatcherTest {
      */
 
     @Test
-    public void testDispatch_ExceptionDuringDispatch(@Injectable final SOAPMessage requestSoapMessage,
-                                                     @Injectable final Policy policy,
-                                                     @Injectable final Dispatch<SOAPMessage> dispatch,
-                                                     @Injectable SecurityProfileConfiguration securityProfileConfiguration) throws InvocationTargetException, NoSuchMethodException, IllegalAccessException, JAXBException, EbMS3Exception, IOException, ParserConfigurationException, SAXException {
+    public void testDispatch_ExceptionDuringDispatch(@Mock final SOAPMessage requestSoapMessage,
+            @Mock final Policy policy,
+            @Mock final Dispatch<SOAPMessage> dispatch,
+            @Mock SecurityProfileConfiguration securityProfileConfiguration) throws InvocationTargetException, NoSuchMethodException, IllegalAccessException, JAXBException, EbMS3Exception, IOException, ParserConfigurationException, SAXException {
         final String endPoint = "http://localhost";
-        final String algorithm = "RSA";
         final String pModeKey = "myPmodeKey";
-        final boolean cacheable = false;
         final Domain domain = new Domain("default", "Default");
-
-        new Expectations(mshDispatcher) {{
-            domainContextProvider.getCurrentDomain();
-            result = domain;
-
-            dispatchClientProvider.getClient(domain.getCode(), endPoint, false, securityProfileConfiguration, pModeKey, cacheable).get();
-            result = dispatch;
-
-            dispatch.invoke(requestSoapMessage);
-            result = new WebServiceException();
-        }};
+        when(domainContextProvider.getCurrentDomain()).thenReturn(domain);
+        when(dispatchClientProvider.getClient(domain.getCode(), endPoint, false, securityProfileConfiguration, pModeKey, false))
+                .thenReturn(new IgnoreSizeOfWrapper<>(dispatch));
+        when(dispatch.invoke(requestSoapMessage)).thenThrow(new WebServiceException());
 
         try {
             mshDispatcher.dispatch(requestSoapMessage, endPoint, false, securityProfileConfiguration, legConfiguration, pModeKey);
@@ -217,11 +200,11 @@ public class MSHDispatcherTest {
 
     @Disabled //TODO: to be fixed with EDELIVERY-11863
     @Test
-    public void testDispatch_WSSecurityExceptionDuringDispatch(@Injectable final SOAPMessage requestSoapMessage,
-                                                               @Injectable final Policy policy,
-                                                               @Injectable final Dispatch<SOAPMessage> dispatch,
-                                                               @Injectable SOAPFault soapFault,
-                                                               @Injectable SecurityProfileConfiguration securityProfileConfiguration) {
+    public void testDispatch_WSSecurityExceptionDuringDispatch(@Mock final SOAPMessage requestSoapMessage,
+            @Mock final Policy policy,
+            @Mock final Dispatch<SOAPMessage> dispatch,
+            @Mock SOAPFault soapFault,
+            @Mock SecurityProfileConfiguration securityProfileConfiguration) {
         final String endPoint = "http://localhost";
         final String algorithm = "algorithm";
         final String pModeKey = "myPmodeKey";
@@ -229,19 +212,7 @@ public class MSHDispatcherTest {
         final Domain domain = new Domain("default", "Default");
         SOAPFaultException exception = new SOAPFaultException(soapFault);
         exception.initCause(new SoapFault("Test", new WSSecurityException(WSSecurityException.ErrorCode.INVALID_SECURITY, "test"), null));
-        new Expectations(mshDispatcher) {{
-            domainContextProvider.getCurrentDomain();
-            result = domain;
-
-            legConfiguration.getSecurity().getSignatureMethod().getAlgorithm();
-            result = securityProfileConfiguration;
-
-            dispatchClientProvider.getClient(domain.getCode(), endPoint, false, securityProfileConfiguration, pModeKey, cacheable).get();
-            result = dispatch;
-
-            dispatch.invoke(requestSoapMessage);
-            result = exception;
-        }};
+        when(dispatch.invoke(requestSoapMessage)).thenThrow(exception);
 
         try {
             mshDispatcher.dispatch(requestSoapMessage, endPoint, false, securityProfileConfiguration, legConfiguration, pModeKey);
@@ -255,11 +226,11 @@ public class MSHDispatcherTest {
 
     @Disabled //TODO: to be fixed with EDELIVERY-11863
     @Test
-    public void testDispatch_SoapFaultDuringDispatch(@Injectable final SOAPMessage requestSoapMessage,
-                                                     @Injectable final Policy policy,
-                                                     @Injectable final Dispatch<SOAPMessage> dispatch,
-                                                     @Injectable SOAPFault soapFault,
-                                                     @Injectable SecurityProfileConfiguration securityProfileConfiguration) {
+    public void testDispatch_SoapFaultDuringDispatch(@Mock final SOAPMessage requestSoapMessage,
+            @Mock final Policy policy,
+            @Mock final Dispatch<SOAPMessage> dispatch,
+            @Mock SOAPFault soapFault,
+            @Mock SecurityProfileConfiguration securityProfileConfiguration) {
         final String endPoint = "http://localhost";
         final String algorithm = "algorithm";
         final String pModeKey = "myPmodeKey";
@@ -267,16 +238,7 @@ public class MSHDispatcherTest {
         final Domain domain = new Domain("default", "Default");
         SOAPFaultException exception = new SOAPFaultException(soapFault);
         exception.initCause(new SoapFault("Test", null));
-        new Expectations(mshDispatcher) {{
-            domainContextProvider.getCurrentDomain();
-            result = domain;
-
-            dispatchClientProvider.getClient(domain.getCode(), endPoint, false, securityProfileConfiguration, pModeKey, cacheable).get();
-            result = dispatch;
-
-            dispatch.invoke(requestSoapMessage);
-            result = exception;
-        }};
+        when(dispatch.invoke(requestSoapMessage)).thenThrow(exception);
 
         try {
             mshDispatcher.dispatch(requestSoapMessage, endPoint, false, securityProfileConfiguration, legConfiguration, pModeKey);

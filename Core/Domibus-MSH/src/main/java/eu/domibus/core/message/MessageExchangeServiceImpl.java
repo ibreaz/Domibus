@@ -44,6 +44,7 @@ import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
+import static eu.domibus.core.crypto.DefaultDomainCryptoServiceSpiImpl.CERTIFICATE_SUFFIX_FOR_HSM;
 
 /**
  * @author Thomas Dussart
@@ -119,7 +120,7 @@ public class MessageExchangeServiceImpl implements MessageExchangeService, PullR
     @Override
     public MessageStatusEntity getMessageStatusForProcessingType(ProcessingType processingType) {
         MessageStatus messageStatus = processingType == ProcessingType.PULL ? MessageStatus.READY_TO_PULL : MessageStatus.SEND_ENQUEUED;
-        return messageStatusDao.findOrCreate(messageStatus);
+        return messageStatusDao.findByValue(messageStatus);
     }
 
     /**
@@ -198,18 +199,28 @@ public class MessageExchangeServiceImpl implements MessageExchangeService, PullR
             return 0; // 0 pull requests initiated
         }
 
-        return initiateSendPullRequestForMpc(validPullProcesses, mpc, initiator);
+        return initiateSendPullRequestForMpc(validPullProcesses, mpc, initiator, shouldStop);
     }
 
-    private int initiateSendPullRequestForMpc(final List<Process> validPullProcesses, String mpc, Party initiator) {
+    private int initiateSendPullRequestForMpc(final List<Process> validPullProcesses, String mpc, Party initiator,
+                                            BooleanSupplier shouldStop) {
         int totalPullRequests = 0;
         for (Process pullProcess : validPullProcesses) {
-            totalPullRequests += initiateSendPullRequestForProcessAndMpc(mpc, initiator, pullProcess);
+            if (shouldStopPullRequests(shouldStop)) {
+                break;
+            }
+            int initiatedPullRequests = initiateSendPullRequestForProcessAndMpc(mpc, initiator, pullProcess, shouldStop);
+            totalPullRequests += initiatedPullRequests;
+        }
+        if (LOG.isDebugEnabled()) {
+            LOG.debug("Initiated [{}] pull requests for initiator [{}] for [{}] valid pull processes: [{}]",
+                    totalPullRequests, initiator.getName(), validPullProcesses.size(), validPullProcesses.stream().map(Process::getName).collect(Collectors.joining(", ")));
         }
         return totalPullRequests;
     }
 
-    private int initiateSendPullRequestForProcessAndMpc(String mpc, Party initiator, Process pullProcess) {
+    private int initiateSendPullRequestForProcessAndMpc(String mpc, Party initiator, Process pullProcess,
+                                                      BooleanSupplier shouldStop) {
         //TODO [EDELIVERY-14841] PULL refactoring mpc is not taken into account when getting the the legs
 
         Set<LegConfiguration> legConfigurationsForSendingPullRequest = getLegConfigurationsForSendingPullRequest(pullProcess.getLegs());
@@ -222,9 +233,13 @@ public class MessageExchangeServiceImpl implements MessageExchangeService, PullR
 
         int totalPullRequests = 0;
         for (LegConfiguration legConfiguration : legConfigurationsForSendingPullRequest) {
+            if (shouldStopPullRequests(shouldStop)) {
+                break;
+            }
             LOG.debug("Pull request initiated for mpc [{}] and party [{}] having Leg configuration [{}] with default mpc [{}] and security [{}]",
                     mpc, initiator, legConfiguration.getName(), legConfiguration.getDefaultMpc().getName(), legConfiguration.getSecurity().getName());
-            totalPullRequests += sendPullRequestsForMpc(mpc, initiator, pullProcess, legConfiguration);
+            int initiatedPullRequests = sendPullRequestsForMpc(mpc, initiator, pullProcess, legConfiguration, shouldStop);
+            totalPullRequests += initiatedPullRequests;
         }
         return totalPullRequests;
     }
@@ -308,9 +323,13 @@ public class MessageExchangeServiceImpl implements MessageExchangeService, PullR
     /**
      * Returns the number of pull requests sent.
      */
-    private int sendPullRequestsForMpc(String mpc, Party initiator, Process pullProcess, LegConfiguration legConfiguration) {
+    private int sendPullRequestsForMpc(String mpc, Party initiator, Process pullProcess, LegConfiguration legConfiguration,
+                                     BooleanSupplier shouldStop) {
         int totalPullRequests = 0;
         for (Party responder : pullProcess.getResponderParties()) {
+            if (shouldStopPullRequests(shouldStop)) {
+                break;
+            }
             String mpcQualifiedName = legConfiguration.getDefaultMpc().getQualifiedName();
             if (mpc != null && !mpc.equals(mpcQualifiedName)) {
                 continue;
@@ -327,11 +346,24 @@ public class MessageExchangeServiceImpl implements MessageExchangeService, PullR
             Integer pullRequestNumberForResponder = pullMessageService.getPullRequestNumberForMpc(mpcName);
             LOG.debug("Sending:[{}] pull request for mpcFQN:[{}] to mpc:[{}]", pullRequestNumberForResponder, mpcQualifiedName, mpcName);
             for (int i = 0; i < pullRequestNumberForResponder; i++) {
+                // Finish each request's database/JMS operations; the caller's transaction commits after this method returns.
+                if (shouldStopPullRequests(shouldStop)) {
+                    return totalPullRequests;
+                }
                 pullMessageService.sendPullRequest(legConfiguration, messageExchangeConfiguration);
+                totalPullRequests++;
             }
-            totalPullRequests += pullRequestNumberForResponder;
         }
         return totalPullRequests;
+    }
+
+    /** Checks the job's cooperative stop request between complete pull dispatches. */
+    private boolean shouldStopPullRequests(BooleanSupplier shouldStop) {
+        if (shouldStop != null && shouldStop.getAsBoolean()) {
+            LOG.info("Stopping pull request initiation because the scheduler is no longer available");
+            return true;
+        }
+        return false;
     }
 
     private String getAgreement(Process pullProcess) {
@@ -579,6 +611,10 @@ public class MessageExchangeServiceImpl implements MessageExchangeService, PullR
         String chainExceptionMessage = "Cannot send message: sender certificate is not valid or it has been revoked [" + alias + "]";
         try {
             X509Certificate certificate = multiDomainCertificateProvider.getCertificateFromKeystore(domainProvider.getCurrentDomain(), alias);
+            if (certificate == null) {
+                LOG.debug("Retry getting certificate with alias [{}] plus the suffix [{}]", alias, CERTIFICATE_SUFFIX_FOR_HSM);
+                certificate = multiDomainCertificateProvider.getCertificateFromKeystore(domainProvider.getCurrentDomain(), alias + CERTIFICATE_SUFFIX_FOR_HSM);
+            }
             if (certificate == null) {
                 throw new ChainCertificateInvalidException(DomibusCoreErrorCode.DOM_001, "Cannot send message: " +
                         "sender[" + senderName + "] certificate with alias [" + alias + "] not found in Keystore");

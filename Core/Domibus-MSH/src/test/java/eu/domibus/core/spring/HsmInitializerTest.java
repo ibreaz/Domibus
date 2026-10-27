@@ -1,32 +1,38 @@
 package eu.domibus.core.spring;
 
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.MockedStatic;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.core.env.PropertySource;
 
 import java.security.Provider;
 import java.security.Security;
 
+import static org.mockito.Mockito.mockStatic;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * @author G. Maier
  * @since 5.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class HsmInitializerTest {
-    @Injectable
+    @Mock
     private PropertySource propertySource;
-    @Tested
+    @InjectMocks
     private HsmInitializer hsmInitializer;
 
     private class ProviderMock extends Provider {
         private boolean configured;
 
         protected ProviderMock() {
-            super("", "", "");
+            super("AbcProvider", "1.0", "test provider");
             configured = false;
         }
 
@@ -43,23 +49,20 @@ public class HsmInitializerTest {
     }
 
     @Test
-    public void registerShouldAddAndConfigureANewProvider(@Mocked Security security) {
-        Provider provider = new ProviderMock();
-        new Expectations() {{
-            Security.getProvider(withEqual("AbcProvider"));
-            result = null;
-            Security.getProvider(withEqual(HsmInitializer.SUN_PKCS_11));
-            result = provider;
-            Security.addProvider(provider);
-            result = 1;
-        }};
+    public void registerShouldAddAndConfigureANewProvider() {
+        ProviderMock provider = new ProviderMock();
         assertFalse(provider.isConfigured());
 
-        Provider actualProvider = hsmInitializer.register("AbcProvider", "some/path");
+        try (MockedStatic<Security> mockedSecurity = mockStatic(Security.class)) {
+            // no provider registered under the requested name, so the PKCS#11 one is configured
+            mockedSecurity.when(() -> Security.getProvider("AbcProvider")).thenReturn(null);
+            mockedSecurity.when(() -> Security.getProvider(HsmInitializer.SUN_PKCS_11)).thenReturn(provider);
+            mockedSecurity.when(() -> Security.addProvider(provider)).thenReturn(1);
 
-        new Verifications() {{
-           assertEquals(provider, actualProvider);
-           assertTrue(actualProvider.isConfigured());
-        }};
+            Provider actualProvider = hsmInitializer.register("AbcProvider", "some/path");
+
+            assertEquals(provider, actualProvider);
+            assertTrue(provider.isConfigured());
+        }
     }
 }

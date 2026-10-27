@@ -3,7 +3,6 @@ package eu.domibus.core.pmode.provider.dynamicdiscovery;
 import eu.domibus.api.model.DynamicDiscoveryValueSource;
 import eu.domibus.common.model.configuration.Party;
 
-import java.security.cert.X509Certificate;
 
 /**
  * DTO class responsible for holding the data following the check if the dynamic discovery in SMP should be triggered
@@ -43,11 +42,6 @@ public class DynamicDiscoveryCheckResult {
      */
     protected Party pmodeReceiverParty;
 
-    /**
-     * The receiver party public certificate already present in the truststore(if available)
-     */
-    protected X509Certificate receiverCertificate;
-
     public boolean isPerformDynamicDiscovery() {
         return performDynamicDiscovery;
     }
@@ -78,14 +72,6 @@ public class DynamicDiscoveryCheckResult {
 
     public void setPmodeReceiverParty(Party pmodeReceiverParty) {
         this.pmodeReceiverParty = pmodeReceiverParty;
-    }
-
-    public X509Certificate getReceiverCertificate() {
-        return receiverCertificate;
-    }
-
-    public void setReceiverCertificate(X509Certificate receiverCertificate) {
-        this.receiverCertificate = receiverCertificate;
     }
 
     public String getDynamicDiscoveryLookupCacheKey() {

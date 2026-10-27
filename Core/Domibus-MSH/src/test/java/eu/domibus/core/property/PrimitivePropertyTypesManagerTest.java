@@ -1,124 +1,89 @@
 package eu.domibus.core.property;
 
-import eu.domibus.api.multitenancy.DomainContextProvider;
-import eu.domibus.api.property.DomibusConfigurationService;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.springframework.beans.factory.annotation.Qualifier;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Properties;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.fail;
 
-@ExtendWith(JMockitExtension.class)
+
+@ExtendWith(MockitoExtension.class)
 @Disabled("EDELIVERY-6896")
 public class PrimitivePropertyTypesManagerTest {
-    @Tested
+
+    @Mock
+    Properties domibusDefaultProperties;
+
+    @InjectMocks
     PrimitivePropertyTypesManager primitivePropertyTypesManager;
 
-    @Injectable
-    @Qualifier("domibusProperties")
-    protected Properties domibusProperties;
+    private final String propertyName = "domibus.property.name";
 
-    @Injectable
-    @Qualifier("domibusDefaultProperties")
-    protected Properties domibusDefaultProperties;
-
-    @Injectable
-    protected DomainContextProvider domainContextProvider;
-
-    @Injectable
-    protected DomibusConfigurationService domibusConfigurationService;
-
-    @Injectable
-    DomibusPropertyProviderImpl domibusPropertyProvider;
-
-    private String propertyName = "domibus.property.name";
-
-    @Test()
+    @Test
     public void getIntInternal_number() {
         String customValue = "100";
         Integer res = primitivePropertyTypesManager.getIntegerValue(propertyName, customValue);
-
         assertEquals(Integer.valueOf(customValue), res);
     }
 
-    @Test()
+    @Test
     public void getIntInternal_null_and_not_number() {
         Integer defaultVal = 23;
-        new Expectations(primitivePropertyTypesManager) {{
-            primitivePropertyTypesManager.getDefaultIntegerValue(propertyName);
-            returns(defaultVal, defaultVal);
-        }};
+        PrimitivePropertyTypesManager spy = Mockito.spy(primitivePropertyTypesManager);
+        Mockito.doReturn(defaultVal).when(spy).getDefaultIntegerValue(propertyName);
 
-        Integer res1 = primitivePropertyTypesManager.getIntegerValue(propertyName, null);
-        Integer res2 = primitivePropertyTypesManager.getIntegerValue(propertyName, "aaaa");
+        Integer res1 = spy.getIntegerValue(propertyName, null);
+        Integer res2 = spy.getIntegerValue(propertyName, "aaaa");
 
-        new Verifications() {{
-            primitivePropertyTypesManager.getDefaultIntegerValue(propertyName);
-            times = 2;
-        }};
+        Mockito.verify(spy, Mockito.times(2)).getDefaultIntegerValue(propertyName);
         assertEquals(defaultVal, res1);
         assertEquals(defaultVal, res2);
     }
 
-    @Test()
+    @Test
     public void getLongInternal_number() {
         String customValue = "100";
         Long res = primitivePropertyTypesManager.getLongValue(propertyName, customValue);
-
         assertEquals(Long.valueOf(customValue), res);
     }
 
-    @Test()
+    @Test
     public void getLongInternal_null_and_not_number() {
         Long defaultVal = 23L;
-        new Expectations(primitivePropertyTypesManager) {{
-            primitivePropertyTypesManager.getDefaultLongValue(propertyName);
-            returns(defaultVal, defaultVal);
-        }};
+        PrimitivePropertyTypesManager spy = Mockito.spy(primitivePropertyTypesManager);
+        Mockito.doReturn(defaultVal).when(spy).getDefaultLongValue(propertyName);
 
-        Long res1 = primitivePropertyTypesManager.getLongValue(propertyName, null);
-        Long res2 = primitivePropertyTypesManager.getLongValue(propertyName, "aaaa");
+        Long res1 = spy.getLongValue(propertyName, null);
+        Long res2 = spy.getLongValue(propertyName, "aaaa");
 
-        new Verifications() {{
-            primitivePropertyTypesManager.getDefaultLongValue(propertyName);
-            times = 2;
-        }};
+        Mockito.verify(spy, Mockito.times(2)).getDefaultLongValue(propertyName);
         assertEquals(defaultVal, res1);
         assertEquals(defaultVal, res2);
     }
 
-    @Test()
+    @Test
     public void getBooleanInternal_ok() {
         String customValue = "true";
         Boolean res = primitivePropertyTypesManager.getBooleanValue(propertyName, customValue);
-
         assertEquals(Boolean.valueOf(customValue), res);
     }
 
-    @Test()
+    @Test
     public void getLongInternal_null_and_not_ok() {
         Boolean defaultVal = false;
-        new Expectations(primitivePropertyTypesManager) {{
-            primitivePropertyTypesManager.getDefaultBooleanValue(propertyName);
-            returns(defaultVal, defaultVal);
-        }};
+        PrimitivePropertyTypesManager spy = Mockito.spy(primitivePropertyTypesManager);
+        Mockito.doReturn(defaultVal).when(spy).getDefaultBooleanValue(propertyName);
 
-        Boolean res1 = primitivePropertyTypesManager.getBooleanValue(propertyName, null);
-        Boolean res2 = primitivePropertyTypesManager.getBooleanValue(propertyName, "aaaa");
+        Boolean res1 = spy.getBooleanValue(propertyName, null);
+        Boolean res2 = spy.getBooleanValue(propertyName, "aaaa");
 
-        new Verifications() {{
-            primitivePropertyTypesManager.getDefaultBooleanValue(propertyName);
-            times = 2;
-        }};
+        Mockito.verify(spy, Mockito.times(2)).getDefaultBooleanValue(propertyName);
         assertEquals(defaultVal, res1);
         assertEquals(defaultVal, res2);
     }

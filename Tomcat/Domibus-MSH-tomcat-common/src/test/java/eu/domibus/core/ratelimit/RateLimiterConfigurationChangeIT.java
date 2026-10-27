@@ -19,6 +19,7 @@ import java.util.Map;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_ENABLED;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_RULE;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_UI_SUPPORT_TEAM_NAME;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -78,9 +79,9 @@ class RateLimiterConfigurationChangeIT extends AbstractRateLimiterIT {
     @Test
     void unrelatedPropertyChangeKeepsTheCachedConfiguration() {
         DomainRateLimiterConfiguration cached = rateLimiterConfigurationProvider.getConfiguration(DEFAULT_DOMAIN);
-        assertNotEquals("1000", domibusPropertyProvider.getProperty(DEFAULT_DOMAIN, "domibus.dispatcher.timeout"));
+        assertNotEquals("UnrelatedITSupport", domibusPropertyProvider.getProperty(DEFAULT_DOMAIN, DOMIBUS_UI_SUPPORT_TEAM_NAME));
 
-        changeProperty("domibus.dispatcher.timeout", "1000");
+        changeProperty(DOMIBUS_UI_SUPPORT_TEAM_NAME, "UnrelatedITSupport");
 
         assertSame(cached, rateLimiterConfigurationProvider.getConfiguration(DEFAULT_DOMAIN));
     }

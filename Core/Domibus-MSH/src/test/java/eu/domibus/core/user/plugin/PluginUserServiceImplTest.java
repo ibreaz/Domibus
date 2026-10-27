@@ -14,54 +14,63 @@ import eu.domibus.core.alerts.service.PluginUserAlertsServiceImpl;
 import eu.domibus.core.converter.AuthCoreMapper;
 import eu.domibus.core.user.plugin.security.PluginUserSecurityPolicyManager;
 import eu.domibus.core.user.plugin.security.password.PluginUserPasswordHistoryDao;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Spy;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import java.util.*;
 import java.util.function.BooleanSupplier;
 
+import static org.mockito.Mockito.*;
+
 /**
  * @author Ion Perpegel
  * @since 4.0
  */
 @SuppressWarnings({"ResultOfMethodCallIgnored", "DataFlowIssue"})
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class PluginUserServiceImplTest {
 
-    @Tested
+    @Spy
+    @InjectMocks
     private PluginUserServiceImpl pluginUserService;
 
-    @Injectable
+    @Mock
     @Qualifier("securityAuthenticationDAO")
     private AuthenticationDAO securityAuthenticationDAO;
 
-    @Injectable
+    @Mock
     private BCryptPasswordEncoder bcryptEncoder;
 
-    @Injectable
+    @Mock
     private UserDomainService userDomainService;
 
-    @Injectable
+    @Mock
     private DomainContextProvider domainProvider;
 
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     PluginUserAlertsServiceImpl userAlertsService;
 
-    @Injectable
+    @Mock
     private PluginUserSecurityPolicyManager userSecurityPolicyManager;
 
-    @Injectable
+    @Mock
     PluginUserPasswordHistoryDao pluginUserPasswordHistoryDao;
 
-    @Injectable
+    @Mock
     private AuthCoreMapper authCoreMapper;
 
     @Test
@@ -110,24 +119,15 @@ public class PluginUserServiceImplTest {
         updated_user.setCertificateId("deleted_user");
         updated_user.setAuthRoles("ROLE_ADMIN");
         List<AuthenticationEntity> removedUsers = Collections.singletonList(deleted_user);
-
-        new Expectations() {{
-            domainProvider.getCurrentDomain();
-            result = currentDomain;
-        }};
+        when(domainProvider.getCurrentDomain()).thenReturn(currentDomain);
+        doNothing().when(pluginUserService).insertNewUser(added_user, currentDomain);
+        doNothing().when(pluginUserService).updateUser(updated_user);
+        doNothing().when(pluginUserService).deleteUser(deleted_user);
 
         pluginUserService.updateUsers(addedUsers, updatedUsers, removedUsers);
-
-        new Verifications() {{
-            pluginUserService.insertNewUser(added_user, currentDomain);
-            times = 1;
-
-            pluginUserService.updateUser(updated_user);
-            times = 1;
-
-            pluginUserService.deleteUser(deleted_user);
-            times = 1;
-        }};
+        verify(pluginUserService).insertNewUser(added_user, currentDomain);
+        verify(pluginUserService).updateUser(updated_user);
+        verify(pluginUserService).deleteUser(deleted_user);
     }
 
     @Test()
@@ -147,72 +147,47 @@ public class PluginUserServiceImplTest {
     @Test()
     public void triggerPasswordAlertsTest() {
         pluginUserService.triggerPasswordAlerts(() -> false);
-
-        new Verifications() {{
-            userAlertsService.triggerPasswordExpirationEvents((BooleanSupplier)any);
-            times = 1;
-        }};
+        verify(userAlertsService).triggerPasswordExpirationEvents(any(BooleanSupplier.class));
     }
 
     @Test()
     public void reactivateSuspendedUsersTest() {
         pluginUserService.reactivateSuspendedUsers(() -> false);
-
-        new Verifications() {{
-            userSecurityPolicyManager.reactivateSuspendedUsers((BooleanSupplier)any);
-            times = 1;
-        }};
+        verify(userSecurityPolicyManager).reactivateSuspendedUsers(any(BooleanSupplier.class));
     }
 
     @Test
-    public void testInsertNewUser(@Injectable AuthenticationEntity added_user,
-                                  @Injectable Domain currentDomain) {
+    public void testInsertNewUser(@Mock AuthenticationEntity added_user,
+            @Mock Domain currentDomain) {
 
         final String userName = "user1";
         final String password = "Domibus-111";
-
-        new Expectations() {{
-            added_user.getUserName();
-            result = userName;
-            added_user.getPassword();
-            result = password;
-            bcryptEncoder.encode(password);
-            result = "encodedPassword";
-        }};
+        when(added_user.getUserName()).thenReturn(userName);
+        when(added_user.getPassword()).thenReturn(password);
+        when(bcryptEncoder.encode(password)).thenReturn("encodedPassword");
 
         pluginUserService.insertNewUser(added_user, currentDomain);
 
-        new Verifications() {{
+        verify(userSecurityPolicyManager).validateComplexity(userName, password);
 
-            userSecurityPolicyManager.validateComplexity(userName, password);
-            times = 1;
+        verify(securityAuthenticationDAO).create(added_user);
 
-            securityAuthenticationDAO.create(added_user);
-            times = 1;
-
-            userDomainService.setDomainForUser(added_user.getUniqueIdentifier(), currentDomain.getCode());
-            times = 1;
-        }};
+        verify(userDomainService).setDomainForUser(added_user.getUniqueIdentifier(), currentDomain.getCode());
     }
 
     @Test
-    public void testInsertNewUserWhenInvalidPassword(@Injectable AuthenticationEntity added_user,
-                                                     @Injectable Domain currentDomain) {
+    public void testInsertNewUserWhenInvalidPassword(@Mock AuthenticationEntity added_user,
+            @Mock Domain currentDomain) {
 
         final String userName = "admin";
         final String password = "Domibus";
         final String domain = "default";
         final String id = "id";
         final String errorMessage = "The password of admin user does not meet the minimum complexity requirements";
-
-        new Expectations() {{
-            added_user.getUserName();
-            result = userName;
-            added_user.getPassword();
-            result = password;
-            userSecurityPolicyManager.validateComplexity(userName, password);
-            result = new DomibusCoreException(DomibusCoreErrorCode.DOM_001, errorMessage);
-        }};
+        when(added_user.getUserName()).thenReturn(userName);
+        when(added_user.getPassword()).thenReturn(password);
+        doThrow(new DomibusCoreException(DomibusCoreErrorCode.DOM_001, errorMessage))
+                .when(userSecurityPolicyManager).validateComplexity(userName, password);
 
         try {
             pluginUserService.insertNewUser(added_user, currentDomain);
@@ -221,34 +196,23 @@ public class PluginUserServiceImplTest {
             Assertions.assertEquals(e.getError(), DomibusCoreErrorCode.DOM_001);
         }
 
-        new Verifications() {{
+        verify(userSecurityPolicyManager).validateComplexity(userName, password);
 
-            userSecurityPolicyManager.validateComplexity(userName, password);
-            times = 1;
+        verify(securityAuthenticationDAO, never()).create(added_user);
 
-            securityAuthenticationDAO.create(added_user);
-            times = 0;
+        verify(bcryptEncoder, never()).encode(password);
 
-            bcryptEncoder.encode(password);
-            times = 0;
-
-            userDomainService.setDomainForUser(id, domain);
-            times = 0;
-        }};
+        verify(userDomainService, never()).setDomainForUser(id, domain);
     }
 
     @Test
-    public void checkUsers_duplicateUserNames(@Injectable AuthenticationEntity user,
-                                              @Injectable AuthenticationEntity nonDuplicate,
-                                              @Injectable AuthenticationEntity duplicate) {
+    public void checkUsers_duplicateUserNames(@Mock AuthenticationEntity user,
+            @Mock AuthenticationEntity nonDuplicate,
+            @Mock AuthenticationEntity duplicate) {
         // GIVEN
         final String duplicateUserName = "duplicateUserName";
-        new Expectations() {{
-            user.getUserName();
-            result = duplicateUserName;
-            duplicate.getUserName();
-            result = duplicateUserName;
-        }};
+        when(user.getUserName()).thenReturn(duplicateUserName);
+        when(duplicate.getUserName()).thenReturn(duplicateUserName);
 
         // WHEN
         UserManagementException userManagementException = Assertions.assertThrows(UserManagementException.class,
@@ -259,17 +223,13 @@ public class PluginUserServiceImplTest {
     }
 
     @Test
-    public void checkUsers_duplicateCertificateIds(@Injectable AuthenticationEntity user,
-                                                   @Injectable AuthenticationEntity nonDuplicate,
-                                                   @Injectable AuthenticationEntity duplicate) {
+    public void checkUsers_duplicateCertificateIds(@Mock AuthenticationEntity user,
+            @Mock AuthenticationEntity nonDuplicate,
+            @Mock AuthenticationEntity duplicate) {
         // GIVEN
         final String duplicateCertificateId = "duplicateCertificateId";
-        new Expectations() {{
-            user.getCertificateId();
-            result = duplicateCertificateId;
-            duplicate.getCertificateId();
-            result = duplicateCertificateId;
-        }};
+        when(user.getCertificateId()).thenReturn(duplicateCertificateId);
+        when(duplicate.getCertificateId()).thenReturn(duplicateCertificateId);
 
         // WHEN
         UserManagementException userManagementException = Assertions.assertThrows(UserManagementException.class,
@@ -279,26 +239,23 @@ public class PluginUserServiceImplTest {
     }
 
     @Test
-    public void checkUsers_nonAdminPluginUsersAddedWithoutOriginalUser(@Injectable AuthenticationEntity adminUser,
-                                                                       @Injectable AuthenticationEntity validUser,
-                                                                       @Injectable AuthenticationEntity nonValidUser) {
-        // GIVEN
-        new Expectations() {{
-            adminUser.getAuthRoles();
-            result = AuthRole.ROLE_ADMIN.name();
-            adminUser.getUserName();
-            result = "adminUser";
-            validUser.getUserName();
-            result = "validUser";
-            validUser.getAuthRoles();
-            result = AuthRole.ROLE_USER.name();
-            validUser.getOriginalUser();
-            result = "urn:oasis:names:tc:ebcore:partyid-type:unregistered:C1";
-            nonValidUser.getUserName();
-            result = "nonValidUser";
-            nonValidUser.getAuthRoles();
-            result = AuthRole.ROLE_USER.name();
-        }};
+    public void checkUsers_nonAdminPluginUsersAddedWithoutOriginalUser(@Mock AuthenticationEntity adminUser,
+            @Mock AuthenticationEntity validUser,
+            @Mock AuthenticationEntity nonValidUser) {
+
+        when(adminUser.getAuthRoles()).thenReturn(AuthRole.ROLE_ADMIN.name());
+
+        when(adminUser.getUserName()).thenReturn("adminUser");
+
+        when(validUser.getUserName()).thenReturn("validUser");
+
+        when(validUser.getAuthRoles()).thenReturn(AuthRole.ROLE_USER.name());
+
+        when(validUser.getOriginalUser()).thenReturn("urn:oasis:names:tc:ebcore:partyid-type:unregistered:C1");
+
+        when(nonValidUser.getUserName()).thenReturn("nonValidUser");
+
+        when(nonValidUser.getAuthRoles()).thenReturn(AuthRole.ROLE_USER.name());
 
         // WHEN
         UserManagementException userManagementException = Assertions.assertThrows(UserManagementException.class,
@@ -309,22 +266,19 @@ public class PluginUserServiceImplTest {
     }
 
     @Test
-    public void checkUsers_nonAdminPluginUsersUpdatedWithoutOriginalUser(@Injectable AuthenticationEntity adminUser,
-                                                                         @Injectable AuthenticationEntity validUser,
-                                                                         @Injectable AuthenticationEntity nonValidUser) {
-        // GIVEN
-        new Expectations() {{
-            adminUser.getAuthRoles();
-            result = AuthRole.ROLE_ADMIN.name();
-            validUser.getAuthRoles();
-            result = AuthRole.ROLE_USER.name();
-            validUser.getOriginalUser();
-            result = "urn:oasis:names:tc:ebcore:partyid-type:unregistered:C1";
-            nonValidUser.getUserName();
-            result = "nonValidUser";
-            nonValidUser.getAuthRoles();
-            result = AuthRole.ROLE_USER.name();
-        }};
+    public void checkUsers_nonAdminPluginUsersUpdatedWithoutOriginalUser(@Mock AuthenticationEntity adminUser,
+            @Mock AuthenticationEntity validUser,
+            @Mock AuthenticationEntity nonValidUser) {
+
+        when(adminUser.getAuthRoles()).thenReturn(AuthRole.ROLE_ADMIN.name());
+
+        when(validUser.getAuthRoles()).thenReturn(AuthRole.ROLE_USER.name());
+
+        when(validUser.getOriginalUser()).thenReturn("urn:oasis:names:tc:ebcore:partyid-type:unregistered:C1");
+
+        when(nonValidUser.getUserName()).thenReturn("nonValidUser");
+
+        when(nonValidUser.getAuthRoles()).thenReturn(AuthRole.ROLE_USER.name());
 
         // WHEN
         UserManagementException userManagementException = Assertions.assertThrows(UserManagementException.class,
@@ -335,11 +289,9 @@ public class PluginUserServiceImplTest {
     }
 
     @Test
-    public void checkUsers_InvalidUserName_SplChar(@Injectable AuthenticationEntity addedUser) {
-        new Expectations() {{
-            addedUser.getUserName();
-            result = "AdminUser!1234";
-        }};
+    public void checkUsers_InvalidUserName_SplChar(@Mock AuthenticationEntity addedUser) {
+
+        when(addedUser.getUserName()).thenReturn("AdminUser!1234");
 
         UserManagementException userManagementException = Assertions.assertThrows(UserManagementException.class,
                 () -> pluginUserService.checkUsers(Collections.singletonList(addedUser), new ArrayList<>()));
@@ -349,11 +301,9 @@ public class PluginUserServiceImplTest {
     }
 
     @Test
-    public void checkUsers_InvalidUserName_length(@Injectable AuthenticationEntity addedUser) {
-        new Expectations() {{
-            addedUser.getUserName();
-            result = "Ad1";
-        }};
+    public void checkUsers_InvalidUserName_length(@Mock AuthenticationEntity addedUser) {
+
+        when(addedUser.getUserName()).thenReturn("Ad1");
 
         UserManagementException userManagementException = Assertions.assertThrows(UserManagementException.class,
                 () -> pluginUserService.checkUsers(Collections.singletonList(addedUser), new ArrayList<>()));
@@ -361,17 +311,11 @@ public class PluginUserServiceImplTest {
     }
 
     @Test
-    public void checkUsers_InvalidOriginalUserPattern(@Injectable AuthenticationEntity addedUser) {
+    public void checkUsers_InvalidOriginalUserPattern(@Mock AuthenticationEntity addedUser) {
         String testOriginalUser = "urn:oasis:names:tc:ebcore:partyid-type:test1";
-        new Expectations() {{
-            addedUser.getUserName();
-            result = "User_1234";
-            addedUser.getAuthRoles();
-            result = AuthRole.ROLE_USER.name();
-            addedUser.getOriginalUser();
-            result = testOriginalUser;
-
-        }};
+        when(addedUser.getUserName()).thenReturn("User_1234");
+        when(addedUser.getAuthRoles()).thenReturn(AuthRole.ROLE_USER.name());
+        when(addedUser.getOriginalUser()).thenReturn(testOriginalUser);
 
         pluginUserService.checkUsers(Collections.singletonList(addedUser), new ArrayList<>());
     }

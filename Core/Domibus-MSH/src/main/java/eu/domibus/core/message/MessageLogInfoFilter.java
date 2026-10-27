@@ -4,6 +4,7 @@ import com.google.common.collect.Maps;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.model.ServiceEntity;
+import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.TsidUtil;
 import eu.domibus.core.dao.SingleValueDictionaryDao;
 import eu.domibus.core.message.dictionary.*;
@@ -16,7 +17,9 @@ import jakarta.persistence.TypedQuery;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.*;
+import java.util.stream.Stream;
 
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_AUTH_ORIGINAL_USER_MATCH_TYPE_AND_VALUE_ENABLED;
 import static eu.domibus.web.rest.MessageLogResource.*;
 
 /**
@@ -43,6 +46,7 @@ public abstract class MessageLogInfoFilter {
     public static final String ORIGINAL_SENDER = "originalSender";
     public static final String PROPS_TO_VALUE = "propsTo.value";
     public static final String FINAL_RECIPIENT = "finalRecipient";
+    public static final String ROLE_USER_OWNERSHIP = "roleUserOriginalUser";
     private static final String MESSAGE_COLLABORATION_INFO_CONVERSATION_ID = "message.conversationId";
     private static final String LOG_FAILED = "log.failed";
     private static final String LOG_RESTORED = "log.restored";
@@ -50,12 +54,25 @@ public abstract class MessageLogInfoFilter {
     public static final String MESSAGE_ACTION = "action";
     public static final String MESSAGE_SERVICE_TYPE = "serviceType";
     public static final String MESSAGE_SERVICE_VALUE = "serviceValue";
+    public static final String MESSAGE_AGREEMENT_REF = "agreementRef";
+    public static final String MESSAGE_AGREEMENT_REF_TYPE = "agreementRefType";
     public static final String MESSAGE_COLLABORATION_INFO_ACTION = "message.action";
     public static final String MESSAGE_COLLABORATION_INFO_SERVICE = "message.service";
+    public static final String MESSAGE_COLLABORATION_INFO_AGREEMENT_REF = "message.agreementRef";
     public static final String MESSAGE_PARTY_INFO_FROM_FROM_PARTY_ID = "message.partyInfo.from.fromPartyId";
     public static final String MESSAGE_PARTY_INFO_TO_TO_PARTY_ID = "message.partyInfo.to.toPartyId";
     public static final String MIN_ENTITY_ID = "minEntityId";
     public static final String MAX_ENTITY_ID = "maxEntityId";
+    /**
+     * Cursor-based pagination filter using entityId.
+     * Uses strict greater than (>) operator for proper cursor pagination.
+     */
+    public static final String CURSOR_AFTER_ENTITY_ID = "cursorAfterEntityId";
+    /**
+     * Backward cursor-based pagination filter using entityId.
+     * Uses strict less than (<) operator for backward pagination.
+     */
+    public static final String CURSOR_BEFORE_ENTITY_ID = "cursorBeforeEntityId";
     public static final String RECEIVED_FROM = "receivedFrom";
     public static final String RECEIVED_TO = "receivedTo";
     public static final String LOG_PROCESSING_TYPE = "log.processingType";
@@ -80,9 +97,14 @@ public abstract class MessageLogInfoFilter {
     @Autowired
     private ActionDao actionDao;
 
+    @Autowired
+    private DomibusPropertyProvider domibusPropertyProvider;
+
     public MessageLogInfoFilter() {
         parameterExtractors.put(MIN_ENTITY_ID, (filter) -> handleMinEntityId(filter));
         parameterExtractors.put(MAX_ENTITY_ID, (filter) -> handleMaxEntityId(filter));
+        parameterExtractors.put(CURSOR_AFTER_ENTITY_ID, (filter) -> handleCursorAfterEntityId(filter));
+        parameterExtractors.put(CURSOR_BEFORE_ENTITY_ID, (filter) -> handleCursorBeforeEntityId(filter));
 
         parameterExtractors.put(PROPERTY_MESSAGE_STATUS, (filter) -> handleSingleValueDictionary(filter));
         parameterExtractors.put(PROPERTY_NOTIFICATION_STATUS, (filter) -> handleSingleValueDictionary(filter));
@@ -109,7 +131,7 @@ public abstract class MessageLogInfoFilter {
                 return LOG_MSH_ROLE;
             case PROPERTY_MESSAGE_STATUS:
                 return LOG_MESSAGE_STATUS;
-            case PROPERTY_NOTIFICATION_STATUS:
+            case "notificationStatus":
                 return LOG_NOTIFICATION_STATUS;
             case "deleted":
                 return LOG_DELETED;
@@ -119,6 +141,8 @@ public abstract class MessageLogInfoFilter {
                 return LOG_RECEIVED;
             case MIN_ENTITY_ID:
             case MAX_ENTITY_ID:
+            case CURSOR_BEFORE_ENTITY_ID:
+            case CURSOR_AFTER_ENTITY_ID:
                 return LOG_MESSAGE_ENTITY_ID;
             case "sendAttempts":
                 return LOG_SEND_ATTEMPTS;
@@ -173,10 +197,17 @@ public abstract class MessageLogInfoFilter {
     }
 
     private void handleFilter(StringBuilder result, String query, Map.Entry<String, Object> filter) {
-        if (filter.getValue() == null || StringUtils.isBlank(filter.getValue().toString())) {
+        if (isEmptyFilterValue(filter.getValue())) {
             LOG.trace("Filter value for key [{}] is empty; exit", filter.getKey());
             return;
         }
+
+        if (ROLE_USER_OWNERSHIP.equals(filter.getKey())) {
+            setSeparator(query, result);
+            result.append(getRoleUserOwnershipExpression());
+            return;
+        }
+
         String fieldName = getHQLKey(filter.getKey());
         if (StringUtils.isBlank(fieldName)) {
             LOG.info("HQLKey for filter param [{}] is empty; exit", filter.getKey());
@@ -195,6 +226,14 @@ public abstract class MessageLogInfoFilter {
             return " >= :";
         } else if (StringUtils.equalsAny(filterKey, RECEIVED_TO, MAX_ENTITY_ID)) {
             return " <= :";
+        } else if (CURSOR_AFTER_ENTITY_ID.equals(filterKey)) {
+            // Cursor-based pagination uses strict greater than
+            return " > :";
+        } else if (CURSOR_BEFORE_ENTITY_ID.equals(filterKey)) {
+            // Backward cursor-based pagination uses strict less than
+            return " < :";
+        } else if (PROPERTY_MESSAGE_STATUS.equals(filterKey) && filter.getValue() instanceof Collection) {
+            return " IN :";
         } else if (StringUtils.equalsAny(filterKey, MESSAGE_SERVICE_TYPE, MESSAGE_SERVICE_VALUE, PROPERTY_FROM_PARTY_ID, PROPERTY_TO_PARTY_ID)) {
             return " IN :";
         }
@@ -209,6 +248,37 @@ public abstract class MessageLogInfoFilter {
         }
     }
 
+    private String getRoleUserOwnershipExpression() {
+        if (!isStrictOriginalUserMatchEnabled()) {
+            return getLegacyRoleUserOwnershipExpression();
+        }
+
+        return getStrictRoleUserOwnershipExpression();
+    }
+
+    private String getLegacyRoleUserOwnershipExpression() {
+        return "(lower(" + PROPS_FROM_VALUE + ") = lower(:" + ROLE_USER_OWNERSHIP + ") or lower(" + PROPS_TO_VALUE + ") = lower(:" + ROLE_USER_OWNERSHIP + "))";
+    }
+
+    private String getStrictRoleUserOwnershipExpression() {
+        return "(" + buildStrictOriginalUserMatch("propsFrom")
+                + " or " + buildStrictOriginalUserMatch("propsTo") + ")";
+    }
+
+    private String buildStrictOriginalUserMatch(String propertyAlias) {
+        return "(" +
+            "((" + propertyAlias + ".type is not null and " + propertyAlias + ".type <> '') and " +
+            "lower(concat(concat(" + propertyAlias + ".type, ':'), " + propertyAlias + ".value)) = lower(:" + ROLE_USER_OWNERSHIP + "))" +
+            " or " +
+            "((" + propertyAlias + ".type is null or " + propertyAlias + ".type = '') and " +
+            "lower(" + propertyAlias + ".value) = lower(:" + ROLE_USER_OWNERSHIP + "))" +
+            ")";
+    }
+
+    private boolean isStrictOriginalUserMatchEnabled() {
+        return domibusPropertyProvider != null && domibusPropertyProvider.getBooleanProperty(DOMIBUS_AUTH_ORIGINAL_USER_MATCH_TYPE_AND_VALUE_ENABLED);
+    }
+
     public <E> TypedQuery<E> applyParameters(TypedQuery<E> query, Map<String, Object> filters) {
         for (Map.Entry<String, Object> filter : filters.entrySet()) {
             setFilterParameter(query, filter);
@@ -217,7 +287,7 @@ public abstract class MessageLogInfoFilter {
     }
 
     private <E> void setFilterParameter(TypedQuery<E> query, Map.Entry<String, Object> filter) {
-        if (filter.getValue() == null || StringUtils.isBlank(filter.getValue().toString())) {
+        if (isEmptyFilterValue(filter.getValue())) {
             LOG.debug("Filter value for field [{}] is empty", filter.getKey());
             return;
         }
@@ -238,8 +308,38 @@ public abstract class MessageLogInfoFilter {
 
     private Object handleSingleValueDictionary(Map.Entry<String, Object> filter) {
         SingleValueDictionaryDao dao = getSingleValueDao(filter.getKey());
+        if (filter.getValue() instanceof Collection<?>) {
+            return handleDictionaryCollection(dao, (Collection<?>) filter.getValue());
+        }
         LOG.debug("Using [{}] dao service to get the value for filter param [{}]", dao.getClass(), filter);
         return dao.findByValue(filter.getValue());
+    }
+
+    private List<Object> handleDictionaryCollection(SingleValueDictionaryDao dao, Collection<?> values) {
+        List<Object> results = new ArrayList<>();
+        for (Object value : values) {
+            if (isEmptyFilterValue(value)) {
+                continue;
+            }
+            Object entity = dao.findByValue(value);
+            if (entity != null) {
+                results.add(entity);
+            }
+        }
+        return results;
+    }
+
+    private boolean isEmptyFilterValue(Object value) {
+        if (value == null) {
+            return true;
+        }
+        if (value instanceof String) {
+            return StringUtils.isBlank((String) value);
+        }
+        if (value instanceof Collection<?>) {
+            return ((Collection<?>) value).isEmpty();
+        }
+        return false;
     }
 
     private SingleValueDictionaryDao getSingleValueDao(String field) {
@@ -248,7 +348,7 @@ public abstract class MessageLogInfoFilter {
                 return messageStatusDao;
             case PROPERTY_MSH_ROLE:
                 return mshRoleDao;
-            case PROPERTY_NOTIFICATION_STATUS:
+            case "notificationStatus":
                 return notificationStatusDao;
             case MESSAGE_ACTION:
                 return actionDao;
@@ -281,6 +381,26 @@ public abstract class MessageLogInfoFilter {
         return value;
     }
 
+    /**
+     * Handle cursor entityId for cursor-based pagination.
+     * The value is already a Long entityId, no conversion needed.
+     */
+    private Object handleCursorAfterEntityId(Map.Entry<String, Object> filter) {
+        Object value = filter.getValue();
+        LOG.debug("Using cursor after entityId [{}] for pagination", value);
+        return value;
+    }
+
+    /**
+     * Handle cursor before entityId for backward cursor-based pagination.
+     * The value is already a Long entityId, no conversion needed.
+     */
+    private Object handleCursorBeforeEntityId(Map.Entry<String, Object> filter) {
+        Object value = filter.getValue();
+        LOG.debug("Using cursor before entityId [{}] for backward pagination", value);
+        return value;
+    }
+
     private static ZonedDateTime getZonedDateTime(Map.Entry<String, Object> filter) {
         Object value = filter.getValue();
         ZonedDateTime zonedDateTime = ZonedDateTime.ofInstant(((Date) value).toInstant(), ZoneOffset.UTC);
@@ -297,27 +417,25 @@ public abstract class MessageLogInfoFilter {
      */
     public String getQueryBody(Map<String, Object> filters, List<String> fields) {
         String query = getBaseQueryBody();
+        /*
+         * roleUserOwnership is present when a ROLE_USER filters the grid to see only their owned messages.
+         * Ownership matches the user identity against EITHER originalSender (propsFrom) OR finalRecipient (propsTo).
+         * Both outer LEFT JOINs (propsFrom & propsTo) are forced so the OR condition evaluates properly even when
+         * one of the properties is missing on a message.
+         */
+        boolean roleUserOwnership = filters.get(ROLE_USER_OWNERSHIP) != null;
 
         if (!fields.contains(ORIGINAL_SENDER) && !fields.contains(FINAL_RECIPIENT)
-                && filters.get(ORIGINAL_SENDER) == null && filters.get(FINAL_RECIPIENT) == null) {
+                && filters.get(ORIGINAL_SENDER) == null && filters.get(FINAL_RECIPIENT) == null
+                && !roleUserOwnership) {
             return query;
         }
 
-        if (fields.contains(ORIGINAL_SENDER) || filters.containsKey(ORIGINAL_SENDER)) {
-            query += "left join message.messageProperties propsFrom ";
+        if (fields.contains(ORIGINAL_SENDER) || filters.containsKey(ORIGINAL_SENDER) || roleUserOwnership) {
+            query += "left join message.messageProperties propsFrom with propsFrom.name = '" + ORIGINAL_SENDER + "' ";
         }
-        if (fields.contains(FINAL_RECIPIENT) || filters.containsKey(FINAL_RECIPIENT)) {
-            query += "left join message.messageProperties propsTo ";
-        }
-        query += "where ";
-        if (fields.contains(ORIGINAL_SENDER) || filters.containsKey(ORIGINAL_SENDER)) {
-            query += "propsFrom.name = '" + ORIGINAL_SENDER + "' ";
-        }
-        if (fields.contains(FINAL_RECIPIENT) || filters.containsKey(FINAL_RECIPIENT)) {
-            if (query.contains(ORIGINAL_SENDER)) {
-                query += "and ";
-            }
-            query += "propsTo.name = '" + FINAL_RECIPIENT + "' ";
+        if (fields.contains(FINAL_RECIPIENT) || filters.containsKey(FINAL_RECIPIENT) || roleUserOwnership) {
+            query += "left join message.messageProperties propsTo with propsTo.name = '" + FINAL_RECIPIENT + "' ";
         }
         return query;
     }
@@ -364,6 +482,19 @@ public abstract class MessageLogInfoFilter {
         Set<String> added = new HashSet<>();
 
         filters.keySet().stream().forEach(filterParam -> {
+            if (ROLE_USER_OWNERSHIP.equals(filterParam)) {
+                Stream.of("propsFrom", "propsTo").forEach(table -> {
+                    if (added.add(table) && fromMappings.containsKey(table)) {
+                        fromMappings.get(table).forEach(mapping -> {
+                            if (query.indexOf(mapping) < 0) {
+                                query.append(mapping);
+                            }
+                        });
+                    }
+                });
+                return;
+            }
+
             String hqlKey = getHQLKey(filterParam);
             if (StringUtils.isEmpty(hqlKey)) {
                 LOG.info("HQLKey for filter param [{}] is empty; exit", filterParam);
@@ -410,8 +541,9 @@ public abstract class MessageLogInfoFilter {
         String messageTable = getMessageTable();
 
         mappings.put("message", Arrays.asList(messageTable));
-        mappings.put("propsFrom", Arrays.asList(messageTable, "left join message.messageProperties propsFrom "));
-        mappings.put("propsTo", Arrays.asList(messageTable, "left join message.messageProperties propsTo "));
+        // ORIGINAL_SENDER and FINAL_RECIPIENT are internal compile-time constants; string concatenation in HQL WITH clause is safe and requires no escaping.
+        mappings.put("propsFrom", Arrays.asList(messageTable, "left join message.messageProperties propsFrom with propsFrom.name = '" + ORIGINAL_SENDER + "' "));
+        mappings.put("propsTo", Arrays.asList(messageTable, "left join message.messageProperties propsTo with propsTo.name = '" + FINAL_RECIPIENT + "' "));
 
         return mappings;
     }
@@ -423,8 +555,8 @@ public abstract class MessageLogInfoFilter {
 
         String messageCriteria = " 1=1 ";
         mappings.put("message", Arrays.asList(messageCriteria));
-        mappings.put("propsFrom", Arrays.asList(messageCriteria, "and propsFrom.name = 'originalSender' "));
-        mappings.put("propsTo", Arrays.asList(messageCriteria, "and propsTo.name = 'finalRecipient' "));
+        mappings.put("propsFrom", Arrays.asList(messageCriteria));
+        mappings.put("propsTo", Arrays.asList(messageCriteria));
 
         return mappings;
     }

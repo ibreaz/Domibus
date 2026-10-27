@@ -2,6 +2,7 @@ package eu.domibus.core.message.testservice;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.domibus.api.ebms3.Ebms3Constants;
+import eu.domibus.api.model.ProcessingType;
 import eu.domibus.api.model.SignalMessage;
 import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.party.PartyService;
@@ -18,74 +19,78 @@ import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.messaging.MessagingProcessingException;
 import eu.domibus.plugin.Submission;
 import eu.domibus.plugin.handler.MessageSubmitter;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Mocked;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import jakarta.activation.DataSource;
+
 import java.io.IOException;
+
+import static org.mockito.Mockito.*;
 
 /**
  * @author Sebastian-Ion TINCU
  */
 @SuppressWarnings({"ConstantConditions", "SameParameterValue", "ResultOfMethodCallIgnored", "unused"})
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class TestServiceTest {
 
     private static final String MESSAGE_PROPERTY_KEY_FINAL_RECIPIENT = (String) ReflectionTestUtils.getField(TestService.class, "MESSAGE_PROPERTY_KEY_FINAL_RECIPIENT");
 
     private static final String BACKEND_NAME = (String) ReflectionTestUtils.getField(TestService.class, "BACKEND_NAME");
 
-    @Tested
+    @InjectMocks
     private TestService testService;
 
-    @Injectable
+    @Mock
     PartyIdDao partyIdDao;
 
-    @Injectable
+    @Mock
     private PModeProvider pModeProvider;
 
-    @Injectable
+    @Mock
     private UserMessageLogDao userMessageLogDao;
 
-    @Injectable
+    @Mock
     private SignalMessageLogDao signalMessageLogDao;
 
-    @Injectable
+    @Mock
     private UserMessageLog userMessageLog;
 
-    @Injectable
+    @Mock
     private ErrorLogService errorLogService;
 
-    @Injectable
+    @Mock
     private MessageSubmitter messageSubmitter;
 
-    @Injectable
+    @Mock
     private SignalMessageDao signalMessageDao;
 
-    @Injectable
+    @Mock
     UserMessageDao userMessageDao;
 
-    @Injectable
+    @Mock
     UserMessageDeletionService deletionService;
 
-    @Injectable
+    @Mock
     PartyService partyService;
 
-    @Injectable
+    @Mock
     ConnectionMonitoringHelper connectionMonitoringHelper;
 
 
-    @Mocked
+    @Mock
     private ObjectMapper gson;
 
-    @Mocked
+    @Mock
     SignalMessage signalMessage;
 
     private String sender;
@@ -119,10 +124,7 @@ public class TestServiceTest {
 
     @BeforeEach
     public void setUp() throws IOException {
-        new Expectations() {{
-            gson.readValue(anyString, Submission.class);
-            result = submission;
-        }};
+        when(gson.readValue(anyString(), eq(Submission.class))).thenReturn(submission);
     }
 
 
@@ -144,35 +146,23 @@ public class TestServiceTest {
 
     private void givenSenderPartyId(String partyId) {
         this.senderPartyId = partyId;
-        new Expectations() {{
-            pModeProvider.getPartyIdType(sender);
-            result = partyId;
-        }};
+        when(pModeProvider.getPartyIdType(sender)).thenReturn(partyId);
     }
 
     private void givenReceiverPartyId(String partyId) {
         this.receiverPartyId = partyId;
-        new Expectations() {{
-            pModeProvider.getPartyIdType(receiver);
-            result = partyId;
-        }};
+        when(pModeProvider.getPartyIdType(receiver)).thenReturn(partyId);
     }
 
     private void givenServiceType(String serviceType) {
         this.serviceType = serviceType;
-        new Expectations() {{
-            pModeProvider.getServiceType(Ebms3Constants.TEST_SERVICE);
-            result = serviceType;
-        }};
+        when(pModeProvider.getServiceType(Ebms3Constants.TEST_SERVICE)).thenReturn(serviceType);
     }
 
 
     private void givenTheMessageIdentifier(String messageId) throws MessagingProcessingException {
         this.messageId = messageId;
-        new Expectations() {{
-            messageSubmitter.submit(submission, BACKEND_NAME);
-            result = messageId;
-        }};
+        when(messageSubmitter.submit(submission, BACKEND_NAME)).thenReturn(messageId);
     }
 
     private void givenFinalRecipientMessagePropertyContainsInitialValue(String finalRecipient) {
@@ -180,7 +170,7 @@ public class TestServiceTest {
     }
 
     private void whenCreatingTheSubmissionMessageData() throws IOException {
-        returnedSubmission = testService.createSubmission(sender, null);
+        returnedSubmission = testService.createSubmission(sender, null, ProcessingType.PUSH);
     }
 
     private void whenSubmittingTheTestMessageNormallyWithoutDynamicDiscovery() throws Exception {

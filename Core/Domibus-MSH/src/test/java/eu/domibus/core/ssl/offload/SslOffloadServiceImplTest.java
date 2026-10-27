@@ -1,30 +1,34 @@
 package eu.domibus.core.ssl.offload;
 
 import eu.domibus.api.property.DomibusPropertyProvider;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.apache.cxf.transport.http.Address;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.net.URL;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_CONNECTION_CXF_SSL_OFFLOAD_ENABLE;
+import static org.mockito.Mockito.when;
 
 /**
  * @author Sebastian-Ion TINCU
  * @since 5.0
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class SslOffloadServiceImplTest {
 
-    @Injectable
+    @Mock
     private DomibusPropertyProvider domibusPropertyProvider;
 
-    @Tested
+    @InjectMocks
     private SslOffloadServiceImpl sslOffloadService;
 
     @Test
@@ -52,10 +56,7 @@ public class SslOffloadServiceImplTest {
     public void testIsSslOffloadEnabled_sslDomibusPropertyOff() throws Exception {
         // GIVEN
         URL secureUrl = new URL("https://ec.europa.eu");
-        new Expectations() {{
-            domibusPropertyProvider.getBooleanProperty(DOMIBUS_CONNECTION_CXF_SSL_OFFLOAD_ENABLE);
-            result = Boolean.FALSE;
-        }};
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_CONNECTION_CXF_SSL_OFFLOAD_ENABLE)).thenReturn(Boolean.FALSE);
 
         // WHEN
         boolean sslOffloadEnabled = sslOffloadService.isSslOffloadEnabled(secureUrl);
@@ -68,10 +69,7 @@ public class SslOffloadServiceImplTest {
     public void testIsSslOffloadEnabled() throws Exception {
         // GIVEN
         URL secureUrl = new URL("https://ec.europa.eu");
-        new Expectations() {{
-            domibusPropertyProvider.getBooleanProperty(DOMIBUS_CONNECTION_CXF_SSL_OFFLOAD_ENABLE);
-            result = Boolean.TRUE;
-        }};
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_CONNECTION_CXF_SSL_OFFLOAD_ENABLE)).thenReturn(Boolean.TRUE);
 
         // WHEN
         boolean sslOffloadEnabled = sslOffloadService.isSslOffloadEnabled(secureUrl);

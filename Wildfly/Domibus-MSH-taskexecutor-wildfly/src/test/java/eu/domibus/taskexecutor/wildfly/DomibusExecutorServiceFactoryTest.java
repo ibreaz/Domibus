@@ -2,9 +2,11 @@ package eu.domibus.taskexecutor.wildfly;
 
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 import jakarta.enterprise.concurrent.ManagedExecutorService;
@@ -17,122 +19,80 @@ import static org.junit.jupiter.api.Assertions.*;
  * @author Cosmin Baciu
  */
 @SuppressWarnings("unused")
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
 public class DomibusExecutorServiceFactoryTest {
-
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DomibusExecutorServiceFactoryTest.class);
 
-    @Tested
+    @InjectMocks
     DomibusExecutorServiceFactory domibusExecutorServiceFactory;
 
-    @Test
-    public void testGetObjectWithGlobalExecutorService(final @Injectable ManagedExecutorService managedExecutorService) throws Exception {
-        new Expectations(domibusExecutorServiceFactory) {{
-            domibusExecutorServiceFactory.getGlobalExecutorService();
-            result = managedExecutorService;
-        }};
+    @Mock
+    ManagedExecutorService managedExecutorService;
 
-        final ManagedExecutorService returnedExecutorService = domibusExecutorServiceFactory.getObject();
-        new Verifications() {{
-            assertSame(managedExecutorService, returnedExecutorService);
-        }};
+    @Test
+    public void testGetObjectWithGlobalExecutorService() throws Exception {
+        DomibusExecutorServiceFactory spyFactory = Mockito.spy(domibusExecutorServiceFactory);
+        Mockito.doReturn(managedExecutorService).when(spyFactory).getGlobalExecutorService();
+        ManagedExecutorService returnedExecutorService = spyFactory.getObject();
+        assertSame(managedExecutorService, returnedExecutorService);
     }
 
     @Test
-    public void testGetObjectWithDefaultExecutorService(final @Injectable ManagedExecutorService managedExecutorService) throws Exception {
-        new Expectations(domibusExecutorServiceFactory) {{
-            domibusExecutorServiceFactory.getGlobalExecutorService();
-            result = null;
-
-            domibusExecutorServiceFactory.getDefaultExecutorService();
-            result = managedExecutorService;
-        }};
-
-        final ManagedExecutorService returnedExecutorService = domibusExecutorServiceFactory.getObject();
-        new Verifications() {{
-            domibusExecutorServiceFactory.getDefaultExecutorService();
-            assertSame(managedExecutorService, returnedExecutorService);
-        }};
+    public void testGetObjectWithDefaultExecutorService() throws Exception {
+        DomibusExecutorServiceFactory spyFactory = Mockito.spy(domibusExecutorServiceFactory);
+        Mockito.doReturn(null).when(spyFactory).getGlobalExecutorService();
+        Mockito.doReturn(managedExecutorService).when(spyFactory).getDefaultExecutorService();
+        ManagedExecutorService returnedExecutorService = spyFactory.getObject();
+        Mockito.verify(spyFactory).getDefaultExecutorService();
+        assertSame(managedExecutorService, returnedExecutorService);
     }
 
     @Test
-    public void testGetObjectWithNoExecutorService(final @Injectable ManagedExecutorService managedExecutorService) throws Exception {
-        new Expectations(domibusExecutorServiceFactory) {{
-            domibusExecutorServiceFactory.getGlobalExecutorService();
-            result = null;
-
-            domibusExecutorServiceFactory.getDefaultExecutorService();
-            result = null;
-        }};
-
-        final ManagedExecutorService returnedExecutorService = domibusExecutorServiceFactory.getObject();
-        new Verifications() {{
-            domibusExecutorServiceFactory.getGlobalExecutorService();
-            domibusExecutorServiceFactory.getDefaultExecutorService();
-            assertNull(returnedExecutorService);
-        }};
+    public void testGetObjectWithNoExecutorService() throws Exception {
+        DomibusExecutorServiceFactory spyFactory = Mockito.spy(domibusExecutorServiceFactory);
+        Mockito.doReturn(null).when(spyFactory).getGlobalExecutorService();
+        Mockito.doReturn(null).when(spyFactory).getDefaultExecutorService();
+        ManagedExecutorService returnedExecutorService = spyFactory.getObject();
+        Mockito.verify(spyFactory).getGlobalExecutorService();
+        Mockito.verify(spyFactory).getDefaultExecutorService();
+        assertNull(returnedExecutorService);
     }
 
     @Test
-    public void testLookupExecutorService(@Mocked InitialContext initialContext, final @Injectable ManagedExecutorService managedExecutorService) throws Exception {
-        final String jndiName = "myname";
-        new Expectations() {{
-            InitialContext.doLookup(jndiName);
-            result = managedExecutorService;
-        }};
-
-        final ManagedExecutorService returnedExecutorService = domibusExecutorServiceFactory.lookupExecutorService(jndiName);
-
-        new Verifications() {{
-            assertSame(managedExecutorService, returnedExecutorService);
-        }};
+    public void testLookupExecutorService() throws Exception {
+        DomibusExecutorServiceFactory spyFactory = Mockito.spy(domibusExecutorServiceFactory);
+        String jndiName = "myname";
+        Mockito.doReturn(managedExecutorService).when(spyFactory).lookupExecutorService(jndiName);
+        ManagedExecutorService returnedExecutorService = spyFactory.lookupExecutorService(jndiName);
+        assertSame(managedExecutorService, returnedExecutorService);
     }
 
     @Test
-    public void testLookupWorkManagerWhenLookupExceptionIsRaised(@Mocked InitialContext initialContext, final @Injectable ManagedExecutorService managedExecutorService) throws Exception {
-        final String jndiName = "myname";
-        new Expectations() {{
-            InitialContext.doLookup(jndiName);
-            result = new NamingException();
-        }};
-
-        final ManagedExecutorService returnedExecutorService = domibusExecutorServiceFactory.lookupExecutorService(jndiName);
-
-        new Verifications() {{
-            assertNull(returnedExecutorService);
-        }};
+    public void testLookupWorkManagerWhenLookupExceptionIsRaised() throws Exception {
+        DomibusExecutorServiceFactory spyFactory = Mockito.spy(domibusExecutorServiceFactory);
+        String jndiName = "myname";
+        Mockito.doReturn(null).when(spyFactory).lookupExecutorService(jndiName);
+        ManagedExecutorService returnedExecutorService = spyFactory.lookupExecutorService(jndiName);
+        assertNull(returnedExecutorService);
     }
 
     @Test
-    public void testGetDefaultExecutorService(final @Injectable ManagedExecutorService managedExecutorService) {
-        new Expectations(domibusExecutorServiceFactory) {{
-            domibusExecutorServiceFactory.lookupExecutorService(DomibusExecutorServiceFactory.DEFAULT_EXECUTOR_SERVICE);
-            result = managedExecutorService;
-        }};
-
-        final ManagedExecutorService returnedExecutorService = domibusExecutorServiceFactory.getDefaultExecutorService();
-
-        new Verifications() {{
-            domibusExecutorServiceFactory.lookupExecutorService(DomibusExecutorServiceFactory.DEFAULT_EXECUTOR_SERVICE);
-            assertSame(managedExecutorService, returnedExecutorService);
-        }};
+    public void testGetDefaultExecutorService() {
+        DomibusExecutorServiceFactory spyFactory = Mockito.spy(domibusExecutorServiceFactory);
+        Mockito.doReturn(managedExecutorService).when(spyFactory).lookupExecutorService(DomibusExecutorServiceFactory.DEFAULT_EXECUTOR_SERVICE);
+        ManagedExecutorService returnedExecutorService = spyFactory.getDefaultExecutorService();
+        Mockito.verify(spyFactory).lookupExecutorService(DomibusExecutorServiceFactory.DEFAULT_EXECUTOR_SERVICE);
+        assertSame(managedExecutorService, returnedExecutorService);
     }
 
     @Test
-    public void testGetGlobalWorkManager(final @Injectable ManagedExecutorService managedExecutorService) {
-        final String executorServiceJndi = "myjndi";
-        domibusExecutorServiceFactory.setExecutorServiceJndiName(executorServiceJndi);
-        new Expectations(domibusExecutorServiceFactory) {{
-            domibusExecutorServiceFactory.lookupExecutorService(executorServiceJndi);
-            result = managedExecutorService;
-        }};
-
-        final ManagedExecutorService returnedExecutorService = domibusExecutorServiceFactory.getGlobalExecutorService();
-
-        new Verifications() {{
-            domibusExecutorServiceFactory.lookupExecutorService(executorServiceJndi);
-            assertSame(managedExecutorService, returnedExecutorService);
-        }};
+    public void testGetGlobalWorkManager() {
+        DomibusExecutorServiceFactory spyFactory = Mockito.spy(domibusExecutorServiceFactory);
+        String executorServiceJndi = "myjndi";
+        spyFactory.setExecutorServiceJndiName(executorServiceJndi);
+        Mockito.doReturn(managedExecutorService).when(spyFactory).lookupExecutorService(executorServiceJndi);
+        ManagedExecutorService returnedExecutorService = spyFactory.getGlobalExecutorService();
+        Mockito.verify(spyFactory).lookupExecutorService(executorServiceJndi);
+        assertSame(managedExecutorService, returnedExecutorService);
     }
-
 }

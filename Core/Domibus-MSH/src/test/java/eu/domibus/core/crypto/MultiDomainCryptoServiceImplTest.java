@@ -3,18 +3,21 @@ package eu.domibus.core.crypto;
 import eu.domibus.api.cache.DomibusLocalCacheService;
 import eu.domibus.api.crypto.DomibusCryptoType;
 import eu.domibus.api.multitenancy.Domain;
+import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.pki.CertificateEntry;
 import eu.domibus.api.pki.CertificateService;
 import eu.domibus.api.pki.KeyStoreContentInfo;
-import eu.domibus.api.pki.KeystorePersistenceService;
 import eu.domibus.core.certificate.CertificateHelper;
+import eu.domibus.core.cache.DomibusCacheService;
 import eu.domibus.core.crypto.api.DomainCryptoService;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.apache.wss4j.common.ext.WSSecurityException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Spy;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.ObjectProvider;
 
 import java.security.KeyStoreException;
@@ -24,46 +27,48 @@ import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.*;
 
 /**
  * @author Ion Perpegel
  * @since 4.1
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+
 public class MultiDomainCryptoServiceImplTest {
 
-    @Tested
+    @InjectMocks
     private MultiDomainCryptoServiceImpl mdCryptoService;
 
-    @Injectable
+    @Mock
     private DomainCryptoServiceFactory domainCryptoServiceFactory;
 
-    @Injectable
+    @Mock
     private DomibusLocalCacheService domibusLocalCacheService;
 
-    @Injectable
+    @Mock
     private CertificateService certificateService;
 
-    @Injectable
+    @Mock
     private CertificateHelper certificateHelper;
 
-    @Injectable
+    @Mock
     private DomainService domainService;
 
-    @Injectable
-    private KeystorePersistenceService keystorePersistenceService;
+    @Mock
+    private DomainContextProvider domainContextProvider;
 
-    @Injectable
+    @Mock
     private ObjectProvider<DomibusCryptoType> domibusCryptoTypes;
 
-    @Test
-    public void getX509Certificates(@Mocked DomainCryptoServiceImpl cryptoService) throws WSSecurityException {
-        Domain domain = DomainService.DEFAULT_DOMAIN;
+    @Spy
+    private DomibusCacheService domibusCacheService = new DomibusCacheService();
 
-        new Expectations() {{
-            domainCryptoServiceFactory.domainCryptoService(domain);
-            result = cryptoService;
-        }};
+    @Test
+    public void getX509Certificates() throws WSSecurityException {
+        Domain domain = DomainService.DEFAULT_DOMAIN;
+        DomainCryptoServiceImpl cryptoService = mock(DomainCryptoServiceImpl.class);
+        when(domainCryptoServiceFactory.domainCryptoService(domain)).thenReturn(cryptoService);
 
         DomainCryptoService res = mdCryptoService.getDomainCertificateProvider(domain);
         assertEquals(cryptoService, res);
@@ -71,208 +76,137 @@ public class MultiDomainCryptoServiceImplTest {
         DomainCryptoService res2 = mdCryptoService.getDomainCertificateProvider(domain);
         assertEquals(cryptoService, res2);
 
-        new Verifications() {
-        };
+        verify(domainCryptoServiceFactory, times(1)).domainCryptoService(domain);
     }
 
     @Test
-    public void getPrivateKeyPassword(@Mocked DomainCryptoServiceImpl cryptoService) throws KeyStoreException {
+    public void getPrivateKeyPassword() throws KeyStoreException {
         Domain domain = DomainService.DEFAULT_DOMAIN;
         String privateKeyAlias = "blue_gw";
-
-        new Expectations() {{
-            domainCryptoServiceFactory.domainCryptoService(domain);
-            result = cryptoService;
-        }};
+        DomainCryptoServiceImpl cryptoService = mock(DomainCryptoServiceImpl.class);
+        when(domainCryptoServiceFactory.domainCryptoService(domain)).thenReturn(cryptoService);
 
         mdCryptoService.getPrivateKeyPassword(domain, privateKeyAlias);
-
-        new Verifications() {{
-            cryptoService.getPrivateKeyPassword(privateKeyAlias);
-        }};
+        verify(cryptoService).getPrivateKeyPassword(privateKeyAlias);
     }
 
     @Test
-    public void refreshTrustStore(@Mocked DomainCryptoServiceImpl cryptoService) throws KeyStoreException {
+    public void refreshTrustStore() throws KeyStoreException {
         Domain domain = DomainService.DEFAULT_DOMAIN;
-
-        new Expectations() {{
-            domainCryptoServiceFactory.domainCryptoService(domain);
-            result = cryptoService;
-        }};
+        DomainCryptoServiceImpl cryptoService = mock(DomainCryptoServiceImpl.class);
+        when(domainCryptoServiceFactory.domainCryptoService(domain)).thenReturn(cryptoService);
 
         mdCryptoService.resetTrustStore(domain);
-
-        new Verifications() {{
-            cryptoService.resetTrustStore();
-        }};
+        verify(cryptoService).resetTrustStore();
     }
 
     @Test
-    public void replaceTrustStore(@Mocked DomainCryptoServiceImpl cryptoService, @Injectable KeyStoreContentInfo storeInfo) {
+    public void replaceTrustStore() {
         Domain domain = DomainService.DEFAULT_DOMAIN;
-
-        new Expectations() {{
-            domainCryptoServiceFactory.domainCryptoService(domain);
-            result = cryptoService;
-        }};
+        DomainCryptoServiceImpl cryptoService = mock(DomainCryptoServiceImpl.class);
+        KeyStoreContentInfo storeInfo = mock(KeyStoreContentInfo.class);
+        when(domainCryptoServiceFactory.domainCryptoService(domain)).thenReturn(cryptoService);
 
         mdCryptoService.replaceTrustStore(domain, storeInfo);
-
-        new Verifications() {{
-            cryptoService.replaceTrustStore(storeInfo);
-        }};
+        verify(cryptoService).replaceTrustStore(storeInfo);
     }
 
     @Test
-    public void getKeyStore(@Mocked DomainCryptoServiceImpl cryptoService) {
+    public void getKeyStore() {
         Domain domain = DomainService.DEFAULT_DOMAIN;
-
-        new Expectations() {{
-            domainCryptoServiceFactory.domainCryptoService(domain);
-            result = cryptoService;
-        }};
+        DomainCryptoServiceImpl cryptoService = mock(DomainCryptoServiceImpl.class);
+        when(domainCryptoServiceFactory.domainCryptoService(domain)).thenReturn(cryptoService);
 
         mdCryptoService.getKeyStore(domain);
-
-        new Verifications() {{
-            cryptoService.getKeyStore();
-        }};
+        verify(cryptoService).getKeyStore();
     }
 
     @Test
-    public void getTrustStore(@Mocked DomainCryptoServiceImpl cryptoService) {
+    public void getTrustStore() {
         Domain domain = DomainService.DEFAULT_DOMAIN;
-
-        new Expectations() {{
-            domainCryptoServiceFactory.domainCryptoService(domain);
-            result = cryptoService;
-        }};
+        DomainCryptoServiceImpl cryptoService = mock(DomainCryptoServiceImpl.class);
+        when(domainCryptoServiceFactory.domainCryptoService(domain)).thenReturn(cryptoService);
 
         mdCryptoService.getTrustStore(domain);
-
-        new Verifications() {{
-            cryptoService.getTrustStore();
-        }};
+        verify(cryptoService).getTrustStore();
     }
 
     @Test
-    public void isCertificateChainValid(@Mocked DomainCryptoServiceImpl cryptoService) {
+    public void isCertificateChainValid() {
         Domain domain = DomainService.DEFAULT_DOMAIN;
         String alias = "blue_gw";
-
-        new Expectations() {{
-            domainCryptoServiceFactory.domainCryptoService(domain);
-            result = cryptoService;
-        }};
+        DomainCryptoServiceImpl cryptoService = mock(DomainCryptoServiceImpl.class);
+        when(domainCryptoServiceFactory.domainCryptoService(domain)).thenReturn(cryptoService);
 
         mdCryptoService.isCertificateChainValid(domain, alias);
-
-        new Verifications() {{
-            cryptoService.isCertificateChainValid(alias);
-        }};
+        verify(cryptoService).isCertificateChainValid(alias);
     }
 
     @Test
-    public void getCertificateFromKeystore(@Mocked DomainCryptoServiceImpl cryptoService) throws KeyStoreException {
+    public void getCertificateFromKeystore() throws KeyStoreException {
         Domain domain = DomainService.DEFAULT_DOMAIN;
         String alias = "blue_gw";
-
-        new Expectations() {{
-            domainCryptoServiceFactory.domainCryptoService(domain);
-            result = cryptoService;
-        }};
+        DomainCryptoServiceImpl cryptoService = mock(DomainCryptoServiceImpl.class);
+        when(domainCryptoServiceFactory.domainCryptoService(domain)).thenReturn(cryptoService);
 
         mdCryptoService.getCertificateFromKeystore(domain, alias);
-
-        new Verifications() {{
-            cryptoService.getCertificateFromKeyStore(alias);
-        }};
+        verify(cryptoService).getCertificateFromKeyStore(alias);
     }
 
     @Test
-    public void addCertificate(@Mocked DomainCryptoServiceImpl cryptoService, @Mocked X509Certificate certificate) throws KeyStoreException {
+    public void addCertificate() throws KeyStoreException {
         Domain domain = DomainService.DEFAULT_DOMAIN;
         String alias = "blue_gw";
         boolean overwrite = true;
+        DomainCryptoServiceImpl cryptoService = mock(DomainCryptoServiceImpl.class);
+        X509Certificate certificate = mock(X509Certificate.class);
+        when(domainCryptoServiceFactory.domainCryptoService(domain)).thenReturn(cryptoService);
 
-        new Expectations() {{
-            domainCryptoServiceFactory.domainCryptoService(domain);
-            result = cryptoService;
-        }};
-
-        mdCryptoService.addCertificate(domain, certificate, alias, overwrite);
-
-        new Verifications() {{
-            cryptoService.addCertificate(certificate, alias, overwrite);
-        }};
+        mdCryptoService.addCertificateToTrustStore(domain, certificate, alias, overwrite);
+        verify(cryptoService).addCertificateToTrustStore(certificate, alias, overwrite);
     }
 
     @Test
-    public void addCertificates(@Mocked DomainCryptoServiceImpl cryptoService) {
+    public void addCertificates() {
         Domain domain = DomainService.DEFAULT_DOMAIN;
         boolean overwrite = true;
-
-        new Expectations() {{
-            domainCryptoServiceFactory.domainCryptoService(domain);
-            result = cryptoService;
-        }};
+        DomainCryptoServiceImpl cryptoService = mock(DomainCryptoServiceImpl.class);
+        when(domainCryptoServiceFactory.domainCryptoService(domain)).thenReturn(cryptoService);
         List<CertificateEntry> certificates = new ArrayList<>();
-        mdCryptoService.addCertificate(domain, certificates, overwrite);
-
-        new Verifications() {{
-            cryptoService.addCertificate(certificates, overwrite);
-        }};
+        mdCryptoService.addCertificatesToTrustStore(domain, certificates, overwrite);
+        verify(cryptoService).addCertificatesToTrustStore(certificates, overwrite);
     }
 
     @Test
-    public void getCertificateFromTruststore(@Mocked DomainCryptoServiceImpl cryptoService) throws KeyStoreException {
+    public void getCertificateFromTruststore() throws KeyStoreException {
         Domain domain = DomainService.DEFAULT_DOMAIN;
         String alias = "blue_gw";
-
-        new Expectations() {{
-            domainCryptoServiceFactory.domainCryptoService(domain);
-            result = cryptoService;
-        }};
+        DomainCryptoServiceImpl cryptoService = mock(DomainCryptoServiceImpl.class);
+        when(domainCryptoServiceFactory.domainCryptoService(domain)).thenReturn(cryptoService);
 
         mdCryptoService.getCertificateFromTruststore(domain, alias);
-
-        new Verifications() {{
-            cryptoService.getCertificateFromTrustStore(alias);
-        }};
+        verify(cryptoService).getCertificateFromTrustStore(alias);
     }
 
     @Test
-    public void removeCertificate(@Mocked DomainCryptoServiceImpl cryptoService) throws KeyStoreException {
+    public void removeCertificate() throws KeyStoreException {
         Domain domain = DomainService.DEFAULT_DOMAIN;
         String alias = "blue_gw";
+        DomainCryptoServiceImpl cryptoService = mock(DomainCryptoServiceImpl.class);
+        when(domainCryptoServiceFactory.domainCryptoService(domain)).thenReturn(cryptoService);
 
-        new Expectations() {{
-            domainCryptoServiceFactory.domainCryptoService(domain);
-            result = cryptoService;
-        }};
-
-        mdCryptoService.removeCertificate(domain, alias);
-
-        new Verifications() {{
-            cryptoService.removeCertificate(alias);
-        }};
+        mdCryptoService.removeCertificateFromTrustStore(domain, alias);
+        verify(cryptoService).removeCertificateFromTrustStore(alias);
     }
 
     @Test
-    public void removeCertificates(@Mocked DomainCryptoServiceImpl cryptoService) throws KeyStoreException {
+    public void removeCertificates() throws KeyStoreException {
         Domain domain = DomainService.DEFAULT_DOMAIN;
         List<String> aliases = Arrays.asList("blue_gw", "red_gw");
+        DomainCryptoServiceImpl cryptoService = mock(DomainCryptoServiceImpl.class);
+        when(domainCryptoServiceFactory.domainCryptoService(domain)).thenReturn(cryptoService);
 
-        new Expectations() {{
-            domainCryptoServiceFactory.domainCryptoService(domain);
-            result = cryptoService;
-        }};
-
-        mdCryptoService.removeCertificate(domain, aliases);
-
-        new Verifications() {{
-            cryptoService.removeCertificate(aliases);
-        }};
+        mdCryptoService.removeCertificatesFromTrustStore(domain, aliases);
+        verify(cryptoService).removeCertificatesFromTrustStore(aliases);
     }
 }

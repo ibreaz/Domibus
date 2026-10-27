@@ -4,17 +4,16 @@ import com.google.common.collect.Lists;
 import eu.domibus.api.crypto.CryptoException;
 import eu.domibus.api.crypto.NoKeyStoreContentInformationException;
 import eu.domibus.api.crypto.SameResourceCryptoException;
-import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
-import eu.domibus.api.multitenancy.DomibusTaskExecutor;
 import eu.domibus.api.pki.*;
 import eu.domibus.api.pmode.ValidationIssue;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.property.encryption.PasswordDecryptionService;
-import eu.domibus.api.security.TrustStoreEntry;
+import eu.domibus.api.security.StoreEntry;
 import eu.domibus.api.util.DomibusStringUtil;
 import eu.domibus.core.alerts.configuration.common.AlertConfigurationService;
+import eu.domibus.core.alerts.configuration.common.AlertModuleConfiguration;
 import eu.domibus.core.alerts.configuration.generic.RepetitiveAlertConfiguration;
 import eu.domibus.core.alerts.model.common.AlertType;
 import eu.domibus.core.alerts.service.EventService;
@@ -26,11 +25,14 @@ import eu.domibus.core.rest.validators.FieldBlacklistValidator;
 import eu.domibus.core.util.SecurityUtilImpl;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import jakarta.validation.ValidationException;
+import jakarta.xml.bind.DatatypeConverter;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.io.output.ByteArrayOutputStream;
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import org.bouncycastle.asn1.ASN1OctetString;
 import org.bouncycastle.asn1.x509.CertificatePolicies;
@@ -49,12 +51,13 @@ import org.springframework.transaction.annotation.Transactional;
 import javax.naming.InvalidNameException;
 import javax.naming.ldap.LdapName;
 import javax.naming.ldap.Rdn;
-import jakarta.validation.ValidationException;
-import jakarta.xml.bind.DatatypeConverter;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.security.*;
-import java.security.cert.*;
+import java.security.cert.CertificateEncodingException;
+import java.security.cert.CertificateException;
+import java.security.cert.CertificateFactory;
+import java.security.cert.X509Certificate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
@@ -90,8 +93,6 @@ public class CertificateServiceImpl implements CertificateService {
 
     private final KeystorePersistenceService keystorePersistenceService;
 
-    protected final DomibusTaskExecutor domainTaskExecutor;
-
     private final PasswordDecryptionService passwordDecryptionService;
 
     private final DomainContextProvider domainContextProvider;
@@ -102,8 +103,6 @@ public class CertificateServiceImpl implements CertificateService {
 
     private final SecurityUtilImpl securityUtil;
 
-    private final FieldBlacklistValidator fieldBlacklistValidator;
-
     private final DomibusStringUtil domibusStringUtil1;
 
     public CertificateServiceImpl(CertificateRevocationCheckService certificateRevocationCheckService,
@@ -112,7 +111,6 @@ public class CertificateServiceImpl implements CertificateService {
                                   EventService eventService,
                                   CertificateHelper certificateHelper,
                                   KeystorePersistenceService keystorePersistenceService,
-                                  DomibusTaskExecutor domainTaskExecutor,
                                   PasswordDecryptionService passwordDecryptionService,
                                   DomainContextProvider domainContextProvider,
                                   SecurityUtilImpl securityUtil,
@@ -126,13 +124,11 @@ public class CertificateServiceImpl implements CertificateService {
         this.eventService = eventService;
         this.certificateHelper = certificateHelper;
         this.keystorePersistenceService = keystorePersistenceService;
-        this.domainTaskExecutor = domainTaskExecutor;
         this.passwordDecryptionService = passwordDecryptionService;
         this.domainContextProvider = domainContextProvider;
         this.alertConfigurationService = alertConfigurationService;
         this.auditService = auditService;
         this.securityUtil = securityUtil;
-        this.fieldBlacklistValidator = fieldBlacklistValidator;
         this.domibusStringUtil1 = domibusStringUtil1;
         fieldBlacklistValidator.init();
     }
@@ -152,7 +148,7 @@ public class CertificateServiceImpl implements CertificateService {
 
     @Override
     public boolean isCertificateChainValid(KeyStore keyStore, String alias) throws DomibusCertificateException {
-        X509Certificate[] certificateChain = null;
+        X509Certificate[] certificateChain;
         try {
             certificateChain = getCertificateChain(keyStore, alias);
         } catch (KeyStoreException e) {
@@ -186,11 +182,11 @@ public class CertificateServiceImpl implements CertificateService {
     public String extractCommonName(final X509Certificate certificate) throws InvalidNameException {
 
         final String dn = certificate.getSubjectDN().getName();
-        LOG.debug("DN is:[{}]", dn);
+        LOG.debug("DN is: [{}]", dn);
         final LdapName ln = new LdapName(dn);
         for (final Rdn rdn : ln.getRdns()) {
-            if (StringUtils.equalsIgnoreCase(rdn.getType(), "CN")) {
-                LOG.debug("CN is: " + rdn.getValue());
+            if (Strings.CI.equals(rdn.getType(), "CN")) {
+                LOG.debug("CN is: [{}]", rdn.getValue());
                 return rdn.getValue().toString();
             }
         }
@@ -349,22 +345,22 @@ public class CertificateServiceImpl implements CertificateService {
         }
         if (certificates.size() == 1) {
             LOG.trace("In case of unique self-signed certificate, the issuer and the subject are the same: returning it.");
-            return certificates.get(0);
+            return certificates.getFirst();
         }
         LOG.error("Certificate exchange type is X_509_PKIPATHV_1 but no leaf certificate has been found");
         return null;
     }
 
     @Override
-    public TrustStoreEntry convertCertificateContent(String certificateContent) {
+    public StoreEntry convertCertificateContent(String certificateContent) {
         X509Certificate cert = loadCertificate(certificateContent);
-        return createTrustStoreEntry(null, cert);
+        return createStoreEntry(null, cert);
     }
 
     @Override
-    public TrustStoreEntry createTrustStoreEntry(X509Certificate cert, String alias) {
-        LOG.debug("Create TrustStore Entry for [{}] = [{}] ", alias, cert);
-        return createTrustStoreEntry(alias, cert);
+    public StoreEntry createStoreEntry(X509Certificate cert, String alias) {
+        LOG.debug("Create Store Entry for [{}] = [{}] ", alias, cert);
+        return createStoreEntry(alias, cert);
     }
 
     public boolean replaceStore(KeyStoreContentInfo storeInfo, KeystorePersistenceInfo persistenceInfo, boolean checkEqual) {
@@ -457,7 +453,7 @@ public class CertificateServiceImpl implements CertificateService {
     }
 
     @Override
-    public List<TrustStoreEntry> getStoreEntries(KeystorePersistenceInfo keystorePersistenceInfo) {
+    public List<StoreEntry> getStoreEntries(KeystorePersistenceInfo keystorePersistenceInfo) {
         KeyStoreContentInfo storeInfo = keystorePersistenceService.loadStore(keystorePersistenceInfo);
         KeyStore store = loadStore(storeInfo);
 
@@ -467,13 +463,8 @@ public class CertificateServiceImpl implements CertificateService {
     @Override
     public boolean addCertificate(KeystorePersistenceInfo persistenceInfo, byte[] certificateContent, String alias, boolean overwrite) {
         X509Certificate certificate = loadCertificate(certificateContent);
-        List<CertificateEntry> certificates = Arrays.asList(new CertificateEntry(alias, certificate));
+        List<CertificateEntry> certificates = List.of(new CertificateEntry(alias, certificate));
 
-        return doAddCertificatesAndSave(persistenceInfo, certificates, overwrite);
-    }
-
-    @Override
-    public boolean addCertificates(KeystorePersistenceInfo persistenceInfo, List<CertificateEntry> certificates, boolean overwrite) {
         return doAddCertificatesAndSave(persistenceInfo, certificates, overwrite);
     }
 
@@ -483,19 +474,14 @@ public class CertificateServiceImpl implements CertificateService {
     }
 
     @Override
-    public boolean removeCertificate(KeystorePersistenceInfo persistenceInfo, String alias) {
-        List<String> aliases = Arrays.asList(alias);
-        return doRemoveCertificatesAndPersist(persistenceInfo, aliases);
+    public boolean removeEntry(KeystorePersistenceInfo persistenceInfo, String alias) {
+        List<String> aliases = List.of(alias);
+        return doRemoveEntriesAndPersist(persistenceInfo, aliases);
     }
 
     @Override
-    public boolean removeCertificates(KeystorePersistenceInfo persistenceInfo, List<String> aliases) {
-        return doRemoveCertificatesAndPersist(persistenceInfo, aliases);
-    }
-
-    @Override
-    public boolean removeCertificates(KeyStore keyStore, List<String> aliases) {
-        return doRemoveCertificates(keyStore, aliases) > 0;
+    public boolean removeEntries(KeyStore keyStore, List<String> aliases) {
+        return doRemoveEntries(keyStore, aliases) > 0;
     }
 
     @Override
@@ -517,14 +503,14 @@ public class CertificateServiceImpl implements CertificateService {
     }
 
     @Override
-    public List<TrustStoreEntry> getStoreEntries(final KeyStore store) {
+    public List<StoreEntry> getStoreEntries(final KeyStore store) {
         try {
-            List<TrustStoreEntry> storeEntries = new ArrayList<>();
+            List<StoreEntry> storeEntries = new ArrayList<>();
             final Enumeration<String> aliases = store.aliases();
             while (aliases.hasMoreElements()) {
                 final String alias = aliases.nextElement();
                 final X509Certificate certificate = (X509Certificate) store.getCertificate(alias);
-                TrustStoreEntry storeEntry = createTrustStoreEntry(alias, certificate);
+                StoreEntry storeEntry = createStoreEntry(alias, certificate);
                 if (storeEntry != null) {
                     Integer certificateExpiryAlertDays = domibusPropertyProvider.getIntegerProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_ALERT_CERT_IMMINENT_EXPIRATION_DELAY_DAYS);
                     storeEntry.setCertificateExpiryAlertDays(certificateExpiryAlertDays);
@@ -539,20 +525,6 @@ public class CertificateServiceImpl implements CertificateService {
             LOG.warn("Could not extract entries from the store", ex);
             return Lists.newArrayList();
         }
-    }
-
-    @Override
-    public void saveStoresFromDBToDisk(KeystorePersistenceInfo keystorePersistenceInfo, List<Domain> domains) {
-        String name = keystorePersistenceInfo.getName();
-        LOG.info("Persisting the store [{}] for all domains if not yet exists.", name);
-        for (Domain domain : domains) {
-            try {
-                domainTaskExecutor.submit(() -> keystorePersistenceService.saveStoreFromDBToDisk(keystorePersistenceInfo), domain);
-            } catch (DomibusCertificateException dce) {
-                LOG.warn("The store [{}] for domain [{}] could not be persisted!", name, domain, dce);
-            }
-        }
-        LOG.info("Finished persisting the store [{}] for all domains.", name);
     }
 
     @Override
@@ -599,34 +571,81 @@ public class CertificateServiceImpl implements CertificateService {
     }
 
     private boolean sameProperties(KeyStoreContentInfo storeInfo, KeystorePersistenceInfo persistenceInfo) {
-        return StringUtils.equalsIgnoreCase(storeInfo.getFileName(), FilenameUtils.getName(persistenceInfo.getFileLocation()))
-                && StringUtils.equals(storeInfo.getPassword(), persistenceInfo.getPassword());
+        return Strings.CI.equals(storeInfo.getFileName(), FilenameUtils.getName(persistenceInfo.getFileLocation()))
+                && Strings.CS.equals(storeInfo.getPassword(), persistenceInfo.getPassword());
     }
 
-    protected void copyStoreContent(KeyStore srcStore, KeyStore destStore, String srcStorePassword, String destKeyEntryPassword) {
+    @Override
+    public boolean copyStoreContent(KeyStore srcStore, KeyStore destStore, String srcStorePassword, String destKeyEntryPassword) {
+        boolean keyEntriesResult = copyKeyEntries(srcStore, destStore, srcStorePassword, destKeyEntryPassword);
+        boolean certificateEntriesResult = copyCertificateEntries(srcStore, destStore);
+        return keyEntriesResult || certificateEntriesResult;
+    }
+
+    @Override
+    public boolean copyKeyEntries(KeyStore srcStore, KeyStore destStore, String srcStorePassword, String destKeyEntryPassword, String... aliases) {
+        Set<String> aliasesToCopy = getAliasesForCopying(srcStore, aliases).stream()
+                .filter(alias -> isKeyEntry(srcStore, alias))
+                .peek(alias -> LOG.debug("Alias [{}] is present in the source keystore", alias))
+                .filter(alias -> !containsAlias(destStore, alias))
+                .peek(alias -> LOG.debug("Alias [{}] is missing in the destination keystore", alias))
+                .collect(Collectors.toUnmodifiableSet());
+        aliasesToCopy.forEach(alias -> copyKeyEntry(srcStore, destStore, srcStorePassword, destKeyEntryPassword, alias));
+        LOG.info("Copied aliases into the destination keystore: [{}]", aliasesToCopy);
+        return !aliasesToCopy.isEmpty();
+    }
+
+    private void copyKeyEntry(KeyStore srcStore, KeyStore destStore, String srcStorePassword, String destKeyEntryPassword, String alias) {
         try {
-            final Enumeration<String> aliases = srcStore.aliases();
-            KeyStore.ProtectionParameter srcStoreProtection = new KeyStore.PasswordProtection(srcStorePassword.toCharArray());
-            while (aliases.hasMoreElements()) {
-                String alias = aliases.nextElement();
-                if (srcStore.isKeyEntry(alias)) {
-                    KeyStore.ProtectionParameter destKeyEntryProtection = new KeyStore.PasswordProtection(destKeyEntryPassword.toCharArray());
-                    KeyStore.Entry entry = srcStore.getEntry(alias, srcStoreProtection);
-                    destStore.setEntry(alias, entry, destKeyEntryProtection);
-                    LOG.debug("Copied key entry named [{}]", alias);
-                } else {
-                    final X509Certificate certificate = (X509Certificate) srcStore.getCertificate(alias);
-                    destStore.setCertificateEntry(alias, certificate);
-                    LOG.debug("Copied certificate [{}] named [{}]", certificate, alias);
-                }
-            }
+            KeyStore.ProtectionParameter srcStoreProtection = Optional.ofNullable(srcStorePassword)
+                .map(String::toCharArray)
+                .map(KeyStore.PasswordProtection::new)
+                .orElse(new KeyStore.PasswordProtection(new char[0]));
+            KeyStore.Entry entry = srcStore.getEntry(alias, srcStoreProtection);
+
+            KeyStore.ProtectionParameter destKeyEntryProtection = new KeyStore.PasswordProtection(destKeyEntryPassword.toCharArray());
+            destStore.setEntry(alias, entry, destKeyEntryProtection);
         } catch (Exception e) {
-            throw new DomibusCertificateException("Error while copying content from source store to destination store", e);
+            throw new DomibusCertificateException("Error while copying key entries from source store to destination store", e);
         }
     }
 
+    @Override
+    public boolean copyCertificateEntries(KeyStore srcStore, KeyStore destStore, String... aliases) {
+        Set<String> aliasesToCopy = getAliasesForCopying(srcStore, aliases).stream()
+                .filter(alias -> isCertificateEntry(srcStore, alias))
+                .peek(alias -> LOG.debug("Alias [{}] is present in the source keystore", alias))
+                .filter(alias -> !containsAlias(destStore, alias))
+                .peek(alias -> LOG.debug("Alias [{}] is missing in the destination keystore", alias))
+                .collect(Collectors.toUnmodifiableSet());
+        aliasesToCopy.forEach(alias -> copyCertificateEntry(srcStore, destStore, alias));
+        LOG.info("Copied aliases into the destination keystore: [{}]", aliasesToCopy);
+        return !aliasesToCopy.isEmpty();
+    }
+
+    private void copyCertificateEntry(KeyStore srcStore, KeyStore destStore, String alias) {
+        try {
+            final X509Certificate certificate = (X509Certificate) srcStore.getCertificate(alias);
+            destStore.setCertificateEntry(alias, certificate);
+            LOG.debug("Copied certificate [{}] named [{}]", certificate, alias);
+        } catch (Exception e) {
+            throw new DomibusCertificateException("Error while copying certificate entries from source store to destination store", e);
+        }
+    }
+
+    private Set<String> getAliasesForCopying(KeyStore keystore, String... aliases) {
+        Set<String> entryAliases = new HashSet<>();
+        if (aliases == null || aliases.length == 0) {
+            entryAliases.addAll(getAliases(keystore));
+        }else {
+            entryAliases.addAll(Arrays.asList(aliases));
+        }
+        LOG.debug("Aliases to copy [{}]", entryAliases);
+        return entryAliases;
+    }
+
     protected boolean doAddCertificatesAndSave(KeystorePersistenceInfo persistenceInfo, List<CertificateEntry> certificates, boolean overwrite) {
-        LOG.info("Adding certificates [{}] to [{}]", certificates.stream().map(certificateEntry -> certificateEntry.getAlias()).collect(Collectors.toList()), persistenceInfo.getFileLocation());
+        LOG.info("Adding certificates [{}] to [{}]", certificates.stream().map(CertificateEntry::getAlias).toList(), persistenceInfo.getFileLocation());
         KeyStore store = getStore(persistenceInfo);
 
         return doAddCertificatesAndSave(store, persistenceInfo, certificates, overwrite);
@@ -655,28 +674,28 @@ public class CertificateServiceImpl implements CertificateService {
         return addedNr;
     }
 
-    protected boolean doRemoveCertificatesAndPersist(KeystorePersistenceInfo persistenceInfo, List<String> aliases) {
+    protected boolean doRemoveEntriesAndPersist(KeystorePersistenceInfo persistenceInfo, List<String> aliases) {
         KeyStore store = getStore(persistenceInfo);
 
-        return doRemoveCertificatesAndPersist(store, persistenceInfo, aliases);
+        return doRemoveEntriesAndPersist(store, persistenceInfo, aliases);
     }
 
-    private boolean doRemoveCertificatesAndPersist(KeyStore store, KeystorePersistenceInfo persistenceInfo, List<String> aliases) {
-        int removedNr = doRemoveCertificates(store, aliases);
+    private boolean doRemoveEntriesAndPersist(KeyStore store, KeystorePersistenceInfo persistenceInfo, List<String> aliases) {
+        int removedNr = doRemoveEntries(store, aliases);
         if (removedNr > 0) {
-            LOG.debug("Removed [{}] certificates so persisting the store.", removedNr);
+            LOG.debug("Removed [{}] entries so persisting the store.", removedNr);
             keystorePersistenceService.saveStore(store, persistenceInfo);
             auditService.addCertificateRemovedAudit(persistenceInfo.getName());
             return true;
         }
-        LOG.trace("Removed 0 certificates so exiting without persisting the store.");
+        LOG.trace("Removed 0 entries so exiting without persisting the store.");
         return false;
     }
 
-    private int doRemoveCertificates(KeyStore store, List<String> aliases) {
+    private int doRemoveEntries(KeyStore store, List<String> aliases) {
         int removedNr = 0;
         for (String alias : aliases) {
-            boolean removed = doRemoveCertificate(store, alias);
+            boolean removed = doRemoveEntry(store, alias);
             if (removed) {
                 removedNr++;
             }
@@ -685,16 +704,12 @@ public class CertificateServiceImpl implements CertificateService {
     }
 
     protected boolean doAddCertificate(KeyStore keystore, X509Certificate certificate, String alias, boolean overwrite) {
-        boolean containsAlias;
-        try {
-            containsAlias = keystore.containsAlias(alias);
-        } catch (final KeyStoreException e) {
-            throw new CryptoException("Error while trying to get the alias from the store. This should never happen", e);
-        }
-        if (containsAlias && !overwrite) {
-            LOG.info("The store already contains alias [{}] and the overwrite is false so no adding.", alias);
+        boolean exists = containsAlias(keystore, alias);
+        if (exists && !overwrite) {
+            LOG.info("The store already contains alias [{}] and the overwrite is false so not adding.", alias);
             return false;
         }
+
         if (!overwrite && certificateHelper.containsAndIdentical(keystore, alias, certificate)) {
             LOG.info("The store already contains alias [{}] and it is identical so no adding.", alias);
             return false;
@@ -703,7 +718,7 @@ public class CertificateServiceImpl implements CertificateService {
         try {
             checkDuplicatesCertificatesForAdd(keystore, certificate, alias);
 
-            if (containsAlias) {
+            if (exists) {
                 keystore.deleteEntry(alias);
                 LOG.info("Deleted certificate with alias [{}]", alias);
             }
@@ -715,20 +730,15 @@ public class CertificateServiceImpl implements CertificateService {
         }
     }
 
-    protected boolean doRemoveCertificate(KeyStore keystore, String alias) {
-        boolean containsAlias;
-        try {
-            containsAlias = keystore.containsAlias(alias);
-        } catch (final KeyStoreException e) {
-            throw new CryptoException("Error while trying to get the alias from the store. This should never happen", e);
-        }
-        if (!containsAlias) {
-            LOG.info("The store does not contain alias [{}] so no removing.", alias);
+    protected boolean doRemoveEntry(KeyStore keystore, String alias) {
+        boolean exists = containsAlias(keystore, alias);
+        if (!exists) {
+            LOG.info("The store does not contain alias [{}] so not removing.", alias);
             return false;
         }
         try {
             keystore.deleteEntry(alias);
-            LOG.info("Removed certificate with alias [{}]", alias);
+            LOG.info("Removed entry with alias [{}]", alias);
             return true;
         } catch (final KeyStoreException e) {
             throw new ConfigurationException(e);
@@ -857,13 +867,12 @@ public class CertificateServiceImpl implements CertificateService {
     }
 
     protected void sendCertificateExpiredAlerts(BooleanSupplier shouldStop) {
-        RepetitiveAlertConfiguration configuration = (RepetitiveAlertConfiguration) alertConfigurationService.getConfiguration(AlertType.CERT_EXPIRED);
-        final boolean activeModule = configuration.isActive();
-        LOG.debug("Certificate expired alert module activated:[{}]", activeModule);
-        if (!activeModule) {
-            LOG.info("Certificate Expired Module is not active; returning.");
+        AlertModuleConfiguration alertConfiguration = alertConfigurationService.getConfiguration(AlertType.CERT_EXPIRED);
+        if (!alertConfiguration.isActive()) {
+            LOG.info("Certificate Expired Module is not active; skipping check.");
             return;
         }
+        RepetitiveAlertConfiguration configuration = (RepetitiveAlertConfiguration) alertConfiguration;
         final Integer revokedDuration = configuration.getDelay();
         final Integer revokedFrequency = configuration.getFrequency();
         Date endNotification = Date.from(ZonedDateTime.now(ZoneOffset.UTC).minusDays(revokedDuration).toInstant());
@@ -900,13 +909,12 @@ public class CertificateServiceImpl implements CertificateService {
      * @param shouldStop if returns true, stop the loop
      */
     protected void sendCertificateImminentExpirationAlerts(BooleanSupplier shouldStop) {
-        RepetitiveAlertConfiguration configuration = (RepetitiveAlertConfiguration) alertConfigurationService.getConfiguration(AlertType.CERT_IMMINENT_EXPIRATION);
-        final Boolean activeModule = configuration.isActive();
-        LOG.debug("Certificate Imminent expiration alert module activated:[{}]", activeModule);
-        if (BooleanUtils.isNotTrue(activeModule)) {
-            LOG.info("Imminent Expiration Certificate Module is not active; returning.");
+        AlertModuleConfiguration alertConfiguration = alertConfigurationService.getConfiguration(AlertType.CERT_IMMINENT_EXPIRATION);
+        if (BooleanUtils.isNotTrue(alertConfiguration.isActive())) {
+            LOG.info("Imminent Expiration Certificate Module is not active; skipping check.");
             return;
         }
+        RepetitiveAlertConfiguration configuration = (RepetitiveAlertConfiguration) alertConfiguration;
         final Integer imminentExpirationDelay = configuration.getDelay();
         final Integer imminentExpirationFrequency = configuration.getFrequency();
 
@@ -945,13 +953,13 @@ public class CertificateServiceImpl implements CertificateService {
     }
 
     protected boolean isPemFormat(String content) {
-        return StringUtils.startsWith(StringUtils.trim(content), "-----BEGIN CERTIFICATE-----");
+        return Strings.CS.startsWith(StringUtils.trim(content), "-----BEGIN CERTIFICATE-----");
     }
 
-    private TrustStoreEntry createTrustStoreEntry(String alias, final X509Certificate certificate) {
+    private StoreEntry createStoreEntry(String alias, final X509Certificate certificate) {
         if (certificate == null)
             return null;
-        TrustStoreEntry entry = new TrustStoreEntry(
+        StoreEntry entry = new StoreEntry(
                 alias,
                 certificate.getSubjectDN().getName(),
                 certificate.getIssuerDN().getName(),
@@ -1058,7 +1066,7 @@ public class CertificateServiceImpl implements CertificateService {
         // Create a temporary keystore with existing certs plus the new one
         KeyStore tempStore;
         try {
-            tempStore = KeyStore.getInstance("JKS");
+            tempStore = KeyStore.getInstance("PKCS12");
             tempStore.load(null, null);
         } catch (Exception e) {
             throw new DomibusCertificateException("Error initializing temporary keystore", e);
@@ -1068,12 +1076,12 @@ public class CertificateServiceImpl implements CertificateService {
         Enumeration<String> existingAliases = keystore.aliases();
         while (existingAliases.hasMoreElements()) {
             String existingAlias = existingAliases.nextElement();
-            if (!existingAlias.equals(newAlias)) {
+            if(!Strings.CI.equals(existingAlias, newAlias))  {
                 tempStore.setCertificateEntry(existingAlias, keystore.getCertificate(existingAlias));
             }
         }
         // Add the new certificate
-        tempStore.setCertificateEntry(newAlias, newCertificate);
+        tempStore.setCertificateEntry(newAlias.toLowerCase(Locale.ENGLISH), newCertificate);
 
         // Check for duplicates in the combined store
         checkDuplicateCertificates(tempStore);
@@ -1094,7 +1102,7 @@ public class CertificateServiceImpl implements CertificateService {
 
         try {
             for (Map.Entry<String, List<String>> certificateGroup : identicalCertificateGroups.entrySet()) {
-                String firstAliasOfTheGroup = certificateGroup.getValue().get(0);
+                String firstAliasOfTheGroup = certificateGroup.getValue().getFirst();
                 String allAliasesInTheGroup = String.join("/", certificateGroup.getValue());
 
                 // get the certificate for this group and add in the issuerSnMap and skiMap to be able to check for duplicates
@@ -1170,12 +1178,9 @@ public class CertificateServiceImpl implements CertificateService {
                 final String alias = aliases.nextElement();
                 java.security.cert.Certificate cert = store.getCertificate(alias);
 
-                if (!(cert instanceof X509Certificate)) {
+                if (!(cert instanceof X509Certificate certificate)) {
                     continue;
                 }
-
-                final X509Certificate certificate = (X509Certificate) cert;
-
                 // Use certificate encoded bytes as the key for grouping
                 String encodedKey;
                 try {
@@ -1192,4 +1197,74 @@ public class CertificateServiceImpl implements CertificateService {
         }
         return encodedCertAliasMap;
     }
+
+    @Override
+    public boolean containsAlias(KeyStore keystore, String alias) {
+        validateKeystore(keystore);
+        validateAlias(alias);
+
+        try {
+            boolean result = keystore.containsAlias(alias.toLowerCase(Locale.ENGLISH));
+            LOG.debug("Does keystore alias [{}] exist? [{}]", alias, result);
+            return result;
+        } catch (KeyStoreException e) {
+            throw new CryptoException("Error while trying to check if the store contains alias " + alias, e);
+        }
+    }
+
+    @Override
+    public boolean isKeyEntry(KeyStore keystore, String alias) {
+        validateKeystore(keystore);
+        validateAlias(alias);
+
+        try {
+            boolean result = keystore.isKeyEntry(alias.toLowerCase(Locale.ENGLISH));
+            LOG.debug("Is keystore alias [{}] a key entry? [{}]", alias, result);
+            return result;
+        } catch (KeyStoreException e) {
+            throw new CryptoException("Error while trying to check if the store alias is a key entry", e);
+        }
+    }
+
+    @Override
+    public boolean isCertificateEntry(KeyStore keystore, String alias) {
+        validateKeystore(keystore);
+        validateAlias(alias);
+
+        try {
+            boolean result = keystore.isCertificateEntry(alias.toLowerCase(Locale.ENGLISH));
+            LOG.debug("Is keystore alias [{}] a certificate entry? [{}]", alias, result);
+            return result;
+        } catch (KeyStoreException e) {
+            throw new CryptoException("Error while trying to check if the store alias is a certificate entry", e);
+        }
+    }
+
+    @Override
+    public List<String> getAliases(KeyStore keystore) {
+        validateKeystore(keystore);
+
+        try {
+            List<String> aliases = Collections.list(keystore.aliases());
+            LOG.debug("Keystore aliases: [{}]", aliases);
+            return aliases;
+        } catch (KeyStoreException e) {
+            throw new CryptoException("Error while trying to retrieve the store aliases as a list", e);
+        }
+    }
+
+    public void validateKeystore(KeyStore keystore) {
+        if (keystore == null) {
+            LOG.debug("Keystore not provided");
+            throw new IllegalArgumentException("Keystore not provided");
+        }
+    }
+
+    public void validateAlias(String alias) {
+        if (alias == null) {
+            LOG.debug("Alias not provided");
+            throw new IllegalArgumentException("Alias not provided");
+        }
+    }
+
 }

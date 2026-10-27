@@ -7,35 +7,40 @@ import eu.domibus.core.alerts.configuration.common.AlertConfigurationService;
 import eu.domibus.core.alerts.model.common.AlertType;
 import eu.domibus.core.alerts.model.common.EventType;
 import eu.domibus.core.user.plugin.AuthenticationDAO;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.VerificationsInOrder;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.when;
 
 /**
  * @author Thomas Dussart
  * @since 4.0
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class PluginUserAlertsServiceImplTest {
 
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     private AuthenticationDAO userDao;
 
-    @Injectable
+    @Mock
     private EventService eventService;
 
-    @Injectable
+    @Mock
     AlertConfigurationService alertConfigurationService;
 
-    @Tested
+    @InjectMocks
     private PluginUserAlertsServiceImpl userAlertsService;
 
     @Test
@@ -67,17 +72,11 @@ public class PluginUserAlertsServiceImplTest {
     }
 
     @Test
-    public void testGetAccountDisabledConfiguration(@Injectable AccountDisabledModuleConfiguration accountDisabledModuleConfiguration) {
-        new Expectations() {{
-            alertConfigurationService.getConfiguration(AlertType.PLUGIN_USER_ACCOUNT_DISABLED);
-            result = accountDisabledModuleConfiguration;
-        }};
+    public void testGetAccountDisabledConfiguration(@Mock AccountDisabledModuleConfiguration accountDisabledModuleConfiguration) {
 
+        when(alertConfigurationService.getConfiguration(AlertType.PLUGIN_USER_ACCOUNT_DISABLED)).thenReturn(accountDisabledModuleConfiguration);
+        InOrder inOrder = inOrder(alertConfigurationService);
         userAlertsService.getAccountDisabledConfiguration();
-
-        new VerificationsInOrder() {{
-            alertConfigurationService.getConfiguration(AlertType.PLUGIN_USER_ACCOUNT_DISABLED);
-            times = 1;
-        }};
+        inOrder.verify(alertConfigurationService).getConfiguration(AlertType.PLUGIN_USER_ACCOUNT_DISABLED);
     }
 }

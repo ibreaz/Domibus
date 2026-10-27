@@ -7,8 +7,9 @@
 
     <parent>
         <groupId>eu.domibus</groupId>
-        <artifactId>tomcat</artifactId>
-        <version>5.2.2-JEE-10-SNAPSHOT</version>
+        <artifactId>domibus</artifactId>
+        <version>5.2.2-JEE10-SNAPSHOT</version>
+        <relativePath>../../pom.xml</relativePath>
     </parent>
     <artifactId>domibus-msh-jms-activemq</artifactId>
     <packaging>jar</packaging>
@@ -102,9 +103,15 @@
             <artifactId>junit-jupiter-api</artifactId>
             <scope>test</scope>
         </dependency>
+
         <dependency>
-            <groupId>org.jmockit</groupId>
-            <artifactId>jmockit</artifactId>
+            <groupId>org.mockito</groupId>
+            <artifactId>mockito-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.mockito</groupId>
+            <artifactId>mockito-junit-jupiter</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

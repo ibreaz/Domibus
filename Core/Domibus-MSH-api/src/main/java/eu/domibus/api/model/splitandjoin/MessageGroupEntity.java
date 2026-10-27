@@ -21,13 +21,17 @@ import java.math.BigInteger;
 @Table(name = "TB_SJ_MESSAGE_GROUP")
 @NamedQueries({
         @NamedQuery(name = "MessageGroupEntity.findByUserMessageEntityId", query = "SELECT gr FROM MessageFragmentEntity frag join frag.group gr where frag.entityId= :USER_MESSAGE_ENTITY_ID"),
+        @NamedQuery(name = "MessageGroupEntity.findGroupIdByUserMessageEntityId", query = "SELECT gr.groupId FROM MessageFragmentEntity frag join frag.group gr where frag.entityId= :USER_MESSAGE_ENTITY_ID"),
         @NamedQuery(name = "MessageGroupEntity.findByUserMessageEntityIdWithMessageHeader", query = "SELECT gr FROM MessageFragmentEntity frag join frag.group gr join fetch gr.messageHeaderEntity where frag.entityId= :USER_MESSAGE_ENTITY_ID"),
         @NamedQuery(name = "MessageGroupEntity.findByGroupId", query = "SELECT c FROM MessageGroupEntity c where c.groupId=:GROUP_ID"),
         @NamedQuery(name = "MessageGroupEntity.findByGroupIdWithMessageHeader", query = "SELECT c FROM MessageGroupEntity c left join fetch c.messageHeaderEntity where c.groupId=:GROUP_ID"),
         @NamedQuery(name = "MessageGroupEntity.findReceivedNonExpiredOrRejected", query = "SELECT c FROM MessageGroupEntity c where c.mshRole.role = :MSH_ROLE " +
                 "and c.fragmentCount <> c.receivedFragments and ( (c.rejected is null or c.rejected=false) or (c.expired is null or c.expired=false) )"),
         @NamedQuery(name = "MessageGroupEntity.findSendNonExpiredOrRejected", query = "SELECT c FROM MessageGroupEntity c, UserMessageLog msg join msg.userMessage um where c.mshRole.role = :MSH_ROLE " +
-                " and ( (c.rejected is null or c.rejected=false) or (c.expired is null or c.expired=false) ) and c.sourceMessage.entityId = um.entityId and msg.messageStatus.entityId = :SOURCE_MSG_STATUS_ID")
+                " and ( (c.rejected is null or c.rejected=false) or (c.expired is null or c.expired=false) ) and c.sourceMessage.entityId = um.entityId and msg.messageStatus.entityId = :SOURCE_MSG_STATUS_ID"),
+        @NamedQuery(name = "MessageGroupEntity.findGroupIdsBySourceMessageIds", query = "select gr.entityId from MessageGroupEntity gr where gr.sourceMessage.entityId in :IDS"),
+        @NamedQuery(name = "MessageGroupEntity.findSourceMessageIds", query = "select gr.sourceMessage.entityId from MessageGroupEntity gr where gr.sourceMessage.entityId in :IDS"),
+        @NamedQuery(name = "MessageGroupEntity.deleteByGroupIds", query = "delete from MessageGroupEntity gr where gr.entityId in :GROUP_IDS")
 })
 public class MessageGroupEntity extends AbstractBaseEntity {
 
@@ -60,6 +64,10 @@ public class MessageGroupEntity extends AbstractBaseEntity {
 
     @Column(name = "EXPIRED")
     protected Boolean expired;
+
+    @Version
+    @Column(name = "VERSION")
+    protected int version;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "MSH_ROLE_ID_FK")
@@ -166,6 +174,14 @@ public class MessageGroupEntity extends AbstractBaseEntity {
 
     public void setExpired(Boolean expired) {
         this.expired = expired;
+    }
+
+    public int getVersion() {
+        return version;
+    }
+
+    public void setVersion(int version) {
+        this.version = version;
     }
 
     public MSHRoleEntity getMshRole() {

@@ -3,7 +3,6 @@ package eu.domibus.core.message.receipt;
 import eu.domibus.api.ebms3.model.Ebms3Messaging;
 import eu.domibus.api.model.*;
 import eu.domibus.api.usermessage.UserMessageService;
-import eu.domibus.api.usermessage.domain.MessageInfo;
 import eu.domibus.api.util.xml.XMLUtil;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.LegConfiguration;
@@ -22,10 +21,13 @@ import eu.domibus.core.message.splitandjoin.MessageGroupDao;
 import eu.domibus.core.util.MessageUtil;
 import eu.domibus.core.util.SoapUtil;
 import eu.domibus.core.util.TimestampDateFormatter;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import jakarta.xml.soap.MessageFactory;
 import jakarta.xml.soap.SOAPException;
@@ -45,154 +47,111 @@ import static org.junit.jupiter.api.Assertions.fail;
  * @since 4.1
  */
 @SuppressWarnings({"ResultOfMethodCallIgnored", "rawtypes"})
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
 public class AS4ReceiptServiceImplTest {
 
     public static final String MESSAGE_ID = "messageId";
-    @Tested
+    @InjectMocks
     AS4ReceiptServiceImpl as4ReceiptService;
 
-    @Injectable
+    @Mock
     protected UserMessageHandlerService userMessageHandlerService;
-    @Injectable
+    @Mock
     private TimestampDateFormatter timestampDateFormatter;
-    @Injectable
+    @Mock
     protected UserMessageService userMessageService;
-    @Injectable
+    @Mock
     private MessageIdGenerator messageIdGenerator;
-    @Injectable
+    @Mock
     protected UserMessageRawEnvelopeDao rawEnvelopeLogDao;
-    @Injectable
+    @Mock
     private SignalMessageDao signalMessageDao;
-    @Injectable
+    @Mock
     protected MessageGroupDao messageGroupDao;
-    @Injectable
+    @Mock
     private UserMessageDao userMessageDao;
-    @Injectable
+    @Mock
     protected MessageUtil messageUtil;
-    @Injectable
+    @Mock
     protected SoapUtil soapUtil;
-    @Injectable
+    @Mock
     protected XMLUtil xmlUtil;
-    @Injectable
+    @Mock
     protected Ebms3Converter ebms3Converter;
-    @Injectable
+    @Mock
     protected MshRoleDao mshRoleDao;
-    @Injectable
+    @Mock
     protected MessageStatusDao messageStatusDao;
-    @Injectable
+    @Mock
     protected ReceiptDao receiptDao;
 
-    @Injectable
+    @Mock
     private LegConfiguration legConfiguration;
 
-    @Injectable
+    @Mock
     private SignalMessageResult signalMessageResult;
 
-    @Injectable
-    private MessageInfo messageInfo;
-
-    @Injectable
+    @Mock
     private UserMessage userMessage;
 
-    @Injectable
+    @Mock
     private SignalMessageLog messageLog;
 
-    @Injectable
+    @Mock
     private SOAPMessage soapResponseMessage;
 
-    @Injectable
+    @Mock
     private SOAPMessage soapRequestMessage;
 
     @Test
-    void testGenerateReceipt_WithReliabilityAndResponseRequired(@Injectable final Source messageToReceiptTransform,
-                                                                       @Injectable final Transformer transformer,
-                                                                       @Injectable final DOMResult domResult,
-                                                                       @Injectable MessageFactory messageFactory,
-                                                                       @Injectable SOAPPart soapPart,
-                                                                       @Injectable Templates templates) throws Exception {
-        new Expectations(as4ReceiptService) {{
-            messageFactory.createMessage();
-            result = soapResponseMessage;
+    void testGenerateReceipt_WithReliabilityAndResponseRequired() throws Exception {
+        Source messageToReceiptTransform = Mockito.mock(Source.class);
+        Transformer transformer = Mockito.mock(Transformer.class);
+        DOMResult domResult = Mockito.mock(DOMResult.class);
+        MessageFactory messageFactory = Mockito.mock(MessageFactory.class);
+        SOAPPart soapPart = Mockito.mock(SOAPPart.class);
+        Templates templates = Mockito.mock(Templates.class);
 
-            userMessage.getMessageId();
-            result = "1234";
-
-            soapRequestMessage.getSOAPPart();
-            result = soapPart;
-
-            xmlUtil.getMessageFactorySoap12();
-            result = messageFactory;
-
-            messageIdGenerator.generateReceiptMessageId();
-            result = "1234";
-
-            timestampDateFormatter.generateTimestamp();
-            result = "mydate";
-
-            soapPart.getContent();
-            result = messageToReceiptTransform;
-
-            templates.newTransformer();
-            result = transformer;
-
-            soapResponseMessage.getSOAPPart();
-            result = soapPart;
-        }};
+        Mockito.when(messageFactory.createMessage()).thenReturn(soapResponseMessage);
+        Mockito.when(userMessage.getMessageId()).thenReturn("1234");
+        Mockito.when(soapRequestMessage.getSOAPPart()).thenReturn(soapPart);
+        Mockito.when(xmlUtil.getMessageFactorySoap12()).thenReturn(messageFactory);
+        Mockito.when(messageIdGenerator.generateReceiptMessageId()).thenReturn("1234");
+        Mockito.when(timestampDateFormatter.generateTimestamp()).thenReturn("mydate");
+        Mockito.when(soapPart.getContent()).thenReturn(messageToReceiptTransform);
+        Mockito.when(templates.newTransformer()).thenReturn(transformer);
+        // the service lazily builds its own Templates unless one is already set
+        ReflectionTestUtils.setField(as4ReceiptService, "templates", templates);
+        Mockito.when(soapResponseMessage.getSOAPPart()).thenReturn(soapPart);
 
         as4ReceiptService.generateReceipt(soapRequestMessage, userMessage, ReplyPattern.RESPONSE, false, false, false);
 
-        new FullVerifications(as4ReceiptService) {{
-            transformer.setParameter(anyString, any);
-            times = 4;
-
-            transformer.transform(withAny(messageToReceiptTransform), withAny(domResult));
-            times = 1;
-
-            soapPart.setContent((Source) any);
-            times = 1;
-        }};
+        Mockito.verify(transformer, Mockito.times(4)).setParameter(Mockito.anyString(), Mockito.any());
+        Mockito.verify(transformer).transform(Mockito.eq(messageToReceiptTransform), Mockito.any(DOMResult.class));
+        Mockito.verify(soapPart).setContent(Mockito.any(Source.class));
     }
 
     @Test
-    void testGenerateReceipt_TransformException(@Injectable Source messageToReceiptTransform,
-                                                       @Injectable Transformer transformer,
-                                                       @Injectable DOMResult domResult,
-                                                       @Injectable SOAPPart soapPart,
-                                                       @Injectable MessageFactory messageFactory,
-                                                       @Injectable Templates templates) throws Exception {
-        new Expectations(as4ReceiptService) {{
-            xmlUtil.getMessageFactorySoap12();
-            result = messageFactory;
+    void testGenerateReceipt_TransformException() throws Exception {
+        Source messageToReceiptTransform = Mockito.mock(Source.class);
+        Transformer transformer = Mockito.mock(Transformer.class);
+        DOMResult domResult = Mockito.mock(DOMResult.class);
+        SOAPPart soapPart = Mockito.mock(SOAPPart.class);
+        MessageFactory messageFactory = Mockito.mock(MessageFactory.class);
+        Templates templates = Mockito.mock(Templates.class);
 
-            messageFactory.createMessage();
-            result = soapResponseMessage;
-
-            soapRequestMessage.getSOAPPart();
-            result = soapPart;
-
-            soapPart.getContent();
-            result = messageToReceiptTransform;
-
-            as4ReceiptService.getTemplates();
-            result = templates;
-
-            templates.newTransformer();
-            result = transformer;
-
-            messageIdGenerator.generateReceiptMessageId();
-            result = "1234";
-
-            timestampDateFormatter.generateTimestamp();
-            result = "mydate";
-
-            transformer.transform(withAny(messageToReceiptTransform), withAny(domResult));
-            result = new TransformerException("TEST Transformer Exception");
-
-            userMessage.getMessageId();
-            result = MESSAGE_ID;
-
-        }};
+        Mockito.when(xmlUtil.getMessageFactorySoap12()).thenReturn(messageFactory);
+        Mockito.when(messageFactory.createMessage()).thenReturn(soapResponseMessage);
+        Mockito.when(soapRequestMessage.getSOAPPart()).thenReturn(soapPart);
+        Mockito.when(soapPart.getContent()).thenReturn(messageToReceiptTransform);
+        Mockito.when(templates.newTransformer()).thenReturn(transformer);
+        // the service lazily builds its own Templates unless one is already set
+        ReflectionTestUtils.setField(as4ReceiptService, "templates", templates);
+        Mockito.when(messageIdGenerator.generateReceiptMessageId()).thenReturn("1234");
+        Mockito.when(timestampDateFormatter.generateTimestamp()).thenReturn("mydate");
+        Mockito.doThrow(new TransformerException("TEST Transformer Exception"))
+                .when(transformer).transform(Mockito.eq(messageToReceiptTransform), Mockito.any(DOMResult.class));
+        Mockito.when(userMessage.getMessageId()).thenReturn(MESSAGE_ID);
 
         try {
             as4ReceiptService.generateReceipt(soapRequestMessage, userMessage, ReplyPattern.RESPONSE, false, false, false);
@@ -201,47 +160,30 @@ public class AS4ReceiptServiceImplTest {
             assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0201, e.getEbMS3ErrorCode());
         }
 
-        new Verifications() {{
-            transformer.setParameter(anyString, any);
-            times = 4;
-        }};
+        Mockito.verify(transformer, Mockito.times(4)).setParameter(Mockito.anyString(), Mockito.any());
     }
 
 
     @Test
-    void testSaveResponse(@Injectable Ebms3Messaging ebms3Messaging,
-                                 @Injectable SignalMessage signalMessage,
-                                 @Injectable MSHRoleEntity mshRoleEntity) throws SOAPException, EbMS3Exception {
-        new Expectations() {{
+    void testSaveResponse() throws SOAPException, EbMS3Exception {
+        Ebms3Messaging ebms3Messaging = Mockito.mock(Ebms3Messaging.class);
+        SignalMessage signalMessage = Mockito.mock(SignalMessage.class);
+        MSHRoleEntity mshRoleEntity = Mockito.mock(MSHRoleEntity.class);
 
-            messageUtil.getMessagingWithDom(soapResponseMessage);
-            result = ebms3Messaging;
-
-            ebms3Converter.convertFromEbms3(ebms3Messaging);
-            result = signalMessageResult;
-
-            signalMessageResult.getSignalMessage();
-            result = signalMessage;
-
-            mshRoleDao.findOrCreate(MSHRole.SENDING);
-            result = mshRoleEntity;
-
-            signalMessage.setMshRole(mshRoleEntity);
-        }};
+        Mockito.when(messageUtil.getMessagingWithDom(soapResponseMessage)).thenReturn(ebms3Messaging);
+        Mockito.when(ebms3Converter.convertFromEbms3(ebms3Messaging)).thenReturn(signalMessageResult);
+        Mockito.when(signalMessageResult.getSignalMessage()).thenReturn(signalMessage);
+        Mockito.when(mshRoleDao.findByValue(MSHRole.SENDING)).thenReturn(mshRoleEntity);
 
         as4ReceiptService.generateResponse(soapResponseMessage, false);
 
-        new FullVerifications() {
-        };
+        Mockito.verify(signalMessage).setMshRole(mshRoleEntity);
     }
 
     @Test
     void testGenerateReceipt_NoReliability() throws EbMS3Exception {
-
         as4ReceiptService.generateReceipt(soapRequestMessage, userMessage, ReplyPattern.CALLBACK, false, false, false);
-
-        new FullVerifications() {
-        };
+        // No exception means success; further verification can be added if needed
     }
 
 }

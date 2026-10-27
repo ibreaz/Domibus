@@ -11,15 +11,32 @@
 
     <context:property-placeholder system-properties-mode="ENVIRONMENT" ignore-resource-not-found="false" ignore-unresolvable="false"/>
 
-    <broker useJmx="${activeMQ.jmx.active}" brokerName="${activeMQ.brokerName}"  persistent="${activeMQ.persistent}" schedulerSupport="true" dataDirectory="${domibus.work.location:${domibus.config.location}}/work/activemq_data" tmpDataDirectory="${domibus.work.location:${domibus.config.location}}/temp">
+    <!-- EmbeddedActiveMQXmlConfiguration resolves broker settings, directory paths and browse size
+         as Java-defined beans in the parent Domibus context; '#' references those beans. -->
+
+    <!-- One local broker, NOT the comma-separated JMX inventory in activeMQ.brokerName.
+         Java resolves legacy standalone fallbacks. HA requires explicit embedded settings.
+         startAsync lets a standby wait for the shared-store lock without blocking Spring startup.
+         Keep useShutdownHook="false", including when migrating custom broker XML: Domibus must
+         finish accepted work before Spring stops the broker and releases the shared-store lock.
+         An independent broker JVM hook runs concurrently with Tomcat and bypasses that ordering. -->
+    <broker id="broker" useJmx="${activeMQ.jmx.active}"
+            brokerName="#domibusEmbeddedBrokerName"
+            persistent="${activeMQ.persistent}" schedulerSupport="true"
+            startAsync="#domibusEmbeddedStartAsync" useShutdownHook="false"
+            dataDirectory="#domibusEmbeddedDataDirectory"
+            schedulerDirectory="#domibusEmbeddedSchedulerDirectory"
+            tmpDataDirectory="#domibusEmbeddedTmpDataDirectory">
         <managementContext>
             <managementContext createConnector="true" connectorPort="${activeMQ.connectorPort}"/>
         </managementContext>
         <transportConnectors>
-            <transportConnector uri="${activeMQ.transportConnector.uri}" disableAsyncDispatch="true"/>
+            <!-- Server bind address; failover belongs on the JMS client, not this connector. -->
+            <transportConnector uri="#domibusEmbeddedBindUri" disableAsyncDispatch="true"/>
         </transportConnectors>
         <persistenceAdapter>
-            <kahaDB directory="${domibus.work.location:${domibus.config.location}}/work/kahadb" />
+            <!-- All master/slave candidates must use the SAME shared directory with reliable exclusive locks. -->
+            <kahaDB directory="#domibusEmbeddedKahadbDirectory" />
         </persistenceAdapter>
         <systemUsage>
             <systemUsage>
@@ -81,6 +98,12 @@
             <queue id="wsPluginSendQueue"
                    physicalName="${wsplugin.send.queue:domibus.wsplugin.send.queue}"/>
 
+            <!-- REST Plugin queues -->
+            <queue id="restPluginSendQueue"
+                   physicalName="domibus.rest.plugin.send.queue"/>
+            <queue id="restBackendNotificationQueue"
+                   physicalName="domibus.notification.rest"/>
+
             <!-- Internal queues of JMS backend plugin -->
             <queue id="jmsPluginToBackendQueue"
                        physicalName="domibus.backend.jms.replyQueue"/>
@@ -97,7 +120,8 @@
         <destinationPolicy>
             <policyMap>
                 <policyEntries>
-                    <policyEntry queue=">">
+                    <!-- Apply the Java-resolved browse size before startup; a standby must not access live destinations. -->
+                    <policyEntry queue=">" maxBrowsePageSize="#domibusMaxBrowsePageSize">
                         <deadLetterStrategy>
                             <!--<individualDeadLetterStrategy queuePrefix="DLQ."/>-->
                             <sharedDeadLetterStrategy processExpired="false">
@@ -110,7 +134,7 @@
                             <roundRobinDispatchPolicy/>
                         </dispatchPolicy>
                     </policyEntry>
-                    <policyEntry queue="domibus.internal.earchive.notification.queue">
+                    <policyEntry queue="domibus.internal.earchive.notification.queue" maxBrowsePageSize="#domibusMaxBrowsePageSize">
                         <deadLetterStrategy>
                             <sharedDeadLetterStrategy processExpired="false">
                                 <deadLetterQueue>
@@ -130,7 +154,6 @@
             <simpleAuthenticationPlugin anonymousAccessAllowed="false">
                 <users>
                     <authenticationUser username="${activeMQ.username}" password="${activeMQ.password}" groups="users"/>
-                    <authenticationUser username="admin" password="123456" groups="admins,users" />
                 </users>
             </simpleAuthenticationPlugin>
             <authorizationPlugin>
@@ -166,12 +189,13 @@
                             <redeliveryPolicy queue="domibus.internal.earchive.notification.dlq" maximumRedeliveries="0"/>
                             <redeliveryPolicy queue="${fsplugin.send.queue:domibus.fsplugin.send.queue}" maximumRedeliveries="0"/>
                             <redeliveryPolicy queue="${wsplugin.send.queue:domibus.wsplugin.send.queue}" maximumRedeliveries="0"/>
+                            <redeliveryPolicy queue="domibus.rest.plugin.send.queue" maximumRedeliveries="0"/>
                         </redeliveryPolicyEntries>
                     </redeliveryPolicyMap>
                 </redeliveryPolicyMap>
             </redeliveryPlugin>
 
-            <discardingDLQBrokerPlugin dropAll="false" dropOnly="domibus.internal.earchive.notification.dlq domibus.internal.dispatch.queue domibus.internal.pull.queue domibus.internal.alert.queue domibus.internal.earchive.queue domibus.internal.largeMessage.queue domibus.internal.retentionMessage.queue ${fsplugin.send.queue:domibus.fsplugin.send.queue} ${wsplugin.send.queue:domibus.wsplugin.send.queue}" reportInterval="10000"/>
+            <discardingDLQBrokerPlugin dropAll="false" dropOnly="domibus.internal.earchive.notification.dlq domibus.internal.dispatch.queue domibus.internal.pull.queue domibus.internal.alert.queue domibus.internal.earchive.queue domibus.internal.largeMessage.queue domibus.internal.retentionMessage.queue ${fsplugin.send.queue:domibus.fsplugin.send.queue} ${wsplugin.send.queue:domibus.wsplugin.send.queue} domibus.rest.plugin.send.queue" reportInterval="10000"/>
         </plugins>
     </broker>
 

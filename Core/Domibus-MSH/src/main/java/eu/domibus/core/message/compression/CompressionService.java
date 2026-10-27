@@ -14,17 +14,16 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
 import eu.domibus.messaging.MessageConstants;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
 import jakarta.activation.DataHandler;
 import jakarta.activation.DataSource;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.List;
-import java.util.zip.GZIPInputStream;
 
 /**
  * This class is responsible for compression handling of incoming and outgoing ebMS3 messages.
@@ -88,7 +87,7 @@ public class CompressionService {
             return false;
         }
 
-        if (partInfo.getPartProperties() == null) {
+        if (partInfo.getPartProperties() == null && partInfo.getMime() == null) {
             LOG.businessError(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_COMPRESSION_FAILURE_MISSING_MIME_TYPE, partInfo.getHref(), messageId);
             throw EbMS3ExceptionBuilder.getInstance()
                     .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0303)
@@ -99,11 +98,17 @@ public class CompressionService {
         }
 
         String mimeType = null;
-        for (final Property property : partInfo.getPartProperties()) {
-            if (Property.MIME_TYPE.equalsIgnoreCase(property.getName())) {
-                mimeType = property.getValue();
-                break;
+        if (partInfo.getPartProperties() != null) {
+            for (final Property property : partInfo.getPartProperties()) {
+                if (Property.MIME_TYPE.equalsIgnoreCase(property.getName())) {
+                    mimeType = property.getValue();
+                    break;
+                }
             }
+        }
+
+        if (StringUtils.isBlank(mimeType)) {
+            mimeType = partInfo.getMime();
         }
 
         if (mimeType == null || mimeType.isEmpty()) {
@@ -164,6 +169,10 @@ public class CompressionService {
             }
         }
 
+        if (StringUtils.isBlank(mimeType)) {
+            mimeType = partInfo.getMime();
+        }
+
         if (!payloadCompressed) {
             LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_DECOMPRESSION_NOT_ENABLED, partInfo.getHref());
             LOG.debug("Decompression is not needed: payload is not compressed");
@@ -175,7 +184,7 @@ public class CompressionService {
         compressionProperty.setValue(MessageConstants.COMPRESSION_PROPERTY_VALUE);
         partInfo.removeProperty(compressionProperty);
 
-        if (mimeType == null) {
+        if (mimeType == null || mimeType.isEmpty()) {
             LOG.businessError(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_DECOMPRESSION_FAILURE_MISSING_MIME_TYPE, partInfo.getHref(), messageId);
             throw EbMS3ExceptionBuilder.getInstance()
                     .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0303)
@@ -194,37 +203,31 @@ public class CompressionService {
         validateDecompression(messageId, partInfo, mimeType);
     }
 
+    /**
+     * Validates that the compressed payload can be fully decompressed without errors.
+     * {@link DecompressionDataSource} is used to apply the appropriate decompressor for the MIME type.
+     * The stream is read in chunks without buffering the full uncompressed content into memory
+     * (avoiding ByteArrayOutputStream) to prevent {@link OutOfMemoryError} on large attachments.
+     *
+     * @param messageId the message identifier
+     * @param partInfo the payload part info to validate
+     * @param mimeType the MIME type of the payload
+     * @throws EbMS3Exception if decompression fails (EBMS:0303)
+     */
     public void validateDecompression(String messageId, PartInfo partInfo, String mimeType) throws EbMS3Exception {
         LOG.debug("Property [{}] is enabled, performing decompression validation for partInfo [{}].", DomibusPropertyMetadataManagerSPI.DOMIBUS_PAYLOAD_DECOMPRESSION_VALIDATION_ACTIVE, partInfo.getHref());
 
-        try (InputStream is = new DecompressionDataSource(partInfo.getPayloadDatahandler().getDataSource(), mimeType).getInputStream()) {
-            if (is.available() > 0) {
-                LOG.debug("Creating decompression data source was successful [{}]", partInfo.getHref());
-            }
-        } catch (IOException e) {
-            LOG.businessError(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_COMPRESSION_FAILURE, partInfo.getHref(), e);
-            throw EbMS3ExceptionBuilder.getInstance()
-                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0303)
-                    .message("Decompression exception")
-                    .refToMessageId(messageId)
-                    .mshRole(MSHRole.RECEIVING)
-                    .build();
-        }
-
         long decompressedSize = 0;
-
-        try (ByteArrayOutputStream os = new ByteArrayOutputStream();
-             GZIPInputStream gis = new GZIPInputStream(partInfo.getPayloadDatahandler().getDataSource().getInputStream())) {
-            byte[] buffer = new byte[1024];
+        // Stream through the decompressed content to validate stream integrity and compute decompressed size.
+        // We avoid writing bytes into a ByteArrayOutputStream to prevent excessive JVM heap allocation for large files.
+        try (InputStream is = new DecompressionDataSource(partInfo.getPayloadDatahandler().getDataSource(), mimeType).getInputStream()) {
+            byte[] buffer = new byte[4096];
             int len;
-            while ((len = gis.read(buffer)) != -1) {
+            while ((len = is.read(buffer)) != -1) {
                 decompressedSize += len;
-                os.write(buffer, 0, len);
             }
-
             LOG.info("Decompression validation successful for partInfo [{}], decompressed size [{}] bytes",
                     partInfo.getHref(), decompressedSize);
-
         } catch (IOException e) {
             LOG.businessError(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_COMPRESSION_FAILURE, partInfo.getHref(), e);
             throw EbMS3ExceptionBuilder.getInstance()

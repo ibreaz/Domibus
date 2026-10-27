@@ -44,6 +44,7 @@
         </encoder>
     </appender>
     <!--    Async logging: uncomment this-->
+    <!--    For monitoring the async appender, use eu.domibus.core.metrics.MonitoringAsyncAppender instead of ch.qos.logback.classic.AsyncAppender -->
     <!--    <appender name="DEFAULT-ASYNC-FILE" class="ch.qos.logback.classic.AsyncAppender">-->
     <!--        <queueSize>3000</queueSize>-->
     <!--        <discardingThreshold>0</discardingThreshold>-->
@@ -176,6 +177,9 @@
     <!--  In order to enable logging of request/responses please change the loglevel to INFO -->
     <logger name="org.apache.cxf" level="WARN"/>
 
+    <!--  EhCache logs cache access failures (e.g. serialization errors when writing to the disk tier) at INFO: keep them visible -->
+    <logger name="org.ehcache.impl.internal.resilience" level="INFO"/>
+
     <root level="WARN">
         <appender-ref ref="file"/>
         <!--        REPLACE appender-ref "file" with "DEFAULT-ASYNC-FILE" for async logging-->
@@ -183,4 +187,8 @@
         <appender-ref ref="error_file"/>
         <appender-ref ref="stdout"/>
     </root>
+    <!-- Activate the shutdownHook to give the logger some additional seconds of life at shutdown -->
+    <shutdownHook class="eu.domibus.core.logging.DomibusShutdownHook">
+        <delay>5 seconds</delay>
+    </shutdownHook>
 </configuration>

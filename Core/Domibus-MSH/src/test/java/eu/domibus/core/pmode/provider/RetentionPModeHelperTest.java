@@ -5,10 +5,14 @@ import eu.domibus.common.model.configuration.Mpc;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import jakarta.xml.bind.JAXBContext;
 import jakarta.xml.bind.JAXBException;
@@ -28,6 +32,7 @@ import static org.mockito.Mockito.lenient;
  * @since 3.3
  */
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class RetentionPModeHelperTest {
 
     private static final String VALID_PMODE_CONFIG_URI = "samplePModes/domibus-configuration-valid.xml";
@@ -179,6 +184,19 @@ public class RetentionPModeHelperTest {
 
         // THEN
         Assertions.assertEquals(4, retentionValue);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "14400, -1, -1, true",
+            "-1, -1, -1, false",
+            "14400, 10, -1, false",
+            "14400, -1, 10, false",
+            "14400, 10, 10, false",
+            "-1, 10, 10, false"
+    })
+    public void testIsDeprecatedConfigEnabled(int retentionSent, int retentionSentFailure, int retentionSentSuccess, boolean expectedResult) {
+        Assertions.assertEquals(expectedResult, RetentionPModeHelper.isDeprecatedConfigEnabled(retentionSent, retentionSentFailure, retentionSentSuccess));
     }
 
 }

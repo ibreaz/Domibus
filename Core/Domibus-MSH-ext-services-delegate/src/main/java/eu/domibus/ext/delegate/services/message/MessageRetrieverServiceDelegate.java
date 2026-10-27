@@ -4,14 +4,15 @@ import eu.domibus.api.message.UserMessageSecurityService;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.security.AuthUtils;
+import eu.domibus.api.security.OutOfScopeMessageAccessException;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.common.ErrorResult;
 import eu.domibus.common.MessageStatus;
+import eu.domibus.ext.exceptions.OutOfScopeMessageAccessExtException;
 import eu.domibus.ext.services.MessageRetrieverExtService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.DuplicateMessageException;
-import eu.domibus.messaging.MessageConstants;
 import eu.domibus.messaging.MessageNotFoundException;
 import eu.domibus.plugin.Submission;
 import eu.domibus.plugin.handler.MessageRetriever;
@@ -94,7 +95,7 @@ public class MessageRetrieverServiceDelegate implements MessageRetrieverExtServi
     @Override
     public MessageStatus getStatus(String messageId) throws MessageNotFoundException, DuplicateMessageException {
         try {
-            userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(messageId);
+            checkMessageAuthorizationWithUnsecureLoginAllowed(messageId);
         } catch (eu.domibus.api.messaging.MessageNotFoundException e) {
             LOG.debug(e.getMessage());
             return eu.domibus.common.MessageStatus.NOT_FOUND;
@@ -106,7 +107,7 @@ public class MessageRetrieverServiceDelegate implements MessageRetrieverExtServi
     public MessageStatus getStatus(String messageId, eu.domibus.common.MSHRole mshRole) throws MessageNotFoundException {
         MSHRole role = MSHRole.valueOf(mshRole.name());
         try {
-            userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(messageId, role);
+            checkMessageAuthorizationWithUnsecureLoginAllowed(messageId, role);
         } catch (eu.domibus.api.messaging.MessageNotFoundException e) {
             LOG.debug(e.getMessage());
             return eu.domibus.common.MessageStatus.NOT_FOUND;
@@ -117,7 +118,7 @@ public class MessageRetrieverServiceDelegate implements MessageRetrieverExtServi
     @Override
     public MessageStatus getStatus(Long messageEntityId) throws MessageNotFoundException {
         try {
-            userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(messageEntityId);
+            checkMessageAuthorizationWithUnsecureLoginAllowed(messageEntityId);
         } catch (eu.domibus.api.messaging.MessageNotFoundException e) {
             LOG.debug(e.getMessage());
             return eu.domibus.common.MessageStatus.NOT_FOUND;
@@ -127,7 +128,7 @@ public class MessageRetrieverServiceDelegate implements MessageRetrieverExtServi
 
     @Override
     public List<? extends ErrorResult> getErrorsForMessage(String messageId) throws MessageNotFoundException, DuplicateMessageException {
-        userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(messageId);
+        checkMessageAuthorizationWithUnsecureLoginAllowed(messageId);
 
         return messageRetriever.getErrorsForMessage(messageId);
     }
@@ -136,7 +137,7 @@ public class MessageRetrieverServiceDelegate implements MessageRetrieverExtServi
     public List<? extends ErrorResult> getErrorsForMessage(String messageId, eu.domibus.common.MSHRole mshRole) throws MessageNotFoundException {
         MSHRole role = MSHRole.valueOf(mshRole.name());
 
-        userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(messageId, role);
+        checkMessageAuthorizationWithUnsecureLoginAllowed(messageId, role);
 
         return messageRetriever.getErrorsForMessage(messageId, mshRole);
     }
@@ -171,6 +172,34 @@ public class MessageRetrieverServiceDelegate implements MessageRetrieverExtServi
     }
 
     protected void checkMessageAuthorization(UserMessage userMessage) {
-        userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(userMessage, MessageConstants.FINAL_RECIPIENT);
+        try {
+            userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(userMessage);
+        } catch (OutOfScopeMessageAccessException e) {
+            throw new OutOfScopeMessageAccessExtException(e.getMessage(), e);
+        }
+    }
+
+    private void checkMessageAuthorizationWithUnsecureLoginAllowed(String messageId) {
+        try {
+            userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(messageId);
+        } catch (OutOfScopeMessageAccessException e) {
+            throw new OutOfScopeMessageAccessExtException(e.getMessage(), e);
+        }
+    }
+
+    private void checkMessageAuthorizationWithUnsecureLoginAllowed(String messageId, MSHRole mshRole) {
+        try {
+            userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(messageId, mshRole);
+        } catch (OutOfScopeMessageAccessException e) {
+            throw new OutOfScopeMessageAccessExtException(e.getMessage(), e);
+        }
+    }
+
+    private void checkMessageAuthorizationWithUnsecureLoginAllowed(Long messageEntityId) {
+        try {
+            userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(messageEntityId);
+        } catch (OutOfScopeMessageAccessException e) {
+            throw new OutOfScopeMessageAccessExtException(e.getMessage(), e);
+        }
     }
 }

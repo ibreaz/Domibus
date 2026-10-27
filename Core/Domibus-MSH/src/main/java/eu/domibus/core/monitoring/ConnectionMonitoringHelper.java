@@ -1,9 +1,10 @@
 package eu.domibus.core.monitoring;
 
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
+import eu.domibus.api.model.ProcessingType;
 import eu.domibus.api.party.PartyService;
 import eu.domibus.api.property.DomibusPropertyException;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.common.model.configuration.Party;
 import eu.domibus.core.message.testservice.TestServiceException;
 import eu.domibus.core.pmode.provider.PModeProvider;
@@ -37,25 +38,33 @@ public class ConnectionMonitoringHelper {
 
     protected final PModeProvider pModeProvider;
 
-    private final DomibusPropertyProvider domibusPropertyProvider;
+    private final DomibusPropertyManager domibusPropertyProvider;
 
-    public ConnectionMonitoringHelper(PartyService partyService, PModeProvider pModeProvider, DomibusPropertyProvider domibusPropertyProvider) {
+    public ConnectionMonitoringHelper(PartyService partyService, PModeProvider pModeProvider, DomibusPropertyManager domibusPropertyProvider) {
         this.partyService = partyService;
         this.pModeProvider = pModeProvider;
         this.domibusPropertyProvider = domibusPropertyProvider;
     }
 
-    public void validateReceiver(String receiverParty) {
-        List<String> toParties = partyService.findPushToPartyNamesForTest();
-        if (!toParties.contains(receiverParty)) {
-            throw new TestServiceException(DomibusCoreErrorCode.DOM_003, "Cannot send a test message because the receiverParty party [" + receiverParty + "] is not a responder in any test process.");
+    public void validateReceiver(String receiverParty, ProcessingType processingType) {
+        if (processingType == ProcessingType.PUSH) {
+            List<String> toParties = partyService.findPushToPartyNamesForTest();
+            if (!toParties.contains(receiverParty)) {
+                throw new TestServiceException(DomibusCoreErrorCode.DOM_003, "Cannot send a PUSH test message because the receiverParty party [" + receiverParty + "] is not a responder in any PUSH test process.");
+            }
+        }
+        if (processingType == ProcessingType.PULL) {
+            List<String> toParties = partyService.findPullToPartyNamesForTest();
+            if (!toParties.contains(receiverParty)) {
+                throw new TestServiceException(DomibusCoreErrorCode.DOM_003, "Cannot send a PULL test message because the receiverParty party [" + receiverParty + "] is not an initiator in any PULL test process.");
+            }
         }
     }
 
     public void validateSender(String senderParty) {
         List<String> fromParties = partyService.getGatewayPartyIdentifiers();
         if (!fromParties.contains(senderParty)) {
-            throw new TestServiceException(DomibusCoreErrorCode.DOM_003, "Cannot send a test message because the senderParty party [" + senderParty + "] is not an initiator in any test process.");
+            throw new TestServiceException(DomibusCoreErrorCode.DOM_003, "Cannot send a test message because the senderParty party [" + senderParty + "] is not the gateway party.");
         }
     }
 

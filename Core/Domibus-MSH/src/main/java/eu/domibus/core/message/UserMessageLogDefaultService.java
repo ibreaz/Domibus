@@ -11,7 +11,6 @@ import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
-import org.apache.commons.lang3.BooleanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -70,22 +69,26 @@ public class UserMessageLogDefaultService implements UserMessageLogService {
                                                 ProcessingType processingType,
                                                 Integer maxAttempts,
                                                 String backendName,
+                                                Boolean autoSendIfComplete,
                                                 Boolean asyncNotificationForLeg,
-                                                DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
+                                                DynamicDiscoveryValueSource dynamicDiscoveryValueSource,
+                                                String securityProfile) {
         UserMessageLog userMessageLog = new UserMessageLog();
         userMessageLog.setAsyncNotificationOverride(asyncNotificationForLeg);
         userMessageLog.setUserMessage(userMessage);
-        final MessageStatusEntity messageStatusEntity = messageStatusDao.findOrCreate(MessageStatus.valueOf(messageStatus));
+        userMessageLog.setSecurityProfile(securityProfile);
+        final MessageStatusEntity messageStatusEntity = messageStatusDao.findByValue(MessageStatus.valueOf(messageStatus));
         userMessageLog.setMessageStatus(messageStatusEntity);
 
-        final MSHRoleEntity mshRoleEntity = mshRoleDao.findOrCreate(MSHRole.valueOf(mshRole));
+        final MSHRoleEntity mshRoleEntity = mshRoleDao.findByValue(MSHRole.valueOf(mshRole));
         userMessageLog.setMshRole(mshRoleEntity);
 
-        final NotificationStatusEntity notificationStatusEntity = notificationStatusDao.findOrCreate(NotificationStatus.valueOf(notificationStatus));
+        final NotificationStatusEntity notificationStatusEntity = notificationStatusDao.findByValue(NotificationStatus.valueOf(notificationStatus));
         userMessageLog.setNotificationStatus(notificationStatusEntity);
 
         userMessageLog.setSendAttemptsMax(maxAttempts);
         userMessageLog.setBackend(backendName);
+        userMessageLog.setAutoSendIfComplete(autoSendIfComplete == null || autoSendIfComplete);
         userMessageLog.setProcessingType(processingType);
         userMessageLog.setDynamicDiscoveryValueSource(dynamicDiscoveryValueSource);
 
@@ -118,6 +121,37 @@ public class UserMessageLogDefaultService implements UserMessageLogService {
                                Integer maxAttempts,
                                String backendName,
                                DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
+        return save(legConfiguration, userMessage, messageStatus, notificationStatus, mshRole, processingType,
+                maxAttempts, backendName, null, dynamicDiscoveryValueSource);
+    }
+
+    @Transactional
+    public UserMessageLog save(LegConfiguration legConfiguration,
+                               UserMessage userMessage,
+                               String messageStatus,
+                               String notificationStatus,
+                               String mshRole,
+                               ProcessingType processingType,
+                               Integer maxAttempts,
+                               String backendName,
+                               Boolean autoSendIfComplete,
+                               DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
+        return save(legConfiguration, userMessage, messageStatus, notificationStatus, mshRole, processingType,
+                maxAttempts, backendName, autoSendIfComplete, dynamicDiscoveryValueSource, null);
+    }
+
+    @Transactional
+    public UserMessageLog save(LegConfiguration legConfiguration,
+                               UserMessage userMessage,
+                               String messageStatus,
+                               String notificationStatus,
+                               String mshRole,
+                               ProcessingType processingType,
+                               Integer maxAttempts,
+                               String backendName,
+                               Boolean autoSendIfComplete,
+                               DynamicDiscoveryValueSource dynamicDiscoveryValueSource,
+                               String securityProfile) {
         final MessageStatus status = MessageStatus.valueOf(messageStatus);
         // Builds the user message log
         final UserMessageLog userMessageLog = createUserMessageLog(
@@ -128,8 +162,10 @@ public class UserMessageLogDefaultService implements UserMessageLogService {
                 processingType,
                 maxAttempts,
                 backendName,
+                autoSendIfComplete,
                 legConfiguration.isAsyncNotification(),
-                dynamicDiscoveryValueSource);
+                dynamicDiscoveryValueSource,
+                securityProfile);
         userMessageLog.setUserMessage(userMessage);
 
         backendNotificationService.notifyOfMessageStatusChange(userMessage, userMessageLog, status, new Timestamp(System.currentTimeMillis()), legConfiguration.isAsyncNotification());
@@ -150,7 +186,10 @@ public class UserMessageLogDefaultService implements UserMessageLogService {
         LOG.debug("Updating message status to [{}]", newStatus);
 
         if (!userMessage.isTestMessage()) {
-            boolean asyncNotificationOverride = BooleanUtils.isTrue(messageLog.getAsyncNotificationOverride()) ||  BooleanUtils.isTrue(asyncNotification);
+            Boolean asyncNotificationOverride = messageLog.getAsyncNotificationOverride();
+            if (asyncNotificationOverride == null) {
+                asyncNotificationOverride = asyncNotification;
+            }
             backendNotificationService.notifyOfMessageStatusChange(userMessage, messageLog, newStatus, new Timestamp(System.currentTimeMillis()), asyncNotificationOverride);
         } else {
             eventService.enqueueMonitoringEvent(userMessage.getMessageId(), messageLog.getMshRole().getRole(), messageLog.getMessageStatus(),
@@ -181,7 +220,7 @@ public class UserMessageLogDefaultService implements UserMessageLogService {
 
         final SignalMessageLog signalMessageLog = signalMessageLogDao.read(signalMessage.getEntityId());
         signalMessageLog.setDeleted(new Date());
-        signalMessageLog.setMessageStatus(messageStatusDao.findOrCreate(MessageStatus.DELETED));
+        signalMessageLog.setMessageStatus(messageStatusDao.findByValue(MessageStatus.DELETED));
         LOG.debug("SignalMessage [{}] was set as DELETED.", signalMessage.getSignalMessageId());
         return true;
     }
@@ -274,5 +313,12 @@ public class UserMessageLogDefaultService implements UserMessageLogService {
 
     public UserMessageLog findByEntityId(Long eid) {
         return userMessageLogDao.findByEntityId(eid);
+    }
+
+    /**
+     * Get the backend name for a user message.
+     */
+    public String getBackendNameForMessage(long messageEntityId) {
+        return userMessageLogDao.findBackendForMessageEntityId(messageEntityId);
     }
 }

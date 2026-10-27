@@ -4,29 +4,25 @@ import eu.domibus.api.exceptions.RequestValidationException;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pki.SecurityProfileProvider;
 import eu.domibus.api.pki.SecurityProfileService;
-import eu.domibus.api.security.CertificatePurpose;
-import eu.domibus.api.security.SecurityProfileConfiguration;
-import eu.domibus.api.util.DateUtil;
 import eu.domibus.api.util.MultiPartFileUtil;
 import eu.domibus.api.validators.SkipWhiteListed;
+import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.ext.delegate.mapper.DomibusExtMapper;
-import eu.domibus.ext.domain.*;
-import eu.domibus.ext.exceptions.CryptoExtException;
+import eu.domibus.ext.domain.CertificatePurposeDTO;
+import eu.domibus.ext.domain.KeyStoreContentInfoDTO;
+import eu.domibus.ext.domain.StoreEntryDTO;
 import eu.domibus.ext.rest.error.ExtExceptionHelper;
 import eu.domibus.ext.rest.validator.ValidString;
 import eu.domibus.ext.services.DomainContextExtService;
 import eu.domibus.ext.services.DomibusPropertyExtService;
 import eu.domibus.ext.services.TrustStoreExtService;
-import eu.domibus.logging.DomibusLogger;
-import eu.domibus.logging.DomibusLoggerFactory;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.security.SecurityScheme;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.apache.commons.lang3.StringUtils;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.core.io.ByteArrayResource;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -34,8 +30,6 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-import jakarta.validation.constraints.NotNull;
-import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -51,30 +45,43 @@ import java.util.List;
 @SecurityScheme(type = SecuritySchemeType.HTTP, name = "DomibusBasicAuth", scheme = "basic")
 @Tag(name = "truststore", description = "Domibus truststore services API")
 @PreAuthorize("hasAnyRole('ROLE_ADMIN','ROLE_AP_ADMIN')")
-public class TruststoreExtResource {
+public class TruststoreExtResource extends AbstractStoreExtResource {
 
-    public static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(TruststoreExtResource.class);
-    @SuppressWarnings("squid:S2068")
-    public static final String ERROR_MESSAGE_EMPTY_TRUSTSTORE_PASSWORD = "Failed to upload the truststoreFile file since its password was empty.";
     public static final String DOMIBUS_TRUSTSTORE = "domibus.truststore";
 
     final TrustStoreExtService truststoreExtService;
 
-    final ExtExceptionHelper extExceptionHelper;
+    private final StoreOps truststoreOps = new StoreOps() {
+        @Override
+        public KeyStoreContentInfoDTO downloadStoreContent() {
+            return truststoreExtService.downloadTruststoreContent();
+        }
 
-    private final MultiPartFileUtil multiPartFileUtil;
+        @Override
+        public List<StoreEntryDTO> getStoreEntries() {
+            return truststoreExtService.getTrustStoreEntries();
+        }
 
-    final DomainContextExtService domainContextExtService;
+        @Override
+        public void uploadStoreFile(KeyStoreContentInfoDTO contentInfo) {
+            truststoreExtService.uploadTruststoreFile(contentInfo);
+        }
 
-    final DomibusPropertyExtService domibusPropertyExtService;
+        @Override
+        public void addEntry(byte[] fileContent, String sourceStoreType, String password, String alias) {
+            truststoreExtService.addCertificate(fileContent, alias);
+        }
 
-    SecurityProfileProvider securityProfileProvider;
+        @Override
+        public void removeEntry(String alias) {
+            truststoreExtService.removeCertificate(alias);
+        }
 
-    SecurityProfileService securityProfileService;
-
-    final DomibusExtMapper domibusExtMapper;
-
-    protected DomainContextProvider domainContextProvider;
+        @Override
+        public String getStoreFileExtension() {
+            return truststoreExtService.getStoreFileExtension();
+        }
+    };
 
     public TruststoreExtResource(TrustStoreExtService truststoreExtService,
                                  ExtExceptionHelper extExceptionHelper,
@@ -84,25 +91,16 @@ public class TruststoreExtResource {
                                  SecurityProfileProvider securityProfileProvider,
                                  DomibusExtMapper domibusExtMapper,
                                  DomainContextProvider domainContextProvider,
-                                 SecurityProfileService securityProfileService) {
+                                 SecurityProfileService securityProfileService,
+                                 CertificateHelper certificateHelper) {
+        super(extExceptionHelper, multiPartFileUtil, domainContextExtService, domibusPropertyExtService,
+                securityProfileProvider, domibusExtMapper, domainContextProvider, securityProfileService,
+                certificateHelper);
         this.truststoreExtService = truststoreExtService;
-        this.extExceptionHelper = extExceptionHelper;
-        this.multiPartFileUtil = multiPartFileUtil;
-        this.domainContextExtService = domainContextExtService;
-        this.domibusPropertyExtService = domibusPropertyExtService;
-        this.securityProfileProvider = securityProfileProvider;
-        this.domibusExtMapper = domibusExtMapper;
-        this.domainContextProvider = domainContextProvider;
-        this.securityProfileService = securityProfileService;
-    }
-
-    @ExceptionHandler(CryptoExtException.class)
-    protected ResponseEntity<ErrorDTO> handleTrustStoreExtException(CryptoExtException e) {
-        return extExceptionHelper.handleExtException(e);
     }
 
     @ExceptionHandler(RequestValidationException.class)
-    protected ResponseEntity<ErrorDTO> handleTrustStoreExtException(RequestValidationException e) {
+    protected ResponseEntity<eu.domibus.ext.domain.ErrorDTO> handleRequestValidationException(RequestValidationException e) {
         return extExceptionHelper.handleExtException(e);
     }
 
@@ -110,30 +108,14 @@ public class TruststoreExtResource {
             security = @SecurityRequirement(name = "DomibusBasicAuth"))
     @GetMapping(value = "/download", produces = {MediaType.APPLICATION_OCTET_STREAM_VALUE, MediaType.APPLICATION_JSON_VALUE})
     public ResponseEntity<ByteArrayResource> downloadTrustStore() {
-        KeyStoreContentInfoDTO info;
-        byte[] content;
-        try {
-            info = truststoreExtService.downloadTruststoreContent();
-            content = info.getContent();
-        } catch (Exception exception) {
-            throw new CryptoExtException("Could not download truststore.", exception);
-        }
-
-        HttpStatus status = HttpStatus.OK;
-        if (content.length == 0) {
-            status = HttpStatus.NO_CONTENT;
-        }
-        return ResponseEntity.status(status)
-                .contentType(MediaType.parseMediaType("application/octet-stream"))
-                .header("content-disposition", "attachment; filename=" + getFileName())
-                .body(new ByteArrayResource(content));
+        return super.downloadStore();
     }
 
     @Operation(summary = "Get truststore entries", description = "Get the truststore details",
             security = @SecurityRequirement(name = "DomibusBasicAuth"))
     @GetMapping(value = {"/entries"})
-    public List<TrustStoreDTO> getTruststoreEntries() {
-        return truststoreExtService.getTrustStoreEntries();
+    public List<StoreEntryDTO> getTruststoreEntries() {
+        return super.getStoreEntries();
     }
 
     @Operation(summary = "Upload truststore", description = "Upload the truststore file",
@@ -142,17 +124,7 @@ public class TruststoreExtResource {
     public String uploadTruststoreFile(
             @RequestPart("file") MultipartFile truststoreFile,
             @SkipWhiteListed @RequestParam("password") String password) {
-
-        if (StringUtils.isBlank(password)) {
-            throw new RequestValidationException(ERROR_MESSAGE_EMPTY_TRUSTSTORE_PASSWORD);
-        }
-
-        byte[] truststoreFileContent = multiPartFileUtil.validateAndGetFileContent(truststoreFile);
-
-        KeyStoreContentInfoDTO contentInfo = new KeyStoreContentInfoDTO(DOMIBUS_TRUSTSTORE, truststoreFileContent, truststoreFile.getOriginalFilename(), password);
-        truststoreExtService.uploadTruststoreFile(contentInfo);
-
-        return "Truststore file has been successfully replaced.";
+        return super.uploadStoreFile(truststoreFile, password);
     }
 
     //TODO: remove with EDELIVERY-11496
@@ -161,8 +133,7 @@ public class TruststoreExtResource {
     @PostMapping(value = "/entries", consumes = {"multipart/form-data"})
     public String addCertificate(@RequestPart("file") MultipartFile certificateFile,
                                  @RequestParam("alias") @ValidString @NotNull String alias) throws RequestValidationException {
-
-        return doAddCertificate(certificateFile, alias);
+        return super.addEntryByAlias(certificateFile, null, alias);
     }
 
     @Operation(summary = "Add Certificate", description = "Add Certificate to the truststore",
@@ -172,23 +143,7 @@ public class TruststoreExtResource {
                                  @RequestParam("partyName") @ValidString @NotNull String partyName,
                                  @RequestParam("securityProfile") @NotNull String securityProfile,
                                  @RequestParam("certificatePurpose") @NotNull CertificatePurposeDTO certificatePurposeDTO) throws RequestValidationException {
-
-        CertificatePurpose certificatePurpose = domibusExtMapper.certificatePurposeDTOToApi(certificatePurposeDTO);
-
-        final SecurityProfileConfiguration securityProfileConfiguration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(securityProfile);
-        String alias = securityProfileService.getCertificateAliasForPurpose(partyName, securityProfileConfiguration, certificatePurpose);
-        return doAddCertificate(certificateFile, alias);
-    }
-
-    protected String doAddCertificate(MultipartFile certificateFile, String alias) {
-        if (StringUtils.isBlank(alias)) {
-            throw new RequestValidationException("Please provide an alias for the certificate.");
-        }
-
-        byte[] fileContent = multiPartFileUtil.validateAndGetFileContent(certificateFile);
-
-        truststoreExtService.addCertificate(fileContent, alias);
-        return "Certificate [" + alias + "] has been successfully added to the truststore.";
+        return super.addCertificateByParty(certificateFile, partyName, securityProfile, certificatePurposeDTO);
     }
 
     //TODO: remove with EDELIVERY-11496
@@ -196,36 +151,51 @@ public class TruststoreExtResource {
             security = @SecurityRequirement(name = "DomibusBasicAuth"))
     @DeleteMapping(value = "/entries/{alias:.+}")
     public String removeCertificate(@ValidString @PathVariable(name = "alias") String alias) throws RequestValidationException {
-        return doRemoveCertificate(alias);
+        return super.removeEntryByAlias(alias);
     }
 
-    @Operation(summary = "Remove Certificate", description = "Remove Certificate from the truststore",
+    @Operation(summary = "Remove Certificate", description = """
+            Remove Certificate from the truststore.
+            If security profiles are disabled for the current domain then remove the certificate with the alias partyName.
+            If security profiles are enabled for the current domain then remove the certificate with the alias partyName_securityProfile_certificatePurpose (e.g. blue_gw_rsa_sign).
+            In this case the securityProfile and certificatePurpose are required parameters.
+            SecurityProfile is case insensitive.
+            """,
             security = @SecurityRequirement(name = "DomibusBasicAuth"))
     @DeleteMapping(value = "/certificates/{partyName:.+}")
     public String removeCertificate(@ValidString @PathVariable(name = "partyName") String partyName,
-                                    @RequestParam("securityProfile") @NotNull String securityProfile,
-                                    @RequestParam("certificatePurpose") @NotNull CertificatePurposeDTO certificatePurposeDTO) throws RequestValidationException {
-        CertificatePurpose certificatePurpose = domibusExtMapper.certificatePurposeDTOToApi(certificatePurposeDTO);
-
-        final SecurityProfileConfiguration securityProfileConfiguration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(securityProfile);
-        String alias = securityProfileService.getCertificateAliasForPurpose(partyName, securityProfileConfiguration, certificatePurpose);
-        return doRemoveCertificate(alias);
+                                    @RequestParam(value = "securityProfile", required = false) String securityProfile,
+                                    @RequestParam(value = "certificatePurpose", required = false) CertificatePurposeDTO certificatePurposeDTO) throws RequestValidationException {
+        return super.removeCertificateByParty(partyName, securityProfile, certificatePurposeDTO);
     }
 
-    protected String doRemoveCertificate(String alias) {
-        truststoreExtService.removeCertificate(alias);
+    @Override
+    protected String getDownloadErrorMessage() {
+        return "Could not download truststore.";
+    }
+
+    @Override
+    protected String getStoreName() {
+        return DOMIBUS_TRUSTSTORE;
+    }
+
+    @Override
+    protected StoreOps getStoreOps() {
+        return truststoreOps;
+    }
+
+    @Override
+    protected String getUploadSuccessMessage() {
+        return "Truststore file has been successfully replaced.";
+    }
+
+    @Override
+    protected String getAddCertificateSuccessMessage(String alias) {
+        return "Certificate [" + alias + "] has been successfully added to the truststore.";
+    }
+
+    @Override
+    protected String getRemoveEntrySuccessMessage(String alias) {
         return "Certificate [" + alias + "] has been successfully removed from the truststore.";
-    }
-
-    private String getFileName() {
-        String fileName = DOMIBUS_TRUSTSTORE;
-        DomainDTO domain = domainContextExtService.getCurrentDomainSafely();
-        if (domibusPropertyExtService.isMultiTenantAware() && domain != null) {
-            fileName = fileName + "_" + domain.getName();
-        }
-        fileName = fileName + "_"
-                + LocalDateTime.now().format(DateUtil.DEFAULT_FORMATTER)
-                + "." + truststoreExtService.getStoreFileExtension();
-        return fileName;
     }
 }

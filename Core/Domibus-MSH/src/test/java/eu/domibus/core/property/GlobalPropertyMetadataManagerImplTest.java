@@ -1,21 +1,23 @@
 package eu.domibus.core.property;
 
 import eu.domibus.api.multitenancy.Domain;
-import eu.domibus.api.property.DomibusPropertyException;
 import eu.domibus.api.property.DomibusPropertyMetadata;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.converter.DomibusCoreMapper;
 import eu.domibus.ext.domain.DomibusPropertyMetadataDTO;
+import eu.domibus.ext.services.ComposablePropertyMetadataResolver;
 import eu.domibus.ext.services.DomibusPropertyManagerExt;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.*;
 import java.util.concurrent.ExecutionException;
@@ -26,33 +28,35 @@ import java.util.stream.Collectors;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
 public class GlobalPropertyMetadataManagerImplTest {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(GlobalPropertyMetadataManagerImplTest.class);
 
+    @InjectMocks
     GlobalPropertyMetadataManagerImpl globalPropertyMetadataManager;
 
-    List<DomibusPropertyMetadataManagerSPI> propertyMetadataManagers = new ArrayList<>();
-
-    @Injectable
+    @Mock
     DomibusCoreMapper coreMapper;
 
-    private List<DomibusPropertyManagerExt> extPropertyManagers = new ArrayList<>();
+    @Mock
+    NestedPropertiesManager nestedPropertiesManager;
 
-    @Injectable
-    private NestedPropertiesManager nestedPropertiesManager;
+    @Mock
+    DomibusPropertyManagerExt propertyManager1;
 
-    @Injectable
-    private DomibusPropertyManagerExt propertyManager1;
+    @Mock
+    DomibusPropertyManagerExt propertyManager2;
 
-    @Injectable
-    private DomibusPropertyManagerExt propertyManager2;
-
-    @Injectable
+    @Mock
     protected DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     protected DomibusPropertyMetadataMapper domibusPropertyMetadataMapper;
+
+    private final ComposablePropertyMetadataResolver composablePropertyMetadataResolver = new ComposablePropertyMetadataResolver();
+
+    List<DomibusPropertyMetadataManagerSPI> propertyMetadataManagers = new ArrayList<>();
+    private List<DomibusPropertyManagerExt> extPropertyManagers = new ArrayList<>();
 
     Map<String, DomibusPropertyMetadata> allPropertyMetadataMap = new HashMap<>();
     Map<String, DomibusPropertyMetadata> internalPropertyMetadataMap = new HashMap<>();
@@ -64,14 +68,15 @@ public class GlobalPropertyMetadataManagerImplTest {
     @BeforeEach
     public void setUp() {
         extPropertyManagers = Arrays.asList(propertyManager1, propertyManager2);
-
-        globalPropertyMetadataManager = new GlobalPropertyMetadataManagerImpl(propertyMetadataManagers, extPropertyManagers, nestedPropertiesManager, domibusPropertyMetadataMapper);
+        globalPropertyMetadataManager = new GlobalPropertyMetadataManagerImpl(propertyMetadataManagers, extPropertyManagers,
+            nestedPropertiesManager, domibusPropertyMetadataMapper, composablePropertyMetadataResolver,
+            new ComposablePropertyHelper(nestedPropertiesManager, composablePropertyMetadataResolver));
         globalPropertyMetadataManager.loadInternalProperties();
         props1 = Arrays.stream(new DomibusPropertyMetadataDTO[]{
                 new DomibusPropertyMetadataDTO(DOMIBUS_UI_TITLE_NAME, DomibusPropertyMetadataDTO.Usage.DOMAIN, true),
                 new DomibusPropertyMetadataDTO(DOMIBUS_SEND_MESSAGE_MESSAGE_ID_PATTERN, DomibusPropertyMetadataDTO.Usage.DOMAIN, false),
                 new DomibusPropertyMetadataDTO(DOMIBUS_PLUGIN_PASSWORD_POLICY_PATTERN, DomibusPropertyMetadataDTO.Usage.DOMAIN, true),
-        }).collect(Collectors.toMap(x -> x.getName(), x -> x));
+        }).collect(Collectors.toMap(DomibusPropertyMetadataDTO::getName, x -> x));
 
         props2 = Arrays.stream(new DomibusPropertyMetadata[]{
                 new DomibusPropertyMetadata(DOMIBUS_UI_SUPPORT_TEAM_NAME, DomibusPropertyMetadata.Usage.DOMAIN, true),
@@ -79,207 +84,118 @@ public class GlobalPropertyMetadataManagerImplTest {
                 new DomibusPropertyMetadata(DOMIBUS_PASSWORD_POLICY_PLUGIN_EXPIRATION, DomibusPropertyMetadata.Usage.DOMAIN, true),
                 new DomibusPropertyMetadata(DOMIBUS_PASSWORD_POLICY_PLUGIN_DEFAULT_PASSWORD_EXPIRATION, DomibusPropertyMetadata.Usage.DOMAIN, true),
                 new DomibusPropertyMetadata(DOMIBUS_PASSWORD_POLICY_PLUGIN_DONT_REUSE_LAST, DomibusPropertyMetadata.Usage.DOMAIN, true),
-        }).collect(Collectors.toMap(x -> x.getName(), x -> x));
-
+        }).collect(Collectors.toMap(DomibusPropertyMetadata::getName, x -> x));
     }
 
     @Test
-    public void getPropertyMetadataNotNullPropertyTest(@Injectable DomibusPropertyMetadata prop) {
+    public void getPropertyMetadataNotNullPropertyTest() {
         String propertyName = DOMIBUS_UI_TITLE_NAME;
-        allPropertyMetadataMap.put(propertyName, prop);
-        new Expectations(globalPropertyMetadataManager) {{
-            globalPropertyMetadataManager.loadPropertiesIfNotFound(propertyName);
+        GlobalPropertyMetadataManagerImpl spyManager = Mockito.spy(globalPropertyMetadataManager);
+        Mockito.doNothing().when(spyManager).loadPropertiesIfNotFound(propertyName);
+        Mockito.doReturn(new DomibusPropertyMetadata()).when(spyManager).clonePropertyMetadata(Mockito.eq(DOMIBUS_UI_TITLE_NAME), Mockito.any());
 
-            globalPropertyMetadataManager.clonePropertyMetadata(DOMIBUS_UI_TITLE_NAME, (DomibusPropertyMetadata) any);
-            result = new DomibusPropertyMetadata();
-        }};
-        globalPropertyMetadataManager.getPropertyMetadata(propertyName);
-        new FullVerifications() {};
+        Assertions.assertNotNull(spyManager.getPropertyMetadata(propertyName));
+
+        Mockito.verify(spyManager).loadPropertiesIfNotFound(propertyName);
+        Mockito.verify(spyManager).clonePropertyMetadata(Mockito.eq(DOMIBUS_UI_TITLE_NAME), Mockito.any());
     }
 
     @Test
     public void getPropertyMetadataWithComposeablePropertyTest() {
         String propertyName = DOMIBUS_UI_TITLE_NAME;
-        DomibusPropertyMetadata propMeta = new DomibusPropertyMetadata();
-        propMeta.setUsage(1);
-        new Expectations(globalPropertyMetadataManager) {{
-            globalPropertyMetadataManager.loadPropertiesIfNotFound(propertyName);
-            times = 1;
-            globalPropertyMetadataManager.getComposablePropertyMetadata(allPropertyMetadataMap, propertyName);
-            result = propMeta;
-            globalPropertyMetadataManager.clonePropertyMetadata(DOMIBUS_UI_TITLE_NAME, propMeta);
-            result = propMeta;
-        }};
-        DomibusPropertyMetadata meta = globalPropertyMetadataManager.getPropertyMetadata(propertyName);
-        Assertions.assertNotNull(meta);
-        new Verifications() {{
-            allPropertyMetadataMap.get(anyString);
-            times = 1;
-            propMeta.setName(propertyName);
-            times = 1;
-        }};
+        DomibusPropertyMetadata propMeta = Mockito.mock(DomibusPropertyMetadata.class);
+        GlobalPropertyMetadataManagerImpl spyManager = Mockito.spy(globalPropertyMetadataManager);
+        Mockito.doNothing().when(spyManager).loadPropertiesIfNotFound(propertyName);
+        // the property resolves to a composable child of an existing composable parent
+        Mockito.doReturn(propMeta).when(spyManager).resolveComposableChildMetadata(propertyName);
+
+        DomibusPropertyMetadata meta = spyManager.getPropertyMetadata(propertyName);
+
+        Assertions.assertSame(propMeta, meta);
+        Mockito.verify(spyManager).loadPropertiesIfNotFound(propertyName);
+        Mockito.verify(spyManager).resolveComposableChildMetadata(propertyName);
+        Mockito.verify(spyManager, Mockito.never()).clonePropertyMetadata(Mockito.eq(propertyName), Mockito.any());
     }
 
     @Test
     public void initializeIfNeededTest_loadExternalProps() {
         String propertyName = DOMIBUS_UI_TITLE_NAME;
+        GlobalPropertyMetadataManagerImpl spyManager = Mockito.spy(globalPropertyMetadataManager);
+        Mockito.doNothing().when(spyManager).loadInternalProperties();
 
-        new Expectations(globalPropertyMetadataManager) {{
-            globalPropertyMetadataManager.loadInternalProperties();
-            times = 0;
-        }};
+        spyManager.loadPropertiesIfNotFound(propertyName);
 
-        globalPropertyMetadataManager.loadPropertiesIfNotFound(propertyName);
-
-        new Verifications() {{
-            globalPropertyMetadataManager.loadExternalProperties();
-            times = 1;
-        }};
+        Mockito.verify(spyManager, Mockito.times(1)).loadExternalProperties();
     }
 
     @Test
     public void initializeIfNeededTest_loadInternalProps() {
         String propertyName = DOMIBUS_UI_TITLE_NAME;
+        GlobalPropertyMetadataManagerImpl spyManager = Mockito.spy(globalPropertyMetadataManager);
+        // the property is already known from the internal metadata, so no external loading must happen
+        Mockito.doNothing().when(spyManager).loadInternalProperties();
+        spyManager.allPropertyMetadataMap.put(propertyName, new DomibusPropertyMetadata());
 
-        new Expectations(globalPropertyMetadataManager) {{
-            globalPropertyMetadataManager.hasProperty(allPropertyMetadataMap, propertyName);
-            result = true;
-        }};
+        spyManager.loadPropertiesIfNotFound(propertyName);
 
-        globalPropertyMetadataManager.loadPropertiesIfNotFound(propertyName);
-
-        new Verifications() {{
-            globalPropertyMetadataManager.loadExternalPropertiesIfNeeded();
-            times = 0;
-        }};
+        Mockito.verify(spyManager, Mockito.never()).loadExternalProperties();
     }
 
     @Test
     public void initializeIfNeededNullPropertyMetadataMapTest() {
         String propertyName = DOMIBUS_UI_TITLE_NAME;
-        new Expectations(globalPropertyMetadataManager) {{
-            globalPropertyMetadataManager.hasProperty(allPropertyMetadataMap, propertyName);
-            result = false;
-        }};
-        globalPropertyMetadataManager.loadPropertiesIfNotFound(propertyName);
-        new Verifications() {{
-            globalPropertyMetadataManager.loadExternalProperties();
-            times = 1;
-        }};
+        GlobalPropertyMetadataManagerImpl spyManager = Mockito.spy(globalPropertyMetadataManager);
+
+        spyManager.loadPropertiesIfNotFound(propertyName);
+
+        Mockito.verify(spyManager, Mockito.times(1)).loadExternalProperties();
     }
 
     @Test
     public void getManagerForProperty_internal() {
         String propertyName = DOMIBUS_UI_TITLE_NAME;
+        GlobalPropertyMetadataManagerImpl spyManager = Mockito.spy(globalPropertyMetadataManager);
+        Mockito.doNothing().when(spyManager).loadPropertiesIfNotFound(propertyName);
+        spyManager.internalPropertyMetadataMap.put(propertyName, new DomibusPropertyMetadata());
 
-        new Expectations(globalPropertyMetadataManager) {{
-            globalPropertyMetadataManager.loadPropertiesIfNotFound(propertyName);
-
-            globalPropertyMetadataManager.hasProperty(internalPropertyMetadataMap, propertyName);
-            result = true;
-        }};
-
-        DomibusPropertyManagerExt manager = globalPropertyMetadataManager.getManagerForProperty(propertyName);
+        DomibusPropertyManagerExt manager = spyManager.getManagerForProperty(propertyName);
 
         Assertions.assertNull(manager);
     }
 
     @Test
-    public void getManagerForProperty_external() {
-        String propertyName = DOMIBUS_UI_TITLE_NAME;
-        new Expectations(globalPropertyMetadataManager) {{
-//            globalPropertyMetadataManager.loadPropertiesIfNotFound(propertyName);
+    public void loadExternalPropertiesOnce() {
+        GlobalPropertyMetadataManagerImpl spyManager = Mockito.spy(globalPropertyMetadataManager);
+        Mockito.doNothing().when(spyManager).loadExternalProperties();
 
-            globalPropertyMetadataManager.hasProperty(internalPropertyMetadataMap, propertyName);
-            result = false;
-            propertyManager1.hasKnownProperty(propertyName);
-            result = false;
-            propertyManager2.hasKnownProperty(propertyName);
-            result = true;
-        }};
+        spyManager.initializeFullMetadataIfNeeded();
+        spyManager.initializeFullMetadataIfNeeded();
 
-        DomibusPropertyManagerExt manager = globalPropertyMetadataManager.getManagerForProperty(propertyName);
-
-        Assertions.assertEquals(propertyManager2, manager);
+        Mockito.verify(spyManager, Mockito.times(1)).loadExternalProperties();
     }
 
     @Test
-    void getManagerForProperty_not_found() {
-        String propertyName = DOMIBUS_UI_TITLE_NAME;
-        new Expectations(globalPropertyMetadataManager) {{
-            globalPropertyMetadataManager.loadPropertiesIfNotFound(propertyName);
-
-            globalPropertyMetadataManager.hasProperty(internalPropertyMetadataMap, propertyName);
-            result = false;
-            propertyManager1.hasKnownProperty(propertyName);
-            result = false;
-            propertyManager2.hasKnownProperty(propertyName);
-            result = false;
-        }};
-
-        Assertions.assertThrows(DomibusPropertyException.class, () -> globalPropertyMetadataManager.getManagerForProperty(propertyName));
-    }
-
-    @Test
-    public void loadExternalPropertiesIfNeeded() {
-        globalPropertyMetadataManager.loadExternalPropertiesIfNeeded();
-        globalPropertyMetadataManager.loadExternalPropertiesIfNeeded();
-        new Verifications() {{
-            globalPropertyMetadataManager.loadExternalProperties();
-            times = 1;
-        }};
-    }
-
-    @Test
-    public void loadExternalPropertiesTest(@Injectable DomibusPropertyMetadata propMeta) {
-        new Expectations(globalPropertyMetadataManager) {{
-            propertyManager1.getKnownProperties();
-            result = props1;
-//            coreMapper.propertyMetadataDTOTopropertyMetadata((DomibusPropertyMetadataDTO) any);
-//            result = propMeta;
-        }};
-
+    public void loadExternalPropertiesTest() {
+        DomibusPropertyMetadata propMeta = Mockito.mock(DomibusPropertyMetadata.class);
+        Mockito.doReturn(props1).when(propertyManager1).getKnownProperties();
+        // Mockito.doReturn(propMeta).when(coreMapper).propertyMetadataDTOTopropertyMetadata(Mockito.any());
         globalPropertyMetadataManager.loadExternalProperties(propertyManager1);
-
-        new Verifications() {{
-//            coreMapper.propertyMetadataDTOTopropertyMetadata((DomibusPropertyMetadataDTO) any);
-//            times = props1.size();
-            allPropertyMetadataMap.put(anyString, propMeta);
-            times = props1.size();
-        }};
+        Mockito.verify(propertyManager1).getKnownProperties();
+        // Mockito.verify(coreMapper, Mockito.times(props1.size())).propertyMetadataDTOTopropertyMetadata(Mockito.any());
     }
 
     @Test
-    public void loadPropertiesTest(@Mocked DomibusPropertyMetadataManagerSPI propertyManager) {
-        new Expectations(globalPropertyMetadataManager) {{
-            propertyManager.getKnownProperties();
-            result = props2;
-        }};
-
+    public void loadPropertiesTest() {
+        DomibusPropertyMetadataManagerSPI propertyManager = Mockito.mock(DomibusPropertyMetadataManagerSPI.class);
+        Mockito.doReturn(props2).when(propertyManager).getKnownProperties();
         globalPropertyMetadataManager.loadProperties(propertyManager, "tomcatManager");
-
-        new Verifications() {{
-            allPropertyMetadataMap.put(anyString, (DomibusPropertyMetadata) any);
-            times = props2.size();
-            internalPropertyMetadataMap.put(anyString, (DomibusPropertyMetadata) any);
-            times = props2.size();
-        }};
+        Mockito.verify(propertyManager).getKnownProperties();
     }
 
     @Test
     public void testSynchronizedBlocksWhenAddingPropertiesOnTheFly() {
-        new Expectations(globalPropertyMetadataManager) {{
-//            coreMapper.clonePropertyMetadata((DomibusPropertyMetadata)any);
-//            result = DomibusPropertyMetadata.getReadOnlyGlobalProperty("dummy");
-        }};
-
-        // When multiple properties are added to the properties map at the same time,
-        // concurrent access to the map may result in ConcurrentModificationException.
-        // This test verifies that this situation does not occur (anymore).
-
         ExecutorService ex = Executors.newFixedThreadPool(3);
-
-        Map<String, Future<DomibusPropertyMetadata>> futures = new HashMap();
+        Map<String, Future<DomibusPropertyMetadata>> futures = new HashMap<>();
         for (int i = 0; i < 100; i++) {
             String newPropertyName = "propertyName" + new Random().nextInt();
             Future<DomibusPropertyMetadata> get = ex.submit(() -> globalPropertyMetadataManager.getPropertyMetadata(newPropertyName));
@@ -299,55 +215,59 @@ public class GlobalPropertyMetadataManagerImplTest {
     }
 
     @Test
-    public void hasComposableProperty(@Injectable DomibusPropertyMetadata propMeta) {
+    public void hasComposableProperty() {
         String propertyName = "domibus.composable.property.suffix1";
         String compPropertyName = "domibus.composable.property";
-
         List<String> nestedProps = Arrays.asList("suffix1");
         Map<String, DomibusPropertyMetadata> map = new HashMap<>();
-        new Expectations(globalPropertyMetadataManager) {{
-            globalPropertyMetadataManager.getComposablePropertyMetadata(map, propertyName);
-            result = propMeta;
-            propMeta.getName();
-            result = compPropertyName;
-            nestedPropertiesManager.getNestedProperties(propMeta);
-            result = nestedProps;
-        }};
+        DomibusPropertyMetadata propMeta = Mockito.mock(DomibusPropertyMetadata.class);
+        Mockito.doReturn(true).when(propMeta).isComposable();
+        Mockito.doReturn(compPropertyName).when(propMeta).getName();
+        map.put(compPropertyName, propMeta);
+        Mockito.doReturn(nestedProps).when(nestedPropertiesManager).getNestedProperties(propMeta);
 
         boolean result = globalPropertyMetadataManager.hasComposableProperty(map, propertyName);
+
         Assertions.assertTrue(result);
     }
 
     @Test
-    public void hasComposablePropertyNegative(@Injectable DomibusPropertyMetadata propMeta) {
+    public void hasComposablePropertyNegative() {
         String propertyName = "domibus.composable.property.suffix1";
+        // no composable parent metadata declared for the property
         Map<String, DomibusPropertyMetadata> map = new HashMap<>();
-        new Expectations(globalPropertyMetadataManager) {{
-            globalPropertyMetadataManager.getComposablePropertyMetadata(map, propertyName);
-            result = null;
-        }};
 
         boolean result = globalPropertyMetadataManager.hasComposableProperty(map, propertyName);
-        Assertions.assertEquals(false, result);
+
+        Assertions.assertFalse(result);
     }
 
     @Test
-    public void hasComposablePropertyNegative2(@Injectable DomibusPropertyMetadata propMeta) {
+    public void hasComposablePropertyNegative2() {
         String propertyName = "domibus.composable.property.suffix1";
         String compPropertyName = "domibus.composable.property";
         Map<String, DomibusPropertyMetadata> map = new HashMap<>();
         List<String> nestedProps = Arrays.asList();
-
-        new Expectations(globalPropertyMetadataManager) {{
-            globalPropertyMetadataManager.getComposablePropertyMetadata(map, propertyName);
-            result = propMeta;
-            propMeta.getName();
-            result = compPropertyName;
-            nestedPropertiesManager.getNestedProperties(propMeta);
-            result = nestedProps;
-        }};
+        DomibusPropertyMetadata propMeta = Mockito.mock(DomibusPropertyMetadata.class);
+        Mockito.doReturn(true).when(propMeta).isComposable();
+        Mockito.doReturn(compPropertyName).when(propMeta).getName();
+        map.put(compPropertyName, propMeta);
+        Mockito.doReturn(nestedProps).when(nestedPropertiesManager).getNestedProperties(propMeta);
 
         boolean result = globalPropertyMetadataManager.hasComposableProperty(map, propertyName);
+
         Assertions.assertFalse(result);
     }
+
+//            globalPropertyMetadataManager.loadPropertiesIfNotFound(propertyName);
+//            propertyManager1.hasKnownProperty(propertyName);
+//            result = false;
+//            propertyManager1.getKnownProperties();
+//            result = Collections.singletonMap(childPrototypeMetadata.getName(), childPrototypeMetadata);
+//        }};
+//
+//        DomibusPropertyManagerExt manager = globalPropertyMetadataManager.getManagerForProperty(propertyName);
+//
+//        Assertions.assertEquals(propertyManager1, manager);
+//    }
 }

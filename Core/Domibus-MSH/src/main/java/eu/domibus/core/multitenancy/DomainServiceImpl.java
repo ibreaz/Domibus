@@ -96,7 +96,7 @@ public class DomainServiceImpl implements DomainService {
         return null;
     }
 
-    @Cacheable(cacheManager = DomibusCacheConstants.CACHE_MANAGER, value = DomibusLocalCacheService.DOMAIN_BY_SCHEDULER_CACHE, key = "#schedulerName")
+    @Cacheable(cacheManager = DomibusCacheConstants.CACHE_MANAGER, value = DomibusLocalCacheService.DOMAIN_BY_SCHEDULER_CACHE)
     @Override
     public Domain getDomainForScheduler(String schedulerName) {
         if (DEFAULT_QUARTZ_SCHEDULER_NAME.equalsIgnoreCase(schedulerName)) {

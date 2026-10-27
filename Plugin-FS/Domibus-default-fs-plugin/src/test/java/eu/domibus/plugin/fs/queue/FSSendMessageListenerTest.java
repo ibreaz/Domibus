@@ -6,8 +6,6 @@ import eu.domibus.plugin.fs.FSFilesManager;
 import eu.domibus.plugin.fs.FSTestHelper;
 import eu.domibus.plugin.fs.worker.FSAuthenticationService;
 import eu.domibus.plugin.fs.worker.FSSendMessagesService;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.vfs2.*;
 import org.junit.jupiter.api.AfterEach;
@@ -15,32 +13,36 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import jakarta.jms.Message;
 import java.io.IOException;
 import java.io.InputStream;
+
+import static org.mockito.Mockito.*;
 
 /**
  * @author Catalin Enache
  * @since 4.1
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
 public class FSSendMessageListenerTest {
 
-    @Tested
+    @InjectMocks
     FSSendMessageListener fsSendMessageListener;
 
-    @Injectable
+    @Mock
     private FSSendMessagesService fsSendMessagesService;
 
-    @Injectable
+    @Mock
     private FSAuthenticationService fsAuthenticationService;
 
 
-    @Injectable
+    @Mock
     private DomibusConfigurationExtService domibusConfigurationExtService;
 
-    @Injectable
+    @Mock
     FSFilesManager fsFilesManager;
 
     private FileObject rootDir;
@@ -75,73 +77,43 @@ public void tearDown() throws FileSystemException {
 
 
     @Test
-    public void test_onMessage_FileExists_Success(final @Mocked Message message, final @Mocked FileObject file) throws Exception {
+    public void test_onMessage_FileExists_Success(final @Mock Message message, final @Mock FileObject file) throws Exception {
         final String domain = null;
         final String fileName = "ram:" + contentFile.getURL().getFile();
-
-
-        new Expectations() {{
-            message.getStringProperty(MessageConstants.DOMAIN);
-            result = domain;
-
-            message.getStringProperty(MessageConstants.FILE_NAME);
-            result = fileName;
-        }};
+        when(message.getStringProperty(MessageConstants.DOMAIN)).thenReturn(domain);
+        when(message.getStringProperty(MessageConstants.FILE_NAME)).thenReturn(fileName);
 
         //tested method
         fsSendMessageListener.onMessage(message);
 
-        new FullVerifications(fsSendMessagesService) {{
-            fsAuthenticationService.authenticateForDomain(domain);
-
-            String domainActual;
-            fsSendMessagesService.processFileSafely((FileObject) any, domainActual = withCapture());
-            Assertions.assertEquals(domain, domainActual);
-        }};
+        org.mockito.ArgumentCaptor<String> domainActualCaptor = org.mockito.ArgumentCaptor.forClass(String.class);
+verify(fsAuthenticationService).authenticateForDomain(domain);
+verify(fsSendMessagesService).processFileSafely(any(FileObject.class), domainActualCaptor.capture());
+Assertions.assertEquals(domain, domainActualCaptor.getValue());
+        verifyNoMoreInteractions(fsAuthenticationService, fsSendMessagesService);
     }
 
     @Test
-    public void test_onMessage_FileDoesntExist_Error(final @Mocked Message message, final @Mocked FileObject file) throws Exception {
+    public void test_onMessage_FileDoesntExist_Error(final @Mock Message message, final @Mock FileObject file) throws Exception {
         final String domain = null;
         final String fileName = "ram:" + contentFile.getURL().getFile() + "bla";
-
-
-        new Expectations() {{
-            message.getStringProperty(MessageConstants.DOMAIN);
-            result = domain;
-
-            message.getStringProperty(MessageConstants.FILE_NAME);
-            result = fileName;
-        }};
+        when(message.getStringProperty(MessageConstants.DOMAIN)).thenReturn(domain);
+        when(message.getStringProperty(MessageConstants.FILE_NAME)).thenReturn(fileName);
 
         //tested method
         fsSendMessageListener.onMessage(message);
-
-        new Verifications() {{
-            fsSendMessagesService.processFileSafely((FileObject) any, anyString);
-            maxTimes = 0;
-        }};
+        verify(fsSendMessagesService, atMost(0)).processFileSafely(any(FileObject.class), anyString());
     }
 
     @Test
-    public void test_onMessage_BlankFilename_Error(final @Mocked Message message, final @Mocked FileObject file) throws Exception {
+    public void test_onMessage_BlankFilename_Error(final @Mock Message message, final @Mock FileObject file) throws Exception {
         final String domain = null;
         final String fileName = "";
-
-        new Expectations() {{
-            message.getStringProperty(MessageConstants.DOMAIN);
-            result = domain;
-
-            message.getStringProperty(MessageConstants.FILE_NAME);
-            result = fileName;
-        }};
+        when(message.getStringProperty(MessageConstants.DOMAIN)).thenReturn(domain);
+        when(message.getStringProperty(MessageConstants.FILE_NAME)).thenReturn(fileName);
 
         //tested method
         fsSendMessageListener.onMessage(message);
-
-        new Verifications() {{
-            fsSendMessagesService.processFileSafely((FileObject) any, anyString);
-            maxTimes = 0;
-        }};
+        verify(fsSendMessagesService, atMost(0)).processFileSafely(any(FileObject.class), anyString());
     }
 }

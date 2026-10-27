@@ -3,10 +3,10 @@ package eu.domibus.core.message.acknowledge;
 import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.ebms3.model.Ebms3Messaging;
 import eu.domibus.api.ebms3.model.Ebms3SignalMessage;
+import eu.domibus.api.message.MessageLogInfo;
 import eu.domibus.api.model.*;
 import eu.domibus.common.MessageDaoTestUtil;
 import eu.domibus.core.ebms3.mapper.Ebms3Converter;
-import eu.domibus.core.message.MessageLogInfo;
 import eu.domibus.core.message.MessageStatusDao;
 import eu.domibus.core.message.dictionary.MshRoleDao;
 import eu.domibus.core.message.signal.SignalMessageLogBuilder;
@@ -127,14 +127,14 @@ public class MessageAcknowledgementDaoTestIT extends AbstractTomcatTestIT {
             SignalMessageResult messaging = ebms3Converter.convertFromEbms3(ebms3Messaging);
             SignalMessage signalMessage1 = messaging.getSignalMessage();
             signalMessage1.setUserMessage(msg1.getUserMessage());
-            signalMessage1.setMshRole(mshRoleDao.findOrCreate(MSHRole.SENDING));
+            signalMessage1.setMshRole(mshRoleDao.findByValue(MSHRole.SENDING));
             // Persist the SignalMessage before creating the log to avoid transient reference issues
             signalMessageDao.create(signalMessage1);
             // Builds the signal message log
             SignalMessageLogBuilder smlBuilder = SignalMessageLogBuilder.create()
                     .setSignalMessage(signalMessage1)
-                    .setMessageStatus(messageStatusDao.findOrCreate(MessageStatus.SEND_IN_PROGRESS))
-                    .setMshRole(mshRoleDao.findOrCreate(MSHRole.SENDING));
+                    .setMessageStatus(messageStatusDao.findByValue(MessageStatus.SEND_IN_PROGRESS))
+                    .setMshRole(mshRoleDao.findByValue(MSHRole.SENDING));
             // Saves an entry of the signal message log
             SignalMessageLog signalMessageLog = smlBuilder.build();
             signalMessageLogDao.create(signalMessageLog);

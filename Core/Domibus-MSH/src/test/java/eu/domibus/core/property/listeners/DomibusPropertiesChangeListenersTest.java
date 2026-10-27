@@ -15,7 +15,8 @@ import eu.domibus.api.scheduler.DomibusScheduler;
 import eu.domibus.core.crypto.TLSMshTruststorePropertyChangeListener;
 import eu.domibus.common.model.configuration.Identifier;
 import eu.domibus.common.model.configuration.Party;
-import eu.domibus.core.crypto.TLSMshTruststorePropertyChangeListener;
+import eu.domibus.core.crypto.DomainSecurityProfileProvider;
+import eu.domibus.core.spi.payload.DomibusPayloadManagerSpi;
 import eu.domibus.core.ebms3.sender.retry.SmartRetryService;
 import eu.domibus.core.email.EmailDefaultService;
 import eu.domibus.core.alerts.configuration.account.AccountDisabledModuleConfiguration;
@@ -34,15 +35,15 @@ import eu.domibus.core.property.CorePropertyMetadataManagerImpl;
 import eu.domibus.core.property.GatewayConfigurationValidator;
 import eu.domibus.core.rest.validators.*;
 import eu.domibus.core.scheduler.DomibusQuartzStarter;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
 import org.apache.commons.lang3.Strings;
 import org.apache.cxf.ext.logging.LoggingFeature;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.context.ApplicationContext;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -51,162 +52,170 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
+import static org.mockito.Mockito.*;
+
 /**
  * @author Ion Perpegel
  * @since 4.1.1
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class DomibusPropertiesChangeListenersTest {
 
     public static final String DEFAULT_PARTY_ID = "domibus-blue";
     BlacklistChangeListener blacklistChangeListener;
 
-    @Tested
+    @InjectMocks
     FieldBlacklistValidator fieldBlacklistValidator;
 
-    @Tested
+    @InjectMocks
     ItemsBlacklistValidator itemsBlacklistValidator;
 
-    @Tested
+    @InjectMocks
     ObjectBlacklistValidator objectBlacklistValidator;
 
-    @Tested
+    @InjectMocks
     ObjectPropertiesMapBlacklistValidator objectPropertiesMapBlacklistValidator;
 
-    @Tested
+    @InjectMocks
     ConcurrencyChangeListener concurrencyChangeListener;
 
-    @Tested
+    @InjectMocks
     CronExpressionChangeListener cronExpressionChangeListener;
 
-    @Tested
+    @InjectMocks
     DispatchClientChangeListener dispatchClientChangeListener;
 
-    @Tested
+    @InjectMocks
     DomainTitleChangeListener domainTitleChangeListener;
 
-    @Tested
+    @InjectMocks
     DynamicDiscoveryEndpointChangeListener dynamicDiscoveryEndpointChangeListener;
 
-    @Tested
+    @InjectMocks
     DynamicDiscoveryClientChangeListener dynamicDiscoveryClientChangeListener;
 
-    @Tested
+    @InjectMocks
     PayloadEncryptionChangeListener payloadEncryptionChangeListener;
 
-    @Tested
+    @InjectMocks
     ProxyChangeListener proxyChangeListener;
 
-    @Tested
+    @InjectMocks
     PullConfigurationChangeListener pullConfigurationChangeListener;
 
-    @Tested
+    @InjectMocks
     SmartRetryMonitoringListener smartRetryMonitoringListener;
 
-    @Tested
+    @InjectMocks
     SmartRetryChangeListener smartRetryChangeListener;
 
-    @Tested
+    @InjectMocks
     StorageChangeListener storageChangeListener;
 
-    @Tested
+    @InjectMocks
     AlertActiveChangeListener alertActiveChangeListener;
 
-    @Tested
+    @InjectMocks
     AlertCommonConfigurationChangeListener alertCommonConfigurationChangeListener;
 
-    @Tested
+    @InjectMocks
     AlertMailChangeListener alertMailChangeListener;
 
-    @Tested
+    @InjectMocks
     CRLChangeListener crlChangeListener;
 
-    @Tested
+    @InjectMocks
     DomibusLoggingApacheCXFChangeListener loggingApacheCXFChangeListener;
 
-    @Tested
-    @Injectable
+    @InjectMocks
     CorePropertyMetadataManagerImpl corePropertyMetadataManager;
 
-    @Injectable
+    @Mock
     DomainService domainService;
 
-    @Injectable
+    @Mock
     ApplicationContext applicationContext;
 
-    @Injectable
+    @Mock
     MessageListenerContainerInitializer messageListenerContainerInitializer;
 
-    @Injectable
+    @Mock
     DomibusQuartzStarter domibusQuartzStarter;
 
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     SecurityProfileProviderImpl securityProfileProvider;
 
-    @Injectable
+    @Mock
     protected MultiDomainCryptoService cryptoService;
 
-    @Injectable
+    @Mock
     protected GatewayConfigurationValidator gatewayConfigurationValidator;
 
-    @Injectable
+    @Mock
     private DomibusLocalCacheService domibusLocalCacheService;
 
-    @Injectable
+    @Mock
     protected PModeProvider pModeProvider;
 
-    @Injectable
+    @Mock
     protected PayloadEncryptionService payloadEncryptionService;
 
-    @Injectable
+    @Mock
     protected DomibusProxyService domibusProxyService;
 
-    @Injectable
+    @Mock
     private PullFrequencyHelper pullFrequencyHelper;
 
-    @Injectable
+    @Mock
     DomibusScheduler domibusScheduler;
 
-    @Injectable
+    @Mock
     private EmailDefaultService emailService;
 
-    @Injectable
+    @Mock
     private AlertConfigurationService alertConfigurationService;
 
-    @Injectable
+    @Mock
     private ConfigurationLoader<AccountDisabledModuleConfiguration> pluginAccountDisabledConfigurationLoader;
 
-    @Injectable
+    @Mock
     MessagingConfigurationManager messagingConfigurationManager;
 
-    @Injectable
+    @Mock
     CRLRevocationCheckStrategy certificateRevocationCheckStrategy;
 
-    @Injectable
+    @Mock
     LoggingFeature loggingFeature;
 
-    @Injectable
+    @Mock
     DomibusLoggingEventSender loggingSender;
 
-    @Injectable
+    @Mock
     CommonConfigurationManager configurationManager;
 
-    @Injectable
+    @Mock
     DomibusConfigurationService domibusConfigurationService;
 
-    @Injectable
+    @Mock
     DomibusPayloadManagerSpiProviderImpl domibusPayloadManagerSpiProvider;
 
-    @Injectable
+    @Mock
     TLSMshCertificateManager tlsMshCertificateManager;
 
-    @Injectable
+    @Mock
     SmartRetryService smartRetryService;
 
-    @Tested
+    @Mock
+    DomainSecurityProfileProvider domainSecurityProfileProvider;
+
+    @Mock
+    DomibusPayloadManagerSpi domibusPayloadManagerSpi;
+
+    @InjectMocks
     TLSMshTruststorePropertyChangeListener tlsMshTruststorePropertyChangeListener;
 
     @Test
@@ -220,6 +229,9 @@ public class DomibusPropertiesChangeListenersTest {
                 objectPropertiesMapBlacklistValidator
         );
         ReflectionTestUtils.setField(blacklistChangeListener, "blacklistValidators", blacklistValidators);
+        // Mockito uses constructor injection for this validator, so its @Autowired fields are not populated
+        ReflectionTestUtils.setField(objectPropertiesMapBlacklistValidator, "domibusPropertyProvider", domibusPropertyProvider);
+        ReflectionTestUtils.setField(objectPropertiesMapBlacklistValidator, "listValidator", itemsBlacklistValidator);
 
         DomibusPropertyChangeListener[] domibusPropertyChangeListeners = new DomibusPropertyChangeListener[]{
                 blacklistChangeListener,
@@ -243,10 +255,10 @@ public class DomibusPropertiesChangeListenersTest {
                 tlsMshTruststorePropertyChangeListener,
         };
 
-        new Expectations() {{
-            pModeProvider.findAllParties();
-            result = List.of(getParty());
-        }};
+        when(pModeProvider.findAllParties()).thenReturn(List.of(getParty()));
+        when(domainService.getDomain(anyString())).thenReturn(DomainService.DEFAULT_DOMAIN);
+        when(securityProfileProvider.getDomainSecurityProfileProvider(any(Domain.class))).thenReturn(domainSecurityProfileProvider);
+        when(domibusPayloadManagerSpiProvider.getDomibusPayloadManagerSpi(any(Domain.class))).thenReturn(domibusPayloadManagerSpi);
 
         Map<String, DomibusPropertyMetadata> properties = corePropertyMetadataManager.getKnownProperties();
 
@@ -260,32 +272,29 @@ public class DomibusPropertiesChangeListenersTest {
                 }
             }
         }
+        for (BaseBlacklistValidator<? extends Annotation, ?> blacklistValidator : blacklistValidators) {
+            blacklistValidator.reset();
+        }
+        verify(pullFrequencyHelper, times(5)).reset();
+        verify(payloadEncryptionService).createPayloadEncryptionKeyIfNotExists(any(Domain.class));
+        verify(domibusProxyService, times(6)).resetProxy();
+        verify(messageListenerContainerInitializer, times(7)).setConcurrency(any(Domain.class), anyString(), anyString());
+        verify(domibusScheduler, times(20)).rescheduleJob(any(Domain.class), anyString(), anyString());
+        verify(domibusScheduler).rescheduleJob(DomainService.DEFAULT_DOMAIN, "jmsRecoveryJob", "0 0/11 * * * ?");
+        verify(domibusLocalCacheService, times(64)).clearCache(anyString());
+        verify(pModeProvider).refresh();
 
-        new Verifications() {{
-            pullFrequencyHelper.reset();
-            payloadEncryptionService.createPayloadEncryptionKeyIfNotExists((Domain) any);
-            domibusProxyService.resetProxy();
-            messageListenerContainerInitializer.setConcurrency((Domain) any, anyString, anyString);
-            domibusScheduler.rescheduleJob((Domain) any, anyString, anyString);
-            domibusLocalCacheService.clearCache(anyString);
-            pModeProvider.refresh();
-            for (BaseBlacklistValidator<? extends Annotation, ?> blacklistValidator : blacklistValidators) {
-                blacklistValidator.reset();
-            }
+        verify(emailService, times(7)).reset();
+        verify(alertConfigurationService).resetAll();
 
-            emailService.reset();
-            alertConfigurationService.resetAll();
+        verify(emailService, times(7)).reset();
+        verify(certificateRevocationCheckStrategy).resetAndClearCache();
 
-            emailService.reset();
-            certificateRevocationCheckStrategy.resetAndClearCache();
+        verify(loggingFeature).setLimit(anyInt());
+        verify(loggingSender).setPrintMetadata(anyBoolean());
+        verify(loggingSender).setPrintPayload(anyBoolean());
 
-            loggingFeature.setLimit(anyInt);
-            loggingSender.setPrintMetadata(anyBoolean);
-            loggingSender.setPrintPayload(anyBoolean);
-
-            tlsMshCertificateManager.resetTLSTruststore();
-            times = 10;
-        }};
+        verify(tlsMshCertificateManager, times(10)).resetTLSTruststore();
     }
 
     private Party getParty() {

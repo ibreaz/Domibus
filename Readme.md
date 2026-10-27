@@ -1,7 +1,7 @@
 
 [![License badge](https://img.shields.io/badge/license-EUPL-blue.svg)](https://ec.europa.eu/digital-building-blocks/wikis/download/attachments/52601883/eupl_v1.2_en%20.pdf?version=1&modificationDate=1507206778126&api=v2)
 [![Documentation badge](https://img.shields.io/badge/docs-latest-brightgreen.svg)](https://ec.europa.eu/digital-building-blocks/wiki/display/CEFDIGITAL/Domibus)
-[![Support badge]( https://img.shields.io/badge/support-sof-yellowgreen.svg)](https://ec.europa.eu/digital-building-blocks/wikis/display/CEFDIGITAL/Support)
+[![Support badge]( https://img.shields.io/badge/support-sof-yellowgreen.svg)](https://ec.europa.eu/digital-building-blocks/sites/spaces/DIGITAL/pages/467117601/Domibus+support+arrangement)
 
 # Domibus
 ### Sample implementation, open source project of the eDelivery AS4 Access Point.
@@ -32,7 +32,7 @@ This is the code repository for Domibus, the sample implementation, open source 
 Any feedback on this documentation is highly welcome, including bugs, typos
 or things you think should be included but aren't. You can use [JIRA](https://ec.europa.eu/digital-building-blocks/tracker/projects/EDELIVERY/issues) to provide feedback.
 
-Following documents are available on the [Domibus release page](https://ec.europa.eu/digital-building-blocks/wikis/display/CEFDIGITAL/Domibus):
+Following documents are available on the [Domibus release page](https://ec.europa.eu/digital-building-blocks/sites/spaces/DIGITAL/pages/467110244/Domibus):
 *   Quick Start Guide
 *   Administration Guide
 *   Testing guide
@@ -48,7 +48,7 @@ Following documents are available on the [Domibus release page](https://ec.europ
 The CEF eDelivery Access Point (AP) implements a standardised message exchange protocol that ensures interoperable, secure and reliable data exchange.
 Domibus is the Open Source project of the AS4 Access Point maintained by the European Commission.
 
-If this is your first contact with the CEF eDelivery Access Point, it is highly recommended to check the [CEF eDelivery Access Point Component offering description](https://ec.europa.eu/digital-building-blocks/wikis/download/attachments/46992278/%28CEFeDelivery%29.%28AccessPoint%29.%28COD%29.%28v1.04b%29.pdf?version=1&modificationDate=1493385571398&api=v2) available on the [Access Point Software](https://ec.europa.eu/digital-building-blocks/wikis/display/CEFDIGITAL/Access+Point+software) page.
+If this is your first contact with the CEF eDelivery Access Point, it is highly recommended to check the [CEF eDelivery Access Point Component offering description](https://ec.europa.eu/digital-building-blocks/wikis/download/attachments/46992278/%28CEFeDelivery%29.%28AccessPoint%29.%28COD%29.%28v1.04b%29.pdf?version=1&modificationDate=1493385571398&api=v2) available on the [Access Point Software](https://ec.europa.eu/digital-building-blocks/sites/spaces/DIGITAL/pages/467110137/Access+Point+software) page.
 
 [Top](#domibus)
 
@@ -105,14 +105,60 @@ mvn install:install-file -Dfile=com.oracle.weblogic.jms.jar -DgroupId=com.oracle
 
 Finally, build Domibus for Weblogic including all release artifacts using the following profiles:
 ```shell
-MAVEN_OPTS="--add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.util=ALL-UNNAMED --add-opens java.base/java.lang.reflect=ALL-UNNAMED --add-opens java.base/java.text=ALL-UNNAMED --add-opens java.desktop/java.awt.font=ALL-UNNAMED" mvn clean install -P weblogic,default-plugins,database,modules-from-tomcat,sample-configuration,UI,distribution 
+MAVEN_OPTS="--add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.util=ALL-UNNAMED --add-opens java.base/java.lang.reflect=ALL-UNNAMED --add-opens java.base/java.text=ALL-UNNAMED --add-opens java.desktop/java.awt.font=ALL-UNNAMED" mvn clean install -P weblogic,default-plugins,database,sample-configuration,UI,distribution 
 ```
+
+[Top](#domibus)
+
+### Updating license files (`override-licenses-process`)
+
+By default, the `licenses-process` profile checks whether the generated third-party licenses content differs
+from the root `THIRD-PARTY.txt` file. If there is a difference, the build fails.
+
+The `override-licenses-process` profile switches to update mode and writes the generated license output to
+the root files (`THIRD-PARTY.txt` and `Notice.md`).
+
+When this profile is enabled, the build enforces a complete profile set at root and Core level.
+Use the following command to satisfy all required profiles:
+
+```shell
+mvn clean install -Poverride-licenses-process,weblogic-ecas,weblogic,tomcat,tomcat-cas,wildfly,distribution,sample-configuration,default-plugins,database,UI,license-generate-notice
+```
+
+Typical use cases for `override-licenses-process` are:
+- after updating one or more dependencies;
+- when the Bamboo license process plan fails and you need to refresh generated license files.
+
+If you only want to check for differences without writing files, use `licenses-process`.
+
+[Top](#domibus)
+
+### Updating license files (`override-licenses-process`)
+
+By default, the `licenses-process` profile checks whether the generated third-party licenses content differs
+from the root `THIRD-PARTY.txt` file. If there is a difference, the build fails.
+
+The `override-licenses-process` profile switches to update mode and writes the generated license output to
+the root files (`THIRD-PARTY.txt` and `Notice.md`).
+
+When this profile is enabled, the build enforces a complete profile set at root and Core level.
+Use the following command to satisfy all required profiles:
+
+```shell
+mvn clean install -Poverride-licenses-process,weblogic-ecas,weblogic,tomcat,wildfly,distribution,sample-configuration,default-plugins,database,UI,license-generate-notice
+```
+
+Typical use cases for `override-licenses-process` are:
+- after updating one or more dependencies;
+- when the Bamboo license process plan fails and you need to refresh generated license files.
+
+If you only want to check for differences without writing files, use `licenses-process`.
 
 [Top](#domibus)
 
 ## Install and run
 
-How to install and run Domibus can be read in the Quick Start Guide and more advanced documentation is available in the Administration Guide, both available on the [Domibus Release Page](https://ec.europa.eu/digital-building-blocks/wikis/display/CEFDIGITAL/Domibus).
+How to install and run Domibus can be read in the Quick Start Guide and more advanced documentation is available in the Administration Guide, both available on the [Domibus Release Page](https://ec.europa.eu/digital-building-blocks/sites/spaces/DIGITAL/pages/467110244/Domibus).
 
 ### Java 21
 Use this additional JVM argument to run Domibus with Java 21:
@@ -157,7 +203,7 @@ Only single tenancy had been tested with this configuration.
 ### Ent-to-end tests
 
 The end-to-end tests are manually performed by the testing team using SoapUI PRO.
-For further information please check the Testing Guide available on the [Domibus Release Page](https://ec.europa.eu/digital-building-blocks/wikis/display/CEFDIGITAL/Domibus).
+For further information please check the Testing Guide available on the [Domibus Release Page](https://ec.europa.eu/digital-building-blocks/sites/spaces/DIGITAL/pages/467110244/Domibus).
 
 A restricted set of tests that do not require any interactivity may run with the soapui-pro-maven-plugin from com.smartbear.soapui. The maven command to run the tests is:
 
@@ -204,7 +250,7 @@ Domibus offers three default plugins, available with the Domibus distribution:
 
 The Interface Control Document (ICD) of the default JMS plugin outlines the JMS Data Format Exchange to be used as part of the default JMS backend plugin.
 The Interface Control Document (ICD) of the default WS plugin describes the WSDL and the observable behaviour of the interface provided in the default WS plugin
-Both documents are available on the [Domibus Release Page](https://ec.europa.eu/digital-building-blocks/wikis/display/CEFDIGITAL/Domibus)
+Both documents are available on the [Domibus Release Page](https://ec.europa.eu/digital-building-blocks/sites/spaces/DIGITAL/pages/467110244/Domibus)
 
 [Top](#domibus)
 
@@ -216,10 +262,10 @@ Domibus is licensed under European Union Public Licence (EUPL) version 1.2.
 
 ## Support
 
-Have questions? Consult our [Q&A section](https://ec.europa.eu/digital-building-blocks/wikis/display/CEFDIGITAL/Domibus+FAQs).
+Have questions? Consult our [Q&A section](https://ec.europa.eu/digital-building-blocks/sites/spaces/DIGITAL/pages/820609093/Domibus+FAQ).
 Ask your thorough programming questions using [stackoverflow](http://stackoverflow.com/questions/ask).
 Please use the tag `context.domibus`.
 
-Still have questions? Contact [eDelivery support](https://ec.europa.eu/digital-building-blocks/tracker/servicedesk/customer/portal/2/create/4).
+Still have questions? Contact [eDelivery support](https://ec.europa.eu/digital-building-blocks/tracker/servicedesk/customer/portal/6).
 
 [Top](#domibus)

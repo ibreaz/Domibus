@@ -1,10 +1,16 @@
 package eu.domibus.core.property;
 
+import eu.domibus.api.multitenancy.Domain;
+import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomibusTaskExecutor;
-import eu.domibus.api.property.*;
+import eu.domibus.api.property.DomibusProperty;
+import eu.domibus.api.property.DomibusPropertyException;
+import eu.domibus.api.property.DomibusPropertyMetadata;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.api.security.AuthUtils;
 import eu.domibus.core.rest.validators.DomibusPropertyValueValidator;
 import eu.domibus.core.rest.validators.FieldBlacklistValidator;
+import eu.domibus.ext.services.ComposablePropertyMetadataResolver;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.BooleanUtils;
@@ -42,7 +48,7 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
 
     DecimalFormat decimalFormat = new DecimalFormat("0.#");
 
-    private final DomibusPropertyProvider domibusPropertyProvider;
+    private final DomibusPropertyManager domibusPropertyProvider;
 
     private final AuthUtils authUtils;
 
@@ -50,24 +56,48 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
 
     private final GlobalPropertyMetadataManager globalPropertyMetadataManager;
 
+    private final DomibusPropertyWriteValidator domibusPropertyWriteValidator;
+
     private final DomibusPropertyValueValidator domibusPropertyValueValidator;
 
     private final FieldBlacklistValidator propertyNameBlacklistValidator;
 
+    private final ComposablePropertyMetadataResolver composablePropertyMetadataResolver;
+
+    private final ComposablePropertyHelper composablePropertyHelper;
+
+    private final PropertyChangeManager propertyChangeManager;
+
+    private final DomainContextProvider domainContextProvider;
+
+    private final PropertyOperationExecutor propertyOperationExecutor;
+
     protected Map<SortMapKey, Comparator<DomibusProperty>> sortingComparatorsMap = new HashMap<>();
 
-    public DomibusPropertyResourceHelperImpl(DomibusPropertyProvider domibusPropertyProvider,
+    public DomibusPropertyResourceHelperImpl(DomibusPropertyManager domibusPropertyProvider,
                                              AuthUtils authUtils,
                                              DomibusTaskExecutor domainTaskExecutor,
                                              GlobalPropertyMetadataManager globalPropertyMetadataManager,
+                                             DomibusPropertyWriteValidator domibusPropertyWriteValidator,
                                              DomibusPropertyValueValidator domibusPropertyValueValidator,
-                                             FieldBlacklistValidator propertyNameBlacklistValidator) {
+                                             FieldBlacklistValidator propertyNameBlacklistValidator,
+                                             ComposablePropertyMetadataResolver composablePropertyMetadataResolver,
+                                             ComposablePropertyHelper composablePropertyHelper,
+                                             PropertyChangeManager propertyChangeManager,
+                                             DomainContextProvider domainContextProvider,
+                                             PropertyOperationExecutor propertyOperationExecutor) {
+        this.propertyOperationExecutor = propertyOperationExecutor;
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.authUtils = authUtils;
         this.domainTaskExecutor = domainTaskExecutor;
         this.globalPropertyMetadataManager = globalPropertyMetadataManager;
+        this.domibusPropertyWriteValidator = domibusPropertyWriteValidator;
         this.domibusPropertyValueValidator = domibusPropertyValueValidator;
         this.propertyNameBlacklistValidator = propertyNameBlacklistValidator;
+        this.composablePropertyMetadataResolver = composablePropertyMetadataResolver;
+        this.composablePropertyHelper = composablePropertyHelper;
+        this.propertyChangeManager = propertyChangeManager;
+        this.domainContextProvider = domainContextProvider;
         this.propertyNameBlacklistValidator.init();
 
         initSortMap();
@@ -75,14 +105,11 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
 
     @Override
     public List<DomibusProperty> getAllProperties(DomibusPropertiesFilter filter) {
-        List<DomibusPropertyMetadata> propertiesMetadata = filterProperties(globalPropertyMetadataManager.getAllProperties(), filter);
-
-        if (CollectionUtils.isEmpty(propertiesMetadata)) {
-            return new ArrayList();
+        if (domibusPropertyProvider.isMultiTenantAware() && !filter.isShowDomain() && !authUtils.isSuperAdmin()) {
+            throw new DomibusPropertyException("Cannot request global and super properties if not a super user.");
         }
-
         List<DomibusProperty> properties = new RetrieveProcess()
-                .getByDomain(filter, propertiesMetadata)
+                .getByDomain(filter)
                 .filterByValue(filter.getValue())
                 .sort(filter.getOrderBy(), filter.getAsc())
                 .getResults();
@@ -108,26 +135,25 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
 
     @Override
     public void setPropertyValue(String propertyName, boolean isDomain, String propertyValue) throws DomibusPropertyException {
-        validatePropertyWrite(propertyName, propertyValue);
+        Domain domain = resolveTargetDomain(isDomain, "Cannot set global or super properties if not a super user.");
+        propertyOperationExecutor.execute(domain,
+                () -> setPropertyValue(propertyName, propertyValue));
+    }
 
+    private Domain resolveTargetDomain(boolean isDomain, String errorMessage) {
+        // Authorize in the caller's context before an executor can switch to global/super scope.
+        if (!isDomain && !authUtils.isSuperAdmin()) {
+            throw new DomibusPropertyException(errorMessage);
+        }
+        return isDomain ? domainContextProvider.getCurrentDomainSafely() : null;
+    }
+
+    private void setPropertyValue(String propertyName, String propertyValue) {
+        validatePropertyWrite(propertyName, propertyValue);
         DomibusPropertyMetadata.Type propertyType = domibusPropertyProvider.getPropertyType(propertyName);
-        if (isDomain) {
-            LOG.debug("Setting the value [{}] for the domain property [{}] in the current domain.", propertyValue, propertyName);
-            domibusPropertyProvider.setProperty(propertyName, propertyValue);
-            LOG.info("Property [{}] updated to [{}]", propertyName,
-                    propertyType == DomibusPropertyMetadata.Type.PASSWORD ? "******" : propertyValue);
-            return;
-        }
-        if (!authUtils.isSuperAdmin()) {
-            throw new DomibusPropertyException("Cannot set global or super properties if not a super user.");
-        }
-        // for non-domain properties, we set the value in the null-domain context:
-        domainTaskExecutor.submit(() -> {
-            LOG.debug("Setting the value [{}] for the global/super property [{}].", propertyValue, propertyName);
-            domibusPropertyProvider.setProperty(propertyName, propertyValue);
-            LOG.info("Property [{}] updated to [{}]", propertyName,
-                    propertyType == DomibusPropertyMetadata.Type.PASSWORD ? "******" : propertyValue);
-        });
+        domibusPropertyProvider.setProperty(propertyName, propertyValue);
+        LOG.info("Property [{}] updated to [{}]", propertyName,
+                propertyType == DomibusPropertyMetadata.Type.PASSWORD ? "******" : propertyValue);
     }
 
     @Override
@@ -141,6 +167,65 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
         handlePassword(propertyName, propertyMetadata, domibusProperty);
 
         return domibusProperty;
+    }
+
+    @Override
+    public List<DomibusPropertyMetadata> getChildrenPropertyMetadata(String parentPropertyName) {
+        return composablePropertyHelper.getChildrenPropertyMetadata(globalPropertyMetadataManager.getAllProperties(), parentPropertyName);
+    }
+
+    @Override
+    public List<DomibusProperty> createChildProperties(String parentPropertyName, String suffix, Map<String, String> propertyValues, boolean isDomain) {
+        Domain domain = resolveTargetDomain(isDomain, "Cannot set global or super properties if not a super user.");
+        return propertyOperationExecutor.execute(domain,
+                () -> doCreateChildProperties(parentPropertyName, suffix, propertyValues, domain));
+    }
+
+    protected List<DomibusProperty> doCreateChildProperties(String parentPropertyName, String suffix, Map<String, String> propertyValues, Domain domain) {
+        DomibusPropertyMetadata parentMetadata = composablePropertyHelper.getValidatedComposableParentMetadata(
+                globalPropertyMetadataManager.getAllProperties(), parentPropertyName);
+        String normalizedSuffix = StringUtils.trimToNull(suffix);
+
+        Map<String, String> propertiesToCreate = composablePropertyHelper.buildChildPropertiesToCreate(
+                globalPropertyMetadataManager.getAllProperties(), parentMetadata, normalizedSuffix, propertyValues);
+        for (Map.Entry<String, String> propertyToCreate : propertiesToCreate.entrySet()) {
+            validateChildPropertyToCreate(parentMetadata, propertyToCreate.getKey(), propertyToCreate.getValue());
+        }
+
+        // Make all declared siblings available, but persist only the values supplied in the Add request.
+        globalPropertyMetadataManager.materializeComposableChildrenForSuffix(parentMetadata.getName(), normalizedSuffix);
+
+        propertyChangeManager.createPropertyValues(domain, propertiesToCreate, true);
+        List<DomibusProperty> createdProperties = new ArrayList<>();
+        for (String propertyName : propertiesToCreate.keySet()) {
+            createdProperties.add(getProperty(propertyName));
+        }
+
+        LOG.debug("Created [{}] nested properties for parent [{}] and suffix [{}].", createdProperties.size(), parentMetadata.getName(), normalizedSuffix);
+        return createdProperties;
+    }
+
+    @Override
+    public void deleteChildProperties(String parentPropertyName, String suffix, boolean isDomain) {
+        Domain domain = resolveTargetDomain(isDomain, "Cannot delete global or super properties if not a super user.");
+        propertyOperationExecutor.execute(domain, () -> doDeleteChildProperties(parentPropertyName, suffix, domain));
+    }
+
+    protected void doDeleteChildProperties(String parentPropertyName, String suffix, Domain domain) {
+        DomibusPropertyMetadata parentMetadata = composablePropertyHelper.getValidatedComposableParentMetadata(
+                globalPropertyMetadataManager.getAllProperties(), parentPropertyName);
+        String normalizedSuffix = StringUtils.trimToNull(suffix);
+
+        List<String> propertyNamesToDelete = composablePropertyHelper.getChildPropertyNamesToDelete(
+                globalPropertyMetadataManager.getAllProperties(), parentMetadata, normalizedSuffix);
+        if (CollectionUtils.isEmpty(propertyNamesToDelete)) {
+            return;
+        }
+
+        propertyChangeManager.deletePropertyValues(domain, propertyNamesToDelete, true);
+
+        globalPropertyMetadataManager.removeComposableChildrenForSuffix(parentMetadata.getName(), normalizedSuffix);
+        LOG.debug("Deleted [{}] nested properties for parent [{}] and suffix [{}].", propertyNamesToDelete.size(), parentMetadata.getName(), normalizedSuffix);
     }
 
     private void handlePassword(String propertyName, DomibusPropertyMetadata propertyMetadata, DomibusProperty domibusProperty) {
@@ -227,21 +312,23 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
     }
 
     protected void validatePropertyWrite(String propertyName, String propertyValue) {
-        DomibusPropertyMetadata propMeta = getPropertyMetadata(propertyName);
+        DomibusPropertyMetadata propMeta = domibusPropertyWriteValidator.validatePropertyWrite(propertyName, propertyValue);
+        validatePropertyAccessAndName(propertyName, propMeta);
+    }
 
-        validatePropertyMetadata(propertyName, propMeta);
+    protected void validateChildPropertyToCreate(DomibusPropertyMetadata parentMetadata, String propertyName, String propertyValue) {
+        DomibusPropertyMetadata propMeta = composablePropertyHelper.resolveComposableChildMetadata(
+                globalPropertyMetadataManager.getAllProperties(), parentMetadata, propertyName, DomibusPropertyMetadata::new);
+        domibusPropertyWriteValidator.validatePropertyWrite(propertyName, propertyValue, propMeta);
+        validatePropertyAccessAndName(propertyName, propMeta);
+    }
 
+    protected void validatePropertyAccessAndName(String propertyName, DomibusPropertyMetadata propMeta) {
         validateGlobal(propertyName, propMeta);
 
         checkAllowPassword(propertyName, propMeta);
 
         validatePropertyName(propMeta, propertyName);
-
-        validatePropertyLength(propertyName, propertyValue);
-
-        validatePropertyValue(propertyValue, propMeta);
-
-        validateNumericPropertyMinAndMaxValue(propertyValue, propMeta);
     }
 
     protected void validatePropertyMetadata(String propertyName, DomibusPropertyMetadata propMeta) {
@@ -285,7 +372,7 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
         }
         Integer maxLength = domibusPropertyProvider.getIntegerProperty(DOMIBUS_PROPERTY_LENGTH_MAX);
         if (maxLength <= 0) {
-            LOG.debug("Property max length value is [{}] not positive, exiting.", maxLength);
+            LOG.debug("Property max length value is [{}] not positive; skipping property length validation.", maxLength);
             return;
         }
 
@@ -322,23 +409,23 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
     }
 
     protected void validatePositiveIntegerMaxValue(String propertyValue, DomibusPropertyMetadata propMeta) {
-            if (new BigInteger(propertyValue).compareTo(BigInteger.valueOf(Integer.MAX_VALUE)) > 0) {
-                throw new DomibusPropertyException(String.format("Invalid property value. The value [%s] is greater than the maximum integer value allowed", propertyValue));
-            }
+        if (new BigInteger(propertyValue).compareTo(BigInteger.valueOf(Integer.MAX_VALUE)) > 0) {
+            throw new DomibusPropertyException(String.format("Invalid property value. The value [%s] is greater than the maximum integer value allowed", propertyValue));
+        }
     }
 
     protected void validatePositiveDecimalMaxValue(String propertyValue, DomibusPropertyMetadata propMeta) {
 
-            String values[] = propertyValue.split("\\.");
-            if (values.length > 1) {
-                if (new BigInteger(values[0]).compareTo(BigInteger.valueOf(Integer.MAX_VALUE - 1L)) > 0) {
-                    throw new DomibusPropertyException(String.format("Invalid property value. The value [%s] is greater than the maximum decimal value allowed", propertyValue));
-                }
-            } else {
-                if (new BigInteger(values[0]).compareTo(BigInteger.valueOf(Integer.MAX_VALUE)) > 0) {
-                    throw new DomibusPropertyException(String.format("Invalid property value. The value [%s] is greater than the maximum decimal value allowed", propertyValue));
-                }
+        String values[] = propertyValue.split("\\.");
+        if (values.length > 1) {
+            if (new BigInteger(values[0]).compareTo(BigInteger.valueOf(Integer.MAX_VALUE - 1L)) > 0) {
+                throw new DomibusPropertyException(String.format("Invalid property value. The value [%s] is greater than the maximum decimal value allowed", propertyValue));
             }
+        } else {
+            if (new BigInteger(values[0]).compareTo(BigInteger.valueOf(Integer.MAX_VALUE)) > 0) {
+                throw new DomibusPropertyException(String.format("Invalid property value. The value [%s] is greater than the maximum decimal value allowed", propertyValue));
+            }
+        }
     }
 
     protected DomibusPropertyMetadata getPropertyMetadata(String propertyName) {
@@ -346,8 +433,7 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
         if (globalPropertyMetadataManager.hasKnownProperty(propertyName)) {
             return globalPropertyMetadataManager.getPropertyMetadata(propertyName);
         }
-        // Last chance: if it is a composable property, return its 'parent'/source metadata
-        return globalPropertyMetadataManager.getComposableProperty(propertyName);
+        return null;
     }
 
     protected void addIfMissing(Map<String, DomibusProperty> result, DomibusProperty prop) {
@@ -405,25 +491,34 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
 
     protected List<DomibusPropertyMetadata> filterProperties(Map<String, DomibusPropertyMetadata> propertiesMap, DomibusPropertiesFilter filter) {
         List<DomibusPropertyMetadata> knownProps = propertiesMap.values().stream()
+                .filter(prop -> !containsComposableSegmentPlaceholder(prop.getName()))
                 .filter(prop -> filter.isWritable() == null || filter.isWritable() == prop.isWritable())
                 .filter(prop -> filter.getName() == null || StringUtils.containsIgnoreCase(prop.getName(), filter.getName()))
                 .filter(prop -> filter.getType() == null || StringUtils.equals(filter.getType(), prop.getType()))
                 .filter(prop -> filter.getModule() == null || StringUtils.equals(filter.getModule(), prop.getModule()))
+                .filter(prop -> globalPropertyMetadataManager.hasKnownProperty(prop.getName()))
                 .collect(Collectors.toList());
 
         if (!domibusPropertyProvider.isMultiTenantAware()) {
+            LOG.debug("Returning [{}] filtered properties because multi-tenancy is disabled.", knownProps.size());
             return knownProps;
         }
 
         if (filter.isShowDomain()) {
-            return knownProps.stream().filter(p -> p.isDomain()).collect(Collectors.toList());
+            List<DomibusPropertyMetadata> domainProperties = knownProps.stream().filter(p -> p.isDomain()).collect(Collectors.toList());
+            LOG.debug("Returning [{}] filtered domain properties.", domainProperties.size());
+            return domainProperties;
         }
 
-        if (authUtils.isSuperAdmin()) {
-            return knownProps.stream().filter(p -> p.isGlobal() || p.isSuper()).collect(Collectors.toList());
-        }
+        List<DomibusPropertyMetadata> globalAndSuperProperties = knownProps.stream().filter(p -> p.isGlobal() || p.isSuper()).collect(Collectors.toList());
+        LOG.debug("Returning [{}] filtered global/super properties for super admin.", globalAndSuperProperties.size());
+        return globalAndSuperProperties;
+    }
 
-        throw new DomibusPropertyException("Cannot request global and super properties if not a super user.");
+    protected boolean containsComposableSegmentPlaceholder(String propertyName) {
+        boolean containsPlaceholder = propertyName != null && composablePropertyMetadataResolver.containsComposableSegmentPlaceholder(propertyName);
+        LOG.debug("Returning [{}] from containsComposableSegmentPlaceholder for property [{}].", containsPlaceholder, propertyName);
+        return containsPlaceholder;
     }
 
     protected void initSortMap() {
@@ -474,16 +569,20 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
     class RetrieveProcess {
         List<DomibusProperty> properties;
 
-        protected RetrieveProcess getByDomain(DomibusPropertiesFilter filter, List<DomibusPropertyMetadata> propertiesMetadata) {
+        protected RetrieveProcess getByDomain(DomibusPropertiesFilter filter) {
             if (filter.isShowDomain()) {
-                properties = getPropertyValues(propertiesMetadata);
+                properties = getFilteredPropertyValues(filter);
             } else {
-                // for non-domain properties, we get the values in the null-domain context:
-                // we need the security context restored on this thread because we try to get the logged user down the way
+                // Global/super child metadata and values must be resolved in the same null-domain context.
                 properties = domainTaskExecutor.submitWithSecurityContext(
-                        () -> getPropertyValues(propertiesMetadata));
+                        () -> getFilteredPropertyValues(filter));
             }
             return this;
+        }
+
+        private List<DomibusProperty> getFilteredPropertyValues(DomibusPropertiesFilter filter) {
+            List<DomibusPropertyMetadata> metadata = filterProperties(globalPropertyMetadataManager.getAllProperties(), filter);
+            return getPropertyValues(metadata);
         }
 
         protected RetrieveProcess filterByValue(String value) {

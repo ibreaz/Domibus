@@ -1,12 +1,12 @@
 package eu.domibus.ext.rest.error;
 
+import eu.domibus.api.exceptions.RequestValidationException;
 import eu.domibus.api.security.AuthenticationException;
 import eu.domibus.ext.domain.ErrorDTO;
 import eu.domibus.ext.exceptions.AuthenticationExtException;
 import eu.domibus.ext.exceptions.DomibusServiceExtException;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import jakarta.annotation.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -53,6 +53,10 @@ public class ExtExceptionHandlerAdvice extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorDTO> handleException(Exception e) {
+        RequestValidationException requestValidationException = findCause(e, RequestValidationException.class);
+        if (requestValidationException != null) {
+            return extExceptionHelper.handleExtException(requestValidationException);
+        }
         return extExceptionHelper.createResponse(e);
     }
 
@@ -69,6 +73,21 @@ public class ExtExceptionHandlerAdvice extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ConstraintViolationException.class)
     protected ResponseEntity<ErrorDTO> handlePathVariableError(final ConstraintViolationException exception) {
         return extExceptionHelper.handleExtException(exception);
+    }
+
+    @ExceptionHandler(RequestValidationException.class)
+    protected ResponseEntity<ErrorDTO> handleRequestValidationException(final RequestValidationException exception) {
+        return extExceptionHelper.handleExtException(exception);
+    }
+
+    private <T extends Throwable> T findCause(Throwable throwable, Class<T> expectedType) {
+        while (throwable != null) {
+            if (expectedType.isInstance(throwable)) {
+                return expectedType.cast(throwable);
+            }
+            throwable = throwable.getCause();
+        }
+        return null;
     }
 
     /**

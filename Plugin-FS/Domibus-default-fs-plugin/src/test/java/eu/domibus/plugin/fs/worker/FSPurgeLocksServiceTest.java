@@ -2,13 +2,8 @@ package eu.domibus.plugin.fs.worker;
 
 import eu.domibus.plugin.fs.FSFileNameHelper;
 import eu.domibus.plugin.fs.FSFilesManager;
-import eu.domibus.plugin.fs.exception.FSSetUpException;
+import eu.domibus.plugin.fs.configuration.FSPluginConfiguration;
 import eu.domibus.plugin.fs.property.FSPluginProperties;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
 import org.apache.commons.vfs2.FileObject;
 import org.apache.commons.vfs2.FileSystemException;
 import org.apache.commons.vfs2.FileSystemManager;
@@ -17,249 +12,265 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.io.IOException;
-import java.util.function.BooleanSupplier;
 
 import static eu.domibus.plugin.fs.FSFileNameHelper.LOCK_SUFFIX;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 /**
- * @author Ion Perpegel
- * @since 4.2
+ * Integration-style unit tests for {@link FSPurgeLocksService} using real VFS RAM files/folders
+ * and the real {@link FSFileNameHelper} / {@link FSFilesManager} implementations.
+ * Only {@link FSDomainService} and {@link FSPluginProperties} are mocked.
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class FSPurgeLocksServiceTest {
 
-    @Tested
-    private FSPurgeLocksService instance;
+    // RAM VFS location for all tests
+    private static final String LOCATION = "ram:///FSPurgeLocksServiceTest2";
+    private static final String DOMAIN   = FSSendMessagesService.DEFAULT_DOMAIN;
+    // Files modified > 20 s ago are considered old; "old" fixtures are 60 s old
+    private static final int    EXPIRATION_SECONDS = 20;
+    private static final long   OLD_AGE_MILLIS     = 60_000L;
 
-    @Injectable
-    private FSDomainService fsMultiTenancyService;
+    // --- Mocks ---
+    @Mock private FSDomainService   fsDomainService;
+    @Mock private FSPluginProperties fsPluginProperties;
 
-    @Injectable
-    private FSFilesManager fsFilesManager;
+    // --- Real collaborators (built in setUp) ---
+    private FSFileNameHelper  realFsFileNameHelper;
+    private FSFilesManager    realFsFilesManager;
+    private FSPurgeLocksService fsPurgeLocksService;
 
-    @Injectable
-    private FSFileNameHelper fsFileNameHelper;
-
-    @Injectable
-    private FSPluginProperties fsPluginProperties;
-
+    // --- RAM VFS file objects ---
     private FileObject rootDir;
     private FileObject outFolder;
-    private FileObject lockFile1;
-    private String dataFileName1 = "invoice.pdf";
-    private String lockFileName1 = "invoice.pdf" + LOCK_SUFFIX;
+    /** invoice.pdf.lock – 60 s old, no invoice.pdf → orphan */
+    private FileObject oldOrphanLockFile;
+    /** recent.pdf.lock – just created → age < expiration */
+    private FileObject recentLockFile;
+    /** plain.txt – 60 s old, no .lock extension */
+    private FileObject plainOldFile;
 
     @BeforeEach
     public void setUp() throws IOException {
-        String location = "ram:///FSPurgeLocksServiceTest";
+        realFsFileNameHelper = new FSFileNameHelper(new FSPluginConfiguration().getStateSuffixes());
+        realFsFilesManager   = new FSFilesManager(fsPluginProperties, realFsFileNameHelper);
+        fsPurgeLocksService  = new FSPurgeLocksService(
+                fsDomainService, realFsFilesManager, realFsFileNameHelper, fsPluginProperties);
 
         FileSystemManager fsManager = VFS.getManager();
-        rootDir = fsManager.resolveFile(location);
+        rootDir   = fsManager.resolveFile(LOCATION);
         rootDir.createFolder();
 
         outFolder = rootDir.resolveFile(FSFilesManager.OUTGOING_FOLDER);
         outFolder.createFolder();
 
-        lockFile1 = outFolder.resolveFile(lockFileName1);
-        lockFile1.createFile();
+        // Old orphan lock file
+        oldOrphanLockFile = outFolder.resolveFile("invoice.pdf" + LOCK_SUFFIX);
+        oldOrphanLockFile.createFile();
+        oldOrphanLockFile.getContent().setLastModifiedTime(System.currentTimeMillis() - OLD_AGE_MILLIS);
+
+        // Recent lock file (age ≈ 0 s < EXPIRATION_SECONDS)
+        recentLockFile = outFolder.resolveFile("recent.pdf" + LOCK_SUFFIX);
+        recentLockFile.createFile();
+
+        // Old plain non-lock file
+        plainOldFile = outFolder.resolveFile("plain.txt");
+        plainOldFile.createFile();
+        plainOldFile.getContent().setLastModifiedTime(System.currentTimeMillis() - OLD_AGE_MILLIS);
     }
 
     @AfterEach
-public void tearDown() throws FileSystemException {
+    public void tearDown() throws FileSystemException {
+        // Delete all RAM VFS content so tests never interfere with each other
+        rootDir.deleteAll();
         rootDir.close();
-        outFolder.close();
     }
 
+    // -----------------------------------------------------------------------
+    // purge()
+    // -----------------------------------------------------------------------
+
+    /**
+     * purge() must resolve the domain from FSDomainService and forward it to purgeForDomain().
+     * Verified indirectly: when expiration = 0 the service exits immediately,
+     * confirming the correct domain was passed.
+     */
     @Test
-    public void testPurge() {
-        String domain = "DOMAIN1";
-        BooleanSupplier shouldStop = () -> false;
+    public void testPurge_delegatesToPurgeForDomain() {
+        when(fsDomainService.getFSPluginDomain()).thenReturn(DOMAIN);
+        when(fsPluginProperties.getLocksPurgeExpired(DOMAIN)).thenReturn(0); // early exit
 
-        new Expectations( instance) {{
-            fsMultiTenancyService.getFSPluginDomain();
-            result = domain;
-        }};
+        fsPurgeLocksService.purge(() -> false);
 
-        instance.purge(shouldStop);
-
-        new Verifications() {{
-            instance.purgeForDomain("DOMAIN1", shouldStop);
-        }};
+        verify(fsDomainService).getFSPluginDomain();
+        verify(fsPluginProperties).getLocksPurgeExpired(DOMAIN);
     }
 
+    // -----------------------------------------------------------------------
+    // purgeForDomain() – early-exit paths
+    // -----------------------------------------------------------------------
+
+    /** When expiration limit == 0, the method must return without accessing the file system. */
     @Test
-    public void testPurgeForDomain_OldAndOrphan() throws FileSystemException, FSSetUpException {
-        Integer expiredLimit = 600;
-        String domain = FSSendMessagesService.DEFAULT_DOMAIN;
-        BooleanSupplier shouldStop = () -> false;
+    public void testPurgeForDomain_expirationLimitZero_returnsEarly() throws FileSystemException {
+        when(fsPluginProperties.getLocksPurgeExpired(DOMAIN)).thenReturn(0);
 
-        new Expectations( instance) {{
-            fsPluginProperties.getLocksPurgeExpired(domain);
-            result = expiredLimit;
+        fsPurgeLocksService.purgeForDomain(DOMAIN, () -> false);
 
-            fsFilesManager.setUpFileSystem(domain);
-            result = rootDir;
-
-            fsFilesManager.getEnsureChildFolder(rootDir, FSFilesManager.OUTGOING_FOLDER);
-            result = outFolder;
-
-            fsFilesManager.findAllDescendantFiles(outFolder);
-            result = new FileObject[]{lockFile1};
-
-            fsFileNameHelper.isLockFile(lockFileName1);
-            result = true;
-
-            fsFilesManager.isFileOlderThan(lockFile1, expiredLimit);
-            result = true;
-
-            fsFileNameHelper.stripLockSuffix(outFolder.getName().getRelativeName(lockFile1.getName()));
-            result = dataFileName1;
-
-            fsFilesManager.fileExists(outFolder, dataFileName1);
-            result = false;
-        }};
-
-        instance.purgeForDomain(domain, shouldStop);
-
-        new Verifications() {{
-            fsFilesManager.deleteFile(lockFile1);
-        }};
+        verify(fsPluginProperties, never()).getLocation(any());
+        assertTrue(oldOrphanLockFile.exists(),
+                "Orphan lock must NOT be deleted when expiration limit is 0");
     }
 
+    /** FSSetUpException (blank location) must be caught silently; no file should be deleted. */
     @Test
-    public void testPurgeForDomain_OldAndNotOrphan() throws FileSystemException, FSSetUpException {
-        Integer expiredLimit = 600;
-        String domain = FSSendMessagesService.DEFAULT_DOMAIN;
-        BooleanSupplier shouldStop = () -> false;
+    public void testPurgeForDomain_FSSetUpException_isCaughtSilently() throws FileSystemException {
+        when(fsPluginProperties.getLocksPurgeExpired(DOMAIN)).thenReturn(EXPIRATION_SECONDS);
+        when(fsPluginProperties.getLocation(DOMAIN)).thenReturn(""); // blank → FSSetUpException
 
-        new Expectations( instance) {{
-            fsPluginProperties.getLocksPurgeExpired(domain);
-            result = expiredLimit;
-
-            fsFilesManager.setUpFileSystem(domain);
-            result = rootDir;
-
-            fsFilesManager.getEnsureChildFolder(rootDir, FSFilesManager.OUTGOING_FOLDER);
-            result = outFolder;
-
-            fsFilesManager.findAllDescendantFiles(outFolder);
-            result = new FileObject[]{lockFile1};
-
-            fsFileNameHelper.isLockFile(lockFileName1);
-            result = true;
-
-            fsFilesManager.isFileOlderThan(lockFile1, expiredLimit);
-            result = true;
-
-            fsFileNameHelper.stripLockSuffix(outFolder.getName().getRelativeName(lockFile1.getName()));
-            result = dataFileName1;
-
-            fsFilesManager.fileExists(outFolder, dataFileName1);
-            result = true;
-        }};
-
-        instance.purgeForDomain(domain, shouldStop);
-
-        new Verifications() {{
-            fsFilesManager.deleteFile(lockFile1);
-            times = 0;
-        }};
+        assertDoesNotThrow(() -> fsPurgeLocksService.purgeForDomain(DOMAIN, () -> false),
+                "FSSetUpException must be swallowed");
+        assertTrue(oldOrphanLockFile.exists(),
+                "Lock file must remain when setup fails");
     }
 
+    // -----------------------------------------------------------------------
+    // purgeForDomain() – normal processing paths
+    // -----------------------------------------------------------------------
+
+    /** An old orphan lock file (no matching data file) must be deleted. */
     @Test
-    public void testPurgeForDomain_NotOld() throws FileSystemException, FSSetUpException {
-        Integer expiredLimit = 600;
-        String domain = FSSendMessagesService.DEFAULT_DOMAIN;
-        BooleanSupplier shouldStop = () -> false;
+    public void testPurgeForDomain_orphanOldLockFile_isDeleted() throws FileSystemException {
+        when(fsPluginProperties.getLocksPurgeExpired(DOMAIN)).thenReturn(EXPIRATION_SECONDS);
+        when(fsPluginProperties.getLocation(DOMAIN)).thenReturn(LOCATION);
 
-        new Expectations( instance) {{
-            fsPluginProperties.getLocksPurgeExpired(domain);
-            result = expiredLimit;
+        fsPurgeLocksService.purgeForDomain(DOMAIN, () -> false);
 
-            fsFilesManager.setUpFileSystem(domain);
-            result = rootDir;
-
-            fsFilesManager.getEnsureChildFolder(rootDir, FSFilesManager.OUTGOING_FOLDER);
-            result = outFolder;
-
-            fsFilesManager.findAllDescendantFiles(outFolder);
-            result = new FileObject[]{lockFile1};
-
-            fsFileNameHelper.isLockFile(lockFileName1);
-            result = true;
-
-            fsFilesManager.isFileOlderThan(lockFile1, expiredLimit);
-            result = false;
-        }};
-
-        instance.purgeForDomain(domain, shouldStop);
-
-        new Verifications() {{
-            fsFilesManager.deleteFile(lockFile1);
-            times = 0;
-            fsFileNameHelper.stripLockSuffix(outFolder.getName().getRelativeName(lockFile1.getName()));
-            times = 0;
-            fsFilesManager.fileExists(outFolder, dataFileName1);
-            times = 0;
-        }};
+        assertFalse(oldOrphanLockFile.exists(), "Orphan old lock file must be deleted");
+        assertTrue(recentLockFile.exists(),     "Recent lock file must be kept");
+        assertTrue(plainOldFile.exists(),       "Non-lock file must never be touched");
     }
 
+    /**
+     * An old lock file whose data file STILL EXISTS (non-orphan) must NOT be deleted.
+     */
     @Test
-    public void testPurgeForDomain_NotLock() throws FileSystemException, FSSetUpException {
-        Integer expiredLimit = 600;
-        String domain = FSSendMessagesService.DEFAULT_DOMAIN;
-        BooleanSupplier shouldStop = () -> false;
+    public void testPurgeForDomain_nonOrphanOldLockFile_isKept() throws FileSystemException {
+        // Create the data file so the lock is considered non-orphan
+        FileObject dataFile = outFolder.resolveFile("invoice.pdf");
+        dataFile.createFile();
 
-        new Expectations( instance) {{
-            fsPluginProperties.getLocksPurgeExpired(domain);
-            result = expiredLimit;
+        when(fsPluginProperties.getLocksPurgeExpired(DOMAIN)).thenReturn(EXPIRATION_SECONDS);
+        when(fsPluginProperties.getLocation(DOMAIN)).thenReturn(LOCATION);
 
-            fsFilesManager.setUpFileSystem(domain);
-            result = rootDir;
+        fsPurgeLocksService.purgeForDomain(DOMAIN, () -> false);
 
-            fsFilesManager.getEnsureChildFolder(rootDir, FSFilesManager.OUTGOING_FOLDER);
-            result = outFolder;
-
-            fsFilesManager.findAllDescendantFiles(outFolder);
-            result = new FileObject[]{lockFile1};
-
-            fsFileNameHelper.isLockFile(lockFileName1);
-            result = false;
-        }};
-
-        instance.purgeForDomain(domain, shouldStop);
-
-        new Verifications() {{
-            fsFilesManager.isFileOlderThan(lockFile1, expiredLimit);
-            times = 0;
-            fsFilesManager.deleteFile(lockFile1);
-            times = 0;
-            fsFileNameHelper.stripLockSuffix(outFolder.getName().getRelativeName(lockFile1.getName()));
-            times = 0;
-            fsFilesManager.fileExists(outFolder, dataFileName1);
-            times = 0;
-        }};
+        assertTrue(oldOrphanLockFile.exists(), "Non-orphan lock file must NOT be deleted");
+        dataFile.close();
     }
 
+    /** A lock file younger than the expiration limit must NOT be deleted. */
     @Test
-    public void testPurgeForDOmain_Domain1_BadConfiguration() throws FileSystemException, FSSetUpException {
-        BooleanSupplier shouldStop = () -> false;
+    public void testPurgeForDomain_recentLockFile_isKept() throws FileSystemException {
+        oldOrphanLockFile.delete(); // remove the old one so only the recent lock remains
 
-        new Expectations( instance) {{
-            fsPluginProperties.getLocksPurgeExpired("DOMAIN1");
-            result = 100;
-            fsFilesManager.setUpFileSystem("DOMAIN1");
-            result = new FSSetUpException("Test-forced exception");
-        }};
+        when(fsPluginProperties.getLocksPurgeExpired(DOMAIN)).thenReturn(EXPIRATION_SECONDS);
+        when(fsPluginProperties.getLocation(DOMAIN)).thenReturn(LOCATION);
 
-        instance.purgeForDomain("DOMAIN1", shouldStop);
+        fsPurgeLocksService.purgeForDomain(DOMAIN, () -> false);
 
-        new Verifications() {{
-            fsFilesManager.deleteFile(withAny(lockFile1));
-            maxTimes = 0;
-        }};
+        assertTrue(recentLockFile.exists(), "Recent lock file must NOT be deleted");
     }
 
+    /** A file without a {@code .lock} extension must be completely ignored. */
+    @Test
+    public void testPurgeForDomain_nonLockFile_ignored() throws FileSystemException {
+        oldOrphanLockFile.delete();
+        recentLockFile.delete();
+
+        when(fsPluginProperties.getLocksPurgeExpired(DOMAIN)).thenReturn(EXPIRATION_SECONDS);
+        when(fsPluginProperties.getLocation(DOMAIN)).thenReturn(LOCATION);
+
+        fsPurgeLocksService.purgeForDomain(DOMAIN, () -> false);
+
+        assertTrue(plainOldFile.exists(), "Non-lock file must NOT be deleted");
+    }
+
+    // -----------------------------------------------------------------------
+    // purgeForDomain() – shouldStop
+    // -----------------------------------------------------------------------
+
+    /**
+     * When shouldStop returns {@code true} on the very first iteration the loop must break
+     * and no file must be deleted.
+     */
+    @Test
+    public void testPurgeForDomain_shouldStop_noFilesDeleted() throws FileSystemException {
+        when(fsPluginProperties.getLocksPurgeExpired(DOMAIN)).thenReturn(EXPIRATION_SECONDS);
+        when(fsPluginProperties.getLocation(DOMAIN)).thenReturn(LOCATION);
+
+        fsPurgeLocksService.purgeForDomain(DOMAIN, () -> true);  // stop immediately
+
+        assertTrue(oldOrphanLockFile.exists(),
+                "Orphan lock must NOT be deleted when shouldStop fires");
+    }
+
+    /**
+     * A {@code null} shouldStop supplier must be tolerated (null-guard inside the loop);
+     * processing must complete normally and the orphan lock must be deleted.
+     */
+    @Test
+    public void testPurgeForDomain_nullShouldStop_orphanDeleted() throws FileSystemException {
+        when(fsPluginProperties.getLocksPurgeExpired(DOMAIN)).thenReturn(EXPIRATION_SECONDS);
+        when(fsPluginProperties.getLocation(DOMAIN)).thenReturn(LOCATION);
+
+        fsPurgeLocksService.purgeForDomain(DOMAIN, null);
+
+        assertFalse(oldOrphanLockFile.exists(),
+                "Orphan lock file must be deleted when shouldStop is null");
+    }
+
+    // -----------------------------------------------------------------------
+    // purgeForDomain() – multiple files / domain forwarding
+    // -----------------------------------------------------------------------
+
+    /** All old orphan lock files in the folder must be deleted in a single run. */
+    @Test
+    public void testPurgeForDomain_multipleOldOrphanLockFiles_allDeleted() throws FileSystemException {
+        FileObject secondOldLock = outFolder.resolveFile("report.xml" + LOCK_SUFFIX);
+        secondOldLock.createFile();
+        secondOldLock.getContent().setLastModifiedTime(System.currentTimeMillis() - OLD_AGE_MILLIS);
+
+        when(fsPluginProperties.getLocksPurgeExpired(DOMAIN)).thenReturn(EXPIRATION_SECONDS);
+        when(fsPluginProperties.getLocation(DOMAIN)).thenReturn(LOCATION);
+
+        fsPurgeLocksService.purgeForDomain(DOMAIN, () -> false);
+
+        assertFalse(oldOrphanLockFile.exists(), "First orphan lock must be deleted");
+        assertFalse(secondOldLock.exists(),     "Second orphan lock must be deleted");
+    }
+
+    /**
+     * The domain argument is forwarded verbatim; passing a different domain must call
+     * getLocksPurgeExpired with that exact domain.
+     */
+    @Test
+    public void testPurgeForDomain_differentDomain_usesCorrectDomain() {
+        final String otherDomain = "DOMAIN1";
+        when(fsPluginProperties.getLocksPurgeExpired(otherDomain)).thenReturn(0); // early exit
+
+        fsPurgeLocksService.purgeForDomain(otherDomain, () -> false);
+
+        verify(fsPluginProperties).getLocksPurgeExpired(otherDomain);
+        verify(fsPluginProperties, never()).getLocation(any());
+    }
 }
+

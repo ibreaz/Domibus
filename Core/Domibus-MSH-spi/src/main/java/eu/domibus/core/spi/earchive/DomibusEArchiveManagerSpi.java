@@ -25,12 +25,14 @@ public interface DomibusEArchiveManagerSpi {
     String getAbsoluteEArchiveLocation(String domain, String relativeLocation);
 
     /**
-     * Returns a stream for storing the payload into
-     * @param baseLocation base location (taking into account the domain if necessary)
+     * Returns a stream for storing the payload into, relative to the base location of the domain
+     * eg for a file system persistence the base location is the earchive storage directory of the domain
+     * eg for a S3 persistence the base location is the domain bucket and the earchive storage location prefix
+     * @param domain The Domibus domain eg default, domain1, etc
      * @param relativeFileLocation The relative location of the file
      * @return a stream for storing the payload into
      */
-    OutputStream getStreamForStoringFromBase(String baseLocation, String relativeFileLocation);
+    OutputStream getStreamForStoringFromBase(String domain, String relativeFileLocation);
 
     /**
      * Deletes the earchive folder with the provided location. The result can be OK, ERROR or PARTIAL.

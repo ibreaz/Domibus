@@ -1,14 +1,11 @@
 package eu.domibus.core;
 
 import eu.domibus.AbstractTomcatTestIT;
-import eu.domibus.api.pki.DomibusCertificateException;
 import eu.domibus.core.crypto.spi.DomainCryptoServiceSpi;
 import eu.domibus.core.crypto.spi.DomainSpi;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-
-import java.security.KeyStore;
 
 /**
  * @author François Gautier

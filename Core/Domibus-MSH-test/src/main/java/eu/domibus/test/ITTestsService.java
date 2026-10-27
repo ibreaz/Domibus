@@ -25,10 +25,15 @@ import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageDefaultService;
 import eu.domibus.core.message.UserMessageDefaultServiceHelper;
 import eu.domibus.core.message.UserMessageLogDao;
+import eu.domibus.core.message.MessageStatusDao;
+import eu.domibus.core.message.PartInfoDao;
 import eu.domibus.core.message.dictionary.*;
 import eu.domibus.core.message.nonrepudiation.UserMessageRawEnvelopeDao;
 import eu.domibus.core.message.reliability.ReliabilityChecker;
 import eu.domibus.core.message.retention.UserMessageDeletionService;
+import eu.domibus.core.message.signal.SignalMessageDao;
+import eu.domibus.core.message.signal.SignalMessageLogDao;
+import eu.domibus.core.message.testservice.TestService;
 import eu.domibus.core.plugin.handler.MessageSubmitterImpl;
 import eu.domibus.core.pmode.multitenancy.MultiDomainPModeProvider;
 import eu.domibus.core.pmode.provider.CachingPModeProvider;
@@ -152,6 +157,24 @@ public class ITTestsService {
     protected UserMessageDao userMessageDao;
 
     @Autowired
+    protected MessageStatusDao messageStatusDao;
+
+    @Autowired
+    protected NotificationStatusDao notificationStatusDao;
+
+    @Autowired
+    protected PartInfoDao partInfoDao;
+
+    @Autowired
+    protected PartPropertyDao partPropertyDao;
+
+    @Autowired
+    protected SignalMessageDao signalMessageDao;
+
+    @Autowired
+    protected SignalMessageLogDao signalMessageLogDao;
+
+    @Autowired
     protected DomainContextProvider domainContextProvider;
 
     @Autowired
@@ -251,7 +274,7 @@ public class ITTestsService {
     public UserMessage getUserMessage() {
         final MessageTestUtility messageTestUtility = new MessageTestUtility();
         final UserMessage userMessage = messageTestUtility.createSampleUserMessage();
-        userMessage.setMshRole(mshRoleDao.findOrCreate(MSHRole.SENDING));
+        userMessage.setMshRole(mshRoleDao.findByValue(MSHRole.SENDING));
 
         PartyId senderPartyId = messageTestUtility.createSenderPartyId();
         userMessage.getPartyInfo().getFrom().setFromPartyId(partyIdDao.findOrCreateParty(senderPartyId.getValue(), senderPartyId.getType()));
@@ -474,6 +497,9 @@ public class ITTestsService {
             case SEND_ENQUEUED:
                 userMessageLog.setReceived(received);
                 break;
+            case ACKNOWLEDGED:
+                userMessageLog.setAcknowledged(received);
+                break;
             case DELETED:
                 userMessageLog.setDeleted(received);
                 break;
@@ -499,6 +525,141 @@ public class ITTestsService {
         byMessageId.getMessageStatus();
         byMessageId.getMshRole().getRole();
         return byMessageId;
+    }
+
+    @Transactional
+    public UserMessageLog findByMessageId(String messageId, eu.domibus.common.MSHRole mshRole) {
+        return findByMessageId(messageId, eu.domibus.api.model.MSHRole.valueOf(mshRole.name()));
+    }
+
+    @Transactional
+    public UserMessageLog createUserMessageAndUserMessageLog(String msgId,
+                                                             Date received,
+                                                             eu.domibus.common.MSHRole mshRole,
+                                                             eu.domibus.common.MessageStatus messageStatus,
+                                                             boolean isTestMessage,
+                                                             boolean properties,
+                                                             String mpc,
+                                                             Date archivedAndExported,
+                                                             boolean fragment) {
+        String originalSender = null;
+        String finalRecipient = null;
+        if (properties) {
+            originalSender = "originalSender1";
+            finalRecipient = "finalRecipient2";
+        }
+
+        UserMessage userMessage = new UserMessage();
+        userMessage.setMessageId(msgId);
+        userMessage.setConversationId("conversation-" + msgId);
+        userMessage.setMshRole(mshRoleDao.findByValue(toApiMshRole(mshRole)));
+
+        if (StringUtils.isNotBlank(originalSender) || StringUtils.isNotBlank(finalRecipient)) {
+            MessageProperty messageProperty1 = messagePropertyDao.findOrCreateProperty("originalSender", originalSender, "");
+            MessageProperty messageProperty2 = messagePropertyDao.findOrCreateProperty("finalRecipient", finalRecipient, "");
+            userMessage.setMessageProperties(new HashSet<>(Arrays.asList(messageProperty1, messageProperty2)));
+        }
+
+        PartyInfo partyInfo = new PartyInfo();
+        partyInfo.setFrom(createFrom("http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/sender", "domibus-blue"));
+        partyInfo.setTo(createTo("http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/receiver", "domibus-red"));
+        userMessage.setPartyInfo(partyInfo);
+
+        final String serviceValue = isTestMessage ? "http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/service" : "bdx:noprocess";
+        final String serviceType = isTestMessage ? null : "tc1";
+        final String actionValue = isTestMessage ? "http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/test" : "TC1Leg1";
+        userMessage.setService(serviceDao.findOrCreateService(serviceValue, serviceType));
+        userMessage.setAction(actionDao.findOrCreateAction(actionValue));
+        userMessage.setSourceMessage(false);
+        userMessage.setTestMessage(isTestMessage);
+        userMessage.setMessageFragment(fragment);
+        userMessage.setMpc(mpcDao.findOrCreateMpc(mpc));
+        userMessageDao.create(userMessage);
+
+        UserMessageLog userMessageLog = new UserMessageLog();
+        userMessageLog.setMshRole(mshRoleDao.findByValue(toApiMshRole(mshRole)));
+        userMessageLog.setMessageStatus(messageStatusDao.findByValue(toApiMessageStatus(messageStatus)));
+        userMessageLog.setBackend(TestService.BACKEND_NAME);
+        userMessageLog.setAutoSendIfComplete(true);
+        if (messageStatus == eu.domibus.common.MessageStatus.SEND_FAILURE) {
+            userMessageLog.setFailed(new Date());
+        }
+        userMessageLog.setProcessingType(ProcessingType.PUSH);
+        setUserMessageLogDates(userMessageLog, received, archivedAndExported);
+        userMessageLog.setNotificationStatus(notificationStatusDao.findByValue(NotificationStatus.NOTIFIED));
+        userMessageLog.setUserMessage(userMessage);
+        userMessageLogDao.create(userMessageLog);
+
+        return userMessageLog;
+    }
+
+    @Transactional
+    public UserMessageLog createUserMessageWithAttachments(String msgId,
+                                                           Date received,
+                                                           eu.domibus.common.MSHRole mshRole,
+                                                           eu.domibus.common.MessageStatus status,
+                                                           List<String> attachments) {
+        UserMessageLog userMessageLog = createUserMessageAndUserMessageLog(
+                msgId,
+                received,
+                mshRole,
+                status,
+                false,
+                true,
+                "http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/defaultMPC",
+                new Date(),
+                false);
+        UserMessage userMessage = userMessageLog.getUserMessage();
+
+        for (int i = 0; i < attachments.size(); i++) {
+            PartInfo partInfo = new PartInfo();
+            partInfo.setHref(attachments.get(i));
+            partInfo.setUserMessage(userMessage);
+            partInfo.setMime("application/octet-stream");
+            partInfo.setInBody(false);
+            partInfo.setLength(1024L * (i + 1));
+            PartProperty mimeTypeProp = partPropertyDao.findOrCreateProperty("MimeType", "application/octet-stream", null);
+            partInfo.setPartProperties(new HashSet<>(Arrays.asList(mimeTypeProp)));
+            partInfoDao.create(partInfo);
+        }
+
+        return userMessageLog;
+    }
+
+    @Transactional
+    public MSHRoleEntity getMshRole(eu.domibus.common.MSHRole mshRole) {
+        return mshRoleDao.findByValue(toApiMshRole(mshRole));
+    }
+
+    @Transactional
+    public void deleteMessages(List<Long> ids) {
+        userMessageLogDao.deleteMessageLogs(ids);
+        signalMessageLogDao.deleteMessageLogs(ids);
+        signalMessageDao.deleteMessages(ids);
+        userMessageRawEnvelopeDao.deleteMessages(ids);
+        userMessageDao.deleteMessages(ids);
+    }
+
+    private To createTo(String role, String partyId) {
+        To to = new To();
+        to.setToRole(partyRoleDao.findOrCreateRole(role));
+        to.setToPartyId(partyIdDao.findOrCreateParty(partyId, "urn:oasis:names:tc:ebcore:partyid-type:unregistered"));
+        return to;
+    }
+
+    private From createFrom(String role, String partyId) {
+        From from = new From();
+        from.setFromRole(partyRoleDao.findOrCreateRole(role));
+        from.setFromPartyId(partyIdDao.findOrCreateParty(partyId, "urn:oasis:names:tc:ebcore:partyid-type:unregistered"));
+        return from;
+    }
+
+    private MSHRole toApiMshRole(eu.domibus.common.MSHRole mshRole) {
+        return MSHRole.valueOf(mshRole.name());
+    }
+
+    private MessageStatus toApiMessageStatus(eu.domibus.common.MessageStatus messageStatus) {
+        return MessageStatus.valueOf(messageStatus.name());
     }
 
     @Transactional

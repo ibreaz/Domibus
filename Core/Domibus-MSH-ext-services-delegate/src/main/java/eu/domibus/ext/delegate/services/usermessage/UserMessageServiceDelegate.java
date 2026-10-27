@@ -1,13 +1,15 @@
 package eu.domibus.ext.delegate.services.usermessage;
 
 import eu.domibus.api.message.UserMessageSecurityService;
+import eu.domibus.api.security.OutOfScopeMessageAccessException;
+import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.usermessage.UserMessageService;
-import eu.domibus.api.usermessage.domain.UserMessage;
 import eu.domibus.common.MSHRole;
 import eu.domibus.core.spi.validation.UserMessageValidatorSpi;
 import eu.domibus.ext.delegate.mapper.DomibusExtMapper;
 import eu.domibus.ext.domain.UserMessageDTO;
 import eu.domibus.ext.exceptions.DomibusErrorCode;
+import eu.domibus.ext.exceptions.OutOfScopeMessageAccessExtException;
 import eu.domibus.ext.exceptions.UserMessageExtException;
 import eu.domibus.ext.services.UserMessageExtService;
 import eu.domibus.logging.DomibusLogger;
@@ -51,9 +53,9 @@ public class UserMessageServiceDelegate implements UserMessageExtService {
         
         eu.domibus.api.model.MSHRole mshRole = role != null ? eu.domibus.api.model.MSHRole.valueOf(role.name()) : null;
 
-        userMessageSecurityService.checkMessageAuthorization(messageId, mshRole);
+        checkMessageAuthorization(messageId, mshRole);
 
-        final UserMessage userMessage = userMessageCoreService.getMessage(messageId, mshRole);
+        final UserMessage userMessage = userMessageCoreService.getMessageEntity(messageId, mshRole);
 
         if (userMessage == null) {
             throw new MessageNotFoundException(String.format("Message [%s]-[%s] was not found", messageId, mshRole));
@@ -71,7 +73,7 @@ public class UserMessageServiceDelegate implements UserMessageExtService {
         LOG.debug("Getting user message envelope with messageId [{}].", messageId);
         eu.domibus.api.model.MSHRole mshRole = role != null ? eu.domibus.api.model.MSHRole.valueOf(role.name()) : null;
 
-        userMessageSecurityService.checkMessageAuthorization(messageId, mshRole);
+        checkMessageAuthorization(messageId, mshRole);
 
         return userMessageCoreService.getUserMessageEnvelope(messageId, mshRole);
     }
@@ -86,7 +88,7 @@ public class UserMessageServiceDelegate implements UserMessageExtService {
         LOG.debug("Getting user message envelope with messageId [{}].", messageId);
         eu.domibus.api.model.MSHRole mshRole = role != null ? eu.domibus.api.model.MSHRole.valueOf(role.name()) : null;
 
-        userMessageSecurityService.checkMessageAuthorization(messageId, mshRole);
+        checkMessageAuthorization(messageId, mshRole);
 
         return userMessageCoreService.getSignalMessageEnvelope(messageId, mshRole);
     }
@@ -101,7 +103,7 @@ public class UserMessageServiceDelegate implements UserMessageExtService {
         LOG.debug("Getting message final recipient with messageId [{}].", messageId);
         eu.domibus.api.model.MSHRole mshRole = role != null ? eu.domibus.api.model.MSHRole.valueOf(role.name()) : null;
 
-        userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(messageId, mshRole);
+        checkMessageAuthorizationWithUnsecureLoginAllowed(messageId, mshRole);
 
         return userMessageCoreService.getFinalRecipient(messageId, mshRole);
     }
@@ -116,7 +118,7 @@ public class UserMessageServiceDelegate implements UserMessageExtService {
         LOG.debug("Getting message final recipient with messageId [{}].", messageId);
         eu.domibus.api.model.MSHRole mshRole = role != null ? eu.domibus.api.model.MSHRole.valueOf(role.name()) : null;
 
-        userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(messageId, mshRole);
+        checkMessageAuthorizationWithUnsecureLoginAllowed(messageId, mshRole);
 
         return userMessageCoreService.getOriginalSender(messageId, mshRole);
     }
@@ -128,5 +130,21 @@ public class UserMessageServiceDelegate implements UserMessageExtService {
         }
 
         userMessageValidatorSpi.validateUserMessage(userMessage);
+    }
+
+    private void checkMessageAuthorization(String messageId, eu.domibus.api.model.MSHRole mshRole) {
+        try {
+            userMessageSecurityService.checkMessageAuthorization(messageId, mshRole);
+        } catch (OutOfScopeMessageAccessException e) {
+            throw new OutOfScopeMessageAccessExtException(e.getMessage(), e);
+        }
+    }
+
+    private void checkMessageAuthorizationWithUnsecureLoginAllowed(String messageId, eu.domibus.api.model.MSHRole mshRole) {
+        try {
+            userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(messageId, mshRole);
+        } catch (OutOfScopeMessageAccessException e) {
+            throw new OutOfScopeMessageAccessExtException(e.getMessage(), e);
+        }
     }
 }

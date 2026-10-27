@@ -2,6 +2,7 @@ package eu.domibus.core.ratelimit;
 
 import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.multitenancy.Domain;
+import eu.domibus.api.property.DomibusPropertyMetadata;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.ratelimit.DomibusRateLimitCancellationException;
 import eu.domibus.api.ratelimit.DomibusRateLimitException;
@@ -13,7 +14,9 @@ import eu.domibus.api.ratelimit.RateLimitDirection;
 import eu.domibus.api.ratelimit.RateLimitKey;
 import eu.domibus.api.ratelimit.RateLimitOutcome;
 import eu.domibus.api.ratelimit.RateLimiterService;
+import eu.domibus.core.cache.DomibusCacheService;
 import eu.domibus.core.multitenancy.DomainContextProviderImpl;
+import eu.domibus.core.property.ComposablePropertyHelper;
 import eu.domibus.core.property.CorePropertyMetadataManagerImpl;
 import eu.domibus.core.property.DomibusPropertyMetadataMapper;
 import eu.domibus.core.property.DomibusPropertyProviderImpl;
@@ -25,6 +28,7 @@ import eu.domibus.core.property.PropertyProviderHelper;
 import eu.domibus.core.property.PropertyRetrieveManager;
 import eu.domibus.core.ratelimit.hazelcast.RateLimiterHazelcastMapConfiguration;
 import eu.domibus.core.ratelimit.hazelcast.RateLimiterHazelcastMapConfigurationProvider;
+import eu.domibus.ext.services.ComposablePropertyMetadataResolver;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -112,15 +116,20 @@ class RateLimiterConfigurationIT extends AbstractTomcatTestIT {
 
         PropertyProviderHelper helper = new PropertyProviderHelper(environment);
         NestedPropertiesManager nestedProperties = new NestedPropertiesManager(environment, helper);
+        ComposablePropertyMetadataResolver composablePropertyMetadataResolver = new ComposablePropertyMetadataResolver();
+        ComposablePropertyHelper composablePropertyHelper = new ComposablePropertyHelper(
+                nestedProperties, composablePropertyMetadataResolver);
+        DomibusPropertyMetadataMapper domibusPropertyMetadataMapper = Mappers.getMapper(DomibusPropertyMetadataMapper.class);
         metadata = new GlobalPropertyMetadataManagerImpl(
                 List.of(new CorePropertyMetadataManagerImpl()), List.of(), nestedProperties,
-                Mappers.getMapper(DomibusPropertyMetadataMapper.class));
+                domibusPropertyMetadataMapper, composablePropertyMetadataResolver, composablePropertyHelper);
         PropertyRetrieveManager retrieval = new PropertyRetrieveManager(environment, metadata, helper, null, null);
-        PropertyProviderDispatcher dispatcher = new PropertyProviderDispatcher(metadata, retrieval, null, null, helper);
+        DomibusCacheService domibusCacheService = new DomibusCacheService();
+        PropertyProviderDispatcher dispatcher = new PropertyProviderDispatcher(metadata, retrieval, null, helper, domibusCacheService);
         // Only unencrypted property reads are exercised; mutation, vault, and application lifecycle are not wired.
         propertyProvider = new DomibusPropertyProviderImpl(metadata, dispatcher,
                 new PrimitivePropertyTypesManager(defaults), nestedProperties, environment, helper,
-                null, null, null, null, null);
+                null);
     }
 
     @Test
@@ -491,6 +500,18 @@ class RateLimiterConfigurationIT extends AbstractTomcatTestIT {
         assertTrue(metadata.getPropertyMetadata(DOMIBUS_RATE_LIMITER_DEFAULT_PRIORITY).isClusterAware());
         assertTrue(metadata.getPropertyMetadata(RECEIVING_RULE + ".priority").isClusterAware());
         assertTrue(metadata.getPropertyMetadata(DOMIBUS_RATE_LIMITER_RULE + ".specific.priority").isClusterAware());
+    }
+
+    @Test
+    void onlyMatchExpressionsUseFreeTextPropertyValidation() {
+        assertEquals(DomibusPropertyMetadata.Type.FREE_TEXT,
+                metadata.getPropertyMetadata(RECEIVING_RULE + ".match").getTypeAsEnum());
+        assertEquals(DomibusPropertyMetadata.Type.FREE_TEXT,
+                metadata.getPropertyMetadata(DOMIBUS_RATE_LIMITER_RULE + ".specific.match").getTypeAsEnum());
+        assertEquals(DomibusPropertyMetadata.Type.STRING,
+                metadata.getPropertyMetadata(DOMIBUS_RATE_LIMITER_RULE + ".specific").getTypeAsEnum());
+        assertEquals(DomibusPropertyMetadata.Type.STRING,
+                metadata.getPropertyMetadata(DOMIBUS_RATE_LIMITER_RULE + ".specific.priority").getTypeAsEnum());
     }
 
     @ParameterizedTest

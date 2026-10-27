@@ -4,34 +4,37 @@ import eu.domibus.api.cluster.Command;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pki.MultiDomainCryptoService;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.util.HashMap;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * @author Cosmin Baciu
  * @since 4.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class ReloadTruststoreCommandTaskTest {
 
-    @Tested
+    @InjectMocks
     ReloadTruststoreCommandTask reloadTruststoreCommandTask;
 
-    @Injectable
+    @Mock
     protected MultiDomainCryptoService multiDomainCryptoService;
 
-    @Injectable
+    @Mock
     protected DomainContextProvider domainContextProvider;
 
     @Test
@@ -45,17 +48,12 @@ public class ReloadTruststoreCommandTaskTest {
     }
 
     @Test
-    public void execute(@Injectable Domain domain) {
-        new Expectations() {{
-            domainContextProvider.getCurrentDomain();
-            result = domain;
-        }};
+    public void execute(@Mock Domain domain) {
+
+        when(domainContextProvider.getCurrentDomain()).thenReturn(domain);
 
         reloadTruststoreCommandTask.execute(new HashMap<>());
-
-        new Verifications() {{
-            multiDomainCryptoService.resetTrustStore(domain);
-        }};
+        verify(multiDomainCryptoService).resetTrustStore(domain);
     }
 
 }

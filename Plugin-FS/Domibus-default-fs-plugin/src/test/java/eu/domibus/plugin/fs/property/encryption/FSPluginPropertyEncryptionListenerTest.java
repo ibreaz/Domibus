@@ -3,65 +3,90 @@ package eu.domibus.plugin.fs.property.encryption;
 import eu.domibus.ext.domain.DomainDTO;
 import eu.domibus.ext.services.*;
 import eu.domibus.plugin.fs.property.FSPluginProperties;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
-import java.util.Arrays;
+import java.util.Collections;
+
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * @author Cosmin Baciu
  * @since 4.1.1
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class) @MockitoSettings(strictness = Strictness.WARN)
 public class FSPluginPropertyEncryptionListenerTest {
 
-    @Injectable
+    static class TestableFSPluginPropertyEncryptionListener extends FSPluginPropertyEncryptionListener {
+        TestableFSPluginPropertyEncryptionListener(FSPluginProperties propertyProvider,
+                                                   PasswordEncryptionExtService pluginPasswordEncryptionService,
+                                                   DomibusConfigurationExtService domibusConfigurationExtService,
+                                                   DomibusPropertyExtService domibusPropertyExtService,
+                                                   DomainExtService domainExtService,
+                                                   DomainContextExtService domainContextProvider) {
+            super(propertyProvider, pluginPasswordEncryptionService, domibusConfigurationExtService, domibusPropertyExtService);
+            this.domibusPropertyExtService = domibusPropertyExtService;
+            this.domainsExtService = domainExtService;
+            this.domainContextProvider = domainContextProvider;
+        }
+    }
+
+    @Mock
     protected PasswordEncryptionExtService pluginPasswordEncryptionService;
 
-    @Injectable
+    @Mock
     protected FSPluginProperties fsPluginProperties;
 
-    @Injectable
+    @Mock
     protected DomibusPropertyExtService domibusPropertyExtService;
 
-    @Injectable
+    @Mock
     protected DomibusConfigurationExtService domibusConfigurationExtService;
 
-    @Injectable
+    @Mock
     protected DomainExtService domainExtService;
 
-    @Injectable
+    @Mock
     protected DomainContextExtService domainContextProvider;
 
-    @Tested
     FSPluginPropertyEncryptionListener fsPluginPropertyEncryptionListener;
+
+    @BeforeEach
+    void setup() {
+        fsPluginPropertyEncryptionListener = spy(new TestableFSPluginPropertyEncryptionListener(
+                fsPluginProperties,
+                pluginPasswordEncryptionService,
+                domibusConfigurationExtService,
+                domibusPropertyExtService,
+                domainExtService,
+                domainContextProvider
+        ));
+    }
 
 
     @Test
-    public void encryptPasswords(@Injectable DomainDTO domainDTO,
-                                 @Mocked FSPluginDomainPasswordEncryptionContext globalPasswordEncryptionContext,
-                                 @Mocked FSPluginDomainPasswordEncryptionContext domainPasswordEncryptionContext) {
-        new Expectations(fsPluginPropertyEncryptionListener) {{
-            domibusPropertyExtService.isMultiTenantAware();
-            result = true;
+    public void encryptPasswords(@Mock DomainDTO domainDTO,
+            @Mock FSPluginDomainPasswordEncryptionContext globalPasswordEncryptionContext,
+            @Mock FSPluginDomainPasswordEncryptionContext domainPasswordEncryptionContext) {
 
-            domainExtService.getDomains();
-            result = Arrays.asList(domainDTO);
+        when(domibusPropertyExtService.isMultiTenantAware()).thenReturn(true);
 
-            fsPluginPropertyEncryptionListener.getGlobalPasswordEncryptionContext();
-            result = globalPasswordEncryptionContext;
+        when(domainExtService.getDomains()).thenReturn(Collections.singletonList(domainDTO));
 
-            fsPluginPropertyEncryptionListener.getDomainPasswordEncryptionContextDomain(domainDTO);
-            result = domainPasswordEncryptionContext;
-        }};
+        doReturn(globalPasswordEncryptionContext).when(fsPluginPropertyEncryptionListener).getGlobalPasswordEncryptionContext();
+
+        doReturn(domainPasswordEncryptionContext).when(fsPluginPropertyEncryptionListener).getDomainPasswordEncryptionContextDomain(domainDTO);
 
         fsPluginPropertyEncryptionListener.encryptPasswords();
-
-        new Verifications() {{
-            pluginPasswordEncryptionService.encryptPasswordsInFile(globalPasswordEncryptionContext);
-            pluginPasswordEncryptionService.encryptPasswordsInFile(domainPasswordEncryptionContext);
-        }};
+        verify(pluginPasswordEncryptionService).encryptPasswordsInFile(globalPasswordEncryptionContext);
+        verify(pluginPasswordEncryptionService).encryptPasswordsInFile(domainPasswordEncryptionContext);
     }
 }

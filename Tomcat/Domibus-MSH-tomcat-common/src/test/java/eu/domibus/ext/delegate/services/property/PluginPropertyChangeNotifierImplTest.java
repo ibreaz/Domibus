@@ -3,23 +3,30 @@ package eu.domibus.ext.delegate.services.property;
 
 import eu.domibus.api.cluster.SignalService;
 import eu.domibus.plugin.property.PluginPropertyChangeListener;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.util.Arrays;
 
-@ExtendWith(JMockitExtension.class)
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class PluginPropertyChangeNotifierImplTest {
 
-    @Injectable
+    @Mock
     private SignalService signalService;
 
-    @Tested
+    @InjectMocks
     PluginPropertyChangeNotifierImpl propertyChangeNotifier;
 
-    @Mocked
+    @Mock
     PluginPropertyChangeListener changeListener;
 
     @Test
@@ -33,16 +40,10 @@ public class PluginPropertyChangeNotifierImplTest {
                 changeListener
         );
 
-        new Expectations() {{
-            changeListener.handlesProperty(propertyName);
-            result = true;
-        }};
+        when(changeListener.handlesProperty(propertyName)).thenReturn(true);
 
         propertyChangeNotifier.signalPropertyValueChanged(domainCode, propertyName, propertyValue, broadcast);
-
-        new Verifications() {{
-            changeListener.propertyValueChanged(domainCode, propertyName, propertyValue);
-            signalService.signalDomibusPropertyChange(domainCode, propertyName, propertyValue);
-        }};
+        verify(changeListener).propertyValueChanged(domainCode, propertyName, propertyValue);
+        verify(signalService).signalDomibusPropertyChange(domainCode, propertyName, propertyValue);
     }
 }

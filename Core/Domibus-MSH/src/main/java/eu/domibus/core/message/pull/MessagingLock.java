@@ -26,26 +26,15 @@ import static eu.domibus.api.model.MessageState.READY;
         @NamedQuery(name = "MessagingLock.delete",
                 query = "delete from MessagingLock m where m.messageId=:MESSAGE_ID"),
         @NamedQuery(name = "MessagingLock.findStalledMessages",
-                query = "SELECT m from MessagingLock m where m.staled<:CURRENT_TIMESTAMP and messageState != 'DEL'"),
+                query = "SELECT m from MessagingLock m where m.staled<:CURRENT_TIMESTAMP and m.messageState != 'DEL' order by m.entityId"),
         @NamedQuery(name = "MessagingLock.findDeletedMessages",
-                query = "SELECT m from MessagingLock m where messageState = 'DEL'"),
-        @NamedQuery(name = "MessagingLock.findWaitingForReceipt", query = "from MessagingLock where messageState = 'WAITING' AND nextAttempt<:CURRENT_TIMESTAMP AND modificationTime<:OLDER_THAN order by entityId")
+                query = "SELECT m from MessagingLock m where m.messageState = 'DEL' order by m.entityId"),
+        @NamedQuery(name = "MessagingLock.findWaitingForReceipt", query = "from MessagingLock m where m.messageState = 'WAITING' AND m.nextAttempt<:CURRENT_TIMESTAMP AND m.modificationTime<:OLDER_THAN order by m.entityId")
 })
-// NOTE: the native query for Oracle is not used anymore, we're using the LOCK_MESSAGE_SKIP_BLOCKED stored procedure instead
-@NamedNativeQuery(name = "MessagingLock.lockQuerySkipBlocked_Oracle",
-        query = "SELECT ID_PK,MESSAGE_TYPE,MESSAGE_RECEIVED,MESSAGE_STATE,MESSAGE_ID,INITIATOR,MPC,SEND_ATTEMPTS,SEND_ATTEMPTS_MAX,NEXT_ATTEMPT,FK_TIMEZONE_OFFSET,MESSAGE_STALED,CREATED_BY,CREATION_TIME,MODIFIED_BY,MODIFICATION_TIME " +
-                "FROM TB_MESSAGING_LOCK ml " +
-                "WHERE ml.MESSAGE_STATE='READY' " +
-                "AND ml.MPC=:MPC " +
-                "AND ml.INITIATOR=:INITIATOR " +
-                "AND ml.MESSAGE_TYPE='PULL' " +
-                "AND ml.NEXT_ATTEMPT<:CURRENT_TIMESTAMP " +
-                "AND ml.MESSAGE_STALED>:CURRENT_TIMESTAMP " +
-                "AND ROWNUM <= 1 " +
-                "FOR UPDATE SKIP LOCKED",
-        resultClass = MessagingLock.class)
 @NamedNativeQuery(name = "MessagingLock.lockQuerySkipBlocked_MySQL",
-        query = "SELECT ID_PK,MESSAGE_TYPE,MESSAGE_RECEIVED,MESSAGE_STATE,MESSAGE_ID,INITIATOR,MPC,SEND_ATTEMPTS,SEND_ATTEMPTS_MAX,NEXT_ATTEMPT,FK_TIMEZONE_OFFSET,MESSAGE_STALED,CREATED_BY,CREATION_TIME,MODIFIED_BY,MODIFICATION_TIME " +
+        // NOTE: NO_INDEX_MERGE prevents the MySQL optimizer from combining multiple index scans for this query (the optimizer will still pick a suitable index);
+        // allowing it to merge multiple indexes can lead to deadlocks (this behavior might be fixed/changed in future MySQL versions, but as of 8.4.11 it is not).
+        query = "SELECT /*+ NO_INDEX_MERGE(ml) */ ID_PK,MESSAGE_TYPE,MESSAGE_RECEIVED,MESSAGE_STATE,MESSAGE_ID,INITIATOR,MPC,SEND_ATTEMPTS,SEND_ATTEMPTS_MAX,NEXT_ATTEMPT,FK_TIMEZONE_OFFSET,MESSAGE_STALED,CREATED_BY,CREATION_TIME,MODIFIED_BY,MODIFICATION_TIME " +
                 "FROM TB_MESSAGING_LOCK ml " +
                 "WHERE ml.MESSAGE_STATE='READY' " +
                 "AND ml.MPC=:MPC " +
@@ -53,6 +42,7 @@ import static eu.domibus.api.model.MessageState.READY;
                 "AND ml.MESSAGE_TYPE='PULL' " +
                 "AND ml.NEXT_ATTEMPT<:CURRENT_TIMESTAMP " +
                 "AND ml.MESSAGE_STALED>:CURRENT_TIMESTAMP " +
+                "ORDER BY ID_PK " +
                 "LIMIT 1 " +
                 "FOR UPDATE SKIP LOCKED ",
         resultClass = MessagingLock.class)

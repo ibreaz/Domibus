@@ -142,7 +142,7 @@ public class MessageRetentionDefaultServiceIT extends DeleteMessageAbstractIT {
 
         messageRetentionDefaultServiceTestHelper.assertPayloadDeleted(msgId);
 
-        Mockito.verify(backendConnector, Mockito.times(1))
+        Mockito.verify(backendConnector)
                 .messageStatusChanged(argCaptor.capture());
         MessageStatusChangeEvent event = argCaptor.getValue();
         assertEquals(eu.domibus.common.MessageStatus.DOWNLOADED, event.getFromStatus());
@@ -309,7 +309,7 @@ public class MessageRetentionDefaultServiceIT extends DeleteMessageAbstractIT {
 
     private void setMessageStatus(String msgId, MessageStatus status) {
         UserMessageLog userMessageLog = userMessageLogDao.findByMessageId(msgId);
-        userMessageLog.setMessageStatus(messageStatusDao.findOrCreate(status));
+        userMessageLog.setMessageStatus(messageStatusDao.findByValue(status));
         userMessageLogDao.update(userMessageLog);
     }
 

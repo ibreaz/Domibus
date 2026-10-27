@@ -7,13 +7,12 @@ import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.pki.KeyStoreContentInfo;
 import eu.domibus.api.pki.KeystorePersistenceService;
 import eu.domibus.api.property.DomibusConfigurationService;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.core.certificate.Certificate;
 import eu.domibus.core.certificate.CertificateDaoImpl;
 import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.core.certificate.CertificateServiceImpl;
 import eu.domibus.core.crypto.MultiDomainCryptoServiceImpl;
-import eu.domibus.core.crypto.TruststoreDao;
 import eu.domibus.core.util.SecurityUtilImpl;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -58,9 +57,6 @@ public class MultiDomainCryptoServiceBase extends AbstractTomcatTestIT {
     MultiDomainCryptoServiceImpl multiDomainCryptoService;
 
     @Autowired
-    TruststoreDao truststoreDao;
-
-    @Autowired
     CertificateServiceImpl certificateService;
 
     @Autowired
@@ -76,7 +72,7 @@ public class MultiDomainCryptoServiceBase extends AbstractTomcatTestIT {
     KeystorePersistenceService keystorePersistenceService;
 
     @Autowired
-    DomibusPropertyProvider domibusPropertyProvider;
+    DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     KeystorePersistenceService getKeystorePersistenceService;
@@ -116,7 +112,7 @@ public class MultiDomainCryptoServiceBase extends AbstractTomcatTestIT {
 
     void removeCertificate(String name) {
         domainContextProvider.setCurrentDomain(DomainService.DEFAULT_DOMAIN);
-        boolean removed = multiDomainCryptoService.removeCertificate(domainContextProvider.getCurrentDomain(), name);
+        boolean removed = multiDomainCryptoService.removeCertificateFromTrustStore(domainContextProvider.getCurrentDomain(), name);
         Assertions.assertTrue(removed);
     }
 
@@ -126,7 +122,7 @@ public class MultiDomainCryptoServiceBase extends AbstractTomcatTestIT {
                 "CN=" + alias + ",OU=Domibus,O=eDelivery,C=EU",
                 DateUtils.addDays(Calendar.getInstance().getTime(), -1),
                 DateUtils.addDays(Calendar.getInstance().getTime(), 100));
-        boolean added = multiDomainCryptoService.addCertificate(domainContextProvider.getCurrentDomain(), x509Certificate, alias, true);
+        boolean added = multiDomainCryptoService.addCertificateToTrustStore(domainContextProvider.getCurrentDomain(), x509Certificate, alias, true);
         Assertions.assertTrue(added);
         checkDiskFileinSyncWithMemoryStore();
     }
@@ -137,8 +133,8 @@ public class MultiDomainCryptoServiceBase extends AbstractTomcatTestIT {
             //make sure we set the password in the properties file; other tests might have changed it
             domibusPropertyProvider.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, storePassword);
 
-            byte[] content = getResourceFromClasspath("keystores/gateway_truststore_original.jks");
-            KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(DOMIBUS_TRUSTSTORE_NAME, "gateway_truststore.jks", content, storePassword);
+            byte[] content = getResourceFromClasspath("keystores/gateway_truststore_original.p12");
+            KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(DOMIBUS_TRUSTSTORE_NAME, "gateway_truststore.p12", content, storePassword, false);
             multiDomainCryptoService.replaceTrustStore(domain, storeInfo);
         } catch (SameResourceCryptoException e) {
             LOG.info(e.getMessage());

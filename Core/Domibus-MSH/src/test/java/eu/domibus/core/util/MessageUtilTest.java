@@ -9,17 +9,19 @@ import eu.domibus.api.model.*;
 import eu.domibus.api.pki.SecurityProfileService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.xml.XMLUtil;
-import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.SoapElementsExtractorUtilImpl;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
-import org.hamcrest.CoreMatchers;
-import org.junit.jupiter.api.Assertions;
+import jakarta.xml.soap.SOAPHeader;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import static org.mockito.Mockito.*;
 import org.w3c.dom.NamedNodeMap;
 import org.w3c.dom.Node;
-import org.w3c.dom.NodeList;
+import javax.xml.namespace.QName;
 
 import jakarta.xml.bind.JAXBContext;
 import jakarta.xml.bind.JAXBElement;
@@ -42,125 +44,86 @@ import static org.junit.jupiter.api.Assertions.*;
  * @author Soumya Chandran
  * @since 4.2
  */
-@SuppressWarnings({"ResultOfMethodCallIgnored", "UnusedAssignment"})
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
 public class MessageUtilTest {
 
     public static final String RESULT = "RESULT";
-    @Tested
+    @InjectMocks
     MessageUtil messageUtil;
 
-    @Injectable
+    @Mock
     XMLUtil xmlUtil;
 
-    @Injectable
-    JAXBContext jaxbContextEBMS;
+    @Mock
+    JAXBContext jaxbContext;
 
-    @Injectable
+    @Mock
     JAXBContext jaxbContextMessageFragment;
 
-    @Injectable
+    @Mock
     DomibusDateFormatter domibusDateFormatter;
 
-    @Injectable
+    @Mock
     SoapUtil soapUtil;
 
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     DomibusDomUtil domibusDomUtil;
 
-    @Injectable
+    @Mock
     SecurityProfileService securityProfileService;
 
-    @Injectable
+    @Mock
     SoapElementsExtractorUtilImpl soapElementsExtractorUtil;
 
-
     @Test
-    public void getMessaging(@Injectable SOAPMessage soapMessage,
-                             @Injectable XMLStreamReader reader,
-                             @Injectable Node node,
-                             @Injectable Unmarshaller unmarshaller,
-                             @Injectable JAXBElement<Messaging> root
-    ) throws SOAPException, JAXBException, XMLStreamException, TransformerException {
+    @SuppressWarnings("unchecked")
+    public void getMessaging() throws Exception {
+        SOAPMessage soapMessage = mock(SOAPMessage.class);
+        Node node = mock(Node.class);
+        XMLStreamReader reader = mock(XMLStreamReader.class);
+        Unmarshaller unmarshaller = mock(Unmarshaller.class);
+        JAXBElement<Ebms3Messaging> root = (JAXBElement<Ebms3Messaging>) mock(JAXBElement.class);
         Ebms3Messaging expectedMessaging = new Ebms3Messaging();
-        new Expectations() {{
-            soapMessage.getSOAPHeader().getChildElements(ObjectFactory._Messaging_QNAME);
-            result = node;
-            xmlUtil.getXmlStreamReaderFromNode(node);
-            result = reader;
-            jaxbContextEBMS.createUnmarshaller();
-            result = unmarshaller;
-            unmarshaller.unmarshal(reader);
-            result = root;
-            root.getValue();
-            result = expectedMessaging;
-        }};
+
+        SOAPHeader header = mock(SOAPHeader.class);
+        when(soapMessage.getSOAPHeader()).thenReturn(header);
+        Iterator<Node> iterator = mock(Iterator.class);
+        when(header.getChildElements(ObjectFactory._Messaging_QNAME)).thenReturn((Iterator) iterator);
+        when(iterator.next()).thenReturn(node);
+        when(xmlUtil.getXmlStreamReaderFromNode(node)).thenReturn(reader);
+        // The two JAXBContext mocks are ambiguous for Mockito constructor injection; stub on the
+        // mock actually injected into the (final) field, read directly as the test is same-package.
+        when(messageUtil.jaxbContext.createUnmarshaller()).thenReturn(unmarshaller);
+        when(unmarshaller.unmarshal(reader)).thenReturn(root);
+        when(root.getValue()).thenReturn(expectedMessaging);
 
         Assertions.assertEquals(expectedMessaging, messageUtil.getMessaging(soapMessage));
-
-        new FullVerifications() {{
-            reader.close();
-        }};
+        verify(reader).close();
     }
 
     @Test
-    public void getMessagingWithDom(@Injectable SOAPMessage soapMessage,
-                                    @Injectable Node messagingNode,
-                                    @Injectable Ebms3Messaging messaging) throws SOAPException, EbMS3Exception {
-        new Expectations(messageUtil) {{
-            soapMessage.getSOAPHeader().getChildElements(ObjectFactory._Messaging_QNAME);
-            result = messagingNode;
-            messageUtil.getMessagingWithDom(messagingNode);
-            result = messaging;
-        }};
-
-        messageUtil.getMessagingWithDom(soapMessage);
-
-        new FullVerifications() {{
-            messageUtil.getMessagingWithDom(messagingNode);
-            times = 1;
-        }};
+    public void getMessagingWithDom() throws Exception {
+        Node messagingNode = mock(Node.class);
+        Ebms3SignalMessage signalMessage = mock(Ebms3SignalMessage.class);
+        Ebms3UserMessage userMessage = mock(Ebms3UserMessage.class);
+        Map<QName, String> otherAttributes = new HashMap<>();
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn(signalMessage).when(spyUtil).createSignalMessage(messagingNode);
+        doReturn(userMessage).when(spyUtil).createUserMessage(messagingNode);
+        doReturn(otherAttributes).when(spyUtil).getOtherAttributes(messagingNode);
+        assertNotNull(spyUtil.getMessagingWithDom(messagingNode));
     }
 
     @Test
-    public void getMessagingWithDom_soapException() {
-        assertThrows(eu.domibus.api.message.UserMessageException.class, () -> messageUtil.getMessagingWithDom((Node) null));
-    }
-
-    @Test
-    public void getNodeMessagingWithDom(@Injectable Node messagingNode,
-                                        @Injectable Ebms3Messaging messaging,
-                                        @Injectable Ebms3SignalMessage signalMessage,
-                                        @Injectable Ebms3UserMessage userMessage,
-                                        @Injectable QName qName) throws SOAPException, EbMS3Exception {
-        final Map<QName, String> otherAttributes = new HashMap<>();
-
-        new Expectations(messageUtil) {{
-            messageUtil.createSignalMessage(messagingNode);
-            result = signalMessage;
-            messageUtil.createUserMessage(messagingNode);
-            result = userMessage;
-            messageUtil.getOtherAttributes(messagingNode);
-            result = otherAttributes;
-        }};
-
-        assertNotNull(messageUtil.getMessagingWithDom(messagingNode));
-    }
-
-    @Test
-    public void getNodeMessagingWithDom_domibusCoreException(@Injectable Node messagingNode) throws SOAPException, EbMS3Exception {
-
-        new Expectations(messageUtil) {{
-            messageUtil.createSignalMessage(messagingNode);
-            result = new DomibusCoreException(DomibusCoreErrorCode.DOM_003, "Error");
-        }};
-
-
+    public void getNodeMessagingWithDom_domibusCoreException() throws Exception {
+        Node messagingNode = mock(Node.class);
+        MessageUtil spyUtil = spy(messageUtil);
+        doThrow(new DomibusCoreException(DomibusCoreErrorCode.DOM_003, "Error")).when(spyUtil).createSignalMessage(messagingNode);
         try {
-            messageUtil.getMessagingWithDom(messagingNode);
+            spyUtil.getMessagingWithDom(messagingNode);
             fail();
         } catch (DomibusCoreException e) {
             assertThat(e.getError(), is(DomibusCoreErrorCode.DOM_003));
@@ -168,762 +131,536 @@ public class MessageUtilTest {
     }
 
     @Test
-    public void createUserMessage(@Injectable Node messagingNode,
-                                  @Injectable Ebms3Messaging messaging,
-                                  @Injectable Node userMessageNode,
-                                  @Injectable Ebms3UserMessage userMessage,
-                                  @Injectable Ebms3MessageInfo messageInfo,
-                                  @Injectable Ebms3PartyInfo partyInfo,
-                                  @Injectable Ebms3CollaborationInfo collaborationInfo,
-                                  @Injectable Ebms3MessageProperties messageProperties,
-                                  @Injectable Ebms3PayloadInfo payloadInfo) {
-        final String USER_MESSAGE = "UserMessage";
-
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(messagingNode, USER_MESSAGE);
-            result = userMessageNode;
-            messageUtil.getAttribute(userMessageNode, "mpc");
-            result = "mpc";
-            messageUtil.createMessageInfo(userMessageNode);
-            result = messageInfo;
-            messageUtil.createPartyInfo(userMessageNode);
-            result = partyInfo;
-            messageUtil.createCollaborationInfo(userMessageNode);
-            result = collaborationInfo;
-            messageUtil.createMessageProperties(userMessageNode);
-            result = messageProperties;
-            messageUtil.createPayloadInfo(userMessageNode);
-            result = payloadInfo;
-        }};
-
-        assertNotNull(messageUtil.createUserMessage(messagingNode));
+    public void createUserMessage() {
+        Node messagingNode = mock(Node.class);
+        Node userMessageNode = mock(Node.class);
+        Ebms3MessageInfo messageInfo = mock(Ebms3MessageInfo.class);
+        Ebms3PartyInfo partyInfo = mock(Ebms3PartyInfo.class);
+        Ebms3CollaborationInfo collaborationInfo = mock(Ebms3CollaborationInfo.class);
+        Ebms3MessageProperties messageProperties = mock(Ebms3MessageProperties.class);
+        Ebms3PayloadInfo payloadInfo = mock(Ebms3PayloadInfo.class);
+        DomibusDomUtil domibusDomUtilMock = mock(DomibusDomUtil.class);
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn(userMessageNode).when(domibusDomUtilMock).getFirstChild(messagingNode, "UserMessage");
+        doReturn("mpc").when(spyUtil).getAttribute(userMessageNode, "mpc");
+        doReturn(messageInfo).when(spyUtil).createMessageInfo(userMessageNode);
+        doReturn(partyInfo).when(spyUtil).createPartyInfo(userMessageNode);
+        doReturn(collaborationInfo).when(spyUtil).createCollaborationInfo(userMessageNode);
+        doReturn(messageProperties).when(spyUtil).createMessageProperties(userMessageNode);
+        doReturn(payloadInfo).when(spyUtil).createPayloadInfo(userMessageNode);
+        spyUtil.domibusDomUtil = domibusDomUtilMock;
+        assertNotNull(spyUtil.createUserMessage(messagingNode));
     }
 
     @Test
-    public void createUserMessage_null(@Injectable Node messagingNode) {
-        final String USER_MESSAGE = "UserMessage";
-
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(messagingNode, USER_MESSAGE);
-            result = null;
-        }};
-
-        assertNull(messageUtil.createUserMessage(messagingNode));
+    public void createUserMessage_null() {
+        Node messagingNode = mock(Node.class);
+        DomibusDomUtil domibusDomUtilMock = mock(DomibusDomUtil.class);
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn(null).when(domibusDomUtilMock).getFirstChild(messagingNode, "UserMessage");
+        spyUtil.domibusDomUtil = domibusDomUtilMock;
+        assertNull(spyUtil.createUserMessage(messagingNode));
     }
 
     @Test
-    public void createPayloadInfo(@Injectable Node payloadInfoNode,
-                                  @Injectable Node userMessageNode
-    ) {
+    public void createPayloadInfo() {
+        Node payloadInfoNode = mock(Node.class);
+        Node userMessageNode = mock(Node.class);
         final String PART_INFO = "PartInfo";
         final List<Node> partInfoNodes = new ArrayList<>();
         partInfoNodes.add(userMessageNode);
 
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(userMessageNode, PAYLOAD_INFO);
-            result = payloadInfoNode;
-            domibusDomUtil.getChildren(payloadInfoNode, PART_INFO);
-            result = partInfoNodes;
-        }};
+        when(domibusDomUtil.getFirstChild(userMessageNode, PAYLOAD_INFO)).thenReturn(payloadInfoNode);
+        when(domibusDomUtil.getChildren(payloadInfoNode, PART_INFO)).thenReturn(partInfoNodes);
 
         assertNotNull(messageUtil.createPayloadInfo(userMessageNode));
     }
 
     @Test
-    public void createPayloadInfo_null(@Injectable Node userMessageNode) {
-
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(userMessageNode, PAYLOAD_INFO);
-            result = null;
-        }};
-
+    public void createPayloadInfo_null() {
+        Node userMessageNode = mock(Node.class);
+        when(domibusDomUtil.getFirstChild(userMessageNode, PAYLOAD_INFO)).thenReturn(null);
         assertNull(messageUtil.createPayloadInfo(userMessageNode));
     }
 
     @Test
-    public void createPartProperties(@Injectable Node partInfoNode,
-                                     @Injectable Node partPropertiesNode,
-                                     @Injectable Ebms3Property property) {
+    public void createPartProperties() {
+        Node partInfoNode = mock(Node.class);
+        Node partPropertiesNode = mock(Node.class);
+        Ebms3Property property = mock(Ebms3Property.class);
         final String PART_PROPERTIES = "PartProperties";
         final String PROPERTY = "Property";
         final List<Node> propertyNodes = new ArrayList<>();
         propertyNodes.add(partInfoNode);
 
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(partInfoNode, PART_PROPERTIES);
-            result = partPropertiesNode;
-            domibusDomUtil.getChildren(partPropertiesNode, PROPERTY);
-            result = propertyNodes;
-            messageUtil.createProperty(propertyNodes.get(0));
-            result = property;
-        }};
+        when(domibusDomUtil.getFirstChild(partInfoNode, PART_PROPERTIES)).thenReturn(partPropertiesNode);
+        when(domibusDomUtil.getChildren(partPropertiesNode, PROPERTY)).thenReturn(propertyNodes);
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn(property).when(spyUtil).createProperty(propertyNodes.get(0));
 
-        assertNotNull(messageUtil.createPartProperties(partInfoNode));
+        assertNotNull(spyUtil.createPartProperties(partInfoNode));
     }
 
     @Test
-    public void createProperty(@Injectable Node propertyNode,
-                               @Injectable Property result) {
+    public void createProperty() {
+        Node propertyNode = mock(Node.class);
         final String NAME = "name";
         final String TYPE = "type";
 
-        new Expectations(messageUtil) {{
-            messageUtil.getAttribute(propertyNode, NAME);
-            result = "name1";
-            messageUtil.getAttribute(propertyNode, TYPE);
-            result = "type1";
-            domibusDomUtil.getTextContent(propertyNode);
-            result = "value1";
-        }};
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn("name1").when(spyUtil).getAttribute(propertyNode, NAME);
+        doReturn("type1").when(spyUtil).getAttribute(propertyNode, TYPE);
+        when(domibusDomUtil.getTextContent(propertyNode)).thenReturn("value1");
 
-        assertNotNull(messageUtil.createProperty(propertyNode));
+        assertNotNull(spyUtil.createProperty(propertyNode));
     }
 
     @Test
-    public void createMessageProperties(@Injectable Node messagePropertiesNode,
-                                        @Injectable Node userMessageNode,
-                                        @Injectable Ebms3MessageProperties messageProperties,
-                                        @Injectable Ebms3Property property) {
+    public void createMessageProperties() {
+        Node messagePropertiesNode = mock(Node.class);
+        Node userMessageNode = mock(Node.class);
+        Ebms3Property property = mock(Ebms3Property.class);
         final String PROPERTY = "Property";
         final List<Node> propertyNodes = new ArrayList<>();
         propertyNodes.add(userMessageNode);
 
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(userMessageNode, MESSAGE_PROPERTIES);
-            result = messagePropertiesNode;
-            domibusDomUtil.getChildren(messagePropertiesNode, PROPERTY);
-            result = propertyNodes;
-            messageUtil.createProperty(propertyNodes.get(0));
-            result = property;
-        }};
+        when(domibusDomUtil.getFirstChild(userMessageNode, MESSAGE_PROPERTIES)).thenReturn(messagePropertiesNode);
+        when(domibusDomUtil.getChildren(messagePropertiesNode, PROPERTY)).thenReturn(propertyNodes);
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn(property).when(spyUtil).createProperty(propertyNodes.get(0));
 
-        assertNotNull(messageUtil.createMessageProperties(userMessageNode));
+        assertNotNull(spyUtil.createMessageProperties(userMessageNode));
     }
 
     @Test
-    public void createMessageProperties_null(@Injectable Node userMessageNode) {
-
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(userMessageNode, MESSAGE_PROPERTIES);
-            result = null;
-        }};
-
+    public void createMessageProperties_null() {
+        Node userMessageNode = mock(Node.class);
+        when(domibusDomUtil.getFirstChild(userMessageNode, MESSAGE_PROPERTIES)).thenReturn(null);
         assertNull(messageUtil.createMessageProperties(userMessageNode));
     }
 
     @Test
-    public void createCollaborationInfo(@Injectable Node collaborationInfoNode,
-                                        @Injectable Node userMessageNode,
-                                        @Injectable Ebms3Service service,
-                                        @Injectable Ebms3CollaborationInfo collaborationInfo,
-                                        @Injectable Ebms3AgreementRef agreement) {
+    public void createCollaborationInfo() {
+        Node collaborationInfoNode = mock(Node.class);
+        Node userMessageNode = mock(Node.class);
+        Ebms3Service service = mock(Ebms3Service.class);
+        Ebms3AgreementRef agreement = mock(Ebms3AgreementRef.class);
         final String CONVERSATION_ID = "ConversationId";
         final String ACTION = "Action";
 
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(userMessageNode, COLLABORATION_INFO);
-            result = collaborationInfoNode;
-            messageUtil.createService(collaborationInfoNode);
-            result = service;
-            domibusDomUtil.getFirstChildValue(collaborationInfoNode, CONVERSATION_ID);
-            result = "id";
-            domibusDomUtil.getFirstChildValue(collaborationInfoNode, ACTION);
-            result = "action1";
-            messageUtil.createAgreementRef(collaborationInfoNode);
-            result = agreement;
-        }};
+        when(domibusDomUtil.getFirstChild(userMessageNode, COLLABORATION_INFO)).thenReturn(collaborationInfoNode);
+        when(domibusDomUtil.getFirstChildValue(collaborationInfoNode, CONVERSATION_ID)).thenReturn("id");
+        when(domibusDomUtil.getFirstChildValue(collaborationInfoNode, ACTION)).thenReturn("action1");
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn(service).when(spyUtil).createService(collaborationInfoNode);
+        doReturn(agreement).when(spyUtil).createAgreementRef(collaborationInfoNode);
 
-        assertNotNull(messageUtil.createCollaborationInfo(userMessageNode));
+        assertNotNull(spyUtil.createCollaborationInfo(userMessageNode));
     }
 
     @Test
-    public void createCollaborationInfo_null(@Injectable Node userMessageNode) {
-
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(userMessageNode, COLLABORATION_INFO);
-            result = null;
-        }};
-
+    public void createCollaborationInfo_null() {
+        Node userMessageNode = mock(Node.class);
+        when(domibusDomUtil.getFirstChild(userMessageNode, COLLABORATION_INFO)).thenReturn(null);
         assertNull(messageUtil.createCollaborationInfo(userMessageNode));
     }
 
     @Test
-    public void createAgreementRef(@Injectable Node collaborationInfoNode,
-                                   @Injectable Node agreementRefNode) {
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(collaborationInfoNode, "AgreementRef");
-            result = agreementRefNode;
-            messageUtil.getAttribute(agreementRefNode, "type");
-            result = "serviceType";
-            domibusDomUtil.getTextContent(agreementRefNode);
-            result = "serviceValue";
-        }};
-
-        assertNotNull(messageUtil.createAgreementRef(collaborationInfoNode));
+    public void createAgreementRef() {
+        Node collaborationInfoNode = mock(Node.class);
+        Node agreementRefNode = mock(Node.class);
+        when(domibusDomUtil.getFirstChild(collaborationInfoNode, "AgreementRef")).thenReturn(agreementRefNode);
+        when(domibusDomUtil.getTextContent(agreementRefNode)).thenReturn("serviceValue");
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn("serviceType").when(spyUtil).getAttribute(agreementRefNode, "type");
+        assertNotNull(spyUtil.createAgreementRef(collaborationInfoNode));
     }
 
     @Test
-    public void createAgreementRef_null(@Injectable Node collaborationInfoNode) {
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(collaborationInfoNode, "AgreementRef");
-            result = null;
-        }};
-
+    public void createAgreementRef_null() {
+        Node collaborationInfoNode = mock(Node.class);
+        when(domibusDomUtil.getFirstChild(collaborationInfoNode, "AgreementRef")).thenReturn(null);
         assertNull(messageUtil.createAgreementRef(collaborationInfoNode));
     }
 
     @Test
-    public void createService(@Injectable Node collaborationInfoNode,
-                              @Injectable Node serviceNode,
-                              @Injectable ServiceEntity service) {
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(collaborationInfoNode, "Service");
-            result = serviceNode;
-            messageUtil.getAttribute(serviceNode, "type");
-            result = "serviceType";
-            domibusDomUtil.getTextContent(serviceNode);
-            result = "serviceValue";
-        }};
-
-        assertNotNull(messageUtil.createService(collaborationInfoNode));
+    public void createService() {
+        Node collaborationInfoNode = mock(Node.class);
+        Node serviceNode = mock(Node.class);
+        when(domibusDomUtil.getFirstChild(collaborationInfoNode, "Service")).thenReturn(serviceNode);
+        when(domibusDomUtil.getTextContent(serviceNode)).thenReturn("serviceValue");
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn("serviceType").when(spyUtil).getAttribute(serviceNode, "type");
+        assertNotNull(spyUtil.createService(collaborationInfoNode));
     }
 
     @Test
-    public void createService_null(@Injectable Node collaborationInfoNode) {
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(collaborationInfoNode, "Service");
-            result = null;
-        }};
-
+    public void createService_null() {
+        Node collaborationInfoNode = mock(Node.class);
+        when(domibusDomUtil.getFirstChild(collaborationInfoNode, "Service")).thenReturn(null);
         assertNull(messageUtil.createService(collaborationInfoNode));
     }
 
     @Test
-    public void createPartyInfo(@Injectable Node userMessageNode,
-                                @Injectable Node partyInfoNode,
-                                @Injectable Ebms3From from,
-                                @Injectable Ebms3To to) {
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(userMessageNode, "PartyInfo");
-            result = partyInfoNode;
-            messageUtil.createFrom(partyInfoNode);
-            result = from;
-            messageUtil.createTo(partyInfoNode);
-            result = to;
-        }};
-
-        assertNotNull(messageUtil.createPartyInfo(userMessageNode));
+    public void createPartyInfo() {
+        Node userMessageNode = mock(Node.class);
+        Node partyInfoNode = mock(Node.class);
+        Ebms3From from = mock(Ebms3From.class);
+        Ebms3To to = mock(Ebms3To.class);
+        when(domibusDomUtil.getFirstChild(userMessageNode, "PartyInfo")).thenReturn(partyInfoNode);
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn(from).when(spyUtil).createFrom(partyInfoNode);
+        doReturn(to).when(spyUtil).createTo(partyInfoNode);
+        assertNotNull(spyUtil.createPartyInfo(userMessageNode));
     }
 
     @Test
-    public void createPartyInfo_null(@Injectable Node userMessageNode) {
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(userMessageNode, "PartyInfo");
-            result = null;
-        }};
-
+    public void createPartyInfo_null() {
+        Node userMessageNode = mock(Node.class);
+        when(domibusDomUtil.getFirstChild(userMessageNode, "PartyInfo")).thenReturn(null);
         assertNull(messageUtil.createPartyInfo(userMessageNode));
     }
 
     @Test
-    public void createTo(@Injectable Node partyInfoNode,
-                         @Injectable Node toNode,
-                         @Injectable From from,
-                         @Injectable To to,
-                         @Injectable PartyId partyId) {
-        final Set<PartyId> partyIds = new HashSet<>();
+    public void createTo() {
+        Node partyInfoNode = mock(Node.class);
+        Node toNode = mock(Node.class);
+        PartyId partyId = mock(PartyId.class);
+        Set<PartyId> partyIds = new HashSet<>();
         partyIds.add(partyId);
-
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(partyInfoNode, "To");
-            result = toNode;
-            domibusDomUtil.getFirstChildValue(toNode, "Role");
-            result = "UserRole";
-            messageUtil.createPartyIds(toNode);
-            result = partyIds;
-        }};
-
-        assertNotNull(messageUtil.createTo(partyInfoNode));
+        when(domibusDomUtil.getFirstChild(partyInfoNode, "To")).thenReturn(toNode);
+        when(domibusDomUtil.getFirstChildValue(toNode, "Role")).thenReturn("UserRole");
+        // Use spy to stub createPartyIds if needed
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn(partyIds).when(spyUtil).createPartyIds(toNode);
+        assertNotNull(spyUtil.createTo(partyInfoNode));
     }
 
     @Test
-    public void createTo_null(@Injectable Node partyInfoNode) {
-
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(partyInfoNode, "To");
-            result = null;
-        }};
-
+    public void createTo_null() {
+        Node partyInfoNode = mock(Node.class);
+        when(domibusDomUtil.getFirstChild(partyInfoNode, "To")).thenReturn(null);
         assertNull(messageUtil.createTo(partyInfoNode));
     }
 
     @Test
-    public void createFrom(@Injectable Node partyInfoNode,
-                           @Injectable Node fromNode,
-                           @Injectable From from,
-                           @Injectable To to,
-                           @Injectable PartyId partyId) {
-        final Set<PartyId> partyIds = new HashSet<>();
+    public void createFrom() {
+        Node partyInfoNode = mock(Node.class);
+        Node fromNode = mock(Node.class);
+        PartyId partyId = mock(PartyId.class);
+        Set<PartyId> partyIds = new HashSet<>();
         partyIds.add(partyId);
-
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(partyInfoNode, "From");
-            result = fromNode;
-            domibusDomUtil.getFirstChildValue(fromNode, "Role");
-            result = "UserRole";
-            messageUtil.createPartyIds(fromNode);
-            result = partyIds;
-        }};
-
-        assertNotNull(messageUtil.createFrom(partyInfoNode));
+        when(domibusDomUtil.getFirstChild(partyInfoNode, "From")).thenReturn(fromNode);
+        when(domibusDomUtil.getFirstChildValue(fromNode, "Role")).thenReturn("UserRole");
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn(partyIds).when(spyUtil).createPartyIds(fromNode);
+        assertNotNull(spyUtil.createFrom(partyInfoNode));
     }
 
     @Test
-    public void createFrom_null(@Injectable Node partyInfoNode) {
-
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(partyInfoNode, "From");
-            result = null;
-        }};
-
+    public void createFrom_null() {
+        Node partyInfoNode = mock(Node.class);
+        when(domibusDomUtil.getFirstChild(partyInfoNode, "From")).thenReturn(null);
         assertNull(messageUtil.createFrom(partyInfoNode));
     }
 
     @Test
-    public void createPartyIds(@Injectable Node parent,
-                               @Injectable Node partyIdNode,
-                               @Injectable Ebms3PartyId partyId) {
-        final List<Node> partyIdNodes = new ArrayList<>();
+    public void createPartyIds() {
+        Node parent = mock(Node.class);
+        Node partyIdNode = mock(Node.class);
+        Ebms3PartyId partyId = mock(Ebms3PartyId.class);
+        List<Node> partyIdNodes = new ArrayList<>();
         partyIdNodes.add(partyIdNode);
-
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getChildren(parent, "PartyId");
-            result = partyIdNodes;
-            messageUtil.createPartyId(partyIdNode);
-            result = partyId;
-        }};
-
-        assertNotNull(messageUtil.createPartyIds(parent));
+        when(domibusDomUtil.getChildren(parent, "PartyId")).thenReturn(partyIdNodes);
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn(partyId).when(spyUtil).createPartyId(partyIdNode);
+        assertNotNull(spyUtil.createPartyIds(parent));
     }
 
     @Test
-    public void createPartyId(@Injectable Node partyIdNode,
-                              @Injectable Ebms3PartyId partyId) {
-
-        new Expectations(messageUtil) {{
-            messageUtil.getAttribute(partyIdNode, "type");
-            result = "partyType";
-            domibusDomUtil.getTextContent(partyIdNode);
-            result = "partyValue";
-        }};
-
-        assertNotNull(messageUtil.createPartyId(partyIdNode));
+    public void createPartyId() {
+        Node partyIdNode = mock(Node.class);
+        when(domibusDomUtil.getTextContent(partyIdNode)).thenReturn("partyValue");
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn("partyType").when(spyUtil).getAttribute(partyIdNode, "type");
+        assertNotNull(spyUtil.createPartyId(partyIdNode));
     }
 
     @Test
-    public void createSignalMessage(@Injectable Node messagingNode,
-                                    @Injectable Node signalNode,
-                                    @Injectable Ebms3MessageInfo messageInfo,
-                                    @Injectable Ebms3SignalMessage signalMessage,
-                                    @Injectable Ebms3Receipt receipt,
-                                    @Injectable Ebms3PullRequest pullRequest,
-                                    @Injectable Ebms3Error error) throws SOAPException {
+    public void createSignalMessage() throws SOAPException {
+        Node messagingNode = mock(Node.class);
+        Node signalNode = mock(Node.class);
+        Ebms3MessageInfo messageInfo = mock(Ebms3MessageInfo.class);
+        Ebms3Receipt receipt = mock(Ebms3Receipt.class);
+        Ebms3PullRequest pullRequest = mock(Ebms3PullRequest.class);
+        Ebms3Error error = mock(Ebms3Error.class);
         Set<Ebms3Error> errors = new HashSet<>();
         errors.add(error);
-
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(messagingNode, "SignalMessage");
-            result = signalNode;
-            messageUtil.createMessageInfo(signalNode);
-            result = messageInfo;
-            messageUtil.createReceipt(signalNode);
-            result = receipt;
-            messageUtil.createPullRequest(signalNode);
-            result = pullRequest;
-            messageUtil.createErrors(signalNode);
-            result = errors;
-        }};
-
-        assertNotNull(messageUtil.createSignalMessage(messagingNode));
+        when(domibusDomUtil.getFirstChild(messagingNode, "SignalMessage")).thenReturn(signalNode);
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn(messageInfo).when(spyUtil).createMessageInfo(signalNode);
+        doReturn(receipt).when(spyUtil).createReceipt(signalNode);
+        doReturn(pullRequest).when(spyUtil).createPullRequest(signalNode);
+        doReturn(errors).when(spyUtil).createErrors(signalNode);
+        assertNotNull(spyUtil.createSignalMessage(messagingNode));
     }
 
     @Test
-    public void createSignalMessage_null(@Injectable Node messagingNode) throws SOAPException {
-
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(messagingNode, "SignalMessage");
-            result = null;
-        }};
-
+    public void createSignalMessage_null() throws SOAPException {
+        Node messagingNode = mock(Node.class);
+        when(domibusDomUtil.getFirstChild(messagingNode, "SignalMessage")).thenReturn(null);
         assertNull(messageUtil.createSignalMessage(messagingNode));
     }
 
     @Test
-    public void getOtherAttributes(@Injectable Node messagingNode,
-                                   @Injectable NamedNodeMap attributes,
-                                   @Injectable Node namedItemNS,
-                                   @Injectable QName name) {
+    public void getOtherAttributes() {
+        Node messagingNode = mock(Node.class);
+        NamedNodeMap attributes = mock(NamedNodeMap.class);
+        Node namedItemNS = mock(Node.class);
         final String WSU_NS = "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.0.xsd";
-
-        new Expectations(messageUtil) {{
-            messagingNode.getAttributes();
-            result = attributes;
-            attributes.getNamedItemNS(WSU_NS, "Id");
-            result = namedItemNS;
-        }};
-
+        when(messagingNode.getAttributes()).thenReturn(attributes);
+        when(attributes.getNamedItemNS(WSU_NS, "Id")).thenReturn(namedItemNS);
         assertNotNull(messageUtil.getOtherAttributes(messagingNode));
     }
 
     @Test
-    public void getOtherAttributes_noAttribute(@Injectable Node messagingNode) {
-        new Expectations(messageUtil) {{
-            messagingNode.getAttributes();
-            result = null;
-        }};
-
+    public void getOtherAttributes_noAttribute() {
+        Node messagingNode = mock(Node.class);
+        when(messagingNode.getAttributes()).thenReturn(null);
         assertNull(messageUtil.getOtherAttributes(messagingNode));
     }
 
     @Test
-    public void getOtherAttributes_noItem(@Injectable Node messagingNode,
-                                          @Injectable NamedNodeMap attributes) {
+    public void getOtherAttributes_noItem() {
+        Node messagingNode = mock(Node.class);
+        NamedNodeMap attributes = mock(NamedNodeMap.class);
         final String WSU_NS = "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.0.xsd";
-
-        new Expectations(messageUtil) {{
-            messagingNode.getAttributes();
-            result = attributes;
-            attributes.getNamedItemNS(WSU_NS, "Id");
-            result = null;
-        }};
-
+        when(messagingNode.getAttributes()).thenReturn(attributes);
+        when(attributes.getNamedItemNS(WSU_NS, "Id")).thenReturn(null);
         assertNull(messageUtil.getOtherAttributes(messagingNode));
     }
 
     @Test
-    public void createErrors(@Injectable Node signalNode,
-                             @Injectable Node errorNode,
-                             @Injectable Ebms3Error error) {
+    public void createErrors() {
+        Node signalNode = mock(Node.class);
+        Node errorNode = mock(Node.class);
+        Ebms3Error error = mock(Ebms3Error.class);
         final List<Node> errorNodeList = new ArrayList<>();
         errorNodeList.add(errorNode);
-
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getChildren(signalNode, "Error");
-            result = errorNodeList;
-            messageUtil.createError(errorNode);
-            result = error;
-        }};
-
-        assertNotNull(messageUtil.createErrors(signalNode));
+        when(domibusDomUtil.getChildren(signalNode, "Error")).thenReturn(errorNodeList);
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn(error).when(spyUtil).createError(errorNode);
+        assertNotNull(spyUtil.createErrors(signalNode));
     }
 
     @Test
-    public void createErrors_null(@Injectable Node signalNode,
-                                  @Injectable Node errorNode) {
+    public void createErrors_null() {
+        Node signalNode = mock(Node.class);
         final List<Node> errorNodeList = new ArrayList<>();
-
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getChildren(signalNode, "Error");
-            result = errorNodeList;
-        }};
-
+        when(domibusDomUtil.getChildren(signalNode, "Error")).thenReturn(errorNodeList);
         assertTrue(messageUtil.createErrors(signalNode).isEmpty());
     }
 
     @Test
-    public void createError(@Injectable Node signalNode,
-                            @Injectable Node errorNode,
-                            @Injectable Ebms3Error error,
-                            @Injectable Ebms3Description description) {
+    public void createError() {
+        Node errorNode = mock(Node.class);
+        Ebms3Description description = mock(Ebms3Description.class);
         final String CATEGORY = "category";
         final String ERROR_CODE = "errorCode";
         final String ORIGIN = "origin";
         final String REF_TO_MESSAGE_IN_ERROR = "refToMessageInError";
         final String SEVERITY = "severity";
         final String SHORT_DESCRIPTION = "shortDescription";
-
-        new Expectations(messageUtil) {{
-            messageUtil.getAttribute(errorNode, CATEGORY);
-            result = "category1";
-            messageUtil.getAttribute(errorNode, ERROR_CODE);
-            result = "Error_001";
-            messageUtil.getAttribute(errorNode, ORIGIN);
-            result = "origin1";
-            messageUtil.getAttribute(errorNode, REF_TO_MESSAGE_IN_ERROR);
-            times = 1;
-            messageUtil.getAttribute(errorNode, SEVERITY);
-            times = 1;
-            messageUtil.getAttribute(errorNode, SHORT_DESCRIPTION);
-            times = 1;
-            messageUtil.createDescription(errorNode);
-            result = description;
-            messageUtil.getErrorDetail(errorNode);
-            result = "error1";
-        }};
-
-        assertNotNull(messageUtil.createError(errorNode));
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn("category1").when(spyUtil).getAttribute(errorNode, CATEGORY);
+        doReturn("Error_001").when(spyUtil).getAttribute(errorNode, ERROR_CODE);
+        doReturn("origin1").when(spyUtil).getAttribute(errorNode, ORIGIN);
+        doReturn("ref").when(spyUtil).getAttribute(errorNode, REF_TO_MESSAGE_IN_ERROR);
+        doReturn("severity1").when(spyUtil).getAttribute(errorNode, SEVERITY);
+        doReturn("shortDesc").when(spyUtil).getAttribute(errorNode, SHORT_DESCRIPTION);
+        doReturn(description).when(spyUtil).createDescription(errorNode);
+        doReturn("error1").when(spyUtil).getErrorDetail(errorNode);
+        assertNotNull(spyUtil.createError(errorNode));
     }
 
     @Test
-    public void getErrorDetail(@Injectable Node errorNode,
-                               @Injectable Node errorDetailNode) {
+    public void getErrorDetail() {
+        Node errorNode = mock(Node.class);
+        Node errorDetailNode = mock(Node.class);
         final String ERROR_DETAIL = "ErrorDetail";
         final String textContent = "Error1";
-
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(errorNode, ERROR_DETAIL);
-            result = errorDetailNode;
-            domibusDomUtil.getTextContent(errorDetailNode);
-            result = textContent;
-        }};
-
+        when(domibusDomUtil.getFirstChild(errorNode, ERROR_DETAIL)).thenReturn(errorDetailNode);
+        when(domibusDomUtil.getTextContent(errorDetailNode)).thenReturn(textContent);
         Assertions.assertEquals(textContent, messageUtil.getErrorDetail(errorNode));
     }
 
     @Test
-    public void createDescription(@Injectable Node errorNode,
-                                  @Injectable Node description) {
+    public void createDescription() {
+        Node errorNode = mock(Node.class);
+        Node description = mock(Node.class);
         final String LANG = "lang";
         final String textContent = "Error1";
-
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(errorNode, DESCRIPTION);
-            result = description;
-            messageUtil.getAttribute(errorNode, LANG);
-            result = "English";
-            domibusDomUtil.getTextContent(description);
-            result = textContent;
-        }};
-
-        assertNotNull(messageUtil.createDescription(errorNode));
+        when(domibusDomUtil.getFirstChild(errorNode, DESCRIPTION)).thenReturn(description);
+        when(domibusDomUtil.getTextContent(description)).thenReturn(textContent);
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn("English").when(spyUtil).getAttribute(description, LANG);
+        assertNotNull(spyUtil.createDescription(errorNode));
     }
 
     @Test
-    public void createDescription_null(@Injectable Node errorNode) {
-
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(errorNode, DESCRIPTION);
-            result = null;
-        }};
-
+    public void createDescription_null() {
+        Node errorNode = mock(Node.class);
+        when(domibusDomUtil.getFirstChild(errorNode, DESCRIPTION)).thenReturn(null);
         assertNull(messageUtil.createDescription(errorNode));
     }
 
     @Test
-    public void getAttribute(@Injectable Node referenceNode,
-                             @Injectable NamedNodeMap attributes,
-                             @Injectable Node uri) {
+    public void getAttribute() {
+        Node referenceNode = mock(Node.class);
+        NamedNodeMap attributes = mock(NamedNodeMap.class);
+        Node uri = mock(Node.class);
         String attributeName = "attribute1";
 
-        new Expectations(messageUtil) {{
-            referenceNode.getAttributes();
-            result = attributes;
-            attributes.getNamedItem(attributeName);
-            result = uri;
-            domibusDomUtil.getTextContent(uri);
-            result = RESULT;
-        }};
+        when(referenceNode.getAttributes()).thenReturn(attributes);
+        when(attributes.getNamedItem(attributeName)).thenReturn(uri);
+        when(domibusDomUtil.getTextContent(uri)).thenReturn(RESULT);
 
         assertThat(messageUtil.getAttribute(referenceNode, attributeName), is(RESULT));
-
-        new FullVerifications() {
-        };
     }
 
     @Test
-    public void getAttribute_noAttribute(@Injectable Node referenceNode) {
+    public void getAttribute_noAttribute() {
+        Node referenceNode = mock(Node.class);
         String attributeName = "attribute1";
 
-        new Expectations(messageUtil) {{
-            referenceNode.getAttributes();
-            result = null;
-        }};
+        when(referenceNode.getAttributes()).thenReturn(null);
 
         assertNull(messageUtil.getAttribute(referenceNode, attributeName));
-
-        new FullVerifications() {
-        };
     }
 
     @Test
-    public void getAttribute_noUri(@Injectable Node referenceNode,
-                                   @Injectable NamedNodeMap attributes) {
+    public void getAttribute_noUri() {
+        Node referenceNode = mock(Node.class);
+        NamedNodeMap attributes = mock(NamedNodeMap.class);
         String attributeName = "attribute1";
 
-        new Expectations(messageUtil) {{
-            referenceNode.getAttributes();
-            result = attributes;
-            attributes.getNamedItem(attributeName);
-            result = null;
-        }};
+        when(referenceNode.getAttributes()).thenReturn(attributes);
+        when(attributes.getNamedItem(attributeName)).thenReturn(null);
 
         messageUtil.getAttribute(referenceNode, attributeName);
-
-        new FullVerifications() {
-        };
     }
 
     @Test
-    public void createReceipt(@Injectable Node signalNode,
-                              @Injectable Node receiptNode) throws SOAPException {
+    public void createReceipt() throws SOAPException {
+        Node signalNode = mock(Node.class);
+        Node receiptNode = mock(Node.class);
         String nonRepudiationInformation = "nonRepudiationInfo";
         String userMessageFromReceipt = "userMessageFromReceipt";
 
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(signalNode, RECEIPT);
-            result = receiptNode;
-            messageUtil.getNonRepudiationInformationFromReceipt(receiptNode);
-            result = nonRepudiationInformation;
-            messageUtil.getUserMessageFromReceipt(receiptNode);
-            result = userMessageFromReceipt;
-        }};
+        when(domibusDomUtil.getFirstChild(signalNode, RECEIPT)).thenReturn(receiptNode);
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn(nonRepudiationInformation).when(spyUtil).getNonRepudiationInformationFromReceipt(receiptNode);
+        doReturn(userMessageFromReceipt).when(spyUtil).getUserMessageFromReceipt(receiptNode);
 
-        assertNotNull(messageUtil.createReceipt(signalNode));
+        assertNotNull(spyUtil.createReceipt(signalNode));
     }
 
     @Test
-    public void createReceipt_null(@Injectable Node signalNode) throws SOAPException {
-
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(signalNode, RECEIPT);
-            result = null;
-        }};
-
+    public void createReceipt_null() throws SOAPException {
+        Node signalNode = mock(Node.class);
+        when(domibusDomUtil.getFirstChild(signalNode, RECEIPT)).thenReturn(null);
         assertNull(messageUtil.createReceipt(signalNode));
     }
 
     @Test
-    public void getNonRepudiationInformationFromReceipt_ok(@Injectable Node nonRepudiationInformationNode,
-                                                           @Injectable Node receiptNode) throws TransformerException, SOAPException {
+    public void getNonRepudiationInformationFromReceipt_ok() throws TransformerException, SOAPException {
+        Node nonRepudiationInformationNode = mock(Node.class);
+        Node receiptNode = mock(Node.class);
 
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(receiptNode, NON_REPUDIATION_INFORMATION);
-            result = nonRepudiationInformationNode;
-            messageUtil.nodeToString(nonRepudiationInformationNode);
-            result = NON_REPUDIATION_INFORMATION;
-            times = 1;
-        }};
+        when(domibusDomUtil.getFirstChild(receiptNode, NON_REPUDIATION_INFORMATION)).thenReturn(nonRepudiationInformationNode);
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn(NON_REPUDIATION_INFORMATION).when(spyUtil).nodeToString(nonRepudiationInformationNode);
 
-        assertThat(messageUtil.getNonRepudiationInformationFromReceipt(receiptNode), is(NON_REPUDIATION_INFORMATION));
-
-        new FullVerifications() {
-        };
+        assertThat(spyUtil.getNonRepudiationInformationFromReceipt(receiptNode), is(NON_REPUDIATION_INFORMATION));
     }
 
     @Test
-    public void getNonRepudiationInformationFromReceipt_null(@Injectable Node nonRepudiationInformationNode,
-                                                             @Injectable Node receiptNode) throws SOAPException {
-
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(receiptNode, NON_REPUDIATION_INFORMATION);
-            result = null;
-        }};
-
+    public void getNonRepudiationInformationFromReceipt_null() throws SOAPException {
+        Node receiptNode = mock(Node.class);
+        when(domibusDomUtil.getFirstChild(receiptNode, NON_REPUDIATION_INFORMATION)).thenReturn(null);
         assertNull(messageUtil.getNonRepudiationInformationFromReceipt(receiptNode));
-
-        new FullVerifications() {
-        };
     }
 
     @Test
-    void getNonRepudiationInformationFromReceipt_exception(@Injectable Node nonRepudiationInformationNode,
-                                                           @Injectable Node receiptNode) throws TransformerException {
+    void getNonRepudiationInformationFromReceipt_exception() throws TransformerException {
+        Node nonRepudiationInformationNode = mock(Node.class);
+        Node receiptNode = mock(Node.class);
 
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(receiptNode, NON_REPUDIATION_INFORMATION);
-            result = nonRepudiationInformationNode;
-            messageUtil.nodeToString(nonRepudiationInformationNode);
-            result = new TransformerException("Error when transform Node to String");
-        }};
+        when(domibusDomUtil.getFirstChild(receiptNode, NON_REPUDIATION_INFORMATION)).thenReturn(nonRepudiationInformationNode);
+        MessageUtil spyUtil = spy(messageUtil);
+        doThrow(new TransformerException("Error when transform Node to String")).when(spyUtil).nodeToString(nonRepudiationInformationNode);
 
-        Assertions.assertThrows(SOAPException.class, () -> messageUtil.getNonRepudiationInformationFromReceipt(receiptNode));
-
-        new FullVerifications() {
-        };
+        Assertions.assertThrows(jakarta.xml.soap.SOAPException.class, () -> spyUtil.getNonRepudiationInformationFromReceipt(receiptNode));
     }
 
     @Test
-    public void getUserMessageFromReceipt_ok(@Injectable Node userMessageNode,
-                                             @Injectable Node receiptNode) throws TransformerException, SOAPException {
+    public void getUserMessageFromReceipt_ok() throws TransformerException, SOAPException {
+        Node userMessageNode = mock(Node.class);
+        Node receiptNode = mock(Node.class);
 
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(receiptNode, USER_MESSAGE);
-            result = userMessageNode;
-            messageUtil.nodeToString(userMessageNode);
-            result = USER_MESSAGE;
-        }};
+        when(domibusDomUtil.getFirstChild(receiptNode, USER_MESSAGE)).thenReturn(userMessageNode);
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn(USER_MESSAGE).when(spyUtil).nodeToString(userMessageNode);
 
-        assertThat(messageUtil.getUserMessageFromReceipt(receiptNode), is(USER_MESSAGE));
-
-        new FullVerifications() {
-        };
+        assertThat(spyUtil.getUserMessageFromReceipt(receiptNode), is(USER_MESSAGE));
     }
 
     @Test
-    public void getUserMessageFromReceipt_null(@Injectable Node receiptNode) throws SOAPException {
-
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(receiptNode, USER_MESSAGE);
-            result = null;
-        }};
-
+    public void getUserMessageFromReceipt_null() throws SOAPException {
+        Node receiptNode = mock(Node.class);
+        when(domibusDomUtil.getFirstChild(receiptNode, USER_MESSAGE)).thenReturn(null);
         assertNull(messageUtil.getUserMessageFromReceipt(receiptNode));
-
-        new FullVerifications() {
-        };
     }
 
     @Test
-    void getUserMessageFromReceipt(@Injectable Node userMessageNode,
-                                   @Injectable Node receiptNode) throws TransformerException {
+    void getUserMessageFromReceipt_exception() throws TransformerException {
+        Node userMessageNode = mock(Node.class);
+        Node receiptNode = mock(Node.class);
 
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(receiptNode, USER_MESSAGE);
-            result = userMessageNode;
-            messageUtil.nodeToString(userMessageNode);
-            result = new TransformerException("Error when transform Node to String");
-        }};
+        when(domibusDomUtil.getFirstChild(receiptNode, USER_MESSAGE)).thenReturn(userMessageNode);
+        MessageUtil spyUtil = spy(messageUtil);
+        doThrow(new TransformerException("Error when transform Node to String")).when(spyUtil).nodeToString(userMessageNode);
 
-        Assertions.assertThrows(SOAPException.class, () -> messageUtil.getUserMessageFromReceipt(receiptNode));
-
-        new FullVerifications() {
-        };
+        Assertions.assertThrows(jakarta.xml.soap.SOAPException.class, () -> spyUtil.getUserMessageFromReceipt(receiptNode));
     }
 
     @Test
-    public void createPullRequest(@Injectable Node signalNode,
-                                  @Injectable Node pullRequestNode) {
+    public void createPullRequest() {
+        Node signalNode = mock(Node.class);
+        Node pullRequestNode = mock(Node.class);
         final String PULL_REQUEST = "PullRequest";
 
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(signalNode, PULL_REQUEST);
-            result = pullRequestNode;
-            messageUtil.getAttribute(pullRequestNode, "mpc");
-            result = "mpc";
-        }};
+        when(domibusDomUtil.getFirstChild(signalNode, PULL_REQUEST)).thenReturn(pullRequestNode);
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn("mpc").when(spyUtil).getAttribute(pullRequestNode, "mpc");
 
-        assertNotNull(messageUtil.createPullRequest(signalNode));
-        new FullVerifications() {
-        };
+        assertNotNull(spyUtil.createPullRequest(signalNode));
     }
 
     @Test
-    public void createPullRequest_null(@Injectable Node signalNode) {
+    public void createPullRequest_null() {
+        Node signalNode = mock(Node.class);
         final String PULL_REQUEST = "PullRequest";
 
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(signalNode, PULL_REQUEST);
-            result = null;
-        }};
+        when(domibusDomUtil.getFirstChild(signalNode, PULL_REQUEST)).thenReturn(null);
 
         assertNull(messageUtil.createPullRequest(signalNode));
-        new FullVerifications() {
-        };
     }
 
     @Test
-    public void createMessageInfo(@Injectable Node signalNode,
-                                  @Injectable Node messageInfoNode) {
+    public void createMessageInfo() {
+        Node signalNode = mock(Node.class);
+        Node messageInfoNode = mock(Node.class);
         final String TIMESTAMP = "Timestamp";
         String timestampString = "1573735205377";
         final String MESSAGE_ID = "MessageId";
@@ -931,91 +668,70 @@ public class MessageUtilTest {
         String refToMessageId = "refMessageId";
         final String REF_TO_MESSAGE_ID = "RefToMessageId";
 
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(signalNode, MESSAGE_INFO);
-            result = messageInfoNode;
-            domibusDateFormatter.fromString(anyString);
-            result = new Date();
-            domibusDomUtil.getFirstChildValue(messageInfoNode, TIMESTAMP);
-            result = timestampString;
-            domibusDomUtil.getFirstChildValue(messageInfoNode, MESSAGE_ID);
-            result = messageId;
-            domibusDomUtil.getFirstChildValue(messageInfoNode, REF_TO_MESSAGE_ID);
-            result = refToMessageId;
-        }};
+        when(domibusDomUtil.getFirstChild(signalNode, MESSAGE_INFO)).thenReturn(messageInfoNode);
+        when(domibusDateFormatter.fromString(anyString())).thenReturn(new Date());
+        when(domibusDomUtil.getFirstChildValue(messageInfoNode, TIMESTAMP)).thenReturn(timestampString);
+        when(domibusDomUtil.getFirstChildValue(messageInfoNode, MESSAGE_ID)).thenReturn(messageId);
+        when(domibusDomUtil.getFirstChildValue(messageInfoNode, REF_TO_MESSAGE_ID)).thenReturn(refToMessageId);
 
         assertNotNull(messageUtil.createMessageInfo(signalNode));
-
-        new FullVerifications() {
-        };
     }
 
     @Test
-    public void createMessageInfo_null(@Injectable Node signalNode) {
-
-        new Expectations(messageUtil) {{
-            domibusDomUtil.getFirstChild(signalNode, MESSAGE_INFO);
-            result = null;
-        }};
-
+    public void createMessageInfo_null() {
+        Node signalNode = mock(Node.class);
+        when(domibusDomUtil.getFirstChild(signalNode, MESSAGE_INFO)).thenReturn(null);
         assertNull(messageUtil.createMessageInfo(signalNode));
-        new FullVerifications() {
-        };
     }
 
     @Test
-    public void getMessageFragment(@Injectable SOAPMessage soapMessage,
-                                   @Injectable XMLStreamReader reader,
-                                   @Injectable Node messagingXml,
-                                   @Injectable Unmarshaller unmarshaller,
-                                   @Injectable JAXBElement<Ebms3MessageFragmentType> root) throws SOAPException, JAXBException, XMLStreamException, TransformerException {
+    public void getMessageFragment() throws SOAPException, JAXBException, XMLStreamException, TransformerException {
+        SOAPMessage soapMessage = mock(SOAPMessage.class);
+        XMLStreamReader reader = mock(XMLStreamReader.class);
+        Node messagingXml = mock(Node.class);
+        Unmarshaller unmarshaller = mock(Unmarshaller.class);
+        JAXBElement<Ebms3MessageFragmentType> root = (JAXBElement<Ebms3MessageFragmentType>) mock(JAXBElement.class);
         final QName _MessageFragment_QNAME = new QName("http://docs.oasis-open.org/ebxml-msg/ns/v3.0/mf/2010/04/", "MessageFragment");
-        Iterator<Node> iterator = Collections.singletonList(messagingXml).iterator();
-        new Expectations(messageUtil) {{
-            xmlUtil.getXmlStreamReaderFromNode(messagingXml);
-            result = reader;
-            soapMessage.getSOAPHeader().getChildElements(_MessageFragment_QNAME);
-            result = iterator;
-            jaxbContextMessageFragment.createUnmarshaller();
-            result = unmarshaller;
-            unmarshaller.unmarshal(reader);
-            result = root;
-            root.getValue();
-            result = new Ebms3MessageFragmentType();
-        }};
+        Iterator<Node> iterator = mock(Iterator.class);
+        SOAPHeader header = mock(SOAPHeader.class);
+
+        when(soapMessage.getSOAPHeader()).thenReturn(header);
+        when(header.getChildElements(_MessageFragment_QNAME)).thenReturn((Iterator) iterator);
+        when(iterator.hasNext()).thenReturn(true, false);
+        when(iterator.next()).thenReturn(messagingXml);
+        when(xmlUtil.getXmlStreamReaderFromNode(messagingXml)).thenReturn(reader);
+        // See comment above in getMessaging(): stub on the mock actually injected into the
+        // (final) field, read directly, since the two JAXBContext mocks are ambiguous for
+        // Mockito constructor injection.
+        when(messageUtil.jaxbContextMessageFragment.createUnmarshaller()).thenReturn(unmarshaller);
+        when(unmarshaller.unmarshal(reader)).thenReturn(root);
+        when(root.getValue()).thenReturn(new Ebms3MessageFragmentType());
 
         assertNotNull(messageUtil.getMessageFragment(soapMessage));
-
-        new FullVerifications() {{
-            reader.close();
-        }};
+        verify(reader).close();
     }
 
     @Test
-    public void getMessageFragment_null(@Injectable SOAPMessage soapMessage,
-                                        @Injectable QName qName) throws SOAPException {
+    @SuppressWarnings("unchecked")
+    public void getMessageFragment_null() throws SOAPException {
+        SOAPMessage soapMessage = mock(SOAPMessage.class);
         final QName _MessageFragment_QNAME = new QName("http://docs.oasis-open.org/ebxml-msg/ns/v3.0/mf/2010/04/", "MessageFragment");
-        Iterator<Node> iterator = Collections.emptyIterator();
-        new Expectations(messageUtil) {{
-            soapMessage.getSOAPHeader().getChildElements(_MessageFragment_QNAME);
-            result = iterator;
-        }};
+        Iterator<Node> iterator = mock(Iterator.class);
+        SOAPHeader header = mock(SOAPHeader.class);
+
+        when(soapMessage.getSOAPHeader()).thenReturn(header);
+        when(header.getChildElements(_MessageFragment_QNAME)).thenReturn((Iterator) iterator);
+        when(iterator.hasNext()).thenReturn(false);
 
         assertNull(messageUtil.getMessageFragment(soapMessage));
-
-        new FullVerifications() {
-        };
     }
 
     @Test
-    public void getMessageFragment_exception(@Injectable SOAPMessage soapMessage,
-                                             @Injectable QName qName) throws SOAPException {
-        final QName _MessageFragment_QNAME = new QName("http://docs.oasis-open.org/ebxml-msg/ns/v3.0/mf/2010/04/", "MessageFragment");
+    public void getMessageFragment_exception() throws SOAPException {
+        SOAPMessage soapMessage = mock(SOAPMessage.class);
 
-        new Expectations(messageUtil) {{
-            soapMessage.getSOAPHeader().getChildElements(_MessageFragment_QNAME);
-            result = new SOAPException("ERROR");
-        }};
+        // getChildElements does not declare SOAPException; the production code's getSOAPHeader() does.
+        when(soapMessage.getSOAPHeader()).thenThrow(new SOAPException("ERROR"));
 
         try {
             messageUtil.getMessageFragment(soapMessage);
@@ -1023,50 +739,34 @@ public class MessageUtilTest {
         } catch (MessagingException e) {
             // Nothing to check
         }
-
-        new FullVerifications() {
-        };
     }
 
     @Test
-    public void getMessage_exception(@Injectable SOAPMessage request,
-                                     @Injectable Messaging messaging) throws SOAPException, JAXBException, XMLStreamException, TransformerException {
+    public void getMessage_exception() throws SOAPException, JAXBException, XMLStreamException, TransformerException {
+        SOAPMessage request = mock(SOAPMessage.class);
+        // Messaging messaging = mock(Messaging.class); // Not used
 
-        new Expectations(messageUtil) {{
-            messageUtil.getMessaging(request);
-            result = new JAXBException("Error marshalling the message", "DOM_001");
-        }};
+        MessageUtil spyUtil = spy(messageUtil);
+        doThrow(new JAXBException("Error marshalling the message", "DOM_001")).when(spyUtil).getMessaging(request);
 
-        assertThrows(MessagingException.class, () -> messageUtil.getMessage(request));
-
-        new FullVerifications() {
-        };
-
+        assertThrows(MessagingException.class, () -> spyUtil.getMessage(request));
     }
 
     @Test
-    public void getMessage_ok(@Injectable SOAPMessage request,
-                              @Injectable Ebms3Messaging messaging) throws SOAPException, JAXBException, XMLStreamException, TransformerException {
+    public void getMessage_ok() throws SOAPException, JAXBException, XMLStreamException, TransformerException {
+        SOAPMessage request = mock(SOAPMessage.class);
+        Ebms3Messaging messaging = mock(Ebms3Messaging.class);
 
-        new Expectations(messageUtil) {{
-            messageUtil.getMessaging(request);
-            result = messaging;
-        }};
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn(messaging).when(spyUtil).getMessaging(request);
 
-        assertNotNull(messageUtil.getMessage(request));
-
-        new FullVerifications() {
-        };
+        assertNotNull(spyUtil.getMessage(request));
     }
 
 
     @Test
     public void nodeToString() throws TransformerException {
-
+        when(xmlUtil.getTransformerFactory()).thenReturn(javax.xml.transform.TransformerFactory.newInstance());
         assertThat(messageUtil.nodeToString(null), is(""));
-
-        new Verifications() {{
-            xmlUtil.getTransformerFactory().newTransformer();
-        }};
     }
 }

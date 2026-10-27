@@ -26,14 +26,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * @author François Gautier
  * @since 5.0
  *
- * Pay attention with using gateway_truststore.jks because it will be overridden by 'uploadTruststore'
+ * Pay attention with using gateway_truststore.p12 because it will be overridden by 'uploadTruststore'
  */
-public class TrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
+public class TrustStoreExtResourceIT extends StoreExtResourceBaseIT {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(TrustStoreExtResourceIT.class);
 
     public static final String TEST_ENDPOINT_RESOURCE = "/ext/truststore";
     public static final String TEST_ENDPOINT_DOWNLOAD = TEST_ENDPOINT_RESOURCE + "/download";
+    public static final String TEST_ENDPOINT_ENTRIES = TEST_ENDPOINT_RESOURCE + "/entries";
     public static final String TEST_ENDPOINT_ADD = TEST_ENDPOINT_RESOURCE + "/entries";
     public static final String TEST_ENDPOINT_ADD_WITH_SECURITY_PROFILES = TEST_ENDPOINT_RESOURCE + "/certificates";
     public static final String TEST_ENDPOINT_DELETE = TEST_ENDPOINT_RESOURCE + "/entries/{alias}";
@@ -52,10 +53,10 @@ public class TrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
     @Test
     public void uploadTrustStore() throws Exception {
         //given
-        uploadTrustStore("keystores/default.jks", "default.jks", TEST_ENDPOINT_RESOURCE);
+        uploadStore("keystores/default.p12", "default.p12", TEST_ENDPOINT_RESOURCE);
 
         //when
-        MvcResult result = uploadTrustStore("keystores/gateway_truststore2.jks", "gateway_truststore2.jks", TEST_ENDPOINT_RESOURCE);
+        MvcResult result = uploadStore("keystores/gateway_truststore2.p12", "gateway_truststore2.p12", TEST_ENDPOINT_RESOURCE);
 
         //then
         String content = result.getResponse().getContentAsString();
@@ -64,13 +65,13 @@ public class TrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
 
     @Test
     public void uploadTrustStoreMissingPassword() throws Exception {
-        final String name = "keystores/default.jks";
-        final String originalFilename = "default.jks";
+        final String name = "keystores/default.p12";
+        final String originalFilename = "default.p12";
         //given
         MvcResult result;
         KeyStore keystore;
         try (InputStream resourceAsStream = this.getClass().getClassLoader().getResourceAsStream(name)) {
-            keystore = KeyStore.getInstance("jks");
+            keystore = KeyStore.getInstance("pkcs12");
             keystore.load(resourceAsStream, "test123".toCharArray());
         }
         LOG.info("upload truststore with aliases without password in the request [{}]", getAliases(keystore));
@@ -89,16 +90,16 @@ public class TrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
 
         //then
         String content = result.getResponse().getContentAsString();
-        MatcherAssert.assertThat(content, StringContains.containsString("Failed to upload the truststoreFile file since its password was empty."));
+        MatcherAssert.assertThat(content, StringContains.containsString("Failed to upload the store file since its password was empty."));
     }
 
     @Test
     public void downloadTrustStore() throws Exception {
         //given
-        uploadTrustStore("keystores/default.jks", "default.jks", TEST_ENDPOINT_RESOURCE);
+        uploadStore("keystores/default.p12", "default.p12", TEST_ENDPOINT_RESOURCE);
 
         //when
-        MvcResult result = downloadTrustStore(TEST_ENDPOINT_DOWNLOAD);
+        MvcResult result = downloadStore(TEST_ENDPOINT_DOWNLOAD);
 
         // then
         String content = result.getResponse().getContentAsString();
@@ -106,12 +107,40 @@ public class TrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
     }
 
     @Test
-    public void add() throws Exception {
+    public void downloadTrustStoreContainsExpectedFilename() throws Exception {
         //given
-        uploadTrustStore("keystores/gateway_truststore2.jks", "gateway_truststore2.jks", TEST_ENDPOINT_RESOURCE);
+        uploadStore("keystores/default.p12", "default.p12", TEST_ENDPOINT_RESOURCE);
 
         //when
-        MvcResult result = legacyRestUtil.addCertificateToStore(TEST_ENDPOINT_ADD);
+        MvcResult result = downloadStore(TEST_ENDPOINT_DOWNLOAD);
+
+        //then
+        String contentDisposition = result.getResponse().getHeader("Content-Disposition");
+        Assertions.assertNotNull(contentDisposition);
+        MatcherAssert.assertThat(contentDisposition, StringContains.containsString("attachment; filename=" + TruststoreExtResource.DOMIBUS_TRUSTSTORE));
+        MatcherAssert.assertThat(contentDisposition, StringContains.containsString(".p12"));
+    }
+
+    @Test
+    public void getEntries() throws Exception {
+        //given
+        uploadStore("keystores/default.p12", "default.p12", TEST_ENDPOINT_RESOURCE);
+
+        //when
+        MvcResult result = getStoreEntries(TEST_ENDPOINT_ENTRIES);
+
+        //then
+        String content = result.getResponse().getContentAsString();
+        MatcherAssert.assertThat(content, StringContains.containsString("blue_gw"));
+    }
+
+    @Test
+    public void add() throws Exception {
+        //given
+        uploadStore("keystores/gateway_truststore2.p12", "gateway_truststore2.p12", TEST_ENDPOINT_RESOURCE);
+
+        //when
+        MvcResult result = legacyRestUtil.addCertificateToStore(TEST_ENDPOINT_ADD, "red_gw");
 
         //then
         String content = result.getResponse().getContentAsString();
@@ -119,12 +148,34 @@ public class TrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
     }
 
     @Test
+    public void addCertificateMissingAlias() throws Exception {
+        //given
+        uploadStore("keystores/gateway_truststore2.p12", "gateway_truststore2.p12", TEST_ENDPOINT_RESOURCE);
+
+        MvcResult result;
+        try (InputStream resourceAsStream = this.getClass().getClassLoader().getResourceAsStream("keystores/red_gw.cer")) {
+            MockMultipartFile multiPartFile = getMultiPartFile("red_gw.cer", resourceAsStream);
+
+            result = mockMvc.perform(multipart(TEST_ENDPOINT_ADD)
+                            .file(multiPartFile)
+                            .param("alias", "")
+                            .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
+                            .with(csrfCookie()))
+                    .andExpect(status().is4xxClientError())
+                    .andReturn();
+        }
+
+        String content = result.getResponse().getContentAsString();
+        MatcherAssert.assertThat(content, StringContains.containsString("Forbidden characters found in the parameter"));
+    }
+
+    @Test
     public void addWithSecurityProfiles() throws Exception {
         //given
-        uploadTrustStore("keystores/gateway_truststore2.jks", "gateway_truststore2.jks", TEST_ENDPOINT_RESOURCE);
+        uploadStore("keystores/gateway_truststore2.p12", "gateway_truststore2.p12", TEST_ENDPOINT_RESOURCE);
 
         //when
-        MvcResult result = restUtil.addCertificateToStore(TEST_ENDPOINT_ADD_WITH_SECURITY_PROFILES);
+        MvcResult result = restUtil.addCertificateToStore(TEST_ENDPOINT_ADD_WITH_SECURITY_PROFILES, "red_gw");
 
         //then
         String content = result.getResponse().getContentAsString();
@@ -134,10 +185,10 @@ public class TrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
     @Test
     public void delete() throws Exception {
         //given
-        uploadTrustStore("keystores/default.jks", "default.jks", TEST_ENDPOINT_RESOURCE);
+        uploadStore("keystores/default.p12", "default.p12", TEST_ENDPOINT_RESOURCE);
 
         //when
-        MvcResult result = legacyRestUtil.deleteCertificateFromStore(TEST_ENDPOINT_DELETE);
+        MvcResult result = legacyRestUtil.deleteEntryFromStore(TEST_ENDPOINT_DELETE, "blue_gw");
 
         //then
         String content = result.getResponse().getContentAsString();
@@ -147,17 +198,16 @@ public class TrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
     @Test
     public void deleteWithSecurityProfiles() throws Exception {
         //given
-        uploadTrustStore("keystores/default.jks", "default.jks", TEST_ENDPOINT_RESOURCE);
+        uploadStore("keystores/default.p12", "default.p12", TEST_ENDPOINT_RESOURCE);
 
         try {
-            restUtil.addCertificateToStore(TEST_ENDPOINT_ADD_WITH_SECURITY_PROFILES);
+            restUtil.addCertificateToStore(TEST_ENDPOINT_ADD_WITH_SECURITY_PROFILES, "red_gw");
         } catch (SameResourceCryptoException e) {
             LOG.debug("Certificate already exists in truststore", e);
         }
 
-
         //when
-        MvcResult result = restUtil.deleteCertificateFromStore(TEST_ENDPOINT_DELETE_WITH_SECURITY_PROFILES);
+        MvcResult result = restUtil.deleteEntryFromStore(TEST_ENDPOINT_DELETE_WITH_SECURITY_PROFILES, "red_gw");
 
         //then
         String content = result.getResponse().getContentAsString();
@@ -171,7 +221,7 @@ public class TrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
     @Test
     public void addCertificateDupSerialNumber() throws Exception {
         //given
-        uploadTrustStore("keystores/gateway_truststore_dupSerialNumber.jks", "gateway_truststore_dupSerialNumber.jks", TEST_ENDPOINT_RESOURCE);
+        uploadStore("keystores/gateway_truststore_dupSerialNumber.p12", "gateway_truststore_dupSerialNumber.p12", TEST_ENDPOINT_RESOURCE);
 
         final String dupSNCertificate = "keystores/dupissuersn2_new_dupSerialNumber.cer";
         MvcResult result;

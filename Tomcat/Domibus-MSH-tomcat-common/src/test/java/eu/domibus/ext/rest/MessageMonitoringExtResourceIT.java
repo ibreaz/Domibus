@@ -6,7 +6,8 @@ import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.ProcessingType;
 import eu.domibus.api.model.UserMessageLog;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
+import eu.domibus.api.util.TsidUtil;
 import eu.domibus.common.MessageDaoTestUtil;
 import eu.domibus.core.jms.JMSManagerImpl;
 import eu.domibus.core.message.UserMessageLogDao;
@@ -16,13 +17,15 @@ import eu.domibus.ext.domain.RestoreFailedMessagesCriteriaRO;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.XmlProcessingException;
-import org.apache.commons.lang3.StringUtils;
 import org.hamcrest.CoreMatchers;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
@@ -70,6 +73,9 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
     public static final String TEST_ENDPOINT_ATTEMPTS = TEST_ENDPOINT_RESOURCE + "/{messageId}/attempts";
 
 
+    @Autowired
+    private TsidUtil tsidUtil;
+
     private MockMvc mockMvc;
 
     @Autowired
@@ -79,7 +85,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
     MessageDaoTestUtil messageDaoTestUtil;
 
     @Autowired
-    protected DomibusPropertyProvider domibusPropertyProvider;
+    protected DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     protected UserMessageLogDao userMessageLogDao;
@@ -119,7 +125,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
     @Test
     public void getAttempt_notFound() throws Exception {
         // when
-        uml1_failed.getUserMessage().setMshRole(mshRoleDao.findOrCreate(MSHRole.SENDING));
+        uml1_failed.getUserMessage().setMshRole(mshRoleDao.findByValue(MSHRole.SENDING));
         userMessageLogDao.update(uml1_failed);
         MvcResult result = mockMvc.perform(get(TEST_ENDPOINT_ATTEMPTS, uml1_failed.getUserMessage().getMessageId())
                         .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD)))
@@ -135,8 +141,8 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
     @Disabled
     public void delete_ok() throws Exception {
         FailedMessagesCriteriaRO failedMessagesCriteriaRO = new FailedMessagesCriteriaRO();
-        failedMessagesCriteriaRO.setFromDate(getDateFrom(uml1_failed.getEntityId(), getHour(uml1_failed.getEntityId())));
-        failedMessagesCriteriaRO.setToDate(getDateFrom(uml1_failed.getEntityId(), getHour(uml1_failed.getEntityId()) + 1));
+        failedMessagesCriteriaRO.setFromDate(getDateFrom(uml1_failed.getEntityId(), 0));
+        failedMessagesCriteriaRO.setToDate(getDateFrom(uml1_failed.getEntityId(), 1));
         // when
         MvcResult result = mockMvc.perform(delete(TEST_ENDPOINT_DELETE)
                         .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
@@ -152,35 +158,53 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
         assertThat(resultList, CoreMatchers.hasItems(uml1_failed.getUserMessage().getMessageId()));
     }
 
-    @Test
-    public void delete_toDateTooEarly() throws Exception {
-        FailedMessagesCriteriaRO failedMessagesCriteriaRO = new FailedMessagesCriteriaRO();
-        failedMessagesCriteriaRO.setFromDate(getDateFrom(uml1_failed.getEntityId(), getHour(uml1_failed.getEntityId())));
-        failedMessagesCriteriaRO.setToDate("2000-01-01");
-        // when
-        mockMvc.perform(delete(TEST_ENDPOINT_DELETE)
-                        .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
-                        .with(csrfCookie())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(asJsonString(failedMessagesCriteriaRO)))
+    @ParameterizedTest
+    @CsvSource({
+            "/delete,2026-01-02,2026-01-01",
+            "/finalstatus/delete,2026-01-02,2026-01-01",
+            "/delete,2026-01-01,2026-01-01"
+    })
+    public void delete_invalidDateRange(String endpoint, String fromDate, String toDate) throws Exception {
+        deleteDuringPeriod(endpoint, fromDate, toDate)
                 .andExpect(status().is4xxClientError())
-                .andReturn();
+                .andExpect(jsonPath("$.message").value("[DOM_007]:'From date' is after 'To date'"));
     }
 
-    @Test
-    public void delete_sameDate() throws Exception {
-        FailedMessagesCriteriaRO failedMessagesCriteriaRO = new FailedMessagesCriteriaRO();
-        failedMessagesCriteriaRO.setFromDate(getDateFrom(uml1_failed.getEntityId(), getHour(uml1_failed.getEntityId())));
-        failedMessagesCriteriaRO.setToDate(getDateFrom(uml1_failed.getEntityId(), getHour(uml1_failed.getEntityId())));
-        // when
-        mockMvc.perform(delete(TEST_ENDPOINT_DELETE)
-                        .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
-                        .with(csrfCookie())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(asJsonString(failedMessagesCriteriaRO)))
-                .andExpect(status().is4xxClientError())
-                .andReturn();
+    @ParameterizedTest
+    @CsvSource({
+            "/delete,2000-01-01,2024-01-01",
+            "/finalstatus/delete,2000-01-01,2024-01-01",
+            "/finalstatus/delete,2024-01-01,2024-01-01T00H"
+    })
+    public void delete_validDateRange(String endpoint, String fromDate, String toDate) throws Exception {
+        deleteDuringPeriod(endpoint, fromDate, toDate)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$").isEmpty());
+    }
 
+    @ParameterizedTest
+    @CsvSource({
+            "/delete,invalid,2024-01-01",
+            "/delete,2024-01-01,invalid",
+            "/finalstatus/delete,invalid,2024-01-01",
+            "/finalstatus/delete,2024-01-01,invalid"
+    })
+    public void delete_invalidDateFormat(String endpoint, String fromDate, String toDate) throws Exception {
+        deleteDuringPeriod(endpoint, fromDate, toDate)
+                .andExpect(status().is4xxClientError())
+                .andExpect(jsonPath("$.message", org.hamcrest.Matchers.startsWith("[DOM_007]:Invalid xsd:datetime format:[invalid]")));
+    }
+
+    private ResultActions deleteDuringPeriod(String endpoint, String fromDate, String toDate) throws Exception {
+        FailedMessagesCriteriaRO criteria = new FailedMessagesCriteriaRO();
+        criteria.setFromDate(fromDate);
+        criteria.setToDate(toDate);
+        return mockMvc.perform(delete(TEST_ENDPOINT_RESOURCE + endpoint)
+                .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
+                .with(csrfCookie())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(asJsonString(criteria)));
     }
 
     @Test
@@ -261,7 +285,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
 
     @Test
     public void resend_failed_messages_within_interval_ok() throws Exception {
-        uml1_failed.setMshRole(mshRoleDao.findOrCreate(MSHRole.SENDING));
+        uml1_failed.setMshRole(mshRoleDao.findByValue(MSHRole.SENDING));
         userMessageLogDao.update(uml1_failed);
 
         DateTimeFormatter hourFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH'H'");
@@ -290,7 +314,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
 
     @Test
     public void resend_failed_messages_within_interval_more_filters_ok() throws Exception {
-        uml1_failed.setMshRole(mshRoleDao.findOrCreate(MSHRole.SENDING));
+        uml1_failed.setMshRole(mshRoleDao.findByValue(MSHRole.SENDING));
         userMessageLogDao.update(uml1_failed);
 
         DateTimeFormatter hourFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH'H'");
@@ -407,7 +431,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
         String previousDelayValue = domibusPropertyProvider.getProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES);
         try {
             // Delay is considered from the last modification, which is actually now
-            domibusPropertyProvider.setProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, "0");
+            domibusPropertyProvider.setIntegerProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, 0);
 
             // when
             MvcResult result = mockMvc.perform(put(TEST_ENDPOINT_ENQUEUED_RESEND, uml2_enqueued.getUserMessage().getMessageId())
@@ -442,7 +466,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
         String previousDelayValue = domibusPropertyProvider.getProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES);
         try {
             // Delay is considered from the last modification, which is actually now
-            domibusPropertyProvider.setProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, "0");
+            domibusPropertyProvider.setIntegerProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, 0);
 
             // when
             MvcResult result = mockMvc.perform(put(TEST_ENDPOINT_WFR_RESEND, uml5_waiting_for_retry.getUserMessage().getMessageId())
@@ -660,15 +684,8 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
                 .contains("[DOM_009]:Message [notFound] does not exist"));
     }
 
-    private String getDateFrom(long entityId, Long hour) {
-
-        String year = "20" + StringUtils.substring(String.valueOf(entityId), 0, 2);
-        String month = StringUtils.substring(String.valueOf(entityId), 2, 4);
-        String day = StringUtils.substring(String.valueOf(entityId), 4, 6);
-        return String.format("%s-%s-%sT%02dH", year, month, day, hour);
-    }
-
-    private Long getHour(long entityId) {
-        return Long.parseLong(StringUtils.substring(String.valueOf(entityId), 6, 8));
+    private String getDateFrom(long entityId, int hoursToAdd) {
+        return tsidUtil.getZonedDateTimeFromTsid(entityId).plusHours(hoursToAdd)
+                .format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH'H'"));
     }
 }

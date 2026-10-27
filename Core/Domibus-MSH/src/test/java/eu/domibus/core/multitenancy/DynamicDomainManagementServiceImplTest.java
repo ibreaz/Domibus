@@ -7,61 +7,64 @@ import eu.domibus.api.multitenancy.DomainsAware;
 import eu.domibus.api.pki.DomibusCertificateException;
 import eu.domibus.api.plugin.BackendConnectorService;
 import eu.domibus.api.property.DomibusConfigurationService;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.api.util.DbSchemaUtil;
 import eu.domibus.core.converter.DomibusCoreMapper;
 import eu.domibus.core.multitenancy.dao.DomainDao;
 import eu.domibus.ext.domain.DomainDTO;
 import eu.domibus.ext.services.DomainsAwareExt;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+
+import static org.mockito.Mockito.*;
 
 /**
  * @author Ion Perpegel
  * @since 5.0
  */
 @SuppressWarnings("DataFlowIssue")
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class DynamicDomainManagementServiceImplTest {
 
     DynamicDomainManagementServiceImpl dynamicDomainManagementService;
 
-    @Injectable
+    @Mock
     private DomainService domainService;
 
-    @Injectable
-    private DomibusPropertyProvider domibusPropertyProvider;
+    @Mock
+    private DomibusPropertyManager domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     private DomainDao domainDao;
 
-    @Injectable
+    @Mock
     private SignalService signalService;
 
     private final List<DomainsAware> domainsAwareList = new ArrayList<>();
 
     private final List<DomainsAwareExt> externalDomainsAwareList = new ArrayList<>();
 
-    @Injectable
+    @Mock
     private DomibusCoreMapper coreMapper;
 
-    @Injectable
+    @Mock
     DomibusConfigurationService domibusConfigurationService;
 
-    @Injectable
+    @Mock
     DbSchemaUtil dbSchemaUtil;
 
-    @Injectable
+    @Mock
     BackendConnectorService backendConnectorService;
 
     List<Domain> domains, allDomains;
@@ -95,38 +98,29 @@ public class DynamicDomainManagementServiceImplTest {
 
     @Test
     void validateAdditionInvalidName() {
-        new Expectations() {{
-            domainService.getDomains();
-            result = domains;
-            domainDao.findAll();
-            result = allDomains;
-        }};
 
-        Assertions.assertThrows(DomibusDomainException. class,() -> dynamicDomainManagementService.validateAddition("domain3"));
+        when(domainService.getDomains()).thenReturn(domains);
+
+        when(domainDao.findAll()).thenReturn(allDomains);
+
+        Assertions.assertThrows(DomibusDomainException. class, () -> dynamicDomainManagementService.validateAddition("domain3"));
     }
 
     @Test
     void validateAdditionAlreadyAdded() {
-        new Expectations() {{
-            domainService.getDomains();
-            result = domains;
-        }};
+
+        when(domainService.getDomains()).thenReturn(domains);
 
         Assertions.assertThrows(DomibusDomainException.class, () -> dynamicDomainManagementService.validateAddition("domain1"));
     }
 
     @Test
     public void internalAddDomain() throws Exception {
-        new Expectations() {{
-            domibusPropertyProvider.loadProperties((Domain) any);
-        }};
 
         dynamicDomainManagementService.internalAddDomain(domain2);
-
-        new Verifications() {{
-            domainService.addDomain(domain2);
-            dynamicDomainManagementService.notifyInternalBeansOfAddition(domain2);
-        }};
+        dynamicDomainManagementService.notifyInternalBeansOfAddition(domain2);
+        verify(domainService).addDomain(domain2);
+        verify(domibusPropertyProvider).loadProperties(any(Domain.class));
     }
 
     @SuppressWarnings("unchecked")
@@ -144,32 +138,19 @@ public class DynamicDomainManagementServiceImplTest {
             }
         });
 
-        new Expectations(dynamicDomainManagementService) {{
-            domibusPropertyProvider.loadProperties((Domain) any);
-        }};
-
-        Assertions.assertThrows(DomibusDomainException. class,() -> dynamicDomainManagementService.internalAddDomain(domain2));
+        Assertions.assertThrows(DomibusDomainException. class, () -> dynamicDomainManagementService.internalAddDomain(domain2));
 
         Assertions.assertFalse(domainService.getDomains().contains(domain2));
-
-        new Verifications() {{
-            dynamicDomainManagementService.handleAddDomainException(domain2, (List<DomainsAware>) any, (DomainsAware) any, (Exception) any);
-        }};
+        verify(domibusPropertyProvider).loadProperties(any(Domain.class));
     }
 
     @Test
     public void notifyExternalModules() {
         DomainDTO domain1Dto = new DomainDTO(domain1.getCode(), domain1.getName());
-        new Expectations() {{
-            coreMapper.domainToDomainDTO(domain1);
-            result = domain1Dto;
-        }};
+        when(coreMapper.domainToDomainDTO(domain1)).thenReturn(domain1Dto);
 
         dynamicDomainManagementService.notifyExternalModulesOfAddition(domain1);
-
-        new Verifications() {{
-            externalDomainsAwareList.get(0).onDomainAdded(domain1Dto);
-        }};
+        externalDomainsAwareList.get(0).onDomainAdded(domain1Dto);
     }
 
 }

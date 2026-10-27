@@ -4,6 +4,7 @@ import eu.domibus.api.model.*;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.core.message.MessageStatusDao;
+import eu.domibus.core.message.PartInfoDao;
 import eu.domibus.core.message.ReceiptDao;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageLogDao;
@@ -29,6 +30,7 @@ import java.util.Arrays;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
+import java.util.function.BiConsumer;
 
 /**
  * @author Ion Perpegel
@@ -85,6 +87,12 @@ public class MessageDaoTestUtil {
     @Autowired
     UserMessageRawEnvelopeDao userMessageRawEnvelopeDao;
 
+    @Autowired
+    PartInfoDao partInfoDao;
+
+    @Autowired
+    PartPropertyDao partPropertyDao;
+
     @PersistenceContext(unitName = JPAConstants.PERSISTENCE_UNIT_NAME)
     protected EntityManager em;
 
@@ -107,7 +115,7 @@ public class MessageDaoTestUtil {
     public SignalMessage createSignalMessageLog(String msgId, Date received, MSHRole mshRole, MessageStatus messageStatus) {
         UserMessage userMessage = new UserMessage();
         userMessage.setMessageId(msgId);
-        userMessage.setMshRole(mshRoleDao.findOrCreate(mshRole == MSHRole.RECEIVING ? MSHRole.SENDING : MSHRole.RECEIVING));
+        userMessage.setMshRole(mshRoleDao.findByValue(mshRole == MSHRole.RECEIVING ? MSHRole.SENDING : MSHRole.RECEIVING));
         userMessage.setConversationId("conversation-" + msgId);
 
         MessageProperty messageProperty1 = propertyDao.findOrCreateProperty("originalSender", "originalSender1", "");
@@ -117,13 +125,13 @@ public class MessageDaoTestUtil {
         SignalMessage signal = new SignalMessage();
         signal.setUserMessage(userMessage);
         signal.setSignalMessageId("signal-" + msgId);
-        signal.setMshRole(mshRoleDao.findOrCreate(mshRole));
+        signal.setMshRole(mshRoleDao.findByValue(mshRole));
         signalMessageDao.create(signal);
 
         SignalMessageLog signalMessageLog = new SignalMessageLog();
         signalMessageLog.setReceived(received);
-        signalMessageLog.setMshRole(mshRoleDao.findOrCreate(mshRole));
-        signalMessageLog.setMessageStatus(messageStatusDao.findOrCreate(messageStatus));
+        signalMessageLog.setMshRole(mshRoleDao.findByValue(mshRole));
+        signalMessageLog.setMessageStatus(messageStatusDao.findByValue(messageStatus));
 
         signalMessageLog.setSignalMessage(signal);
         signalMessageLogDao.create(signalMessageLog);
@@ -142,13 +150,35 @@ public class MessageDaoTestUtil {
     }
 
     @Transactional
+    public UserMessageLog createUserMessageAndUserMessageLog(String msgId,
+                                                             Date received,
+                                                             eu.domibus.common.MSHRole mshRole,
+                                                             eu.domibus.common.MessageStatus messageStatus,
+                                                             boolean isTestMessage,
+                                                             boolean properties,
+                                                             String mpc,
+                                                             Date archivedAndExported,
+                                                             boolean fragment) {
+        return createUserMessageAndUserMessageLog(
+                msgId,
+                received,
+                toApiMshRole(mshRole),
+                toApiMessageStatus(messageStatus),
+                isTestMessage,
+                properties,
+                mpc,
+                archivedAndExported,
+                fragment);
+    }
+
+    @Transactional
     public UserMessageLog createUserMessageAndUserMessageLog(String msgId, Date received, MSHRole mshRole, MessageStatus messageStatus, boolean isTestMessage, String mpc, Date archivedAndExported,
                                                              String originalSender, String finalRecipient, boolean fragment) {
         LOG.info("Create UserMessageLog [{}]", msgId);
         UserMessage userMessage = new UserMessage();
         userMessage.setMessageId(msgId);
         userMessage.setConversationId("conversation-" + msgId);
-        userMessage.setMshRole(mshRoleDao.findOrCreate(mshRole));
+        userMessage.setMshRole(mshRoleDao.findByValue(mshRole));
 
         if (!Strings.isNullOrEmpty(originalSender) || !Strings.isNullOrEmpty(finalRecipient)) {
             MessageProperty messageProperty1 = propertyDao.findOrCreateProperty("originalSender", originalSender, "");
@@ -175,15 +205,16 @@ public class MessageDaoTestUtil {
         userMessageDao.create(userMessage);
 
         UserMessageLog userMessageLog = new UserMessageLog();
-        userMessageLog.setMshRole(mshRoleDao.findOrCreate(mshRole));
-        userMessageLog.setMessageStatus(messageStatusDao.findOrCreate(messageStatus));
+        userMessageLog.setMshRole(mshRoleDao.findByValue(mshRole));
+        userMessageLog.setMessageStatus(messageStatusDao.findByValue(messageStatus));
         userMessageLog.setBackend(TestService.BACKEND_NAME);
+        userMessageLog.setAutoSendIfComplete(true);
         if (messageStatus == MessageStatus.SEND_FAILURE) {
             userMessageLog.setFailed(new Date());
         }
         userMessageLog.setProcessingType(ProcessingType.PUSH);
         itTestsService.setUserMessageLogDates(userMessageLog, received, archivedAndExported);
-        userMessageLog.setNotificationStatus(notificationStatusDao.findOrCreate(NotificationStatus.NOTIFIED));
+        userMessageLog.setNotificationStatus(notificationStatusDao.findByValue(NotificationStatus.NOTIFIED));
 
         userMessageLog.setUserMessage(userMessage);
         userMessageLogDao.create(userMessageLog);
@@ -198,6 +229,14 @@ public class MessageDaoTestUtil {
 
     @Transactional
     public UserMessageLog createUserMessageAndUserMessageLog(String msgId, Date received, MSHRole mshRole, MessageStatus messageStatus) {
+        return createUserMessageAndUserMessageLog(msgId, received, mshRole, messageStatus, false, true, MPC, new Date(), false);
+    }
+
+    @Transactional
+    public UserMessageLog createUserMessageAndUserMessageLog(String msgId,
+                                                             Date received,
+                                                             eu.domibus.common.MSHRole mshRole,
+                                                             eu.domibus.common.MessageStatus messageStatus) {
         return createUserMessageAndUserMessageLog(msgId, received, mshRole, messageStatus, false, true, MPC, new Date(), false);
     }
 
@@ -239,13 +278,13 @@ public class MessageDaoTestUtil {
         signal.setUserMessage(userMessageLog.getUserMessage());
         signal.setSignalMessageId("signal-" + msgId);
         signal.setRefToMessageId(msgId);
-        signal.setMshRole(mshRoleDao.findOrCreate(MSHRole.RECEIVING));
+        signal.setMshRole(mshRoleDao.findByValue(MSHRole.RECEIVING));
         signalMessageDao.create(signal);
 
         SignalMessageLog signalMessageLog = new SignalMessageLog();
         signalMessageLog.setReceived(new Date());
-        signalMessageLog.setMshRole(mshRoleDao.findOrCreate(MSHRole.RECEIVING));
-        signalMessageLog.setMessageStatus(messageStatusDao.findOrCreate(MessageStatus.RECEIVED));
+        signalMessageLog.setMshRole(mshRoleDao.findByValue(MSHRole.RECEIVING));
+        signalMessageLog.setMessageStatus(messageStatusDao.findByValue(MessageStatus.RECEIVED));
 
         signalMessageLog.setSignalMessage(signal);
         signalMessageLogDao.create(signalMessageLog);
@@ -259,13 +298,13 @@ public class MessageDaoTestUtil {
         SignalMessage signal = new SignalMessage();
         signal.setUserMessage(userMessageLog.getUserMessage());
         signal.setSignalMessageId("signal-" + msgId);
-        signal.setMshRole(mshRoleDao.findOrCreate(MSHRole.RECEIVING));
+        signal.setMshRole(mshRoleDao.findByValue(MSHRole.RECEIVING));
         signalMessageDao.create(signal);
 
         SignalMessageLog signalMessageLog = new SignalMessageLog();
         signalMessageLog.setReceived(new Date());
-        signalMessageLog.setMshRole(mshRoleDao.findOrCreate(MSHRole.RECEIVING));
-        signalMessageLog.setMessageStatus(messageStatusDao.findOrCreate(MessageStatus.SEND_FAILURE));
+        signalMessageLog.setMshRole(mshRoleDao.findByValue(MSHRole.RECEIVING));
+        signalMessageLog.setMessageStatus(messageStatusDao.findByValue(MessageStatus.SEND_FAILURE));
 
         signalMessageLog.setSignalMessage(signal);
         signalMessageLogDao.create(signalMessageLog);
@@ -289,12 +328,17 @@ public class MessageDaoTestUtil {
 
     @Transactional
     public MessageStatusEntity getMessageStatusEntity(MessageStatus messageStatus) {
-        return messageStatusDao.findOrCreate(messageStatus);
+        return messageStatusDao.findByValue(messageStatus);
     }
 
     @Transactional
     public MSHRoleEntity getMshRole(MSHRole sending) {
-        return mshRoleDao.findOrCreate(sending);
+        return mshRoleDao.findByValue(sending);
+    }
+
+    @Transactional
+    public MSHRoleEntity getMshRole(eu.domibus.common.MSHRole sending) {
+        return mshRoleDao.findByValue(toApiMshRole(sending));
     }
 
     @Transactional
@@ -357,5 +401,113 @@ public class MessageDaoTestUtil {
         UserMessageRaw byReference = userMessageRawEnvelopeDao.findByReference(id);
         byReference.getRawXML();
         return byReference;
+    }
+
+    /**
+     * Creates a UserMessage with attachments (PartInfo).
+     *
+     * @param msgId       The message ID
+     * @param received    The received date
+     * @param mshRole     The MSH role
+     * @param status      The message status
+     * @param attachments List of attachment content IDs (cid)
+     * @return The created UserMessageLog
+     */
+    @Transactional
+    public UserMessageLog createUserMessageWithAttachments(String msgId, Date received, MSHRole mshRole, MessageStatus status, List<String> attachments) {
+        return createUserMessageWithConfiguredAttachments(msgId, received, mshRole, status, attachments,
+                (partInfo, index) -> partInfo.setLength(1024L * (index + 1)));
+    }
+
+    @Transactional
+    public UserMessageLog createUserMessageWithAttachments(String msgId,
+                                                           Date received,
+                                                           eu.domibus.common.MSHRole mshRole,
+                                                           eu.domibus.common.MessageStatus status,
+                                                           List<String> attachments) {
+        return createUserMessageWithAttachments(
+                msgId,
+                received,
+                toApiMshRole(mshRole),
+                toApiMessageStatus(status),
+                attachments);
+    }
+
+    /**
+     * Creates a UserMessage with status CREATED (draft message).
+     * This simulates a message created via REST plugin that awaits attachments or explicit send.
+     *
+     * @param msgId    The message ID
+     * @param received The received date
+     * @return The created UserMessageLog with CREATED status
+     */
+    @Transactional
+    public UserMessageLog createDraftMessage(String msgId, Date received) {
+        return createUserMessageAndUserMessageLog(msgId, received, MSHRole.SENDING, MessageStatus.CREATED, "sender1", "recipient1");
+    }
+
+    /**
+     * Creates a draft message with attachments.
+     *
+     * @param msgId       The message ID
+     * @param received    The received date
+     * @param attachments List of attachment content IDs
+     * @return The created UserMessageLog with CREATED status and attachments
+     */
+    @Transactional
+    public UserMessageLog createDraftMessageWithAttachments(String msgId, Date received, List<String> attachments) {
+        return createUserMessageWithAttachments(msgId, received, MSHRole.SENDING, MessageStatus.CREATED, attachments);
+    }
+
+    /**
+     * Creates a draft message whose attachments are explicitly not yet uploaded.
+     * This models the REST-plugin CREATED state where manual-upload payloads still
+     * need to be provided before download becomes available.
+     */
+    @Transactional
+    public UserMessageLog createDraftMessageWithUnavailableAttachments(String msgId, Date received, List<String> attachments) {
+        return createUserMessageWithConfiguredAttachments(msgId, received, MSHRole.SENDING, MessageStatus.CREATED, attachments,
+                (partInfo, index) -> {
+                    partInfo.setType(eu.domibus.api.model.PayloadType.MANUAL_UPLOAD);
+                    partInfo.setProcessingState(eu.domibus.api.model.PayloadProcessingState.NOT_STARTED);
+                });
+    }
+
+    private UserMessageLog createUserMessageWithConfiguredAttachments(String msgId,
+                                                                      Date received,
+                                                                      MSHRole mshRole,
+                                                                      MessageStatus status,
+                                                                      List<String> attachments,
+                                                                      BiConsumer<PartInfo, Integer> attachmentCustomizer) {
+        UserMessageLog userMessageLog = createUserMessageAndUserMessageLog(msgId, received, mshRole, status, "sender1", "recipient1");
+        UserMessage userMessage = userMessageLog.getUserMessage();
+
+        for (int i = 0; i < attachments.size(); i++) {
+            PartInfo partInfo = createAttachmentPartInfo(userMessage, attachments.get(i));
+            attachmentCustomizer.accept(partInfo, i);
+            partInfoDao.create(partInfo);
+        }
+
+        return userMessageLog;
+    }
+
+    private PartInfo createAttachmentPartInfo(UserMessage userMessage, String cid) {
+        PartInfo partInfo = new PartInfo();
+        partInfo.setHref("cid:" + cid);
+        partInfo.setUserMessage(userMessage);
+        partInfo.setMime("application/octet-stream");
+        partInfo.setInBody(false);
+
+        PartProperty mimeTypeProp = partPropertyDao.findOrCreateProperty("MimeType", "application/octet-stream", null);
+        partInfo.setPartProperties(new HashSet<>(Arrays.asList(mimeTypeProp)));
+        return partInfo;
+    }
+
+    private MSHRole toApiMshRole(eu.domibus.common.MSHRole mshRole) {
+        return MSHRole.valueOf(mshRole.name());
+    }
+
+    private MessageStatus toApiMessageStatus(eu.domibus.common.MessageStatus messageStatus) {
+        return MessageStatus.valueOf(messageStatus.name());
     }
 }

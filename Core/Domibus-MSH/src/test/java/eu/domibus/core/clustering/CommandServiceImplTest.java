@@ -2,36 +2,36 @@ package eu.domibus.core.clustering;
 
 import eu.domibus.api.server.ServerInfoService;
 import eu.domibus.core.converter.CommandCoreMapper;
-import eu.domibus.ext.services.CommandExtTask;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-
-import java.util.List;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.verify;
 
 /**
  * @author Cosmin Baciu
  * @since 4.0.1
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class CommandServiceImplTest {
 
-    @Tested
+    @InjectMocks
     private CommandServiceImpl commandService;
 
-    @Injectable
+    @Mock
     private CommandDao commandDao;
 
-    @Injectable
+    @Mock
     private CommandCoreMapper commandCoreMapper;
 
-    @Injectable
+    @Mock
     private ServerInfoService serverInfoService;
 
 
@@ -42,13 +42,11 @@ public class CommandServiceImplTest {
 
         commandService.createClusterCommand(command, server, null);
 
-        new Verifications() {{
-            CommandEntity entity = null;
-            commandDao.create(entity = withCapture());
-
-            assertEquals(entity.getCommandName(), command);
-            assertEquals(entity.getServerName(), server);
-        }};
+        ArgumentCaptor<CommandEntity> entityCaptor = ArgumentCaptor.forClass(CommandEntity.class);
+        verify(commandDao).create(entityCaptor.capture());
+        CommandEntity entity = entityCaptor.getValue();
+        assertEquals(entity.getCommandName(), command);
+        assertEquals(entity.getServerName(), server);
     }
 
     @Test
@@ -56,9 +54,6 @@ public class CommandServiceImplTest {
         String server = "server1";
 
         commandService.findCommandsByServerName(server);
-
-        new Verifications() {{
-            commandDao.findCommandsByServerName(server);
-        }};
+        verify(commandDao).findCommandsByServerName(server);
     }
 }

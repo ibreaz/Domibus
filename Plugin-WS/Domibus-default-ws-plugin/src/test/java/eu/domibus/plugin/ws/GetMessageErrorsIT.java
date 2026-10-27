@@ -43,7 +43,7 @@ public class GetMessageErrorsIT extends AbstractWSPluginTestIT {
 
         ErrorLogEntry logEntry = new ErrorLogEntry();
         logEntry.setMessageInErrorId(messageId);
-        logEntry.setMshRole(mshRoleDao.findOrCreate(MSHRole.SENDING));
+        logEntry.setMshRole(mshRoleDao.findByValue(MSHRole.SENDING));
         logEntry.setErrorCode(ErrorCode.EBMS_0004.getErrorCodeName());
 
         logEntry.setUserMessage(testMessage.getUserMessage());

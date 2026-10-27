@@ -1,353 +1,217 @@
 package eu.domibus.core.alerts.service;
 
-import eu.domibus.api.multitenancy.DomainContextProvider;
-import eu.domibus.api.multitenancy.DomainService;
-import eu.domibus.api.multitenancy.UserDomainService;
-import eu.domibus.api.property.DomibusConfigurationService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.user.UserEntityBase;
 import eu.domibus.core.alerts.configuration.account.AccountDisabledModuleConfiguration;
 import eu.domibus.core.alerts.configuration.common.AlertConfigurationService;
-import eu.domibus.core.alerts.configuration.common.AlertModuleConfigurationBase;
 import eu.domibus.core.alerts.configuration.generic.RepetitiveAlertConfiguration;
+import eu.domibus.core.alerts.model.common.AlertType;
 import eu.domibus.core.alerts.model.common.EventType;
 import eu.domibus.core.alerts.model.service.EventProperties;
-import eu.domibus.core.user.UserDaoBase;
 import eu.domibus.core.user.UserLoginErrorReason;
-import eu.domibus.core.user.UserPersistenceService;
 import eu.domibus.core.user.ui.User;
 import eu.domibus.core.user.ui.UserDao;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.*;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
-import java.util.function.BooleanSupplier;
+
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 
 /**
- * @author Ion Perpegel
- * @since 4.1
+ * Tests the real {@link ConsoleUserAlertsServiceImpl} (instead of trying to {@code @InjectMocks}
+ * the abstract {@link UserAlertsServiceImpl}, which Mockito cannot instantiate) and spies on it
+ * only where the original test stubbed out one of its own methods.
  */
-@SuppressWarnings("ResultOfMethodCallIgnored")
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
 public class UserAlertsServiceImplTest {
 
-    @Injectable
+    @Mock
     private UserDao userDao;
-
-    @Injectable
-    DomibusPropertyProvider domibusPropertyProvider;
-
-    @Injectable
-    private UserPersistenceService userPersistenceService;
-
-    @Injectable
-    private DomainContextProvider domainContextProvider;
-
-    @Injectable
+    @Mock
+    private DomibusPropertyProvider domibusPropertyProvider;
+    @Mock
     private EventService eventService;
+    @Mock
+    private AlertConfigurationService alertConfigurationService;
 
-    @Injectable
-    protected UserDomainService userDomainService;
+    private ConsoleUserAlertsServiceImpl userAlertsService;
 
-    @Injectable
-    protected DomainService domainService;
-
-    @Injectable
-    private DomibusConfigurationService domibusConfigurationService;
-
-    @Injectable
-    protected AlertConfigurationService alertConfigurationService;
-
-    @Tested
-    private UserAlertsServiceImpl userAlertsService;
+    @BeforeEach
+    void setUp() {
+        userAlertsService = Mockito.spy(new ConsoleUserAlertsServiceImpl(userDao, alertConfigurationService));
+        ReflectionTestUtils.setField(userAlertsService, "domibusPropertyProvider", domibusPropertyProvider);
+        ReflectionTestUtils.setField(userAlertsService, "eventService", eventService);
+    }
 
     @Test
-    public void testSendPasswordExpiredAlerts(@Mocked LocalDate localDate,
-            @Injectable UserDaoBase<UserEntityBase> dao,
-                                              @Injectable RepetitiveAlertConfiguration alertConfiguration) {
-        final LocalDate today = LocalDate.of(2018, 10, 15);
-        final Integer maxPasswordAge = 10;
-        final Integer howManyDaysToGenerateAlertsAfterExpiration = 3;
-        final LocalDate from = LocalDate.of(2018, 10, 2);
-        final LocalDate to = LocalDate.of(2018, 10, 5);
-        final User user1 = new User() {{
-            setUserName("user1");
-            setPassword("anypassword");
-        }};
-        final User user2 = new User() {{
-            setUserName("user2");
-            setPassword("anypassword");
-        }};
-        final List<User> users = Arrays.asList(user1, user2);
+    public void testSendPasswordExpiredAlerts() {
+        LocalDate today = LocalDate.of(2018, 10, 15);
+        Integer maxPasswordAge = 10;
+        Integer howManyDaysToGenerateAlertsAfterExpiration = 3;
+        LocalDate from = LocalDate.of(2018, 10, 2);
+        LocalDate to = LocalDate.of(2018, 10, 5);
+        User user1 = new User();
+        user1.setUserName("user1");
+        user1.setPassword("anypassword");
+        User user2 = new User();
+        user2.setUserName("user2");
+        user2.setPassword("anypassword");
+        List<User> users = Arrays.asList(user1, user2);
         EventType eventType = EventType.PASSWORD_EXPIRED;
+        RepetitiveAlertConfiguration alertConfiguration = mock(RepetitiveAlertConfiguration.class);
+        try (MockedStatic<LocalDate> localDateMock = Mockito.mockStatic(LocalDate.class, CALLS_REAL_METHODS)) {
+            localDateMock.when(LocalDate::now).thenReturn(today);
+            when(alertConfigurationService.getConfiguration(eventType.geDefaultAlertType())).thenReturn(alertConfiguration);
+            when(alertConfiguration.isActive()).thenReturn(true);
+            when(alertConfiguration.getDelay()).thenReturn(howManyDaysToGenerateAlertsAfterExpiration);
+            when(domibusPropertyProvider.getIntegerProperty(ConsoleUserAlertsServiceImpl.MAXIMUM_PASSWORD_AGE)).thenReturn(maxPasswordAge);
+            when(userDao.findWithPasswordChangedBetween(from, to, false)).thenReturn(users);
 
-        new Expectations() {{
-            LocalDate.now();
-            result = today;
-        }};
-        new Expectations(userAlertsService) {{
-            alertConfigurationService.getConfiguration(eventType.geDefaultAlertType());
-            result = alertConfiguration;
-            alertConfiguration.isActive();
-            result = true;
-            alertConfiguration.getDelay();
-            result = howManyDaysToGenerateAlertsAfterExpiration;
-            userAlertsService.getMaximumPasswordAgeProperty();
-            result = ConsoleUserAlertsServiceImpl.MAXIMUM_PASSWORD_AGE;
-            domibusPropertyProvider.getIntegerProperty(ConsoleUserAlertsServiceImpl.MAXIMUM_PASSWORD_AGE);
-            result = maxPasswordAge;
-            userAlertsService.getUserDao();
-            result = dao;
-            dao.findWithPasswordChangedBetween(from, to, false);
-            result = users;
-            userAlertsService.getEventTypeForPasswordExpired();
-            result = EventType.PASSWORD_EXPIRED;
-        }};
+            userAlertsService.triggerExpiredEvents(false, () -> false);
 
-        userAlertsService.triggerExpiredEvents(false, () -> false);
-
-        new VerificationsInOrder() {{
-            eventService.enqueuePasswordExpirationEvent(EventType.PASSWORD_EXPIRED, (User) any, maxPasswordAge);
-            times = 2;
-        }};
+            InOrder inOrder = inOrder(eventService);
+            inOrder.verify(eventService, times(2)).enqueuePasswordExpirationEvent(eq(EventType.PASSWORD_EXPIRED), any(User.class), eq(maxPasswordAge));
+        }
     }
 
     @Test
-    public void testSendPasswordImminentExpirationAlerts(@Mocked LocalDate localDate,
-                                                         @Injectable UserDaoBase<UserEntityBase> dao,
-                                                         @Injectable RepetitiveAlertConfiguration alertConfiguration) {
-        final LocalDate today = LocalDate.of(2018, 10, 15);
-        final Integer maxPasswordAge = 10;
-        final Integer howManyDaysBeforeExpirationToGenerateAlerts = 4;
-        final LocalDate from = LocalDate.of(2018, 10, 5);
-        final LocalDate to = LocalDate.of(2018, 10, 9);
-        final UserEntityBase user1 = new User() {{
-            setUserName("user1");
-            setPassword("anypassword");
-        }};
-        final UserEntityBase user2 = new User() {{
-            setUserName("user2");
-            setPassword("anypassword");
-        }};
-        final List<UserEntityBase> users = Arrays.asList(user1, user2);
-
+    public void testSendPasswordImminentExpirationAlerts() {
+        LocalDate today = LocalDate.of(2018, 10, 15);
+        Integer maxPasswordAge = 10;
+        Integer howManyDaysBeforeExpirationToGenerateAlerts = 4;
+        LocalDate from = LocalDate.of(2018, 10, 5);
+        LocalDate to = LocalDate.of(2018, 10, 9);
+        User user1 = new User();
+        user1.setUserName("user1");
+        user1.setPassword("anypassword");
+        User user2 = new User();
+        user2.setUserName("user2");
+        user2.setPassword("anypassword");
+        List<User> users = Arrays.asList(user1, user2);
         EventType eventType = EventType.PASSWORD_IMMINENT_EXPIRATION;
+        RepetitiveAlertConfiguration alertConfiguration = mock(RepetitiveAlertConfiguration.class);
+        try (MockedStatic<LocalDate> localDateMock = Mockito.mockStatic(LocalDate.class, CALLS_REAL_METHODS)) {
+            localDateMock.when(LocalDate::now).thenReturn(today);
+            when(alertConfigurationService.getConfiguration(eventType.geDefaultAlertType())).thenReturn(alertConfiguration);
+            when(alertConfiguration.isActive()).thenReturn(true);
+            when(alertConfiguration.getDelay()).thenReturn(howManyDaysBeforeExpirationToGenerateAlerts);
+            when(domibusPropertyProvider.getIntegerProperty(ConsoleUserAlertsServiceImpl.MAXIMUM_PASSWORD_AGE)).thenReturn(maxPasswordAge);
+            when(userDao.findWithPasswordChangedBetween(from, to, false)).thenReturn(users);
 
-        new Expectations() {{
-            LocalDate.now();
-            result = today;
-        }};
-        new Expectations(userAlertsService) {{
-            alertConfigurationService.getConfiguration(eventType.geDefaultAlertType());
-            result = alertConfiguration;
-            alertConfiguration.isActive();
-            result = true;
-            alertConfiguration.getDelay();
-            result = howManyDaysBeforeExpirationToGenerateAlerts;
-            userAlertsService.getMaximumPasswordAgeProperty();
-            result = ConsoleUserAlertsServiceImpl.MAXIMUM_PASSWORD_AGE;
-            domibusPropertyProvider.getIntegerProperty(ConsoleUserAlertsServiceImpl.MAXIMUM_PASSWORD_AGE);
-            result = maxPasswordAge;
-            userAlertsService.getEventTypeForPasswordImminentExpiration();
-            result = EventType.PASSWORD_IMMINENT_EXPIRATION;
-            userAlertsService.getUserDao();
-            result = dao;
-            dao.findWithPasswordChangedBetween(from, to, false);
-            result = users;
-        }};
+            userAlertsService.triggerImminentExpirationEvents(false, () -> false);
 
-        userAlertsService.triggerImminentExpirationEvents(false, () -> false);
-
-        new VerificationsInOrder() {{
-            eventService.enqueuePasswordExpirationEvent(EventType.PASSWORD_IMMINENT_EXPIRATION, (UserEntityBase) any, maxPasswordAge);
-            times = 2;
-        }};
+            InOrder inOrder = inOrder(eventService);
+            inOrder.verify(eventService, times(2)).enqueuePasswordExpirationEvent(eq(EventType.PASSWORD_IMMINENT_EXPIRATION), any(UserEntityBase.class), eq(maxPasswordAge));
+        }
     }
 
     @Test
-    public void testSendPasswordImminentExpirationAlerts_inactive(
-            @Injectable RepetitiveAlertConfiguration alertConfiguration) {
+    public void testSendPasswordImminentExpirationAlerts_inactive() {
         EventType eventType = EventType.PASSWORD_IMMINENT_EXPIRATION;
-
-        new Expectations(userAlertsService) {{
-            userAlertsService.getEventTypeForPasswordImminentExpiration();
-            result = EventType.PASSWORD_IMMINENT_EXPIRATION;
-
-            alertConfigurationService.getConfiguration(eventType.geDefaultAlertType());
-            result = alertConfiguration;
-
-            alertConfiguration.isActive();
-            result = false;
-        }};
+        RepetitiveAlertConfiguration alertConfiguration = mock(RepetitiveAlertConfiguration.class);
+        when(alertConfigurationService.getConfiguration(eventType.geDefaultAlertType())).thenReturn(alertConfiguration);
+        when(alertConfiguration.isActive()).thenReturn(false);
 
         userAlertsService.triggerImminentExpirationEvents(false, () -> false);
 
-        new FullVerifications() {
-        };
+        verifyNoInteractions(eventService);
     }
 
     @Test
     public void testSendPasswordAlerts() {
-        new Expectations(userAlertsService) {{
-            userAlertsService.triggerExpiredEvents(true, (BooleanSupplier) any);
-            userAlertsService.triggerExpiredEvents(false, (BooleanSupplier) any);
-            userAlertsService.triggerImminentExpirationEvents(true, (BooleanSupplier) any);
-            userAlertsService.triggerImminentExpirationEvents(false, (BooleanSupplier) any);
-        }};
+        doNothing().when(userAlertsService).triggerExpiredEvents(eq(true), any());
+        doNothing().when(userAlertsService).triggerExpiredEvents(eq(false), any());
+        doNothing().when(userAlertsService).triggerImminentExpirationEvents(eq(true), any());
+        doNothing().when(userAlertsService).triggerImminentExpirationEvents(eq(false), any());
 
         userAlertsService.triggerPasswordExpirationEvents(() -> false);
 
-        new FullVerifications() {
-        };
+        verify(userAlertsService).triggerExpiredEvents(eq(true), any());
+        verify(userAlertsService).triggerExpiredEvents(eq(false), any());
+        verify(userAlertsService).triggerImminentExpirationEvents(eq(true), any());
+        verify(userAlertsService).triggerImminentExpirationEvents(eq(false), any());
     }
 
     @Test
     public void testSendPasswordAlerts_exception() {
-        new Expectations(userAlertsService) {{
-            userAlertsService.triggerExpiredEvents(true, (BooleanSupplier) any);
-            result = new Exception("Mock error");
-            userAlertsService.triggerImminentExpirationEvents(true, (BooleanSupplier) any);
-            result = new Exception("Mock error");
-        }};
+        doThrow(new RuntimeException("Mock error")).when(userAlertsService).triggerExpiredEvents(eq(true), any());
+        doThrow(new RuntimeException("Mock error")).when(userAlertsService).triggerImminentExpirationEvents(eq(true), any());
 
         userAlertsService.triggerPasswordExpirationEvents(() -> false);
 
-        new FullVerifications() {
-        };
+        verify(userAlertsService).triggerExpiredEvents(eq(true), any());
+        verify(userAlertsService).triggerImminentExpirationEvents(eq(true), any());
     }
 
     @Test
-    public void doNotSendPasswordExpiredEventsIfPasswordExpirationIsDisabled(@Injectable RepetitiveAlertConfiguration alertConfiguration) {
+    public void doNotSendPasswordExpiredEventsIfPasswordExpirationIsDisabled() {
         EventType eventType = EventType.PASSWORD_EXPIRED;
-
-        new Expectations(userAlertsService) {{
-            userAlertsService.getEventTypeForPasswordExpired();
-            result = eventType;
-            alertConfigurationService.getConfiguration(eventType.geDefaultAlertType());
-            result = alertConfiguration;
-            alertConfiguration.isActive();
-            result = true;
-            userAlertsService.getMaximumPasswordAgeProperty();
-            result = "propertyNameToCheck";
-            domibusPropertyProvider.getIntegerProperty("propertyNameToCheck");
-            result = 0;
-        }};
+        RepetitiveAlertConfiguration alertConfiguration = mock(RepetitiveAlertConfiguration.class);
+        when(alertConfigurationService.getConfiguration(eventType.geDefaultAlertType())).thenReturn(alertConfiguration);
+        when(alertConfiguration.isActive()).thenReturn(true);
+        when(domibusPropertyProvider.getIntegerProperty(ConsoleUserAlertsServiceImpl.MAXIMUM_PASSWORD_AGE)).thenReturn(0);
 
         userAlertsService.triggerExpiredEvents(false, () -> false);
 
-        new VerificationsInOrder() {{
-            userAlertsService.getUserDao();
-            times = 0;
-        }};
+        verifyNoInteractions(userDao);
     }
 
     @Test
-    public void triggerDisabledEventTest(@Injectable AccountDisabledModuleConfiguration configuration) {
-        final User user1 = new User() {{
-            setUserName("user1");
-            setPassword("anypassword");
-        }};
-        new Expectations(userAlertsService) {{
-            userAlertsService.getUserType();
-            result = UserEntityBase.Type.CONSOLE;
-        }};
+    public void triggerDisabledEventTest() {
+        User user1 = new User();
+        user1.setUserName("user1");
+        user1.setPassword("anypassword");
 
         userAlertsService.triggerDisabledEvent(user1);
 
-        new VerificationsInOrder() {{
-            eventService.enqueueEvent(EventType.USER_ACCOUNT_DISABLED, UserEntityBase.Type.CONSOLE.getCode() + "/" + user1.getUserName(), (EventProperties) any);
-            times = 1;
-        }};
+        verify(eventService, times(1)).enqueueEvent(eq(EventType.USER_ACCOUNT_DISABLED), eq(UserEntityBase.Type.CONSOLE.getCode() + "/" + user1.getUserName()), any(EventProperties.class));
     }
 
     @Test
-    public void triggerLoginEventsTest_BAD_CREDENTIALS(
-            @Injectable AlertModuleConfigurationBase LoginFailureModuleConfiguration) {
-
-        new Expectations(userAlertsService) {{
-            userAlertsService.getUserType();
-            result = UserEntityBase.Type.CONSOLE;
-        }};
-
+    public void triggerLoginEventsTest_BAD_CREDENTIALS() {
         userAlertsService.triggerLoginEvents("user1", UserLoginErrorReason.BAD_CREDENTIALS);
 
-        new VerificationsInOrder() {{
-            eventService.enqueueEvent(EventType.USER_LOGIN_FAILURE, UserEntityBase.Type.CONSOLE.getCode() + "/" + "user1", (EventProperties) any);
-            times = 1;
-        }};
+        verify(eventService, times(1)).enqueueEvent(eq(EventType.USER_LOGIN_FAILURE), eq(UserEntityBase.Type.CONSOLE.getCode() + "/" + "user1"), any(EventProperties.class));
     }
 
     @Test
-    public void triggerLoginEventsTest_SUSPENDED_inactive(
-            @Injectable AccountDisabledModuleConfiguration accountDisabledConfiguration,
-            @Injectable AlertModuleConfigurationBase LoginFailureModuleConfiguration) {
-
-        new Expectations(userAlertsService) {{
-            userAlertsService.getAccountDisabledConfiguration();
-            result = accountDisabledConfiguration;
-
-            userAlertsService.getUserType();
-            result = UserEntityBase.Type.CONSOLE;
-
-            accountDisabledConfiguration.shouldTriggerAccountDisabledAtEachLogin();
-            result = true;
-        }};
+    public void triggerLoginEventsTest_SUSPENDED_inactive() {
+        AccountDisabledModuleConfiguration accountDisabledConfiguration = mock(AccountDisabledModuleConfiguration.class);
+        when(alertConfigurationService.getConfiguration(AlertType.USER_ACCOUNT_DISABLED)).thenReturn(accountDisabledConfiguration);
+        when(accountDisabledConfiguration.shouldTriggerAccountDisabledAtEachLogin()).thenReturn(true);
 
         userAlertsService.triggerLoginEvents(UserEntityBase.Type.CONSOLE.getCode() + "/" + "user1", UserLoginErrorReason.SUSPENDED);
 
-        new Verifications() {{
-            eventService.enqueueEvent(EventType.USER_ACCOUNT_DISABLED, anyString, (EventProperties) any);
-        }};
+        verify(eventService).enqueueEvent(eq(EventType.USER_ACCOUNT_DISABLED), anyString(), any(EventProperties.class));
     }
 
     @Test
-    public void triggerLoginEventsTest_SUSPENDED_active_eachLogin(
-            @Injectable AccountDisabledModuleConfiguration accountDisabledConfiguration,
-            @Injectable AlertModuleConfigurationBase LoginFailureModuleConfiguration) {
-
-        new Expectations(userAlertsService) {{
-            userAlertsService.getAccountDisabledConfiguration();
-            result = accountDisabledConfiguration;
-
-            accountDisabledConfiguration.shouldTriggerAccountDisabledAtEachLogin();
-            result = true;
-
-            userAlertsService.getUserType();
-            result = UserEntityBase.Type.CONSOLE;
-        }};
+    public void triggerLoginEventsTest_SUSPENDED_active_eachLogin() {
+        AccountDisabledModuleConfiguration accountDisabledConfiguration = mock(AccountDisabledModuleConfiguration.class);
+        when(alertConfigurationService.getConfiguration(AlertType.USER_ACCOUNT_DISABLED)).thenReturn(accountDisabledConfiguration);
+        when(accountDisabledConfiguration.shouldTriggerAccountDisabledAtEachLogin()).thenReturn(true);
 
         userAlertsService.triggerLoginEvents("user1", UserLoginErrorReason.SUSPENDED);
 
-        new FullVerifications() {{
-            eventService.enqueueEvent(EventType.USER_ACCOUNT_DISABLED, UserEntityBase.Type.CONSOLE.getCode() + "/" + "user1", (EventProperties) any);
-        }};
+        verify(eventService).enqueueEvent(eq(EventType.USER_ACCOUNT_DISABLED), eq(UserEntityBase.Type.CONSOLE.getCode() + "/" + "user1"), any(EventProperties.class));
     }
 
     @Test
-    public void triggerLoginEventsTest_SUSPENDED_active_notEachLogin(
-            @Injectable AccountDisabledModuleConfiguration accountDisabledConfiguration,
-            @Injectable AlertModuleConfigurationBase LoginFailureModuleConfiguration) {
-
-        new Expectations(userAlertsService) {{
-            userAlertsService.getAccountDisabledConfiguration();
-            result = accountDisabledConfiguration;
-
-            accountDisabledConfiguration.shouldTriggerAccountDisabledAtEachLogin();
-            result = false;
-
-            userAlertsService.getUserType();
-            result = UserEntityBase.Type.CONSOLE;
-        }};
+    public void triggerLoginEventsTest_SUSPENDED_active_notEachLogin() {
+        AccountDisabledModuleConfiguration accountDisabledConfiguration = mock(AccountDisabledModuleConfiguration.class);
+        when(alertConfigurationService.getConfiguration(AlertType.USER_ACCOUNT_DISABLED)).thenReturn(accountDisabledConfiguration);
+        when(accountDisabledConfiguration.shouldTriggerAccountDisabledAtEachLogin()).thenReturn(false);
 
         userAlertsService.triggerLoginEvents("user1", UserLoginErrorReason.SUSPENDED);
 
-        new FullVerifications() {{
-            eventService.enqueueEvent(EventType.USER_LOGIN_FAILURE, UserEntityBase.Type.CONSOLE.getCode() + "/" + "user1", (EventProperties) any);
-        }};
+        verify(eventService).enqueueEvent(eq(EventType.USER_LOGIN_FAILURE), eq(UserEntityBase.Type.CONSOLE.getCode() + "/" + "user1"), any(EventProperties.class));
     }
-
 }

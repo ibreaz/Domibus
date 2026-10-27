@@ -4,8 +4,7 @@ import eu.domibus.api.crypto.TLSMshCertificateManager;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pki.KeystorePersistenceInfo;
-import eu.domibus.api.property.DomibusPropertyProvider;
-import eu.domibus.core.property.DomibusRawPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import org.springframework.stereotype.Service;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
@@ -13,13 +12,12 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 @Service
 public class TLSMshKeyStorePersistenceInfoImpl implements KeystorePersistenceInfo {
 
-    protected final DomibusPropertyProvider domibusPropertyProvider;
-    protected final DomibusRawPropertyProvider domibusRawPropertyProvider;
+    protected final DomibusPropertyManager domibusPropertyProvider;
+
     protected final DomainContextProvider domainContextProvider;
 
-    public TLSMshKeyStorePersistenceInfoImpl(DomibusPropertyProvider domibusPropertyProvider, DomibusRawPropertyProvider domibusRawPropertyProvider, DomainContextProvider domainContextProvider) {
+    public TLSMshKeyStorePersistenceInfoImpl(DomibusPropertyManager domibusPropertyProvider, DomainContextProvider domainContextProvider) {
         this.domibusPropertyProvider = domibusPropertyProvider;
-        this.domibusRawPropertyProvider = domibusRawPropertyProvider;
         this.domainContextProvider = domainContextProvider;
     }
 
@@ -45,12 +43,12 @@ public class TLSMshKeyStorePersistenceInfoImpl implements KeystorePersistenceInf
 
     @Override
     public String getPassword() {
-        return domibusRawPropertyProvider.getRawPropertyValue(getDomainCode(), DOMIBUS_SECURITY_TLS_KEYSTORE_PASSWORD);
+        return domibusPropertyProvider.getProperty(getDomainCode(), DOMIBUS_SECURITY_TLS_KEYSTORE_PASSWORD);
     }
 
     @Override
     public String getKeyEntryPassword() {
-        return domibusRawPropertyProvider.getRawPropertyValue(getDomainCode(), DOMIBUS_SECURITY_TLS_PRIVATE_PASSWORD);
+        return domibusPropertyProvider.getProperty(getDomainCode(), DOMIBUS_SECURITY_TLS_PRIVATE_PASSWORD);
     }
 
     @Override

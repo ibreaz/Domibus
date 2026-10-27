@@ -27,4 +27,9 @@ public final class DomibusJMSConstants {
      */
     public static final String DOMIBUS_JMS_CONNECTION_FACTORY = "domibusJMS-ConnectionFactory";
 
+    /**
+     * Bean name for the JMS message converter that maps JMS messages to and from JSON using Jackson.
+     */
+    public static final String JACKSON_2_MESSAGE_CONVERTER = "jackson2MessageConverter";
+
 }

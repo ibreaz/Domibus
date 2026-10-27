@@ -1,47 +1,52 @@
 package eu.domibus.core.message;
 
+import eu.domibus.api.exceptions.RequestValidationException;
+import eu.domibus.api.message.MessageLogInfo;
 import eu.domibus.api.model.MessageType;
 import eu.domibus.core.converter.MessageCoreMapper;
 import eu.domibus.core.message.nonrepudiation.NonRepudiationService;
 import eu.domibus.core.message.signal.SignalMessageLogDao;
 import eu.domibus.web.rest.ro.MessageLogRO;
 import eu.domibus.web.rest.ro.MessageLogResultRO;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 
-@ExtendWith(JMockitExtension.class)
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class MessagesLogServiceImplTest {
 
-    @Tested
+    @InjectMocks
     private MessagesLogServiceImpl messagesLogServiceImpl;
 
-    @Injectable
+    @Mock
     private UserMessageLogDao userMessageLogDao;
 
-    @Injectable
+    @Mock
     private SignalMessageLogDao signalMessageLogDao;
 
-    @Injectable
+    @Mock
     private MessageCoreMapper messageCoreConverter;
 
-    @Injectable
+    @Mock
     MessagesLogServiceHelper messagesLogServiceHelper;
 
-    @Injectable
+    @Mock
     NonRepudiationService nonRepudiationService;
 
-    @Injectable
+    @Mock
     MessageLogDictionaryDataService messageLogDictionaryDataService;
 
     @Test
@@ -54,20 +59,11 @@ public class MessagesLogServiceImplTest {
         MessageLogInfo item1 = new MessageLogInfo();
         List<MessageLogInfo> resultList = Arrays.asList(item1);
         MessageLogResultRO resultRo = new MessageLogResultRO();
-
-        new Expectations() {{
-            messagesLogServiceHelper.calculateNumberOfMessages((MessageLogDaoBase) any, filters, (MessageLogResultRO) any);
-            result = numberOfUserMessageLogs;
-            userMessageLogDao.findAllInfoPaged(from, max, column, asc, filters, Collections.emptyList());
-            result = resultList;
-        }};
+        when(messagesLogServiceHelper.calculateNumberOfMessages(any(MessageLogDaoBase.class), eq(filters), any(MessageLogResultRO.class))).thenReturn(numberOfUserMessageLogs);
+        when(userMessageLogDao.findAllInfoPaged(from, max, column, asc, filters, Collections.emptyList())).thenReturn(resultList);
 
         List<MessageLogInfo> res = messagesLogServiceImpl.countAndFilter(userMessageLogDao, from, max, column, asc, filters, Collections.emptyList(), resultRo);
-
-        new Verifications() {{
-            userMessageLogDao.findAllInfoPaged(from, max, column, asc, filters, Collections.emptyList());
-            times = 1;
-        }};
+        verify(userMessageLogDao).findAllInfoPaged(from, max, column, asc, filters, Collections.emptyList());
 
         Assertions.assertEquals(numberOfUserMessageLogs, res.size());
     }
@@ -81,20 +77,51 @@ public class MessagesLogServiceImplTest {
         HashMap<String, Object> filters = new HashMap<>();
         MessageLogInfo item1 = new MessageLogInfo();
         List<MessageLogInfo> resultList = Arrays.asList(item1);
+        MessageLogRO messageLogRO = new MessageLogRO();
+        messageLogRO.setMessageType(messageType);
+        when(messageCoreConverter.messageLogInfoToMessageLogRO(item1)).thenReturn(messageLogRO);
 
-        new Expectations(messagesLogServiceImpl) {{
-            messagesLogServiceImpl.countAndFilter((MessageLogDao) any, from, max, column, asc, filters, null, (MessageLogResultRO) any);
-            result = resultList;
-        }};
+        MessagesLogServiceImpl spyService = spy(messagesLogServiceImpl);
+        doReturn(resultList).when(spyService).countAndFilter(any(MessageLogDao.class), eq(from), eq(max), eq(column), eq(asc), eq(filters), eq(Collections.emptyList()), any(MessageLogResultRO.class));
 
-        MessageLogResultRO res = messagesLogServiceImpl.countAndFindPaged(messageType, from, max, column, asc, filters, Collections.emptyList());
-
-        new Verifications() {{
-            messagesLogServiceImpl.getMessageLogDao(messageType);
-            times = 1;
-        }};
+        MessageLogResultRO res = spyService.countAndFindPaged(messageType, from, max, column, asc, filters, Collections.emptyList());
+        verify(spyService).getMessageLogDao(messageType);
 
         Assertions.assertEquals(resultList.size(), res.getMessageLogEntries().size());
+    }
+
+    @Test
+    public void findMessages_withForwardCursorAndDescendingSort_shouldThrow() {
+        RequestValidationException ex = Assertions.assertThrows(RequestValidationException.class,
+                () -> messagesLogServiceImpl.findMessages(
+                        MessageType.USER_MESSAGE,
+                        100L,
+                        10,
+                        Collections.emptyMap(),
+                        Collections.emptyList(),
+                        "entityId",
+                        false));
+
+        Assertions.assertTrue(ex.getMessage().contains("cursor direction [forward]"));
+
+        verifyNoInteractions(userMessageLogDao);
+    }
+
+    @Test
+    public void findMessagesBefore_withBackwardCursorAndAscendingSort_shouldThrow() {
+        RequestValidationException ex = Assertions.assertThrows(RequestValidationException.class,
+                () -> messagesLogServiceImpl.findMessagesBefore(
+                        MessageType.USER_MESSAGE,
+                        100L,
+                        10,
+                        Collections.emptyMap(),
+                        Collections.emptyList(),
+                        "entityId",
+                        true));
+
+        Assertions.assertTrue(ex.getMessage().contains("cursor direction [backward]"));
+
+        verifyNoInteractions(userMessageLogDao);
     }
 
 }

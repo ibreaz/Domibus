@@ -6,7 +6,7 @@ import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.NotificationStatus;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.common.MessageDaoTestUtil;
-import eu.domibus.core.message.MessageLogInfo;
+import eu.domibus.api.message.MessageLogInfo;
 import eu.domibus.core.message.signal.SignalMessageLogDao;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;

@@ -3,9 +3,9 @@ package eu.domibus.core.plugin.notification;
 import com.codahale.metrics.MetricRegistry;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.domibus.api.jms.JMSManager;
+import eu.domibus.api.model.*;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.MessageStatus;
-import eu.domibus.api.model.*;
 import eu.domibus.api.plugin.BackendConnectorService;
 import eu.domibus.api.property.DomibusPropertyException;
 import eu.domibus.api.property.DomibusPropertyProvider;
@@ -44,6 +44,7 @@ import java.sql.Timestamp;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static com.codahale.metrics.MetricRegistry.name;
 import static eu.domibus.api.property.DomibusGeneralConstants.JSON_MAPPER_BEAN;
@@ -260,7 +261,7 @@ public class BackendNotificationService {
         notify(messageDeletedEvent, backend, NotificationType.MESSAGE_DELETED, asyncNotification);
     }
 
-    public void notifyPayloadSubmitted(final UserMessage userMessage, String originalFilename, PartInfo partInfo, String backendName, Boolean asyncNotificationForLeg) {
+    public void notifyPayloadSubmitted(final UserMessage userMessage, String originalFilename, PartInfo partInfo, String backendName, Boolean asyncNotificationForLeg, eu.domibus.api.model.PayloadType payloadType) {
         if (!shouldNotify(userMessage, backendName)) {
             return;
         }
@@ -273,11 +274,16 @@ public class BackendNotificationService {
         payloadSubmittedEvent.setMime(partInfo.getMime());
         addMessagePropertiesToEvent(payloadSubmittedEvent, userMessage, null);
 
+        // Add a payload type to event properties so plugins can differentiate flows
+        if (payloadType != null) {
+            payloadSubmittedEvent.addProperty(payloadType.getClass().getSimpleName(), payloadType.name());
+        }
+
         Boolean asyncNotification = isAsyncNotification(asyncNotificationForLeg);
         notify(payloadSubmittedEvent, backendName, NotificationType.PAYLOAD_SUBMITTED, asyncNotification);
     }
 
-    public void notifyPayloadProcessed(final UserMessage userMessage, String originalFilename, PartInfo partInfo, String backendName, Boolean asyncNotificationForLeg) {
+    public void notifyPayloadProcessed(final UserMessage userMessage, String originalFilename, PartInfo partInfo, String backendName, Boolean asyncNotificationForLeg, eu.domibus.api.model.PayloadType payloadType) {
         if (!shouldNotify(userMessage, backendName)) {
             return;
         }
@@ -290,12 +296,46 @@ public class BackendNotificationService {
         payloadProcessedEvent.setMime(partInfo.getMime());
         addMessagePropertiesToEvent(payloadProcessedEvent, userMessage, null);
 
+        // Add payload type to event properties so plugins can differentiate flows
+        if (payloadType != null) {
+            payloadProcessedEvent.addProperty(payloadType.getClass().getSimpleName(), payloadType.name());
+        }
+
         Boolean asyncNotification = isAsyncNotification(asyncNotificationForLeg);
         notify(payloadProcessedEvent, backendName, NotificationType.PAYLOAD_PROCESSED, asyncNotification);
     }
 
-    private Boolean isAsyncNotification(Boolean legConfigurationAsyncNotification) {
-        final boolean result = BooleanUtils.toBoolean(legConfigurationAsyncNotification);
+    /**
+     * Notify plugins that payload processing has failed.
+     * Sends PayloadProcessingFailedEvent with error details.
+     *
+     * @param userMessage             the user message
+     * @param contentId               the content ID (cid/href) of the failed payload
+     * @param errorMessage            the error message describing the failure
+     * @param backendName             the backend name
+     * @param asyncNotificationForLeg async notification configuration from leg
+     * @since 5.2
+     */
+    public void notifyPayloadProcessingFailed(final UserMessage userMessage, String contentId, String errorMessage,
+                                              eu.domibus.api.model.PayloadType payloadType, String backendName, Boolean asyncNotificationForLeg) {
+        if (!shouldNotify(userMessage, backendName)) {
+            return;
+        }
+
+        // Convert from internal API enum to plugin API enum
+        eu.domibus.common.PayloadType pluginPayloadType = eu.domibus.common.PayloadType.valueOf(payloadType.name());
+        PayloadProcessingFailedEvent event = new PayloadProcessingFailedEvent(
+                userMessage.getMessageId(), contentId, errorMessage, pluginPayloadType);
+        event.setMessageEntityId(userMessage.getEntityId());
+
+        Boolean asyncNotification = isAsyncNotification(asyncNotificationForLeg);
+        notify(event, backendName, NotificationType.PAYLOAD_PROCESSING_FAILED, asyncNotification);
+    }
+
+    protected Boolean isAsyncNotification(Boolean legConfigurationAsyncNotification) {
+        final boolean result = Optional.ofNullable(legConfigurationAsyncNotification)
+                .map(BooleanUtils::toBoolean)
+                .orElse(Boolean.TRUE);
         LOG.debug("The asyncNotification configuration from the leg has  [{}]", legConfigurationAsyncNotification == null ? "not set to any value" : legConfigurationAsyncNotification);
         return result;
     }

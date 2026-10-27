@@ -3,7 +3,7 @@
     <parent>
         <groupId>eu.domibus</groupId>
         <artifactId>domibus</artifactId>
-        <version>5.2.2-JEE-10-SNAPSHOT</version>
+        <version>5.2.2-JEE10-SNAPSHOT</version>
     </parent>
 
     <modelVersion>4.0.0</modelVersion>
@@ -114,12 +114,12 @@
             <artifactId>domibus-msh-jms-spi-helper</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!--TODO: uncomment when weblogic supports Jakarta EE 10-->
-        <!--        <dependency>-->
-        <!--            <groupId>${project.groupId}</groupId>-->
-        <!--            <artifactId>domibus-msh-jms-weblogic</artifactId>-->
-        <!--            <version>${project.version}</version>-->
-        <!--        </dependency>-->
+        <!-- EDELIVERY-16863: WebLogic library modules included in the coverage aggregate -->
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>domibus-msh-jms-weblogic</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>${project.groupId}</groupId>
             <artifactId>domibus-msh-jms-wildfly-artemis</artifactId>
@@ -135,12 +135,11 @@
             <artifactId>domibus-msh-taskexecutor-tomcat</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!--TODO: uncomment when weblogic supports Jakarta EE 10-->
-        <!--        <dependency>-->
-        <!--            <groupId>${project.groupId}</groupId>-->
-        <!--            <artifactId>domibus-msh-taskexecutor-weblogic</artifactId>-->
-        <!--            <version>${project.version}</version>-->
-        <!--        </dependency>-->
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>domibus-msh-taskexecutor-weblogic</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>${project.groupId}</groupId>
             <artifactId>domibus-msh-taskexecutor-wildfly</artifactId>
@@ -161,18 +160,19 @@
             <artifactId>domibus-MSH-tomcat-common</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!--TODO: uncomment when weblogic supports Jakarta EE 10-->
+        <!--TODO: uncomment domibus-MSH-weblogic (WAR) when weblogic supports Jakarta EE 10-->
         <!--        <dependency>-->
         <!--            <groupId>${project.groupId}</groupId>-->
         <!--            <artifactId>domibus-MSH-weblogic</artifactId>-->
         <!--            <version>${project.version}</version>-->
         <!--            <type>war</type>-->
         <!--        </dependency>-->
-        <!--        <dependency>-->
-        <!--            <groupId>${project.groupId}</groupId>-->
-        <!--            <artifactId>domibus-MSH-weblogic-common</artifactId>-->
-        <!--            <version>${project.version}</version>-->
-        <!--        </dependency>-->
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>domibus-MSH-weblogic-common</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!--TODO: uncomment domibus-MSH-weblogic-eu-login (WAR) when it compiles on JEE10 (EDELIVERY-16821)-->
         <!--        <dependency>-->
         <!--            <groupId>${project.groupId}</groupId>-->
         <!--            <artifactId>domibus-MSH-weblogic-eu-login</artifactId>-->
@@ -217,6 +217,7 @@
                             <dataFileIncludes>
                                 <dataFileInclude>**/jacoco-soap.exec</dataFileInclude>
                                 <dataFileInclude>**/jacoco-it.exec</dataFileInclude>
+                                <dataFileInclude>**/jacoco.exec</dataFileInclude>
                             </dataFileIncludes>
                         </configuration>
                     </execution>

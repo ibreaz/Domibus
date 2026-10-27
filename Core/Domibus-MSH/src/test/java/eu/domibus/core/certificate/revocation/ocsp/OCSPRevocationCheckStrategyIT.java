@@ -5,6 +5,8 @@ import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.util.ClassUtil;
 import eu.domibus.api.util.HttpUtil;
 import eu.domibus.core.cache.DomibusCacheConfiguration;
+import eu.domibus.core.cache.DomibusCacheKeyGeneratorConfiguration;
+import eu.domibus.core.cache.DomibusCacheService;
 import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.core.certificate.revocation.AbstractCertificateRevocationCheckStrategy;
 import eu.domibus.core.crypto.TLSGenericCertificateManagerImpl;
@@ -23,9 +25,11 @@ import eu.domibus.test.common.PKIUtil;
 import org.apache.commons.io.FileUtils;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.cache.support.NoOpCache;
@@ -78,25 +82,32 @@ public class OCSPRevocationCheckStrategyIT {
 
         certificateNotRevoked = pkiUtil.loadCertificate(RESOURCE_FILEPATH + "cert_not_revoked.crt");
         certificateRevoked = pkiUtil.loadCertificate(RESOURCE_FILEPATH + "cert_revoked.crt");
-        keyStoreWithIssuerCertificate = pkiUtil.loadKeyStore(RESOURCE_FILEPATH + "tls_generic_truststore.jks", "test123".toCharArray());
+        keyStoreWithIssuerCertificate = pkiUtil.loadKeyStore(RESOURCE_FILEPATH + "tls_generic_truststore.p12", "test123".toCharArray());
     }
 
     @Configuration
     @EnableCaching
-    @Import({DomibusCacheConfiguration.class, SpringTestConfiguration.class})
+    @Import({DomibusCacheConfiguration.class, DomibusCacheKeyGeneratorConfiguration.class, SpringTestConfiguration.class})
     static class SpringConfig {
         @Bean
-        public AbstractCertificateRevocationCheckStrategy ocspCheckStrategy() {
+        public AbstractCertificateRevocationCheckStrategy ocspCheckStrategy(OCSPUtil ocspUtil) {
             TLSGenericCertificateManagerImpl genericCertificateManager = mock(TLSGenericCertificateManagerImpl.class);
             doReturn(keyStoreWithIssuerCertificate).when(genericCertificateManager).getTLSGenericTruststore();
             DomibusPropertyProviderImpl propertyProvider = mock(DomibusPropertyProviderImpl.class);
             doReturn(true).when(propertyProvider).getBooleanProperty(anyString());
-            return new OCSPRevocationCheckStrategy(getOcspUtil(), genericCertificateManager, propertyProvider);
+            return new OCSPRevocationCheckStrategy(ocspUtil, genericCertificateManager, propertyProvider);
         }
 
         @Bean
-        public OCSPUtil getOcspUtil() {
-            return new OCSPUtil(getHttpUtil());
+        public DomibusCacheService domibusCacheService() {
+            // must be a bean so that the @Cacheable on getOcspResult is actually proxied
+            return new DomibusCacheService();
+        }
+
+        @Bean
+        public OCSPUtil getOcspUtil(HttpUtil httpUtil, DomibusCacheService domibusCacheService) {
+            // the cache service must be injected, otherwise the @Cacheable proxy is bypassed and the cache manager is never used
+            return new OCSPUtil(httpUtil, domibusCacheService);
         }
 
         @Bean(name = CACHE_MANAGER)
@@ -159,12 +170,6 @@ public class OCSPRevocationCheckStrategyIT {
         public CertificateHelper certificateHelper(){
             return mock(CertificateHelper.class);
         }
-
-        @Primary
-        @Bean
-        public CacheManager cacheManager() {
-            return mock(CacheManager.class);
-        }
     }
 
     @Autowired
@@ -173,7 +178,11 @@ public class OCSPRevocationCheckStrategyIT {
     @Autowired
     private HttpUtil httpUtilMock;
 
+    /**
+     * the same cache manager that the {@code @Cacheable} methods of {@code DomibusCacheService} resolve by name
+     */
     @Autowired
+    @Qualifier(CACHE_MANAGER)
     private CacheManager cacheManagerMock;
 
     @BeforeEach

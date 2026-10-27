@@ -27,6 +27,8 @@ public class DynamicDiscoveryLookupDao extends BasicDao<DynamicDiscoveryLookupEn
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DynamicDiscoveryLookupDao.class);
 
+    private static final int MAX_PARTY_NAMES_PER_QUERY = 1000;
+
     public DynamicDiscoveryLookupDao() {
         super(DynamicDiscoveryLookupEntity.class);
     }
@@ -38,9 +40,8 @@ public class DynamicDiscoveryLookupDao extends BasicDao<DynamicDiscoveryLookupEn
             LOG.debug("No party names supplied for discovery lookup selection");
             return Map.of();
         }
-        final List<Object[]> rows = em.createNamedQuery("DynamicDiscoveryLookupEntity.findCertificateFingerprintsByPartyNames", Object[].class)
-                .setParameter("PARTY_NAMES", partyNames).getResultList();
-        return groupCertificateFingerprintsByPartyName(rows);
+        final TypedQuery<Object[]> query = em.createNamedQuery("DynamicDiscoveryLookupEntity.findCertificateFingerprintsByPartyNames", Object[].class);
+        return findCertificateFingerprintsInBatches(partyNames, query);
     }
 
     /** Keeps the expiry cutoff when selecting SIGN evidence; an undated lookup cannot authorize expiry cleanup. */
@@ -50,18 +51,23 @@ public class DynamicDiscoveryLookupDao extends BasicDao<DynamicDiscoveryLookupEn
             LOG.debug("No party names supplied for expired discovery fingerprint selection");
             return Map.of();
         }
-        final List<Object[]> rows = em.createNamedQuery("DynamicDiscoveryLookupEntity.findExpiredCertificateFingerprints", Object[].class)
-                .setParameter("PARTY_NAMES", partyNames).setParameter("DDC_TIME", dateLimit).getResultList();
-        return groupCertificateFingerprintsByPartyName(rows);
+        final TypedQuery<Object[]> query = em.createNamedQuery("DynamicDiscoveryLookupEntity.findExpiredCertificateFingerprints", Object[].class)
+                .setParameter("DDC_TIME", dateLimit);
+        return findCertificateFingerprintsInBatches(partyNames, query);
     }
 
-    private Map<String, Set<String>> groupCertificateFingerprintsByPartyName(List<Object[]> rows) {
+    private Map<String, Set<String>> findCertificateFingerprintsInBatches(List<String> partyNames, TypedQuery<Object[]> query) {
         final Map<String, Set<String>> fingerprintsByPartyName = new HashMap<>();
-        for (Object[] row : rows) {
-            final String partyName = (String) row[0];
-            final String fingerprint = (String) row[1];
-            if (StringUtils.isNotBlank(fingerprint)) {
-                fingerprintsByPartyName.computeIfAbsent(partyName, key -> new HashSet<>()).add(fingerprint);
+        // Hibernate 5 on JEE8 does not split Oracle IN lists exceeding 1000 values.
+        for (int start = 0; start < partyNames.size(); start += MAX_PARTY_NAMES_PER_QUERY) {
+            final List<String> batchNames = partyNames.subList(start, Math.min(start + MAX_PARTY_NAMES_PER_QUERY, partyNames.size()));
+            final List<Object[]> rows = query.setParameter("PARTY_NAMES", batchNames).getResultList();
+            for (Object[] row : rows) {
+                final String partyName = (String) row[0];
+                final String fingerprint = (String) row[1];
+                if (StringUtils.isNotBlank(fingerprint)) {
+                    fingerprintsByPartyName.computeIfAbsent(partyName, key -> new HashSet<>()).add(fingerprint);
+                }
             }
         }
         return fingerprintsByPartyName;

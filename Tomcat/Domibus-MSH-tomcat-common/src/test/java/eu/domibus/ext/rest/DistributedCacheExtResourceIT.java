@@ -5,7 +5,9 @@ import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.ext.domain.CacheEntryDTO;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,10 +44,21 @@ public class DistributedCacheExtResourceIT extends AbstractTomcatTestIT {
     public static final String TEST_ENDPOINT_ENTRIES_EVICT = TEST_ENDPOINT_ENTRIES + "/{entryKey}";
     public static final String DOMIBUS_PROPERTY_METADATA = "domibusPropertyMetadata";
     public static final String DOMIBUS_DEPLOYMENT_CLUSTERED = "domibus.deployment.clustered";
+    public static final String DOMIBUS_NODE_ID = "domibus.node.id";
     private MockMvc mockMvc;
 
     @Autowired
     private WebApplicationContext webAppContext;
+
+    @BeforeAll
+    public static void setNodeId() {
+        System.setProperty(DOMIBUS_NODE_ID, "01");
+    }
+
+    @AfterAll
+    public static void clearNodeId() {
+        System.clearProperty(DOMIBUS_NODE_ID);
+    }
 
     @BeforeEach
     public void setUp() throws Exception {

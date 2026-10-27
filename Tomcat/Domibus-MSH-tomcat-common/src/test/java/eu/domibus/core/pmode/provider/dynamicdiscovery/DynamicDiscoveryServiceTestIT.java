@@ -89,6 +89,10 @@ import eu.europa.ec.dynamicdiscovery.exception.TechnicalException;
 import eu.europa.ec.dynamicdiscovery.model.SMPEndpoint;
 import eu.europa.ec.dynamicdiscovery.model.identifiers.SMPProcessIdentifier;
 import eu.europa.ec.dynamicdiscovery.service.impl.DynamicDiscoveryService;
+import jakarta.jms.Connection;
+import jakarta.jms.Message;
+import jakarta.jms.MessageConsumer;
+import jakarta.jms.Session;
 import jakarta.jms.Topic;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.io.IOUtils;
@@ -111,6 +115,12 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.ApplicationContext;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jms.core.JmsTemplate;
+import org.springframework.orm.jpa.JpaTransactionManager;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.util.AopTestUtils;
 import org.springframework.test.web.servlet.MvcResult;
@@ -263,6 +273,17 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 
     @Autowired
     TruststoreReferenceReporter truststoreReferenceReporter;
+
+    @Autowired
+    @Qualifier("transactionManager")
+    PlatformTransactionManager partyRemovalTransactionManager;
+
+    @Autowired
+    @Qualifier("jmsSender")
+    JmsTemplate clusterJmsSender;
+
+    @Autowired
+    Topic clusterCommandTopic;
 
     private Map<Domain, byte[]> originalPmodeByDomain;
     private KeyStoreContentInfo originalRedKeystore;
@@ -5210,6 +5231,110 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         } finally {
             final String cacheKeyToEvict = lookupCacheKey;
             assertAll("Restore ext API removal test state",
+                    () -> multiDomainPModeProvider.removePartiesAndPersist(List.of(partyName)),
+                    this::deleteAllFinalRecipients,
+                    () -> {
+                        if (cacheKeyToEvict != null) {
+                            domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, cacheKeyToEvict);
+                        }
+                    },
+                    () -> domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive),
+                    () -> participantConfigurations.remove(finalRecipient),
+                    () -> lookupCounter.remove(finalRecipient));
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"false", "true"})
+    public void manualPartyRemovalPublishesReloadOnlyAfterCommit(boolean profilesActive) throws Exception {
+        capturePartyToLookupTestState();
+        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        final String finalRecipient = "0208:party-removal-cluster-commit";
+        final String partyName = expectedDynamicPartyName(PARTY_NAME_20);
+        String lookupCacheKey = null;
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            cleanBeforeLookup();
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, profilesActive);
+            final SecurityProfileConfiguration configuration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault("rsa");
+            assertEquals(!profilesActive, configuration.isLegacyConfiguration());
+            final Map<String, X509Certificate> certificates = participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint().getCertificates();
+            addParticipantConfiguration(finalRecipient, PARTY_NAME_20, configuration.getTransportProfile(), PROCESS_IDENTIFIER, certificates);
+            final UserMessage firstMessage = buildUserMessage(finalRecipient);
+            lookupCacheKey = dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(firstMessage, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+            assertNotNull(multiDomainPModeProvider.findUserMessageExchangeContext(
+                    firstMessage, MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
+            final String signAlias = securityProfileService.getCertificateAliasForPurpose(partyName, configuration, CertificatePurpose.SIGN);
+            final String encryptAlias = securityProfileService.getCertificateAliasForPurpose(partyName, configuration, CertificatePurpose.ENCRYPT);
+            final X509Certificate signCertificate = certificates.get("http://www.w3.org/2002/03/xkms#Signature");
+            final X509Certificate encryptCertificate = profilesActive
+                    ? certificates.get("http://www.w3.org/2002/03/xkms#Encryption") : signCertificate;
+            assertEquals(signCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, signAlias));
+            assertEquals(encryptCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, encryptAlias));
+            if (profilesActive) {
+                assertNotEquals(signAlias, encryptAlias);
+                assertNotEquals(signCertificate, encryptCertificate);
+            }
+            assertTrue(domibusPropertyProvider.getBooleanProperty(DOMIBUS_DEPLOYMENT_CLUSTERED));
+            assertInstanceOf(JpaTransactionManager.class, partyRemovalTransactionManager);
+            assertTrue(clusterJmsSender.isSessionTransacted());
+            final long originalPmodeId = pModeService.getCurrentPMode().getId();
+            final KeystorePersistenceInfo truststoreInfo = keystorePersistenceService.getTrustStorePersistenceInfo();
+            final List<eu.domibus.api.party.Party> parties = partyService.getParties(null, null, null, null, null, 0, 1000);
+            assertTrue(parties.removeIf(party -> partyName.equals(party.getName())));
+            final TransactionTemplate independentTransaction = new TransactionTemplate(partyRemovalTransactionManager);
+            independentTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+            independentTransaction.setReadOnly(true);
+            record RemovalObservation(boolean transactionActive, boolean jmsResourceBound,
+                                      boolean partyPresent, long pmodeId, Message signal) { }
+            final List<RemovalObservation> observations = new ArrayList<>();
+            final DomibusConfigurationManagerSpi configurationProvider = Mockito.spy(DomibusConfigurationManagerSpiProvider.getConfigurationProvider());
+
+            // Subscribe after setup. Use the real broker and a separate non-transacted consumer session.
+            try (Connection connection = clusterJmsSender.getConnectionFactory().createConnection();
+                 Session session = connection.createSession(false, Session.AUTO_ACKNOWLEDGE);
+                 MessageConsumer consumer = session.createConsumer(clusterCommandTopic,
+                         Command.COMMAND + " = '" + Command.RELOAD_PMODE + "'");
+                 MockedStatic<DomibusConfigurationManagerSpiProvider> provider = Mockito.mockStatic(
+                         DomibusConfigurationManagerSpiProvider.class, Mockito.CALLS_REAL_METHODS)) {
+                connection.start();
+                provider.when(DomibusConfigurationManagerSpiProvider::getConfigurationProvider).thenReturn(configurationProvider);
+                // This file boundary follows signalPModeUpdate but precedes the party-save commit.
+                Mockito.doAnswer(invocation -> {
+                    final boolean transactionActive = TransactionSynchronizationManager.isActualTransactionActive();
+                    final boolean jmsResourceBound = TransactionSynchronizationManager.hasResource(clusterJmsSender.getConnectionFactory());
+                    final Message earlySignal = consumer.receive(500);
+                    final RemovalObservation observation = independentTransaction.execute(status -> new RemovalObservation(
+                            transactionActive, jmsResourceBound, dynamicPartyDao.findDynamicParty(partyName) != null,
+                            pModeService.getCurrentPMode().getId(), earlySignal));
+                    observations.add(observation);
+                    LOG.info("Party removal before truststore write; profiles [{}], observation [{}]", profilesActive, observation);
+                    return invocation.callRealMethod();
+                }).when(configurationProvider).storeResource(Mockito.argThat(resource -> truststoreInfo.getFileLocation().equals(resource.getLocation())));
+
+                partyService.updateParties(parties, new HashMap<>());
+
+                assertEquals(1, observations.size(), "The probe must run at the actual truststore write");
+                final RemovalObservation beforeCommit = observations.getFirst();
+                assertTrue(beforeCommit.transactionActive(), "The probe must observe the open party-save transaction");
+                assertTrue(beforeCommit.partyPresent(), "An independent transaction must still see the uncommitted deletion's original party");
+                assertEquals(originalPmodeId, beforeCommit.pmodeId(), "An independent transaction must still see the committed old PMode");
+                assertNull(beforeCommit.signal(), "RELOAD_PMODE must not be broker-visible while peers can still read the old party and PMode");
+                final Message committedSignal = consumer.receive(5000);
+                assertNotNull(committedSignal, "The real broker must deliver RELOAD_PMODE after successful save");
+                assertEquals(Command.RELOAD_PMODE, committedSignal.getStringProperty(Command.COMMAND));
+                independentTransaction.executeWithoutResult(status -> {
+                    assertNull(dynamicPartyDao.findDynamicParty(partyName), "A peer transaction after notification must see the deleted party");
+                    assertNotEquals(originalPmodeId, pModeService.getCurrentPMode().getId());
+                });
+                assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, signAlias));
+                assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, encryptAlias));
+                LOG.info("Received RELOAD_PMODE after party-save commit; profiles [{}], JMS resource bound before commit [{}]",
+                        profilesActive, beforeCommit.jmsResourceBound());
+            }
+        } finally {
+            final String cacheKeyToEvict = lookupCacheKey;
+            assertAll("Restore cluster notification test state",
                     () -> multiDomainPModeProvider.removePartiesAndPersist(List.of(partyName)),
                     this::deleteAllFinalRecipients,
                     () -> {

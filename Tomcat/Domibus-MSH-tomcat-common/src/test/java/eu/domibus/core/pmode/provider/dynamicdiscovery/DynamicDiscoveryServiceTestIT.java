@@ -120,6 +120,7 @@ import org.springframework.jms.core.JmsTemplate;
 import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -5043,6 +5044,96 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         }
     }
 
+    /**
+     * Known gap tracked in EDELIVERY-17618 (deferred from EDELIVERY-17569): updateParties invalidates the PMode caches
+     * only when an exception is thrown inside the method. A failure at commit happens after the method returned, so the
+     * caches keep the uncommitted PMode until the next reload. Fails on the current code at the process-cache assertion;
+     * enable it when rollback-time invalidation (for example a rollback-phase transactional event listener) is implemented.
+     */
+    @Disabled("EDELIVERY-17618 (deferred from EDELIVERY-17569): cache invalidation after a commit-time failure of the party-list save")
+    @ParameterizedTest
+    @CsvSource({"false", "true"})
+    public void manualPartyRemovalRecoversPmodeCachesWhenCommitFails(boolean profilesActive) throws Exception {
+        capturePartyToLookupTestState();
+        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        final String finalRecipient = "0208:manual-removal-commit-failure";
+        final String partyName = expectedDynamicPartyName(PARTY_NAME_20);
+        String lookupCacheKey = null;
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            cleanBeforeLookup();
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, profilesActive);
+            final SecurityProfileConfiguration configuration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault("rsa");
+            assertEquals(!profilesActive, configuration.isLegacyConfiguration());
+            final Map<String, X509Certificate> certificates = participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint().getCertificates();
+            addParticipantConfiguration(finalRecipient, PARTY_NAME_20, configuration.getTransportProfile(), PROCESS_IDENTIFIER, certificates);
+            resetLookupCounter(finalRecipient);
+
+            final UserMessage firstMessage = buildUserMessage(finalRecipient);
+            firstMessage.setMessageId(UUID.randomUUID() + "@domibus.eu");
+            lookupCacheKey = dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(firstMessage, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+            final MessageExchangeConfiguration firstExchange = multiDomainPModeProvider.findUserMessageExchangeContext(
+                    firstMessage, MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+            assertEquals(partyName, firstExchange.getReceiverParty());
+            assertNotNull(dynamicPartyDao.findDynamicParty(partyName));
+            final KeystorePersistenceInfo truststoreInfo = keystorePersistenceService.getTrustStorePersistenceInfo();
+            final PModeArchiveInfo pmodeBeforeRemoval = pModeService.getCurrentPMode();
+            final List<eu.domibus.api.party.Party> parties = partyService.getParties(null, null, null, null, null, 0, 1000);
+            assertTrue(parties.removeIf(party -> partyName.equals(party.getName())));
+
+            final DomibusConfigurationManagerSpi configurationProvider = Mockito.spy(DomibusConfigurationManagerSpiProvider.getConfigurationProvider());
+            final IllegalStateException commitFailure = new IllegalStateException("EDELIVERY-17569: injected commit failure");
+            // The truststore write succeeds inside the party-save transaction; the transaction then fails before commit,
+            // after the method body has completed.
+            Mockito.doAnswer(invocation -> {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void beforeCommit(boolean readOnly) {
+                        throw commitFailure;
+                    }
+                });
+                return invocation.callRealMethod();
+            }).when(configurationProvider).storeResource(Mockito.argThat(resource -> truststoreInfo.getFileLocation().equals(resource.getLocation())));
+            try (MockedStatic<DomibusConfigurationManagerSpiProvider> provider = Mockito.mockStatic(DomibusConfigurationManagerSpiProvider.class, Mockito.CALLS_REAL_METHODS)) {
+                provider.when(DomibusConfigurationManagerSpiProvider::getConfigurationProvider).thenReturn(configurationProvider);
+                final RuntimeException error = assertThrows(RuntimeException.class,
+                        () -> partyService.updateParties(parties, new HashMap<>()));
+                LOG.info("Expected commit failure during manual party removal; profiles active [{}]", profilesActive, error);
+                assertSame(commitFailure, ExceptionUtils.throwableOfType(error, IllegalStateException.class),
+                        "The rejection must originate from the injected commit failure");
+                Mockito.verify(configurationProvider, Mockito.atLeastOnce()).storeResource(Mockito.argThat(resource -> truststoreInfo.getFileLocation().equals(resource.getLocation())));
+            }
+
+            // The truststore file was already written, so certificate state is not asserted here.
+            assertTrue(isPartyPresentInTheResponderParties(partyName),
+                    "Dynamic process caches must recover after a commit failure, before any party lookup reloads the PMode");
+            assertAll("A save whose commit failed must retain the rolled-back party in the database and the loaded PMode",
+                    () -> assertNotNull(dynamicPartyDao.findDynamicParty(partyName), "The dynamic party must remain persisted"),
+                    () -> assertNotNull(multiDomainPModeProvider.getPartyByName(partyName), "The dynamic party must remain in the loaded PMode"),
+                    () -> assertEquals(pmodeBeforeRemoval.getId(), pModeService.getCurrentPMode().getId(), "The failed save must not publish a new PMode version"),
+                    () -> assertEquals(partyName, dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient).getPartyName()));
+
+            final List<eu.domibus.api.party.Party> retryParties = partyService.getParties(null, null, null, null, null, 0, 1000);
+            assertTrue(retryParties.removeIf(party -> partyName.equals(party.getName())));
+            partyService.updateParties(retryParties, new HashMap<>());
+            assertNull(dynamicPartyDao.findDynamicParty(partyName));
+            assertNull(multiDomainPModeProvider.getPartyByName(partyName));
+        } finally {
+            final String cacheKeyToEvict = lookupCacheKey;
+            assertAll("Restore commit-failure party-removal test state",
+                    () -> multiDomainPModeProvider.removePartiesAndPersist(List.of(partyName)),
+                    this::deleteAllFinalRecipients,
+                    () -> {
+                        if (cacheKeyToEvict != null) {
+                            domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, cacheKeyToEvict);
+                        }
+                    },
+                    () -> domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive),
+                    () -> participantConfigurations.remove(finalRecipient),
+                    () -> lookupCounter.remove(finalRecipient));
+        }
+    }
+
     @ParameterizedTest
     @CsvSource({"false,0", "true,0", "false,1", "true,1", "false,2", "true,2"})
     public void manualPartyRemovalOrdersUploadsBeforeDynamicCertificateCleanup(boolean profilesActive, int failingWrite) throws Exception {
@@ -5325,7 +5416,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     }
 
     @Test
-    @Disabled("EDELIVERY-17569: independent ENCRYPT ownership evidence is deferred for release; retain deletion with distinct SIGN/ENCRYPT")
+    @Disabled("EDELIVERY-17618 (deferred from EDELIVERY-17569): independent ENCRYPT ownership evidence; retain deletion with distinct SIGN/ENCRYPT")
     public void manualPartyRemovalRejectsReplacedEncryptCertificate() throws Exception {
         assertManualPartyRemovalRejectsReplacedPurposeCertificate(CertificatePurpose.ENCRYPT);
     }

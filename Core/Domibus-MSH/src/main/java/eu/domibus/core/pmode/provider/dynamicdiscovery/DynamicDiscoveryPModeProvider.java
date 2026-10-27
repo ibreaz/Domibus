@@ -127,6 +127,13 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     }
 
     @Override
+    protected void clearConfigurationCaches() {
+        dynamicResponderProcesses = null;
+        dynamicInitiatorProcesses = null;
+        super.clearConfigurationCaches();
+    }
+
+    @Override
     protected void load() {
         super.load();
 

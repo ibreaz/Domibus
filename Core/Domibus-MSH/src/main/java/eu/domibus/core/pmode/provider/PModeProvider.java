@@ -113,6 +113,9 @@ public abstract class PModeProvider {
 
     public abstract void refresh();
 
+    /** Discards cached PMode state without reloading it from a transaction that is about to roll back. */
+    public abstract void invalidateConfiguration();
+
     public abstract boolean isConfigurationLoaded();
 
     public abstract boolean hasLegWithSplittingConfiguration();

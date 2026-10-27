@@ -125,9 +125,11 @@ public class DynamicDiscoveryCertificateCleanupService {
     }
 
     /**
-     * Removes captured certificates after a successful party-list update. Rechecks the new PMode,
+     * Removes captured certificates after persisting the new PMode within the party-list transaction. Rechecks the new PMode,
      * persisted parties and local keys, and retains an entry if its certificate changed since selection.
-     * This does not make the PMode/DB/truststore operations atomic across nodes.
+     * The party-list transaction can roll back database changes if truststore persistence fails.
+     * The file-backed truststore is not transactional: failures after a file write and concurrent
+     * changes across nodes are not made atomic with the PMode/DB update.
      *
      * @param certificateFingerprintsByAlias aliases and fingerprints captured before party removal
      */

@@ -21,6 +21,8 @@ import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.party.PartyService;
 import eu.domibus.api.pki.MultiDomainCryptoService;
 import eu.domibus.api.pki.KeyStoreContentInfo;
+import eu.domibus.api.pki.KeystorePersistenceInfo;
+import eu.domibus.api.pki.KeystorePersistenceService;
 import eu.domibus.api.pki.SecurityProfileService;
 import eu.domibus.api.pmode.PModeArchiveInfo;
 import eu.domibus.api.pmode.PModeService;
@@ -43,7 +45,10 @@ import eu.domibus.core.exception.ConfigurationException;
 import eu.domibus.common.model.configuration.Process;
 import eu.domibus.common.model.parties.DynamicIdentifier;
 import eu.domibus.common.model.parties.DynamicParty;
+import eu.domibus.configuration.spi.DomibusConfigurationManagerSpi;
+import eu.domibus.configuration.spi.DomibusConfigurationManagerSpiException;
 import eu.domibus.core.certificate.CertificateTestUtils;
+import eu.domibus.core.configuration.DomibusConfigurationManagerSpiProvider;
 import eu.domibus.core.crypto.SecurityProfileProviderImpl;
 import eu.domibus.core.crypto.spi.DefaultAuthorizationServiceSpiImpl;
 import eu.domibus.core.crypto.spi.model.AuthorizationException;
@@ -88,6 +93,7 @@ import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.RandomUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.apache.commons.lang3.time.DateUtils;
 import org.hamcrest.MatcherAssert;
 import org.junit.jupiter.api.AfterEach;
@@ -97,6 +103,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mockito;
+import org.mockito.MockedStatic;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.ApplicationContext;
@@ -163,6 +170,9 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 
     @Autowired
     MultiDomainCryptoService multiDomainCertificateProvider;
+
+    @Autowired
+    KeystorePersistenceService keystorePersistenceService;
 
     @Autowired
     SecurityProfileProviderImpl securityProfileProvider;
@@ -4891,6 +4901,108 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         } finally {
             final String cacheKeyToEvict = lookupCacheKey;
             assertAll("Restore manual party-removal test state",
+                    () -> multiDomainPModeProvider.removePartiesAndPersist(List.of(partyName)),
+                    this::deleteAllFinalRecipients,
+                    () -> {
+                        if (cacheKeyToEvict != null) {
+                            domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, cacheKeyToEvict);
+                        }
+                    },
+                    () -> domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive),
+                    () -> participantConfigurations.remove(finalRecipient),
+                    () -> lookupCounter.remove(finalRecipient));
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"false", "true"})
+    public void manualPartyRemovalPreservesStateWhenTruststoreWriteFails(boolean profilesActive) throws Exception {
+        capturePartyToLookupTestState();
+        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        final String finalRecipient = "0208:manual-removal-truststore-write-failure";
+        final String partyName = expectedDynamicPartyName(PARTY_NAME_20);
+        String lookupCacheKey = null;
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            cleanBeforeLookup();
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, profilesActive);
+            final SecurityProfileConfiguration configuration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault("rsa");
+            assertEquals(!profilesActive, configuration.isLegacyConfiguration());
+            final Map<String, X509Certificate> certificates = participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint().getCertificates();
+            addParticipantConfiguration(finalRecipient, PARTY_NAME_20, configuration.getTransportProfile(), PROCESS_IDENTIFIER, certificates);
+            resetLookupCounter(finalRecipient);
+
+            final UserMessage firstMessage = buildUserMessage(finalRecipient);
+            firstMessage.setMessageId(UUID.randomUUID() + "@domibus.eu");
+            lookupCacheKey = dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(firstMessage, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+            final MessageExchangeConfiguration firstExchange = multiDomainPModeProvider.findUserMessageExchangeContext(
+                    firstMessage, MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+            assertEquals(partyName, firstExchange.getReceiverParty());
+            assertNotNull(dynamicPartyDao.findDynamicParty(partyName));
+            final String signAlias = securityProfileService.getCertificateAliasForPurpose(partyName, configuration, CertificatePurpose.SIGN);
+            final String encryptAlias = securityProfileService.getCertificateAliasForPurpose(partyName, configuration, CertificatePurpose.ENCRYPT);
+            final X509Certificate signCertificate = certificates.get("http://www.w3.org/2002/03/xkms#Signature");
+            final X509Certificate encryptCertificate = profilesActive
+                    ? certificates.get("http://www.w3.org/2002/03/xkms#Encryption") : signCertificate;
+            assertEquals(signCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, signAlias));
+            assertEquals(encryptCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, encryptAlias));
+            if (profilesActive) {
+                assertNotEquals(signAlias, encryptAlias);
+                assertNotEquals(signCertificate, encryptCertificate);
+            }
+            final List<StoreEntry> entriesBeforeRemoval = new ArrayList<>(multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
+            final KeystorePersistenceInfo truststoreInfo = keystorePersistenceService.getTrustStorePersistenceInfo();
+            final byte[] persistedTruststore = keystorePersistenceService.loadStore(truststoreInfo).getContent();
+            final PModeArchiveInfo pmodeBeforeRemoval = pModeService.getCurrentPMode();
+            final List<eu.domibus.api.party.Party> parties = partyService.getParties(null, null, null, null, null, 0, 1000);
+            assertTrue(parties.removeIf(party -> partyName.equals(party.getName())));
+
+            final DomibusConfigurationManagerSpi configurationProvider = Mockito.spy(DomibusConfigurationManagerSpiProvider.getConfigurationProvider());
+            final IOException writeFailure = new IOException("EDELIVERY-17569: injected truststore write failure");
+            Mockito.doThrow(new DomibusConfigurationManagerSpiException("Could not write truststore", writeFailure))
+                    .when(configurationProvider).storeResource(Mockito.argThat(resource -> truststoreInfo.getFileLocation().equals(resource.getLocation())));
+            // Fail only the file write; discovery, database transactions and the PMode update remain real.
+            try (MockedStatic<DomibusConfigurationManagerSpiProvider> provider = Mockito.mockStatic(DomibusConfigurationManagerSpiProvider.class, Mockito.CALLS_REAL_METHODS)) {
+                provider.when(DomibusConfigurationManagerSpiProvider::getConfigurationProvider).thenReturn(configurationProvider);
+                final RuntimeException error = assertThrows(RuntimeException.class,
+                        () -> partyService.updateParties(parties, new HashMap<>()));
+                LOG.info("Expected truststore write failure during manual party removal; profiles active [{}]", profilesActive, error);
+                assertSame(writeFailure, ExceptionUtils.throwableOfType(error, IOException.class),
+                        "The rejection must originate from the injected truststore write failure");
+                Mockito.verify(configurationProvider).storeResource(Mockito.argThat(resource -> truststoreInfo.getFileLocation().equals(resource.getLocation())));
+            }
+
+            assertTrue(isPartyPresentInTheResponderParties(partyName),
+                    "Dynamic process caches must recover before any party lookup reloads the PMode");
+            assertAll("A failed party-list save must retain the party owning the unchanged certificates",
+                    () -> assertNotNull(dynamicPartyDao.findDynamicParty(partyName), "The dynamic party must remain persisted"),
+                    () -> assertNotNull(multiDomainPModeProvider.getPartyByName(partyName), "The dynamic party must remain in the loaded PMode"),
+                    () -> assertEquals(pmodeBeforeRemoval.getId(), pModeService.getCurrentPMode().getId(), "The failed save must not publish a new PMode version"),
+                    () -> assertEquals(entriesBeforeRemoval, multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN), "In-memory certificates must remain unchanged"),
+                    () -> assertArrayEquals(persistedTruststore, keystorePersistenceService.loadStore(truststoreInfo).getContent(), "Persisted certificates must remain unchanged"),
+                    () -> assertEquals(partyName, dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient).getPartyName()));
+
+            final List<eu.domibus.api.party.Party> retryParties = partyService.getParties(null, null, null, null, null, 0, 1000);
+            assertTrue(retryParties.removeIf(party -> partyName.equals(party.getName())));
+            partyService.updateParties(retryParties, new HashMap<>());
+            assertNull(dynamicPartyDao.findDynamicParty(partyName));
+            assertNull(multiDomainPModeProvider.getPartyByName(partyName));
+            assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, signAlias));
+            assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, encryptAlias));
+
+            domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, lookupCacheKey);
+            dynamicDiscoveryLookupService.clearFinalRecipientAccessPointUrlsCache();
+            final UserMessage nextMessage = buildUserMessage(finalRecipient);
+            nextMessage.setMessageId(UUID.randomUUID() + "@domibus.eu");
+            final MessageExchangeConfiguration nextExchange = multiDomainPModeProvider.findUserMessageExchangeContext(
+                    nextMessage, MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+            assertEquals(partyName, nextExchange.getReceiverParty());
+            assertNotNull(dynamicPartyDao.findDynamicParty(partyName));
+            assertEquals(signCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, signAlias));
+            assertEquals(encryptCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, encryptAlias));
+        } finally {
+            final String cacheKeyToEvict = lookupCacheKey;
+            assertAll("Restore failed party-removal test state",
                     () -> multiDomainPModeProvider.removePartiesAndPersist(List.of(partyName)),
                     this::deleteAllFinalRecipients,
                     () -> {

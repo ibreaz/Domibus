@@ -512,6 +512,7 @@ public class PartyServiceImpl implements PartyService {
     }
 
     @Override
+    @Transactional
     public List<ValidationIssue> updateParties(List<Party> partyList, Map<String, String> partyToCertificateMap) throws PModeValidationException {
         sanitizeParties(partyList);
 
@@ -521,20 +522,26 @@ public class PartyServiceImpl implements PartyService {
         final List<String> dynamicPartyNamesToRemove = findDynamicPartyNamesToRemove(partyList);
         final Map<String, String> certificateFingerprintsByAlias =
                 dynamicDiscoveryCertificateCleanupService.getCertificateFingerprintsForDynamicPartyRemoval(dynamicPartyNamesToRemove);
-        dynamicPartyNamesToRemove.forEach(dynamicPartyDao::deleteByName);
+        try {
+            dynamicPartyNamesToRemove.forEach(dynamicPartyDao::deleteByName);
 
-        Configuration configuration = getCurrentConfiguration();
+            Configuration configuration = getCurrentConfiguration();
 
-        //exclude dynamic parties because they are not in the raw pMode
-        partyList.removeIf(Party::isDynamic);
-        ReplacementResult replacementResult = replaceParties(partyList, configuration);
+            //exclude dynamic parties because they are not in the raw pMode
+            partyList.removeIf(Party::isDynamic);
+            ReplacementResult replacementResult = replaceParties(partyList, configuration);
 
-        List<ValidationIssue> result = updateConfiguration(new Date(), replacementResult.getUpdatedConfiguration());
+            List<ValidationIssue> result = updateConfiguration(new Date(), replacementResult.getUpdatedConfiguration());
 
-        dynamicDiscoveryCertificateCleanupService.deleteCertificatesForRemovedDynamicParties(certificateFingerprintsByAlias);
-        updatePartyCertificate(partyToCertificateMap, replacementResult);
+            dynamicDiscoveryCertificateCleanupService.deleteCertificatesForRemovedDynamicParties(certificateFingerprintsByAlias);
+            updatePartyCertificate(partyToCertificateMap, replacementResult);
 
-        return result;
+            return result;
+        } catch (RuntimeException | Error exception) {
+            // Spring rolls back on exit. Reloading here would cache the uncommitted PMode again.
+            pModeProvider.invalidateConfiguration();
+            throw exception;
+        }
     }
 
     private List<String> findDynamicPartyNamesToRemove(List<Party> partyList) {

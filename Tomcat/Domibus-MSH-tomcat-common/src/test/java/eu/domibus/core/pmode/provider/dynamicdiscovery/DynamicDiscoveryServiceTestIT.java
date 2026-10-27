@@ -25,6 +25,7 @@ import eu.domibus.api.pki.KeystorePersistenceInfo;
 import eu.domibus.api.pki.KeystorePersistenceService;
 import eu.domibus.api.pki.SecurityProfileService;
 import eu.domibus.api.pmode.PModeArchiveInfo;
+import eu.domibus.api.pmode.PModeException;
 import eu.domibus.api.pmode.PModeService;
 import eu.domibus.api.pmode.PModeValidationException;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
@@ -67,6 +68,7 @@ import eu.domibus.core.pmode.multitenancy.MultiDomainPModeProvider;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.pmode.provider.PModeProviderFactoryImpl;
 import eu.domibus.core.util.DateUtilImpl;
+import eu.domibus.ext.exceptions.PartyExtServiceException;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.XmlProcessingException;
@@ -131,6 +133,7 @@ import static eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoverySe
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -5115,6 +5118,98 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         } finally {
             final String cacheKeyToEvict = lookupCacheKey;
             assertAll("Restore unverified-certificate removal test state",
+                    () -> multiDomainPModeProvider.removePartiesAndPersist(List.of(partyName)),
+                    this::deleteAllFinalRecipients,
+                    () -> {
+                        if (cacheKeyToEvict != null) {
+                            domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, cacheKeyToEvict);
+                        }
+                    },
+                    () -> domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive),
+                    () -> participantConfigurations.remove(finalRecipient),
+                    () -> lookupCounter.remove(finalRecipient));
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"false", "true"})
+    public void extApiRejectsDynamicPartyRemovalWithoutChangingState(boolean profilesActive) throws Exception {
+        capturePartyToLookupTestState();
+        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        final String finalRecipient = "0208:ext-api-removal";
+        final String partyName = expectedDynamicPartyName(PARTY_NAME_20);
+        String lookupCacheKey = null;
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            cleanBeforeLookup();
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, profilesActive);
+            final SecurityProfileConfiguration configuration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault("rsa");
+            assertEquals(!profilesActive, configuration.isLegacyConfiguration());
+            final Map<String, X509Certificate> certificates = participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint().getCertificates();
+            addParticipantConfiguration(finalRecipient, PARTY_NAME_20, configuration.getTransportProfile(), PROCESS_IDENTIFIER, certificates);
+            final UserMessage firstMessage = buildUserMessage(finalRecipient);
+            lookupCacheKey = dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(firstMessage, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+            assertNotNull(multiDomainPModeProvider.findUserMessageExchangeContext(
+                    firstMessage, MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
+            final String signAlias = securityProfileService.getCertificateAliasForPurpose(partyName, configuration, CertificatePurpose.SIGN);
+            final String encryptAlias = securityProfileService.getCertificateAliasForPurpose(partyName, configuration, CertificatePurpose.ENCRYPT);
+            final X509Certificate signCertificate = certificates.get("http://www.w3.org/2002/03/xkms#Signature");
+            final X509Certificate encryptCertificate = profilesActive
+                    ? certificates.get("http://www.w3.org/2002/03/xkms#Encryption") : signCertificate;
+            assertEquals(signCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, signAlias));
+            assertEquals(encryptCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, encryptAlias));
+            if (profilesActive) {
+                assertNotEquals(signAlias, encryptAlias);
+                assertNotEquals(signCertificate, encryptCertificate);
+            }
+            final DynamicParty partyBeforeRemoval = dynamicPartyDao.findDynamicParty(partyName);
+            assertNotNull(partyBeforeRemoval);
+            final List<Map<String, Object>> partyRows = readPartyRows("test_domain1", partyName);
+            final Map<String, List<String>> processAssociations = captureProcessPartyAssociations();
+            final List<StoreEntry> entriesBeforeRemoval = new ArrayList<>(multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
+            final KeystorePersistenceInfo truststoreInfo = keystorePersistenceService.getTrustStorePersistenceInfo();
+            final byte[] persistedTruststore = keystorePersistenceService.loadStore(truststoreInfo).getContent();
+            final PModeArchiveInfo pmodeBeforeRemoval = pModeService.getCurrentPMode();
+            final byte[] persistedPmode = pModeService.getPModeFile(pmodeBeforeRemoval.getId());
+            final DynamicDiscoveryLookupEntity lookupBeforeRemoval = dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient);
+            assertNotNull(lookupBeforeRemoval);
+
+            final MvcResult result = resourceTestingHelper.getMockMvc().perform(delete("/ext/party")
+                            .param("partyName", partyName)
+                            .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
+                            .with(csrfCookie()))
+                    .andExpect(status().isBadRequest())
+                    .andReturn();
+            final PartyExtServiceException error = assertInstanceOf(PartyExtServiceException.class, result.getResolvedException());
+            final PModeException cause = assertInstanceOf(PModeException.class, error.getCause());
+            LOG.info("Expected ext API rejection of dynamic party removal; profiles [{}]", profilesActive, error);
+            final String rejectionMessage = "Party with partyName=[" + partyName + "] not found!";
+            assertEquals("[DOM_003]:" + rejectionMessage, cause.getMessage());
+            assertTrue(result.getResponse().getContentAsString().contains(rejectionMessage));
+
+            assertTrue(isPartyPresentInTheResponderParties(partyName));
+            final DynamicParty partyAfterRemoval = dynamicPartyDao.findDynamicParty(partyName);
+            assertNotNull(partyAfterRemoval);
+            assertAll("Ext API rejection must preserve party, PMode and certificates",
+                    () -> assertEquals(partyBeforeRemoval.getEntityId(), partyAfterRemoval.getEntityId()),
+                    () -> assertEquals(partyBeforeRemoval.getEndpoint(), partyAfterRemoval.getEndpoint()),
+                    () -> assertEquals(partyBeforeRemoval.getSecurityProfile(), partyAfterRemoval.getSecurityProfile()),
+                    () -> assertEquals(partyRows, readPartyRows("test_domain1", partyName)),
+                    () -> assertEquals(processAssociations, captureProcessPartyAssociations()),
+                    () -> assertNotNull(multiDomainPModeProvider.getPartyByName(partyName)),
+                    () -> assertEquals(pmodeBeforeRemoval.getId(), pModeService.getCurrentPMode().getId()),
+                    () -> assertArrayEquals(persistedPmode, pModeService.getPModeFile(pmodeBeforeRemoval.getId())),
+                    () -> assertEquals(entriesBeforeRemoval, multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN)),
+                    () -> assertEquals(signCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, signAlias)),
+                    () -> assertEquals(encryptCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, encryptAlias)),
+                    () -> assertArrayEquals(persistedTruststore, keystorePersistenceService.loadStore(truststoreInfo).getContent()));
+            final DynamicDiscoveryLookupEntity lookupAfterRemoval = dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient);
+            assertNotNull(lookupAfterRemoval);
+            assertEquals(lookupBeforeRemoval.getFingerprint(), lookupAfterRemoval.getFingerprint());
+            assertEquals(partyName, lookupAfterRemoval.getPartyName());
+        } finally {
+            final String cacheKeyToEvict = lookupCacheKey;
+            assertAll("Restore ext API removal test state",
                     () -> multiDomainPModeProvider.removePartiesAndPersist(List.of(partyName)),
                     this::deleteAllFinalRecipients,
                     () -> {

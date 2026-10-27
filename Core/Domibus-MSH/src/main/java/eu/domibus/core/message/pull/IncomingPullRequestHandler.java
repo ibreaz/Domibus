@@ -29,11 +29,7 @@ import eu.domibus.core.ebms3.sender.client.DispatchClientDefaultProvider;
 import eu.domibus.core.ebms3.sender.client.MSHDispatcher;
 import eu.domibus.core.ebms3.ws.policy.PolicyService;
 import eu.domibus.core.exception.ConfigurationException;
-import eu.domibus.core.message.MessageExchangeConfiguration;
-import eu.domibus.core.message.MessageExchangeService;
-import eu.domibus.core.message.MessageFragmentDao;
-import eu.domibus.core.message.PartInfoDao;
-import eu.domibus.core.message.UserMessageDao;
+import eu.domibus.core.message.*;
 import eu.domibus.core.message.reliability.ReliabilityChecker;
 import eu.domibus.core.message.reliability.ReliabilityMatcher;
 import eu.domibus.core.message.splitandjoin.MessageGroupDao;
@@ -199,10 +195,7 @@ public class IncomingPullRequestHandler implements IncomingMessageHandler {
         SecurityProfileConfiguration securityProfileConfiguration = null;
         try {
             userMessage = userMessageDao.findByMessageId(messageId, MSHRole.SENDING);
-            LOG.putMDC(DomibusLogger.MDC_MESSAGE_ENTITY_ID, String.valueOf(userMessage.getEntityId()));
-            LOG.putMDC(DomibusLogger.MDC_FROM, userMessage.getPartyInfo().getFromParty());
-            LOG.putMDC(DomibusLogger.MDC_TO, userMessage.getPartyInfo().getToParty());
-            LOG.putMDC(DomibusLogger.MDC_CONVERSATION_ID, userMessage.getConversationId());
+            UserMessageDefaultService.setMDCContext(userMessage);
 
             LOG.debug("Found user message [{}] with SENDING role to be sent to [{}]", userMessage, pullContext.getInitiator().getName());
 

@@ -4,6 +4,7 @@ import eu.domibus.api.ebms3.model.*;
 import eu.domibus.api.ebms3.model.mf.Ebms3MessageFragmentType;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.exceptions.DomibusCoreException;
+import eu.domibus.api.message.UserMessageException;
 import eu.domibus.api.messaging.MessagingException;
 import eu.domibus.api.model.*;
 import eu.domibus.api.pki.SecurityProfileService;
@@ -29,6 +30,8 @@ import jakarta.xml.bind.JAXBException;
 import jakarta.xml.bind.Unmarshaller;
 import javax.xml.namespace.QName;
 import jakarta.xml.soap.SOAPException;
+import jakarta.xml.soap.MessageFactory;
+import jakarta.xml.soap.SOAPConstants;
 import jakarta.xml.soap.SOAPMessage;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
@@ -102,6 +105,46 @@ public class MessageUtilTest {
 
         Assertions.assertEquals(expectedMessaging, messageUtil.getMessaging(soapMessage));
         verify(reader).close();
+    }
+
+    @Test
+    public void getMessagingWithDom_nullSoapMessage() {
+        SOAPException exception = assertThrows(SOAPException.class,
+                () -> messageUtil.getMessagingWithDom((SOAPMessage) null));
+
+        assertEquals("SOAP message is missing", exception.getMessage());
+    }
+
+    @Test
+    public void getMessagingWithDom_missingSoapHeader() throws SOAPException {
+        SOAPMessage soapMessage = MessageFactory.newInstance(SOAPConstants.SOAP_1_2_PROTOCOL).createMessage();
+        soapMessage.getSOAPHeader().detachNode();
+
+        assertNull(messageUtil.getMessagingNode(soapMessage));
+        UserMessageException exception = assertThrows(UserMessageException.class,
+                () -> messageUtil.getMessagingWithDom(soapMessage));
+
+        assertEquals(DomibusCoreErrorCode.DOM_007, exception.getError());
+    }
+
+    @Test
+    public void getMessagingWithDom_missingMessagingElement() throws SOAPException {
+        SOAPMessage soapMessage = MessageFactory.newInstance(SOAPConstants.SOAP_1_2_PROTOCOL).createMessage();
+
+        assertNull(messageUtil.getMessagingNode(soapMessage));
+        UserMessageException exception = assertThrows(UserMessageException.class,
+                () -> messageUtil.getMessagingWithDom(soapMessage));
+
+        assertEquals(DomibusCoreErrorCode.DOM_007, exception.getError());
+    }
+
+    @Test
+    public void getMessagingNode_returnsMessagingElement() throws SOAPException {
+        SOAPMessage soapMessage = MessageFactory.newInstance(SOAPConstants.SOAP_1_2_PROTOCOL).createMessage();
+        soapMessage.getSOAPHeader().addChildElement(new QName("urn:test", "OtherHeader", "test"));
+        Node messagingNode = soapMessage.getSOAPHeader().addChildElement(ObjectFactory._Messaging_QNAME);
+
+        assertSame(messagingNode, messageUtil.getMessagingNode(soapMessage));
     }
 
     @Test

@@ -31,6 +31,7 @@ import jakarta.xml.bind.JAXBException;
 import jakarta.xml.bind.Unmarshaller;
 import javax.xml.namespace.QName;
 import jakarta.xml.soap.SOAPException;
+import jakarta.xml.soap.SOAPHeader;
 import jakarta.xml.soap.SOAPMessage;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
@@ -161,7 +162,18 @@ public class MessageUtil {
     }
 
     public Node getMessagingNode(SOAPMessage soapMessage) throws SOAPException {
-        return soapMessage.getSOAPHeader().getChildElements(ObjectFactory._Messaging_QNAME).next();
+        if (soapMessage == null) {
+            throw new SOAPException("SOAP message is missing");
+        }
+
+        final SOAPHeader soapHeader = soapMessage.getSOAPHeader();
+        if (soapHeader == null) {
+            LOG.warn("SOAP header is missing");
+            return null;
+        }
+
+        final Iterator<? extends Node> messagingElements = soapHeader.getChildElements(ObjectFactory._Messaging_QNAME);
+        return messagingElements.hasNext() ? messagingElements.next() : null;
     }
 
     public Ebms3MessagingWithSecurityProfileMetadata getMessagingAndSecurityProfileMetadataWithDom(final Element soapEnvelope,

@@ -533,8 +533,7 @@ public class PartyServiceImpl implements PartyService {
 
             List<ValidationIssue> result = updateConfiguration(new Date(), replacementResult.getUpdatedConfiguration());
 
-            dynamicDiscoveryCertificateCleanupService.deleteCertificatesForRemovedDynamicParties(certificateFingerprintsByAlias);
-            updatePartyCertificate(partyToCertificateMap, replacementResult);
+            updatePartyCertificate(partyToCertificateMap, replacementResult, certificateFingerprintsByAlias);
 
             return result;
         } catch (RuntimeException | Error exception) {
@@ -597,13 +596,19 @@ public class PartyServiceImpl implements PartyService {
      *
      * @param partyToCertificateMap
      * @param replacementResult
+     * @param certificateFingerprintsByAlias discovery certificates captured before removing dynamic parties
      */
-    protected void updatePartyCertificate(Map<String, String> partyToCertificateMap, ReplacementResult replacementResult) {
+    protected void updatePartyCertificate(Map<String, String> partyToCertificateMap, ReplacementResult replacementResult,
+                                          Map<String, String> certificateFingerprintsByAlias) {
 
         List<String> aliases = getRemovedParties(replacementResult);
         removePartyCertificate(aliases);
 
         addPartyCertificate(partyToCertificateMap);
+
+        // An upload failure must not leave a rolled-back dynamic party without its certificates.
+        // Earlier successful file writes still cannot be undone by the party-list transaction.
+        dynamicDiscoveryCertificateCleanupService.deleteCertificatesForRemovedDynamicParties(certificateFingerprintsByAlias);
 
         // trigger update certificate table
         Domain currentDomain = domainProvider.getCurrentDomain();

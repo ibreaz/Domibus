@@ -867,7 +867,7 @@ public class PartyServiceImplTest {
         when(multiDomainCertificateProvider.getKeyStore(currentDomain)).thenReturn(mock(KeyStore.class));
 
         // When
-        partyService.updatePartyCertificate(partyToCertificateMap, replacementResult);
+        partyService.updatePartyCertificate(partyToCertificateMap, replacementResult, Collections.emptyMap());
 
         // Then
         verify(multiDomainCertificateProvider, times(1)).removeCertificatesFromTrustStore(eq(currentDomain), eq(aliases));

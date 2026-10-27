@@ -9,7 +9,7 @@ import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pki.MultiDomainCryptoService;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicPartyNameGenerator;
 import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryLookupDao;
 import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryLookupService;
@@ -125,7 +125,7 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
     ReliabilityChecker reliabilityChecker;
 
     @Autowired
-    DomibusPropertyProvider domibusPropertyProvider;
+    DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     MultiDomainCryptoService multiDomainCryptoService;
@@ -144,16 +144,20 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
 
     BackendConnector backendConnector = Mockito.mock(BackendConnector.class);
 
-    private Object savedJmsManagerField;
+    private Object initialJmsManager;
 
     @BeforeEach
     void before() throws XmlProcessingException, IOException {
+        initialJmsManager = itTestsService.getOriginalJmsManager();
         Mockito.when(backendConnectorProvider.getBackendConnector(Mockito.any(String.class))).thenReturn(backendConnector);
         Mockito.when(backendConnector.getRequiredNotifications()).thenReturn(NotificationType.DEFAULT_PUSH_NOTIFICATIONS);
     }
 
     @AfterEach
     void clean() {
+        // Restore the shared service even when message submission is rejected.
+        itTestsService.resetBackJmsManager(initialJmsManager);
+        Mockito.reset(mshDispatcher, reliabilityChecker);
         itTestsService.deleteAllMessages(DOMIBUS_MESSAGE_ID);
     }
 
@@ -161,22 +165,19 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
     void testBrowseMessageForSentMessageWithEntityId() throws Exception {
         Submission submissionToSend = submissionUtil.createSubmission();
         uploadPMode();
-        savedJmsManagerField = itTestsService.prepareMocksForSendingMessage("validAS4Response.xml", submissionToSend.getMessageId(), ReliabilityChecker.CheckResult.OK);
+        itTestsService.prepareMocksForSendingMessage("validAS4Response.xml", submissionToSend.getMessageId(), ReliabilityChecker.CheckResult.OK);
 
         final MessageSubmitResult messageSubmitResult = messageSubmitter.submitMessage(submissionToSend, BackendConnectorMock.BACKEND_CONNECTOR_NAME);
         UserMessageLog byEntityId = userMessageLogDao.findByEntityId(messageSubmitResult.getMessageEntityId());
         byEntityId.setMessageStatus(messageStatusDao.findOrCreate(MessageStatus.SEND_ENQUEUED));
         messageSenderListener.onMessage(itTestsService.getActiveMQTextMessage("default", messageSubmitResult.getMessageEntityId() + "", messageSubmitResult.getAs4MessageId()));
 
-        itTestsService.resetBackJmsManager(savedJmsManagerField);
-
         itTestsService.deleteAllMessages(messageSubmitResult.getAs4MessageId());
     }
 
     @Test
     void messageSendSuccessWithStaticDiscovery() throws Exception {
-        //we save the JMS manager to restore it later
-        savedJmsManagerField = itTestsService.prepareMocksForSendingMessage("validAS4Response.xml", "123", ReliabilityChecker.CheckResult.OK);
+        itTestsService.prepareMocksForSendingMessage("validAS4Response.xml", "123", ReliabilityChecker.CheckResult.OK);
 
         Submission submission = submissionUtil.createSubmission();
         uploadPMode();
@@ -184,7 +185,6 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
 
         assertUserMessageAndUserMessageLogAfterSubmission(messageId, submission, DOMIBUS_BLUE, DOMIBUS_RED, "rsa");
 
-        itTestsService.resetBackJmsManager(savedJmsManagerField);
         itTestsService.deleteAllMessages(messageId);
 
     }
@@ -227,8 +227,7 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
     }
 
     private void sendMessageAndAssertSendSuccess(String expectedSecurityProfile) throws SOAPException, IOException, ParserConfigurationException, SAXException, EbMS3Exception, MessagingProcessingException {
-        //we save the JMS manager to restore it later
-        savedJmsManagerField = itTestsService.prepareMocksForSendingMessage("validAS4Response.xml", "123", ReliabilityChecker.CheckResult.OK);
+        itTestsService.prepareMocksForSendingMessage("validAS4Response.xml", "123", ReliabilityChecker.CheckResult.OK);
 
         final Domain currentDomain = domainContextProvider.getCurrentDomain();
         String messageId = null;
@@ -240,8 +239,6 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
 
             domibusPropertyProvider.setProperty(currentDomain, DOMIBUS_SECURITY_PROFILES_ACTIVE, "true");
 
-            //we save the JMS manager to restore it later
-            savedJmsManagerField = itTestsService.prepareMocksForSendingMessage("validAS4Response.xml", "123", ReliabilityChecker.CheckResult.OK);
 
             Submission submission = submissionUtil.createSubmission();
             messageId = messageSubmitter.submit(submission, BackendConnectorMock.BACKEND_CONNECTOR_NAME);
@@ -255,7 +252,6 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
             domibusPropertyProvider.setProperty(currentDomain, "domibus.security.profile.rsa_ski.enabled", "false");
             domibusPropertyProvider.setProperty(currentDomain, "domibus.security.profile.rsa_bst.enabled", "false");
             domibusPropertyProvider.setProperty(currentDomain, "domibus.security.profile.rsa_bst_pkipath.enabled", "false");
-            itTestsService.resetBackJmsManager(savedJmsManagerField);
         }
     }
 
@@ -265,8 +261,7 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
         toReplace.put("profile=\"rsa\"", "profile=\"rsaProfile_not_configured\"");
         uploadPMode(null, "dataset/pmode/PModeTemplate.xml", toReplace);
 
-        //we save the JMS manager to restore it later
-        savedJmsManagerField = itTestsService.prepareMocksForSendingMessage("validAS4Response.xml", "123", ReliabilityChecker.CheckResult.OK);
+        itTestsService.prepareMocksForSendingMessage("validAS4Response.xml", "123", ReliabilityChecker.CheckResult.OK);
 
         final Domain currentDomain = domainContextProvider.getCurrentDomain();
         String messageId = null;
@@ -277,8 +272,6 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
 
             domibusPropertyProvider.setProperty(currentDomain, DOMIBUS_SECURITY_PROFILES_ACTIVE, "true");
 
-            //we save the JMS manager to restore it later
-            savedJmsManagerField = itTestsService.prepareMocksForSendingMessage("validAS4Response.xml", "123", ReliabilityChecker.CheckResult.OK);
 
             Submission submission = submissionUtil.createSubmission();
             messageId = messageSubmitter.submit(submission, BackendConnectorMock.BACKEND_CONNECTOR_NAME);
@@ -290,15 +283,12 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
             //we disable the 2 security profiles we enabled above
             domibusPropertyProvider.setProperty(currentDomain, "domibus.security.profile.rsa_ski.enabled", "false");
             domibusPropertyProvider.setProperty(currentDomain, "domibus.security.profile.rsa_bst.enabled", "false");
-            itTestsService.resetBackJmsManager(savedJmsManagerField);
         }
     }
 
-
     @Test
     void messageSendSuccessWithWildCardPmode() throws Exception {
-        //we save the JMS manager to restore it later
-        savedJmsManagerField = itTestsService.prepareMocksForSendingMessage("validAS4Response.xml", "123", ReliabilityChecker.CheckResult.OK);
+        itTestsService.prepareMocksForSendingMessage("validAS4Response.xml", "123", ReliabilityChecker.CheckResult.OK);
 
         Submission submission = submissionUtil.createSubmission();
         deleteCurrentPMode();
@@ -311,14 +301,12 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
 
         assertUserMessageAndUserMessageLogAfterSubmission(messageId, submission, DOMIBUS_BLUE, DOMIBUS_RED, "rsa");
 
-        itTestsService.resetBackJmsManager(savedJmsManagerField);
         itTestsService.deleteAllMessages(messageId);
     }
 
     @Test
     void messageSendWithWildCardPmodeServiceMismatch() throws Exception {
-        //we save the JMS manager to restore it later
-        savedJmsManagerField = itTestsService.prepareMocksForSendingMessage("validAS4Response.xml", "123", ReliabilityChecker.CheckResult.OK);
+        itTestsService.prepareMocksForSendingMessage("validAS4Response.xml", "123", ReliabilityChecker.CheckResult.OK);
 
         Submission submission = submissionUtil.createSubmission();
         deleteCurrentPMode();
@@ -332,8 +320,7 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
 
     @Test
     void messageSendFailWithWildCardPmodeActionMismatch() throws Exception {
-        //we save the JMS manager to restore it later
-        savedJmsManagerField = itTestsService.prepareMocksForSendingMessage("validAS4Response.xml", "123", ReliabilityChecker.CheckResult.OK);
+        itTestsService.prepareMocksForSendingMessage("validAS4Response.xml", "123", ReliabilityChecker.CheckResult.OK);
 
         Submission submission = submissionUtil.createSubmission();
         deleteCurrentPMode();
@@ -600,7 +587,7 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
 
     @Test
     void submitWithInvalidInBodyXmlPayload() throws Exception {
-        savedJmsManagerField = itTestsService.prepareMocksForSendingMessage("validAS4Response.xml", "123", ReliabilityChecker.CheckResult.OK);
+        itTestsService.prepareMocksForSendingMessage("validAS4Response.xml", "123", ReliabilityChecker.CheckResult.OK);
 
         Submission submission = submissionUtil.createSubmission();
         submission.setProcessingType(ProcessingType.PUSH);
@@ -637,12 +624,11 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
                             attempt.getError() != null &&
                             attempt.getError().contains("Payload in body must be valid XML")));
 
-                Mockito.verify(backendConnector, Mockito.atLeastOnce()).messageStatusChanged(Mockito.argThat(event ->
+            Mockito.verify(backendConnector, Mockito.atLeastOnce()).messageStatusChanged(Mockito.argThat(event ->
                     event != null &&
-                        submitResult.getAs4MessageId().equals(event.getMessageId()) &&
-                        event.getToStatus() == eu.domibus.common.MessageStatus.WAITING_FOR_RETRY));
+                            submitResult.getAs4MessageId().equals(event.getMessageId()) &&
+                            event.getToStatus() == eu.domibus.common.MessageStatus.WAITING_FOR_RETRY));
         } finally {
-            itTestsService.resetBackJmsManager(savedJmsManagerField);
             itTestsService.deleteAllMessages(submitResult.getAs4MessageId());
         }
     }

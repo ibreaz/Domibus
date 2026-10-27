@@ -4,10 +4,14 @@ import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.cache.DomibusLocalCacheService;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
+import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.property.DomibusConfigurationService;
 import eu.domibus.api.property.DomibusPropertyException;
 import eu.domibus.api.property.DomibusPropertyMetadata;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.encryption.PasswordEncryptionService;
+import eu.domibus.core.property.DomibusPropertyProviderImpl;
 import eu.domibus.core.property.GlobalPropertyMetadataManager;
 import eu.domibus.core.property.PropertyChangeManager;
 import eu.domibus.core.property.PropertyProviderDispatcher;
@@ -18,6 +22,9 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.aop.support.AopUtils;
+import org.springframework.context.ApplicationContext;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.File;
 import java.io.IOException;
@@ -44,7 +51,7 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
     org.springframework.cache.CacheManager cacheManager;
 
     @Autowired
-    DomibusPropertyProvider domibusPropertyProvider;
+    DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     PropertyProviderDispatcher propertyProviderDispatcher;
@@ -60,6 +67,9 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
 
     @Autowired
     PropertyChangeManager propertyChangeManager;
+
+    @Autowired
+    ApplicationContext propertyApplicationContext;
 
     Domain defaultDomain = new Domain("default", "Default");
     File propertyFile;
@@ -88,12 +98,27 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
     }
 
     @Test
+    public void infrastructureReceivesTheReadOnlyProvider() {
+        DomibusPropertyProvider readOnlyProvider = propertyApplicationContext.getBean(DomibusPropertyProvider.class);
+        Assertions.assertSame(propertyApplicationContext.getBean(DomibusPropertyProvider.SPRING_BEAN_NAME), readOnlyProvider);
+        Assertions.assertEquals(DomibusPropertyProviderImpl.class, AopUtils.getTargetClass(readOnlyProvider));
+        Assertions.assertNotSame(domibusPropertyProvider, readOnlyProvider);
+        Assertions.assertSame(domibusPropertyProvider, propertyApplicationContext.getBean(DomibusPropertyManager.class));
+
+        Assertions.assertSame(readOnlyProvider, ReflectionTestUtils.getField(domainContextProvider, "domibusPropertyProvider"));
+        Assertions.assertSame(readOnlyProvider, ReflectionTestUtils.getField(
+                propertyApplicationContext.getBean(DomainService.class), "domibusPropertyProvider"));
+        Assertions.assertSame(readOnlyProvider, ReflectionTestUtils.getField(
+                propertyApplicationContext.getBean(PasswordEncryptionService.class), "domibusPropertyProvider"));
+    }
+
+    @Test
     public void testEncryptedPassword() {
         String originalEncryptionActive = domibusPropertyProvider.getProperty(DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE);
         String originalEncryptionProperties = domibusPropertyProvider.getProperty(DOMIBUS_PASSWORD_ENCRYPTION_PROPERTIES);
 
-        propertyProviderDispatcher.setInternalOrExternalProperty(defaultDomain, DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE, "true", true);
-        propertyProviderDispatcher.setInternalOrExternalProperty(defaultDomain, DOMIBUS_PASSWORD_ENCRYPTION_PROPERTIES, DOMIBUS_SECURITY_KEYSTORE_PASSWORD, true);
+        propertyChangeManager.setInternalOrExternalProperty(defaultDomain, DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE, "true", true);
+        propertyChangeManager.setInternalOrExternalProperty(defaultDomain, DOMIBUS_PASSWORD_ENCRYPTION_PROPERTIES, DOMIBUS_SECURITY_KEYSTORE_PASSWORD, true);
 
         String originalValue = domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_KEYSTORE_PASSWORD);
 
@@ -103,8 +128,8 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
         assertThat(newValueNotDecrypted, CoreMatchers.containsString("ENC("));
 
         domibusPropertyProvider.setProperty(DOMIBUS_SECURITY_KEYSTORE_PASSWORD, originalValue);
-        propertyProviderDispatcher.setInternalOrExternalProperty(defaultDomain, DOMIBUS_PASSWORD_ENCRYPTION_PROPERTIES, Objects.requireNonNullElse(originalEncryptionProperties, ""), true);
-        propertyProviderDispatcher.setInternalOrExternalProperty(defaultDomain, DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE, Objects.requireNonNullElse(originalEncryptionActive, "false"), true);
+        propertyChangeManager.setInternalOrExternalProperty(defaultDomain, DOMIBUS_PASSWORD_ENCRYPTION_PROPERTIES, Objects.requireNonNullElse(originalEncryptionProperties, ""), true);
+        propertyChangeManager.setInternalOrExternalProperty(defaultDomain, DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE, Objects.requireNonNullElse(originalEncryptionActive, "false"), true);
     }
     
     @Test
@@ -166,6 +191,9 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
         //finds it there
         cachedValue = getCachedValue(defaultDomain, propertyName);
         Assertions.assertEquals(newValue, actualValue);
+        // The manager inherits reads, but both beans must observe the same cache eviction and stored value.
+        DomibusPropertyProvider readOnlyProvider = propertyApplicationContext.getBean(DomibusPropertyProvider.class);
+        Assertions.assertEquals(newValue, readOnlyProvider.getProperty(defaultDomain, propertyName));
     }
 
     @Test
@@ -269,7 +297,6 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
         input.close();
     }
 
-
     @Test
     public void testGetSetGlobalPropertyWhenCurrentDomain() {
         String propName = DOMIBUS_PROPERTIES_PASSWORD_POLICY_PATTERN;
@@ -285,7 +312,6 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
         Assertions.assertEquals(originalValue, domibusPropertyProvider.getProperty(propName));
 
     }
-
 
     @Test
     public void testSetPropertyReplacesOK() throws IOException {

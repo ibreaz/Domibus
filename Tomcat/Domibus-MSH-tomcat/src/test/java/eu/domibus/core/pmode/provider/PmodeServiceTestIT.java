@@ -6,7 +6,7 @@ import eu.domibus.api.dynamicdyscovery.DynamicDiscoveryLookupEntity;
 import eu.domibus.api.model.MessageProperty;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.pmode.PModeService;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.common.model.configuration.Party;
 import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryLookupDao;
 import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryLookupHelper;
@@ -48,7 +48,7 @@ public class PmodeServiceTestIT extends AbstractTomcatTestIT {
     protected DynamicDiscoveryLookupHelper dynamicDiscoveryLookupHelper;
 
     @Autowired
-    DomibusPropertyProvider domibusPropertyProvider;
+    DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     PModeService pModeService;

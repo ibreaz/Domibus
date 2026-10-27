@@ -5,7 +5,7 @@ import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.earchive.EArchiveBatchUserMessage;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.multitenancy.DomainService;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.core.earchive.BatchEArchiveDTO;
 import eu.domibus.core.earchive.BatchEArchiveDTOBuilder;
 import eu.domibus.core.earchive.storage.EArchiveFileStorage;
@@ -71,7 +71,7 @@ public class FileSystemEArchivePersistenceE2EIT extends AbstractTomcatTestIT {
     protected EArchiveFileStorageProvider storageProvider;
 
     @Autowired
-    protected DomibusPropertyProvider domibusPropertyProvider;
+    protected DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     protected DomainService domainService;

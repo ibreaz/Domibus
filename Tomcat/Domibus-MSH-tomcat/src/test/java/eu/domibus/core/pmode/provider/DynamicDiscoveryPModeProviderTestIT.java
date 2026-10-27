@@ -10,7 +10,7 @@ import eu.domibus.api.model.ProcessingType;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.party.PartyService;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.common.model.configuration.Identifier;
 import eu.domibus.common.model.configuration.Party;
 import eu.domibus.common.ErrorCode;
@@ -60,7 +60,7 @@ public class DynamicDiscoveryPModeProviderTestIT extends AbstractTomcatTestIT {
     private DomainContextProvider domainContextProvider;
 
     @Autowired
-    private DomibusPropertyProvider domibusPropertyProvider;
+    private DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     private DataSource dataSource;

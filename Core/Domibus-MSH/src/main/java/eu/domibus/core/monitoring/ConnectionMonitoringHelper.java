@@ -4,7 +4,7 @@ import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.model.ProcessingType;
 import eu.domibus.api.party.PartyService;
 import eu.domibus.api.property.DomibusPropertyException;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.common.model.configuration.Party;
 import eu.domibus.core.message.testservice.TestServiceException;
 import eu.domibus.core.pmode.provider.PModeProvider;
@@ -38,9 +38,9 @@ public class ConnectionMonitoringHelper {
 
     protected final PModeProvider pModeProvider;
 
-    private final DomibusPropertyProvider domibusPropertyProvider;
+    private final DomibusPropertyManager domibusPropertyProvider;
 
-    public ConnectionMonitoringHelper(PartyService partyService, PModeProvider pModeProvider, DomibusPropertyProvider domibusPropertyProvider) {
+    public ConnectionMonitoringHelper(PartyService partyService, PModeProvider pModeProvider, DomibusPropertyManager domibusPropertyProvider) {
         this.partyService = partyService;
         this.pModeProvider = pModeProvider;
         this.domibusPropertyProvider = domibusPropertyProvider;

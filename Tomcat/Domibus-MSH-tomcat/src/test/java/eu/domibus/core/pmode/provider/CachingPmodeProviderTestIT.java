@@ -7,7 +7,7 @@ import eu.domibus.api.ebms3.MessageExchangePattern;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pmode.PModeValidationException;
 import eu.domibus.api.property.DomibusProperty;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.common.model.configuration.Action;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.common.model.configuration.Mpc;
@@ -49,7 +49,7 @@ public class CachingPmodeProviderTestIT extends AbstractTomcatTestIT {
     DomibusPropertyResourceHelperImpl configurationPropertyResourceHelper;
 
     @Autowired
-    DomibusPropertyProvider domibusPropertyProvider;
+    DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     PModeResource adminGui;

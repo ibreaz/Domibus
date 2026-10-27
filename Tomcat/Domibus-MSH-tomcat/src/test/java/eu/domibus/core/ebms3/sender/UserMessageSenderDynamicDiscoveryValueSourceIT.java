@@ -2,7 +2,7 @@ package eu.domibus.core.ebms3.sender;
 
 import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.model.DynamicDiscoveryValueSource;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,7 +25,7 @@ class UserMessageSenderDynamicDiscoveryValueSourceIT extends AbstractTomcatTestI
     private UserMessageSender userMessageSender;
 
     @Autowired
-    private DomibusPropertyProvider domibusPropertyProvider;
+    private DomibusPropertyManager domibusPropertyProvider;
 
     private String originalDynamicDiscoveryEnabled;
     private String originalLookupSource;

@@ -26,7 +26,7 @@ import eu.domibus.api.pmode.PModeArchiveInfo;
 import eu.domibus.api.pmode.PModeService;
 import eu.domibus.api.pmode.PModeValidationException;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.api.scheduler.DomibusQuartzStatusService;
 import eu.domibus.api.security.AuthenticationException;
 import eu.domibus.api.security.CertificatePurpose;
@@ -159,7 +159,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     protected DomainContextProvider domainContextProvider;
 
     @Autowired
-    DomibusPropertyProvider domibusPropertyProvider;
+    DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     MultiDomainCryptoService multiDomainCertificateProvider;
@@ -4628,7 +4628,6 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_SCOPE, "myScope");
         domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_SERVER_URL, "http://localhost:8080/auth");
         domibusPropertyProvider.setBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_MTLS_ACTIVE, true);
-
 
         try {
             final DynamicDiscoveryService dynamicDiscoveryClient = dynamicDiscoveryServiceRealInstance.createDynamicDiscoveryClient();

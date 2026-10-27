@@ -6,7 +6,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.multitenancy.*;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.api.security.AuthRole;
 import eu.domibus.api.user.User;
 import eu.domibus.api.user.UserState;
@@ -15,6 +15,7 @@ import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.plugin.BackendConnectorProvider;
 import eu.domibus.core.pmode.provider.PModeProvider;
+import eu.domibus.core.property.PropertyChangeManager;
 import eu.domibus.core.property.PropertyProviderDispatcher;
 import eu.domibus.core.spring.DomibusApplicationContextListener;
 import eu.domibus.core.spring.DomibusRootConfiguration;
@@ -155,10 +156,13 @@ public abstract class AbstractIT {
     protected BackendConnectorProvider backendConnectorProvider;
 
     @Autowired
-    public DomibusPropertyProvider domibusPropertyProvider;
+    public DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     public PropertyProviderDispatcher propertyProviderDispatcher;
+
+    @Autowired
+    public PropertyChangeManager propertyChangeManager;
 
     @PersistenceContext(unitName = JPAConstants.PERSISTENCE_UNIT_NAME)
     protected EntityManager em;
@@ -268,7 +272,7 @@ public abstract class AbstractIT {
                 LOG.warn("Domibus Application Context initialization failed", ex);
             } finally {
                 springContextInitialized = true;
-                propertyProviderDispatcher.setInternalOrExternalProperty(null, "domibus.deployment.clustered", "false", true);
+                propertyChangeManager.setInternalOrExternalProperty(null, "domibus.deployment.clustered", "false", true);
             }
         }
         //set the default domain as the current domain
@@ -339,11 +343,10 @@ public abstract class AbstractIT {
         userManagementService.updateUsers(superUsers);
     }
 
-
     protected void setGlobalProperty(String name, String value) {
         final Domain currentDomainSafely = domainContextProvider.getCurrentDomainSafely();
         domainContextProvider.clearCurrentDomain();
-        domibusPropertyProvider.setProperty(name, value);
+        propertyChangeManager.setInternalOrExternalProperty(null, name, value, true);
 
         domainContextProvider.setCurrentDomain(currentDomainSafely);
     }
@@ -393,7 +396,6 @@ public abstract class AbstractIT {
         String jsonStr = new String(IOUtils.toByteArray(userMessageTemplate.getInputStream()), UTF_8);
         return new ObjectMapper().readValue(jsonStr, UserMessage.class);
     }
-
 
     protected void waitUntilDatabaseIsInitialized(Callable<Boolean> conditionEvaluator) {
         await().atMost(1, TimeUnit.MINUTES).pollInterval(500, TimeUnit.MILLISECONDS).until(conditionEvaluator);

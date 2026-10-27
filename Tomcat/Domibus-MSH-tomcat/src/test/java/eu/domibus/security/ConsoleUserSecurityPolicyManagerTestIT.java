@@ -5,7 +5,7 @@ import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomibusTaskExecutor;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.api.user.UserManagementException;
 import eu.domibus.common.JPAConstants;
 import eu.domibus.core.multitenancy.dao.UserDomainDao;
@@ -43,7 +43,7 @@ public class ConsoleUserSecurityPolicyManagerTestIT extends AbstractTomcatTestIT
     UserDomainDao userDomainDao;
 
     @Autowired
-    DomibusPropertyProvider domibusPropertyProvider;
+    DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     protected DomainContextProvider domainContextProvider;

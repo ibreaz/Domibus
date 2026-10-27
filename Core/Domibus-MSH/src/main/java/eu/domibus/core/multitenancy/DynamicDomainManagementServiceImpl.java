@@ -5,7 +5,7 @@ import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.multitenancy.DomainsAware;
 import eu.domibus.api.plugin.BackendConnectorService;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.core.converter.DomibusCoreMapper;
 import eu.domibus.core.multitenancy.dao.DomainDao;
 import eu.domibus.ext.domain.DomainDTO;
@@ -33,7 +33,7 @@ public class DynamicDomainManagementServiceImpl implements DynamicDomainManageme
 
     private final DomainService domainService;
 
-    private final DomibusPropertyProvider domibusPropertyProvider;
+    private final DomibusPropertyManager domibusPropertyProvider;
 
     private final DomainDao domainDao;
 
@@ -48,7 +48,7 @@ public class DynamicDomainManagementServiceImpl implements DynamicDomainManageme
     private final BackendConnectorService backendConnectorService;
 
     public DynamicDomainManagementServiceImpl(DomainService domainService,
-                                              DomibusPropertyProvider domibusPropertyProvider,
+                                              DomibusPropertyManager domibusPropertyProvider,
                                               DomainDao domainDao,
                                               SignalService signalService,
                                               List<DomainsAware> domainsAwareList,

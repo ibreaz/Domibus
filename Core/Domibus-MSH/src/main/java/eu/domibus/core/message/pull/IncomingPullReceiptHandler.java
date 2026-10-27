@@ -1,9 +1,6 @@
 package eu.domibus.core.message.pull;
 
-import eu.domibus.api.ebms3.model.Ebms3Messaging;
-import eu.domibus.api.ebms3.model.Ebms3MessagingWithSecurityProfileMetadata;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
-import eu.domibus.api.messaging.MessageNotFoundException;
 import eu.domibus.api.model.*;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.reliability.ReliabilityException;
@@ -23,7 +20,9 @@ import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.util.SoapUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.apache.cxf.interceptor.Fault;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.stereotype.Service;
 import org.xml.sax.SAXException;
 
@@ -87,20 +86,13 @@ public class IncomingPullReceiptHandler {
         ReliabilityChecker.CheckResult reliabilityCheckResult = ReliabilityChecker.CheckResult.PULL_FAILED;
         ResponseHandler.ResponseStatus isOk = null;
         LegConfiguration legConfiguration = null;
-        if (userMessage == null) {
-            LOG.error("[PULL_RECEIPT]:Message:[{}] received a pull acknowledgement but the user message is not found", messageId);
-            return messageBuilder.getSoapMessage(EbMS3ExceptionBuilder.getInstance()
-                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0302)
-                    .message(String.format("No message in waiting for callback state found for receipt referring to :[%s]", messageId))
-                    .refToMessageId(messageId)
-                    .build());
-        }
-        LOG.putMDC(DomibusLogger.MDC_FROM, userMessage.getPartyInfo().getFromParty());
-        LOG.putMDC(DomibusLogger.MDC_TO, userMessage.getPartyInfo().getToParty());
-        LOG.putMDC(DomibusLogger.MDC_CONVERSATION_ID, userMessage.getConversationId());
         LOG.debug("Handle PULL receipt [{}]", userMessage);
 
         if (MessageStatus.WAITING_FOR_RECEIPT != userMessageLog.getMessageStatus()) {
+            if (MessageStatus.ACKNOWLEDGED == userMessageLog.getMessageStatus() && pullMessageService.hasReceipt(userMessage.getEntityId())) {
+                LOG.warn("[PULL_RECEIPT]:Message:[{}] received a pull acknowledgement but its status is already [{}]. Ignoring duplicate pull receipt.", messageId, userMessageLog.getMessageStatus());
+                return null;
+            }
             LOG.error("[PULL_RECEIPT]:Message:[{}] received a pull acknowledgement but its status is [{}]", messageId, userMessageLog.getMessageStatus());
             return messageBuilder.getSoapMessage(EbMS3ExceptionBuilder.getInstance()
                     .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0302)
@@ -133,24 +125,51 @@ public class IncomingPullReceiptHandler {
 
             reliabilityCheckResult = reliabilityChecker.check(soapMessage, request, responseResult, legConfiguration.getReliability(), pullReceiptMatcher);
         } catch (final SOAPFaultException soapFEx) {
+            if (pullMessageService.hasReceipt(userMessage.getEntityId())) {
+                LOG.warn("A SOAP fault occurred when handling pull receipt for message with ID [{}], but a previous receipt has already been processed. Ignoring duplicate pull receipt.", messageId);
+                return null;
+            }
             throwable = soapFEx;
             LOG.error("A SOAP fault occurred when handling pull receipt for message with ID [{}]", messageId, soapFEx);
             if (soapFEx.getCause() instanceof Fault && soapFEx.getCause().getCause() instanceof EbMS3Exception) {
                 reliabilityChecker.handleEbms3Exception((EbMS3Exception) soapFEx.getCause().getCause(), userMessage);
             }
         } catch (final EbMS3Exception e) {
+            if (pullMessageService.hasReceipt(userMessage.getEntityId())) {
+                LOG.warn("An EbMS3 exception occurred when handling pull receipt for message with ID [{}], but a previous receipt has already been processed. Ignoring duplicate pull receipt.", messageId);
+                return null;
+            }
             throwable = e;
             LOG.error("EbMS3 exception occurred when handling pull receipt for message with ID [{}]", messageId, e);
             reliabilityChecker.handleEbms3Exception(e, userMessage);
         } catch (ReliabilityException r) {
+            if (pullMessageService.hasReceipt(userMessage.getEntityId())) {
+                LOG.warn("A Reliability exception occurred when handling pull receipt for message with ID [{}], but a previous receipt has already been processed. Ignoring duplicate pull receipt.", messageId);
+                return null;
+            }
             throwable = r;
             LOG.error("Reliability exception occurred when handling pull receipt for message with ID [{}]", messageId, r);
         } catch (Throwable tr) {
             throwable = tr;
-        } finally {
-            final PullRequestResult pullRequestResult = pullMessageService.updatePullMessageAfterIncomingReceipt(reliabilityCheckResult, isOk, responseResult, request, userMessageLog, legConfiguration, userMessage);
-            pullMessageService.releaseLockAfterReceipt(pullRequestResult);
         }
+
+        if (throwable == null && reliabilityCheckResult != ReliabilityChecker.CheckResult.OK && pullMessageService.hasReceipt(userMessage.getEntityId())) {
+            LOG.warn("Reliability check failed when handling pull receipt for message with ID [{}], but a previous receipt has already been processed. Ignoring duplicate pull receipt.", messageId);
+            return null;
+        }
+
+        final PullRequestResult pullRequestResult;
+        try {
+            pullRequestResult = pullMessageService.updatePullMessageAfterIncomingReceipt(reliabilityCheckResult, isOk, responseResult, request, userMessageLog, legConfiguration, userMessage);
+        } catch (RuntimeException e) {
+            if (reliabilityCheckResult == ReliabilityChecker.CheckResult.OK && isUniqueConstraintViolation(e)
+                    && pullMessageService.hasReceipt(userMessage.getEntityId())) {
+                LOG.warn("Duplicate pull receipt for message [{}]. Related duplicate-key errors are expected. The receipt will be accepted and ignored after rollback.", messageId);
+                throw new DuplicateIncomingPullReceiptException(userMessage.getEntityId(), messageId, e);
+            }
+            throw e;
+        }
+        pullMessageService.releaseLockAfterReceipt(pullRequestResult);
         if ((isOk != ResponseHandler.ResponseStatus.OK && isOk != ResponseHandler.ResponseStatus.WARNING) ||
                 (reliabilityCheckResult != ReliabilityChecker.CheckResult.OK)) {
             LOG.businessError(BUS_MESSAGE_RECEIPT_RECEIVED_FAILED, throwable, ProcessingType.PULL);
@@ -165,6 +184,17 @@ public class IncomingPullReceiptHandler {
 
         // when the pull receipt is valid, no response is expected back
         return null;
+    }
+
+    private boolean isUniqueConstraintViolation(Throwable exception) {
+        final ConstraintViolationException constraintViolation = ExceptionUtils.throwableOfType(exception, ConstraintViolationException.class);
+        if (constraintViolation == null) {
+            return false;
+        }
+        // Hibernate 5 does not expose the constraint kind: use the database-specific duplicate-key codes.
+        return constraintViolation.getErrorCode() == 1 // Oracle
+                || constraintViolation.getErrorCode() == 1062 // MySQL
+                || "23505".equals(constraintViolation.getSQLState()); // H2
     }
 
     protected SOAPMessage getSoapMessage(String messageId, LegConfiguration legConfiguration, UserMessage userMessage) throws EbMS3Exception {

@@ -90,37 +90,37 @@ public class IncomingUserMessageReceiptHandler implements IncomingMessageHandler
 
         Ebms3Messaging ebms3Messaging = ebms3MessagingWithSecurityProfileMetadata.getEbms3Messaging();
         String refToMessageId = ebms3Messaging.getSignalMessage().getMessageInfo().getRefToMessageId();
+        String receiptId = ebms3Messaging.getSignalMessage().getMessageInfo().getMessageId();
 
-        return handleIncomingReceipt(request, refToMessageId);
+        return handleIncomingReceipt(request, refToMessageId, receiptId);
     }
 
-    protected SOAPMessage handleIncomingReceipt(SOAPMessage request, String messageId) {
+    protected SOAPMessage handleIncomingReceipt(SOAPMessage request, String messageId, String receiptId) {
         final UserMessageLog userMessageLog = userMessageLogDao.findByMessageId(messageId, MSHRole.SENDING);
         if (userMessageLog == null) {
-            LOG.error("Could not handle incoming receipt: UserMessageLog not found for messageId [{}]", messageId);
+            LOG.error("Could not handle incoming receipt [{}]: UserMessageLog not found for messageId [{}]", receiptId, messageId);
             throw new MessageNotFoundException(messageId);
         }
         final UserMessage userMessage = userMessageDao.findByEntityId(userMessageLog.getEntityId());
         if (userMessage == null) {
-            LOG.error("Could not handle incoming receipt: UserMessage not found for entityId [{}] with messageId [{}]", userMessageLog.getEntityId(), messageId);
+            LOG.error("Could not handle incoming receipt [{}]: UserMessage not found for entityId [{}] with messageId [{}]", receiptId, userMessageLog.getEntityId(), messageId);
             throw new MessageNotFoundException(messageId);
         }
         UserMessageDefaultService.setMDCContext(userMessage);
 
         if (userMessage.isSourceMessage()) {
-            LOG.debug("Received a UserMessage receipt for a source message with ID [{}]", messageId);
+            LOG.debug("Received a UserMessage receipt [{}] for a source message with ID [{}]", receiptId, messageId);
             return handleSourceUserMessageReceipt(request, messageId, userMessageLog, userMessage);
         }
 
         if (userMessageLog.getProcessingType() == ProcessingType.PULL) {
-            LOG.debug("Received a UserMessage receipt for a pull message with ID [{}]", messageId);
+            LOG.debug("Received a UserMessage receipt [{}] for a pull message with ID [{}]", receiptId, messageId);
             return incomingPullReceiptHandler.handlePullRequestReceipt(request, messageId, userMessageLog, userMessage);
         }
 
         // we received a receipt that is not a split-and-join receipt, nor a pull receipt, so we cannot handle it; we throw an exception so the sender of the receipt can retry sending it later
-        // TODO: EDELIVERY-4092 maybe log more info from the incoming SOAP request here, to help with debugging
-        LOG.warn("Could not handle incoming receipt for message entity id [{}] with messageId [{}]: processing type is [{}], messageFragment flag is [{}], sourceMessage flag is [{}]",
-                userMessage.getEntityId(), messageId, userMessageLog.getProcessingType(), userMessage.isMessageFragment(), userMessage.isSourceMessage());
+        LOG.warn("Could not handle incoming receipt [{}] for message entity id [{}] with messageId [{}]: processing type is [{}], messageFragment flag is [{}], sourceMessage flag is [{}]",
+                receiptId, userMessage.getEntityId(), messageId, userMessageLog.getProcessingType(), userMessage.isMessageFragment(), userMessage.isSourceMessage());
 
         return messageBuilder.getSoapMessage(EbMS3ExceptionBuilder.getInstance()
                 .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0302)

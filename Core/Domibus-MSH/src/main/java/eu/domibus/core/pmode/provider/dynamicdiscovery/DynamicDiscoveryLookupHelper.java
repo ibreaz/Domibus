@@ -7,7 +7,6 @@ import eu.domibus.api.model.DynamicDiscoveryValueSource;
 import eu.domibus.api.pki.CertificateService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import javax.persistence.PersistenceException;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.hibernate.exception.ConstraintViolationException;
@@ -15,6 +14,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import javax.persistence.PersistenceException;
 import java.security.cert.X509Certificate;
 import java.util.Date;
 import java.util.List;
@@ -137,18 +137,18 @@ public class DynamicDiscoveryLookupHelper {
 
     /** Matches only the source's known lookup constraint, not arbitrary integrity errors or SQL message text. */
     private boolean isLookupUniqueConstraintViolation(Throwable exception, DynamicDiscoveryValueSource source) {
-        final String expectedConstraint = source.isPartyToLookup() ? "UK_DDC_LOOKUP_KEY" : "UK_DDC_FINAL_RECIPIENT_PARTY";
-        for (Throwable cause : ExceptionUtils.getThrowableList(exception)) {
-            if (cause instanceof ConstraintViolationException) {
-                final String constraintName = ((ConstraintViolationException) cause).getConstraintName();
-                // H2 includes index details after " INDEX "; Oracle/MySQL can qualify the constraint with its schema/table.
-                final String qualifiedName = StringUtils.substringBefore(constraintName, " INDEX ");
-                final String unqualifiedName = StringUtils.substringAfterLast(qualifiedName, ".");
-                return StringUtils.equalsIgnoreCase(expectedConstraint,
-                        StringUtils.isEmpty(unqualifiedName) ? qualifiedName : unqualifiedName);
-            }
+        final ConstraintViolationException constraintViolation = ExceptionUtils.throwableOfType(exception, ConstraintViolationException.class);
+        if (constraintViolation == null) {
+            LOG.debug("No Hibernate ConstraintViolationException found in cause chain for source [{}]", source);
+            return false;
         }
-        return false;
+        final String expectedConstraint = source.isPartyToLookup() ? "UK_DDC_LOOKUP_KEY" : "UK_DDC_FINAL_RECIPIENT_PARTY";
+        final String constraintName = constraintViolation.getConstraintName();
+        // H2 includes index details after " INDEX "; Oracle/MySQL can qualify the constraint with its schema/table.
+        final String qualifiedName = StringUtils.substringBefore(constraintName, " INDEX ");
+        final String unqualifiedName = StringUtils.substringAfterLast(qualifiedName, ".");
+        return StringUtils.equalsIgnoreCase(expectedConstraint,
+                StringUtils.isEmpty(unqualifiedName) ? qualifiedName : unqualifiedName);
     }
 
     /** Compares persisted discovery data, excluding generated IDs, audit fields and lookup timestamps. */

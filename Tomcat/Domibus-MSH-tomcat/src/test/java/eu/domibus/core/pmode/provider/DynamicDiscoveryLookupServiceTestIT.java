@@ -10,8 +10,10 @@ import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryLookupSer
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.test.common.PKIUtil;
+import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.apache.commons.lang3.time.DateUtils;
 import org.aopalliance.intercept.MethodInterceptor;
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,6 +35,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -345,21 +348,51 @@ public class DynamicDiscoveryLookupServiceTestIT extends AbstractTomcatTestIT {
     }
 
     @ParameterizedTest
-    @EnumSource(value = DynamicDiscoveryValueSource.class, names = {"FINAL_RECIPIENT", "PARTY_TO"})
-    public void invalidLookupInsertIsNotSuppressed(DynamicDiscoveryValueSource source) {
+    @CsvSource({"FINAL_RECIPIENT,false", "PARTY_TO,false", "FINAL_RECIPIENT,true", "PARTY_TO,true"})
+    public void invalidLookupInsertIsNotSuppressed(DynamicDiscoveryValueSource source, boolean missingPartyType) {
         final String finalRecipient = "0208:invalid-lookup";
         final String lookupKey = "f".repeat(64);
         final String partyName = "invalid-lookup-party";
         final X509Certificate certificate = new PKIUtil().createCertificateWithSubject(
                 BigInteger.valueOf(17398), "CN=" + partyName + ",O=eDelivery,C=EU");
-        final String oversizedEndpoint = "http://example.test/" + "x".repeat(10000);
-        final DataIntegrityViolationException failure = assertThrows(DataIntegrityViolationException.class,
-                () -> dynamicDiscoveryLookupService.afterDynamicDiscoveryLookup(finalRecipient, oversizedEndpoint,
-                        partyName, "partyType", List.of("process"), partyName, certificate, source, lookupKey));
-        LOG.info("Invalid [{}] discovery endpoint correctly rejected by the database, not treated as a duplicate", source, failure);
-        assertTrue(dynamicDiscoveryLookupDao.findAll().isEmpty());
-        assertNull(dynamicDiscoveryLookupService.getEndpointURL(finalRecipient), "Failed insert must not populate URL cache");
-        assertNull(dynamicDiscoveryLookupService.getPartyToEndpointURL(lookupKey));
+        final String endpoint = missingPartyType ? "http://example.test/msh" : "http://example.test/" + "x".repeat(10000);
+        final String partyType = missingPartyType ? null : "partyType";
+        final AtomicInteger lookupInserts = new AtomicInteger();
+        final AtomicInteger recoveryReads = new AtomicInteger();
+        // Observe real DAO calls without replacing their results or the database exception.
+        final MethodInterceptor observeLookupRecovery = invocation -> {
+            final String methodName = invocation.getMethod().getName();
+            if ("createInNewTransaction".equals(methodName)) {
+                lookupInserts.incrementAndGet();
+            }
+            if ("findByFinalRecipientInNewTransaction".equals(methodName)
+                    || "findByPartyToLookupKeyInNewTransaction".equals(methodName)) {
+                recoveryReads.incrementAndGet();
+            }
+            return invocation.proceed();
+        };
+        final Advised daoProxy = (Advised) dynamicDiscoveryLookupDao;
+        daoProxy.addAdvice(0, observeLookupRecovery);
+        try {
+            final DataIntegrityViolationException failure = assertThrows(DataIntegrityViolationException.class,
+                    () -> dynamicDiscoveryLookupService.afterDynamicDiscoveryLookup(finalRecipient, endpoint,
+                            partyName, partyType, List.of("process"), partyName, certificate, source, lookupKey));
+            LOG.info("Invalid [{}] discovery data (missing party type [{}]) correctly rejected by the database, not treated as a duplicate",
+                    source, missingPartyType, failure);
+            assertEquals(1, lookupInserts.get(), "The observer must see the real lookup insertion attempt");
+            assertEquals(0, recoveryReads.get(), "Non-duplicate integrity errors must not trigger either recovery read");
+            if (missingPartyType) {
+                final ConstraintViolationException constraintFailure = ExceptionUtils.throwableOfType(failure, ConstraintViolationException.class);
+                assertNotNull(constraintFailure, "The database must report a Hibernate constraint violation");
+                assertNull(constraintFailure.getConstraintName(),
+                        "The NOT NULL violation must exercise a non-unique Hibernate constraint violation");
+            }
+            assertTrue(dynamicDiscoveryLookupDao.findAll().isEmpty());
+            assertNull(dynamicDiscoveryLookupService.getEndpointURL(finalRecipient), "Failed insert must not populate URL cache");
+            assertNull(dynamicDiscoveryLookupService.getPartyToEndpointURL(lookupKey));
+        } finally {
+            daoProxy.removeAdvice(observeLookupRecovery);
+        }
     }
 
     @ParameterizedTest

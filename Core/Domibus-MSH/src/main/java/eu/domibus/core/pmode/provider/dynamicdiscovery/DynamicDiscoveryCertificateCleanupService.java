@@ -5,6 +5,8 @@ import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pki.MultiDomainCryptoService;
 import eu.domibus.api.pki.SecurityProfileProvider;
 import eu.domibus.api.pki.SecurityProfileService;
+import eu.domibus.api.pmode.PModeValidationException;
+import eu.domibus.api.pmode.ValidationIssue;
 import eu.domibus.api.security.CertificatePurpose;
 import eu.domibus.api.security.SecurityProfileConfiguration;
 import eu.domibus.api.security.StoreEntry;
@@ -103,6 +105,7 @@ public class DynamicDiscoveryCertificateCleanupService {
     /**
      * Captures aliases and certificate fingerprints while the manually removed parties still exist.
      * Uses the same discovery SIGN evidence and legacy/profile aliases as expiry, without an age cutoff.
+     * Rejects removal if a present certificate lacks that evidence; absent aliases do not block removal.
      * Does not delete entries; the caller must first save the updated PMode successfully.
      *
      * @return truststore alias to current certificate fingerprint, for rechecking before deletion
@@ -115,13 +118,59 @@ public class DynamicDiscoveryCertificateCleanupService {
         }
         final List<SecurityProfileConfiguration> configurations = securityProfileProvider.getSecurityProfileConfigurations(domainProvider.getCurrentDomain());
         final Map<String, StoreEntry> truststoreEntries = getTruststoreEntriesByAlias();
+        final Map<String, Set<String>> fingerprintsByPartyName = dynamicDiscoveryLookupDao.findCertificateFingerprintsByPartyNames(partyNames);
         final Set<String> aliases = getDiscoveryCertificateAliases(partyNames, configurations,
-                dynamicDiscoveryLookupDao.findCertificateFingerprintsByPartyNames(partyNames), truststoreEntries);
+                fingerprintsByPartyName, truststoreEntries);
+        validateCertificateOwnershipForRemoval(partyNames, configurations, fingerprintsByPartyName, truststoreEntries, aliases);
         aliases.removeAll(dynamicPartyCertificateAliases.getProtectedAliases(partyNames, configurations));
         for (String alias : aliases) {
             certificateFingerprintsByAlias.put(alias, truststoreEntries.get(alias).getFingerprints());
         }
         return certificateFingerprintsByAlias;
+    }
+
+    /** Validates the entire selection before the caller deletes any party or saves a PMode. */
+    private void validateCertificateOwnershipForRemoval(List<String> partyNames,
+                                                         List<SecurityProfileConfiguration> configurations,
+                                                         Map<String, Set<String>> fingerprintsByPartyName,
+                                                         Map<String, StoreEntry> truststoreEntries,
+                                                         Set<String> discoveredAliases) {
+        final List<ValidationIssue> issues = new ArrayList<>();
+        for (String partyName : partyNames) {
+            addUnverifiedCertificateRemovalIssue(partyName, null, fingerprintsByPartyName, truststoreEntries, discoveredAliases, issues);
+            for (SecurityProfileConfiguration configuration : configurations) {
+                addUnverifiedCertificateRemovalIssue(partyName, configuration, fingerprintsByPartyName, truststoreEntries, discoveredAliases, issues);
+            }
+        }
+        if (!issues.isEmpty()) {
+            throw new PModeValidationException("Cannot delete dynamic parties with unverified certificates. No changes were saved.", issues);
+        }
+    }
+
+    private void addUnverifiedCertificateRemovalIssue(String partyName, SecurityProfileConfiguration configuration,
+                                                       Map<String, Set<String>> fingerprintsByPartyName,
+                                                       Map<String, StoreEntry> truststoreEntries,
+                                                       Set<String> discoveredAliases, List<ValidationIssue> issues) {
+        final Set<String> unverifiedAliases = dynamicPartyCertificateAliases.getAliasesForProfile(partyName, configuration);
+        unverifiedAliases.retainAll(truststoreEntries.keySet());
+        unverifiedAliases.removeAll(discoveredAliases);
+        final String signatureAlias = securityProfileService.getCertificateAliasForPurpose(partyName, configuration, CertificatePurpose.SIGN);
+        if (unverifiedAliases.isEmpty()) {
+            LOG.debug("No certificate ownership issue for dynamic party [{}] and SIGN alias [{}]: associated truststore aliases are absent or verified",
+                    partyName, signatureAlias);
+            return;
+        }
+        final String reason;
+        if (CollectionUtils.isEmpty(fingerprintsByPartyName.get(partyName))) {
+            reason = "there is no recorded dynamic-discovery SIGN fingerprint";
+        } else if (!truststoreEntries.containsKey(signatureAlias)) {
+            reason = "SIGN certificate [" + signatureAlias + "] is missing";
+        } else {
+            reason = "SIGN certificate [" + signatureAlias + "] does not match any recorded dynamic-discovery SIGN fingerprint";
+        }
+        issues.add(new ValidationIssue("Cannot delete dynamic party [" + partyName + "]: certificate aliases "
+                + unverifiedAliases + " cannot be removed because " + reason
+                + ". Review the truststore and dynamic-discovery records before retrying.", ValidationIssue.Level.ERROR));
     }
 
     /**

@@ -5016,9 +5016,11 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     }
 
     @ParameterizedTest
-    @CsvSource({"false,false", "false,true", "true,false", "true,true"})
-    public void manualPartyRemovalPreservesCertificatesWithoutDiscoveryEvidence(boolean profilesActive,
-                                                                                boolean removeLookup) throws Exception {
+    @CsvSource({"false,false,false", "false,true,false", "true,false,false", "true,true,false",
+            "false,false,true", "false,true,true", "true,false,true", "true,true,true"})
+    public void manualPartyRemovalRequiresEvidenceForPresentCertificates(boolean profilesActive,
+                                                                         boolean removeLookup,
+                                                                         boolean certificatesAbsent) throws Exception {
         capturePartyToLookupTestState();
         final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
         final String finalRecipient = "0208:manual-removal-unverified-certificate";
@@ -5037,6 +5039,16 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             assertNotNull(multiDomainPModeProvider.findUserMessageExchangeContext(
                     firstMessage, MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
             final String signAlias = securityProfileService.getCertificateAliasForPurpose(partyName, configuration, CertificatePurpose.SIGN);
+            final String encryptAlias = securityProfileService.getCertificateAliasForPurpose(partyName, configuration, CertificatePurpose.ENCRYPT);
+            final X509Certificate signCertificate = certificates.get("http://www.w3.org/2002/03/xkms#Signature");
+            final X509Certificate encryptCertificate = profilesActive
+                    ? certificates.get("http://www.w3.org/2002/03/xkms#Encryption") : signCertificate;
+            assertEquals(signCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, signAlias));
+            assertEquals(encryptCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, encryptAlias));
+            if (profilesActive) {
+                assertNotEquals(signAlias, encryptAlias);
+                assertNotEquals(signCertificate, encryptCertificate);
+            }
             if (removeLookup) {
                 deleteAllFinalRecipients();
             } else {
@@ -5044,28 +5056,62 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                         BigInteger.valueOf(1739203), "CN=manually-replaced,O=eDelivery,C=EU");
                 multiDomainCertificateProvider.addCertificateToTrustStore(DOMAIN, replacement, signAlias, true);
             }
+            if (certificatesAbsent) {
+                multiDomainCertificateProvider.removeCertificatesFromTrustStore(DOMAIN,
+                        profilesActive ? List.of(signAlias, encryptAlias) : List.of(signAlias));
+                assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, signAlias));
+                assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, encryptAlias));
+            }
             final List<StoreEntry> entriesBeforeRemoval = new ArrayList<>(multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
+            final KeystorePersistenceInfo truststoreInfo = keystorePersistenceService.getTrustStorePersistenceInfo();
+            final byte[] persistedTruststore = keystorePersistenceService.loadStore(truststoreInfo).getContent();
+            final PModeArchiveInfo pmodeBeforeRemoval = pModeService.getCurrentPMode();
+            final byte[] persistedPmode = pModeService.getPModeFile(pmodeBeforeRemoval.getId());
+            final DynamicDiscoveryLookupEntity lookupBeforeRemoval = dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient);
             final List<eu.domibus.api.party.Party> parties = partyService.getParties(null, null, null, null, null, 0, 1000);
             assertTrue(parties.removeIf(party -> partyName.equals(party.getName())));
-            partyService.updateParties(parties, new HashMap<>());
-            assertNull(dynamicPartyDao.findDynamicParty(partyName));
-            assertNull(multiDomainPModeProvider.getPartyByName(partyName));
-            assertEquals(entriesBeforeRemoval, multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN),
-                    "Manual removal must not delete certificates without matching discovery SIGN evidence");
+            if (certificatesAbsent) {
+                partyService.updateParties(parties, new HashMap<>());
+                assertNull(dynamicPartyDao.findDynamicParty(partyName));
+                assertNull(multiDomainPModeProvider.getPartyByName(partyName));
+                assertEquals(entriesBeforeRemoval, multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
 
-            final UserMessage nextMessage = buildUserMessage(finalRecipient);
-            nextMessage.setMessageId(UUID.randomUUID() + "@domibus.eu");
-            final EbMS3Exception error = assertThrows(EbMS3Exception.class,
-                    () -> multiDomainPModeProvider.findUserMessageExchangeContext(nextMessage, MSHRole.SENDING,
-                            ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
-            LOG.info("Rediscovery must still reject an occupied alias after removal without certificate evidence; profiles [{}], lookup removed [{}]",
-                    profilesActive, removeLookup, error);
-            assertEquals(ErrorCode.EBMS_0003, error.getErrorCodeObject());
-            assertEquals(nextMessage.getMessageId(), error.getRefToMessageId());
-            assertTrue(error.getMessage().contains("already present without an existing dynamic party owning it"));
-            assertTrue(error.getMessage().contains(partyName));
-            assertEquals(entriesBeforeRemoval, multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
-            assertNull(dynamicPartyDao.findDynamicParty(partyName));
+                final UserMessage nextMessage = buildUserMessage(finalRecipient);
+                nextMessage.setMessageId(UUID.randomUUID() + "@domibus.eu");
+                assertEquals(partyName, multiDomainPModeProvider.findUserMessageExchangeContext(nextMessage, MSHRole.SENDING,
+                        ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT).getReceiverParty());
+                assertNotNull(dynamicPartyDao.findDynamicParty(partyName));
+                assertEquals(signCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, signAlias));
+                assertEquals(encryptCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, encryptAlias));
+            } else {
+                final PModeValidationException error = assertThrows(PModeValidationException.class,
+                        () -> partyService.updateParties(parties, new HashMap<>()));
+                LOG.info("Expected rejection of party removal with unverified certificates; profiles [{}], lookup removed [{}]",
+                        profilesActive, removeLookup, error);
+                final String issues = error.getIssues().stream().map(issue -> issue.getMessage()).collect(Collectors.joining("\n"));
+                assertTrue(issues.contains("Cannot delete dynamic party [" + partyName + "]"), issues);
+                assertTrue(issues.contains(signAlias), issues);
+                assertTrue(issues.contains(encryptAlias), issues);
+                assertTrue(issues.contains(removeLookup ? "no recorded dynamic-discovery SIGN fingerprint"
+                        : "does not match any recorded dynamic-discovery SIGN fingerprint"), issues);
+                assertTrue(error.getMessage().contains("No changes were saved"), error.getMessage());
+                assertTrue(isPartyPresentInTheResponderParties(partyName));
+                assertAll("Rejected deletion must preserve party, PMode, discovery evidence and certificates",
+                        () -> assertNotNull(dynamicPartyDao.findDynamicParty(partyName)),
+                        () -> assertNotNull(multiDomainPModeProvider.getPartyByName(partyName)),
+                        () -> assertEquals(pmodeBeforeRemoval.getId(), pModeService.getCurrentPMode().getId()),
+                        () -> assertArrayEquals(persistedPmode, pModeService.getPModeFile(pmodeBeforeRemoval.getId())),
+                        () -> assertEquals(entriesBeforeRemoval, multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN)),
+                        () -> assertArrayEquals(persistedTruststore, keystorePersistenceService.loadStore(truststoreInfo).getContent()));
+                final DynamicDiscoveryLookupEntity lookupAfterRemoval = dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient);
+                if (removeLookup) {
+                    assertNull(lookupAfterRemoval);
+                } else {
+                    assertNotNull(lookupAfterRemoval);
+                    assertEquals(lookupBeforeRemoval.getFingerprint(), lookupAfterRemoval.getFingerprint());
+                    assertEquals(partyName, lookupAfterRemoval.getPartyName());
+                }
+            }
         } finally {
             final String cacheKeyToEvict = lookupCacheKey;
             assertAll("Restore unverified-certificate removal test state",

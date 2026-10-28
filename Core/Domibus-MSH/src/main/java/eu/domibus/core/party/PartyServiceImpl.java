@@ -70,6 +70,7 @@ public class PartyServiceImpl implements PartyService {
     protected final CertificateService certificateService;
     final PModeValidationHelper pModeValidationHelper;
     protected final DomibusPropertyProvider domibusPropertyProvider;
+    private final PartyCoreMapper partyCoreMapper;
     private final PartyIdDao partyIdDao;
     protected final ConfigurationDAO configurationDAO;
     protected final DynamicPartyDao dynamicPartyDao;
@@ -80,7 +81,7 @@ public class PartyServiceImpl implements PartyService {
     public PartyServiceImpl(PartyCoreMapper partyConverter, PModeProvider pModeProvider,
                             MultiDomainCryptoService multiDomainCertificateProvider, DomainContextProvider domainProvider,
                             CertificateService certificateService, PModeValidationHelper pModeValidationHelper,
-                            DomibusPropertyProvider domibusPropertyProvider, PartyIdDao partyIdDao,
+                            DomibusPropertyProvider domibusPropertyProvider, PartyCoreMapper partyCoreMapper, PartyIdDao partyIdDao,
                             ConfigurationDAO configurationDAO, DynamicPartyDao dynamicPartyDao,
                             DynamicDiscoveryLookupDao dynamicDiscoveryLookupDao, SignalService signalService,
                             DynamicDiscoveryCertificateCleanupService dynamicDiscoveryCertificateCleanupService) {
@@ -91,6 +92,7 @@ public class PartyServiceImpl implements PartyService {
         this.certificateService = certificateService;
         this.pModeValidationHelper = pModeValidationHelper;
         this.domibusPropertyProvider = domibusPropertyProvider;
+        this.partyCoreMapper = partyCoreMapper;
         this.partyIdDao = partyIdDao;
         this.configurationDAO = configurationDAO;
         this.dynamicPartyDao = dynamicPartyDao;
@@ -124,7 +126,7 @@ public class PartyServiceImpl implements PartyService {
 
     @Override
     public Party getGatewayParty() {
-        return partyConverter.configurationPartyToParty(pModeProvider.getGatewayParty());
+        return partyCoreMapper.configurationPartyToParty(pModeProvider.getGatewayParty());
     }
 
 
@@ -511,6 +513,18 @@ public class PartyServiceImpl implements PartyService {
         }
     }
 
+    /**
+     * Saves the Admin Console party list in the current domain. Dynamic parties are stored separately from the
+     * PMode XML, so their discovery SIGN fingerprints and certificate aliases must be checked before removing them.
+     * Certificate uploads precede dynamic-certificate cleanup; the truststore writes are not part of the database
+     * transaction. An exception inside this method invalidates the loaded PMode and derived process caches without
+     * reloading uncommitted data. A failure during transaction commit occurs outside this handler.
+     *
+     * @param partyList retained parties; dynamic parties are removed from this list before updating the PMode XML
+     * @param partyToCertificateMap uploaded certificates indexed by party name
+     * @return validation issues reported while saving the PMode
+     * @throws PModeValidationException if an existing certificate cannot be verified for dynamic-party removal
+     */
     @Override
     @Transactional
     public List<ValidationIssue> updateParties(List<Party> partyList, Map<String, String> partyToCertificateMap) throws PModeValidationException {
@@ -543,6 +557,13 @@ public class PartyServiceImpl implements PartyService {
         }
     }
 
+    /**
+     * Finds dynamic parties omitted from the submitted Admin Console list using the loaded PMode, which includes
+     * discovered parties. Comparing only the PMode XML would miss these separately persisted parties.
+     *
+     * @param partyList parties retained by the user
+     * @return internal names of dynamic parties selected for removal, not PartyId values or certificate aliases
+     */
     private List<String> findDynamicPartyNamesToRemove(List<Party> partyList) {
         final Set<String> retainedDynamicPartyNames = partyList.stream()
                 .filter(Party::isDynamic)
@@ -592,10 +613,13 @@ public class PartyServiceImpl implements PartyService {
     }
 
     /**
-     * Updates certificates for parties
+     * Updates certificates for the saved party list: remove obsolete static-party aliases, apply uploads, remove
+     * eligible dynamic-party aliases, then synchronize certificate metadata. Uploads run before dynamic cleanup so
+     * an upload failure cannot remove a dynamic party's certificates before database rollback restores that party.
+     * Earlier completed truststore writes are not undone if a later operation fails.
      *
-     * @param partyToCertificateMap
-     * @param replacementResult
+     * @param partyToCertificateMap uploaded certificates indexed by party name
+     * @param replacementResult updated PMode and static parties removed from it
      * @param certificateFingerprintsByAlias discovery certificates captured before removing dynamic parties
      */
     protected void updatePartyCertificate(Map<String, String> partyToCertificateMap, ReplacementResult replacementResult,
@@ -606,8 +630,6 @@ public class PartyServiceImpl implements PartyService {
 
         addPartyCertificate(partyToCertificateMap);
 
-        // An upload failure must not leave a rolled-back dynamic party without its certificates.
-        // Earlier successful file writes still cannot be undone by the party-list transaction.
         dynamicDiscoveryCertificateCleanupService.deleteCertificatesForRemovedDynamicParties(certificateFingerprintsByAlias);
 
         // trigger update certificate table

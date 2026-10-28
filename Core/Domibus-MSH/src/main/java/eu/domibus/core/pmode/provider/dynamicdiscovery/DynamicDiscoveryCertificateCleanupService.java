@@ -103,12 +103,15 @@ public class DynamicDiscoveryCertificateCleanupService {
     }
 
     /**
-     * Captures aliases and certificate fingerprints while the manually removed parties still exist.
-     * Uses the same discovery SIGN evidence and legacy/profile aliases as expiry, without an age cutoff.
-     * Rejects removal if a present certificate lacks that evidence; absent aliases do not block removal.
-     * Does not delete entries; the caller must first save the updated PMode successfully.
+     * Validates certificate removal for Parties Save in the current domain while the dynamic parties still exist.
+     * Each legacy or security-profile SIGN alias must match a fingerprint recorded for the same internal party name.
+     * A matching SIGN certificate also selects that profile's ENCRYPT alias; discovery records do not contain a
+     * separate ENCRYPT fingerprint. Missing aliases do not block removal, and aliases required by retained parties
+     * or local keys are excluded from the result. No party, PMode or truststore entry is changed here.
      *
+     * @param partyNames internal names of dynamic parties omitted from the submitted party list
      * @return truststore alias to current certificate fingerprint, for rechecking before deletion
+     * @throws PModeValidationException if an existing alias lacks the required discovery SIGN fingerprint match
      */
     public Map<String, String> getCertificateFingerprintsForDynamicPartyRemoval(List<String> partyNames) {
         final Map<String, String> certificateFingerprintsByAlias = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
@@ -129,7 +132,13 @@ public class DynamicDiscoveryCertificateCleanupService {
         return certificateFingerprintsByAlias;
     }
 
-    /** Validates the entire selection before the caller deletes any party or saves a PMode. */
+    /**
+     * Collects certificate validation issues across legacy aliases and every configured security profile, so Parties
+     * Save rejects the whole removal before changing any dynamic party or PMode. Certificate aliases are compared
+     * with the previously selected aliases; absence of an alias in the truststore is not a validation issue.
+     *
+     * @throws PModeValidationException if any selected party has existing certificate aliases without matching SIGN evidence
+     */
     private void validateCertificateOwnershipForRemoval(List<String> partyNames,
                                                          List<SecurityProfileConfiguration> configurations,
                                                          Map<String, Set<String>> fingerprintsByPartyName,
@@ -147,6 +156,18 @@ public class DynamicDiscoveryCertificateCleanupService {
         }
     }
 
+    /**
+     * Adds an actionable validation issue for one party and security profile when existing certificate aliases were
+     * not selected by the SIGN fingerprint check. Distinguishes a missing discovery record, a missing SIGN certificate
+     * and a changed SIGN certificate; it does not independently verify an ENCRYPT certificate.
+     *
+     * @param partyName internal dynamic-party name, not a PartyId or certificate CN
+     * @param configuration security profile, or {@code null} for legacy certificate aliases
+     * @param fingerprintsByPartyName SIGN fingerprints recorded by dynamic discovery
+     * @param truststoreEntries current-domain truststore entries indexed by case-insensitive alias
+     * @param discoveredAliases aliases already selected through matching discovery SIGN fingerprints
+     * @param issues accumulated errors for the complete party-list save
+     */
     private void addUnverifiedCertificateRemovalIssue(String partyName, SecurityProfileConfiguration configuration,
                                                        Map<String, Set<String>> fingerprintsByPartyName,
                                                        Map<String, StoreEntry> truststoreEntries,
@@ -187,6 +208,24 @@ public class DynamicDiscoveryCertificateCleanupService {
             LOG.debug("No discovered certificates eligible for manual party removal");
             return;
         }
+        final List<String> aliasesToDelete = getUnchangedUnprotectedAliases(certificateFingerprintsByAlias);
+        if (aliasesToDelete.isEmpty()) {
+            LOG.debug("No certificates remain eligible after checking the updated PMode and truststore");
+            return;
+        }
+        LOG.info("Deleting discovery certificate aliases [{}] for manually removed dynamic parties", aliasesToDelete);
+        deleteCertificatesFromTruststore(aliasesToDelete);
+    }
+
+    /**
+     * Rechecks the captured aliases after saving the party list. Retained parties and local keys take precedence;
+     * an absent entry or a changed fingerprint is skipped. This comparison detects changes since selection, not
+     * independent discovery evidence for ENCRYPT, and does not lock the truststore against another node's writes.
+     *
+     * @param certificateFingerprintsByAlias aliases and current fingerprints captured before party removal
+     * @return unchanged aliases no longer required by the saved configuration or local keys
+     */
+    private List<String> getUnchangedUnprotectedAliases(Map<String, String> certificateFingerprintsByAlias) {
         final Set<String> protectedAliases = dynamicPartyCertificateAliases.getProtectedAliases(List.of());
         final Map<String, StoreEntry> currentEntries = getTruststoreEntriesByAlias();
         final List<String> aliasesToDelete = new ArrayList<>();
@@ -203,12 +242,7 @@ public class DynamicDiscoveryCertificateCleanupService {
             }
             aliasesToDelete.add(alias);
         }
-        if (aliasesToDelete.isEmpty()) {
-            LOG.debug("No certificates remain eligible after checking the updated PMode and truststore");
-            return;
-        }
-        LOG.info("Deleting discovery certificate aliases [{}] for manually removed dynamic parties", aliasesToDelete);
-        deleteCertificatesFromTruststore(aliasesToDelete);
+        return aliasesToDelete;
     }
 
     private Map<String, StoreEntry> getTruststoreEntriesByAlias() {
@@ -219,7 +253,14 @@ public class DynamicDiscoveryCertificateCleanupService {
         return truststoreEntries;
     }
 
-    /** Selects legacy/profile aliases using SIGN fingerprints recorded for the same dynamic party. */
+    /**
+     * Selects existing legacy and security-profile aliases for dynamic parties whose SIGN certificate matches their
+     * discovery records. All configured profiles are considered because a PMode leg can select a profile independently
+     * of the party. Static parties and the local gateway are excluded before certificate selection; callers must still
+     * exclude aliases required by retained parties and local keys before deletion.
+     *
+     * @return selected aliases with case-insensitive comparison
+     */
     private Set<String> getDiscoveryCertificateAliases(List<String> partyNames,
                                                        List<SecurityProfileConfiguration> configurations,
                                                        Map<String, Set<String>> fingerprintsByPartyName,

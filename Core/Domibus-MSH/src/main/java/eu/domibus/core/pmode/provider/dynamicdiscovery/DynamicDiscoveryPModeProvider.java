@@ -126,6 +126,10 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         load();
     }
 
+    /**
+     * Discards the dynamic initiator/responder process references along with the loaded PMode. Clearing only the
+     * base configuration would leave discovery using process instances changed by a failed party-list save.
+     */
     @Override
     protected void clearConfigurationCaches() {
         dynamicResponderProcesses = null;

@@ -33,7 +33,13 @@ public class DynamicDiscoveryLookupDao extends BasicDao<DynamicDiscoveryLookupEn
         super(DynamicDiscoveryLookupEntity.class);
     }
 
-    /** Reads only internal party names and recorded SIGN fingerprints, from both discovery sources. */
+    /**
+     * Reads recorded SIGN fingerprints for the supplied internal party names in the current domain, including
+     * both FINAL_RECIPIENT and PARTY_TO lookups. Manual party removal has no discovery-age cutoff.
+     *
+     * @param partyNames internal dynamic-party names, not PartyId values or certificate aliases
+     * @return distinct nonblank SIGN fingerprints grouped by party name; parties without fingerprints are omitted
+     */
     @Transactional(readOnly = true)
     public Map<String, Set<String>> findCertificateFingerprintsByPartyNames(List<String> partyNames) {
         if (partyNames.isEmpty()) {
@@ -44,7 +50,14 @@ public class DynamicDiscoveryLookupDao extends BasicDao<DynamicDiscoveryLookupEn
         return findCertificateFingerprintsInBatches(partyNames, query);
     }
 
-    /** Keeps the expiry cutoff when selecting SIGN evidence; an undated lookup cannot authorize expiry cleanup. */
+    /**
+     * Reads SIGN fingerprints only from discovery lookups strictly older than the expiry cutoff. An undated lookup
+     * cannot supply evidence for expiry cleanup. The caller separately determines which parties have no active lookups.
+     *
+     * @param partyNames internal names of parties selected for expiry cleanup
+     * @param dateLimit exclusive upper bound for the lookup's last discovery time
+     * @return distinct nonblank SIGN fingerprints grouped by party name
+     */
     @Transactional(readOnly = true)
     public Map<String, Set<String>> findExpiredCertificateFingerprints(List<String> partyNames, Date dateLimit) {
         if (partyNames.isEmpty()) {
@@ -56,9 +69,16 @@ public class DynamicDiscoveryLookupDao extends BasicDao<DynamicDiscoveryLookupEn
         return findCertificateFingerprintsInBatches(partyNames, query);
     }
 
+    /**
+     * Executes the fingerprint projection in batches of at most 1000 party names because Hibernate 5 on JEE8 does not
+     * split oversized Oracle IN predicates. Merges every batch without discarding alternative SIGN fingerprints for
+     * the same party. Existing query predicates, including the expiry cutoff when present, are retained for each batch.
+     *
+     * @param query projection returning internal party name followed by the recorded SIGN fingerprint
+     * @return merged fingerprint sets, excluding blank fingerprints
+     */
     private Map<String, Set<String>> findCertificateFingerprintsInBatches(List<String> partyNames, TypedQuery<Object[]> query) {
         final Map<String, Set<String>> fingerprintsByPartyName = new HashMap<>();
-        // Hibernate 5 on JEE8 does not split Oracle IN lists exceeding 1000 values.
         for (int start = 0; start < partyNames.size(); start += MAX_PARTY_NAMES_PER_QUERY) {
             final List<String> batchNames = partyNames.subList(start, Math.min(start + MAX_PARTY_NAMES_PER_QUERY, partyNames.size()));
             final List<Object[]> rows = query.setParameter("PARTY_NAMES", batchNames).getResultList();

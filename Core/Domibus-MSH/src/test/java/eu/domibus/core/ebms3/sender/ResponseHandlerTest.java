@@ -7,7 +7,6 @@ import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.exceptions.DomibusDateTimeException;
 import eu.domibus.api.message.UserMessageException;
 import eu.domibus.api.model.MSHRole;
-import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.xml.XMLUtil;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.core.ebms3.EbMS3Exception;
@@ -180,7 +179,7 @@ public class ResponseHandlerTest {
     private ResponseHandler responseHandlerWithRealMessageUtil() {
         MessageUtil realMessageUtil = new MessageUtil(mock(JAXBContext.class), mock(JAXBContext.class),
                 new DomibusDateFormatter(DateTimeFormatter.ISO_DATE_TIME), mock(SoapUtil.class), mock(XMLUtil.class),
-                mock(DomibusPropertyProvider.class), mock(SoapElementsExtractorUtilImpl.class), new DomibusDomUtil());
+                mock(SoapElementsExtractorUtilImpl.class), new DomibusDomUtil());
         return new ResponseHandler(signalMessageLogDefaultService, nonRepudiationService, signalMessageDao,
                 realMessageUtil, errorLogService, ebms3Converter, userMessageDao, mshRoleDao);
     }

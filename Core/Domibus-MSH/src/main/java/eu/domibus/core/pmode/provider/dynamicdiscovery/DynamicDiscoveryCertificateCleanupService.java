@@ -175,6 +175,7 @@ public class DynamicDiscoveryCertificateCleanupService {
                                                        Map<String, StoreEntry> truststoreEntries,
                                                        Set<String> discoveredAliases, List<ValidationIssue> issues) {
         final Set<String> unverifiedAliases = dynamicPartyCertificateAliases.getAliasesForProfile(partyName, configuration);
+        // Missing certificates must not block party removal; only aliases still in the truststore require verification.
         unverifiedAliases.retainAll(truststoreEntries.keySet());
         unverifiedAliases.removeAll(discoveredAliases);
         final String signatureAlias = securityProfileService.getCertificateAliasForPurpose(partyName, configuration, CertificatePurpose.SIGN);
@@ -237,6 +238,7 @@ public class DynamicDiscoveryCertificateCleanupService {
      * @return unchanged aliases no longer required by the saved configuration or local keys
      */
     private List<String> getUnchangedUnprotectedAliases(Map<String, String> certificateFingerprintsByAlias) {
+        // The PMode is already updated: exclude no parties from protection, so every retained party remains protected.
         final Set<String> protectedAliases = dynamicPartyCertificateAliases.getProtectedAliases(List.of());
         final Map<String, StoreEntry> currentEntries = getTruststoreEntriesByAlias();
         final List<String> aliasesToDelete = new ArrayList<>();
@@ -310,6 +312,7 @@ public class DynamicDiscoveryCertificateCleanupService {
             LOG.info("Keeping certificates referenced by discovery lookup for [{}]: no corresponding dynamic party remains", partyName);
             return false;
         }
+        LOG.debug("Dynamic party [{}] exists and is not the local access point; certificate fingerprint verification can proceed", partyName);
         return true;
     }
 
@@ -329,6 +332,7 @@ public class DynamicDiscoveryCertificateCleanupService {
         }
         final Set<String> discoveredAliases = dynamicPartyCertificateAliases.getAliasesForProfile(partyName, configuration);
         discoveredAliases.retainAll(truststoreEntries.keySet());
+        // Matching SIGN also selects this profile's ENCRYPT alias; its discovery fingerprint is not independently verified.
         aliases.addAll(discoveredAliases);
     }
 
@@ -337,6 +341,8 @@ public class DynamicDiscoveryCertificateCleanupService {
                                                     Map<String, Set<String>> fingerprintsByPartyName) {
         final Set<String> discoveredFingerprints = fingerprintsByPartyName.get(partyName);
         if (discoveredFingerprints != null && discoveredFingerprints.contains(signatureEntry.getFingerprints())) {
+            LOG.debug("SIGN certificate alias [{}] matches a recorded discovery fingerprint for dynamic party [{}]",
+                    signatureEntry.getName(), partyName);
             return true;
         }
         LOG.debug("Certificate alias [{}] has no matching discovery fingerprint for party [{}]", signatureEntry.getName(), partyName);

@@ -18,6 +18,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static eu.domibus.core.message.UserMessageLogDao.IN_CLAUSE_MAX_SIZE;
+
 /**
  * @author Cosmin Baciu
  * @since 5.1.1
@@ -26,8 +28,6 @@ import java.util.Set;
 public class DynamicDiscoveryLookupDao extends BasicDao<DynamicDiscoveryLookupEntity> {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DynamicDiscoveryLookupDao.class);
-
-    private static final int MAX_PARTY_NAMES_PER_QUERY = 1000;
 
     public DynamicDiscoveryLookupDao() {
         super(DynamicDiscoveryLookupEntity.class);
@@ -83,8 +83,8 @@ public class DynamicDiscoveryLookupDao extends BasicDao<DynamicDiscoveryLookupEn
      */
     private Map<String, Set<String>> findCertificateFingerprintsInBatches(List<String> partyNames, TypedQuery<Object[]> query) {
         final Map<String, Set<String>> fingerprintsByPartyName = new HashMap<>();
-        for (int start = 0; start < partyNames.size(); start += MAX_PARTY_NAMES_PER_QUERY) {
-            final List<String> batchNames = partyNames.subList(start, Math.min(start + MAX_PARTY_NAMES_PER_QUERY, partyNames.size()));
+        for (int start = 0; start < partyNames.size(); start += IN_CLAUSE_MAX_SIZE) {
+            final List<String> batchNames = partyNames.subList(start, Math.min(start + IN_CLAUSE_MAX_SIZE, partyNames.size()));
             final List<Object[]> rows = query.setParameter("PARTY_NAMES", batchNames).getResultList();
             for (Object[] row : rows) {
                 final String partyName = (String) row[0];

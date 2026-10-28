@@ -2,6 +2,7 @@ package eu.domibus.core.pmode.provider.dynamicdiscovery;
 
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
+import eu.domibus.api.multitenancy.DomibusTaskExecutor;
 import eu.domibus.api.pki.MultiDomainCryptoService;
 import eu.domibus.api.pki.SecurityProfileProvider;
 import eu.domibus.api.pki.SecurityProfileService;
@@ -27,6 +28,9 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
+import static eu.domibus.core.crypto.DefaultDomainCryptoServiceSpiImpl.DB_SYNC_LOCK_KEY;
+import static eu.domibus.core.crypto.DefaultDomainCryptoServiceSpiImpl.JAVA_CHANGE_LOCK;
+
 /**
  * Selects and removes discovery certificates during expiry and manual party deletion,
  * while protecting required party and local-key aliases.
@@ -50,8 +54,9 @@ public class DynamicDiscoveryCertificateCleanupService {
     private final SecurityProfileService securityProfileService;
     private final DynamicPartyDao dynamicPartyDao;
     private final DynamicPartyCertificateAliases dynamicPartyCertificateAliases;
+    private final DomibusTaskExecutor domainTaskExecutor;
 
-    /** Reuses the existing domain, persistence and profile services without introducing a new transaction boundary. */
+    /** Reuses the existing domain, persistence, profile and crypto synchronization services. */
     public DynamicDiscoveryCertificateCleanupService(DynamicDiscoveryLookupDao dynamicDiscoveryLookupDao,
                                                      MultiDomainCryptoService multiDomainCryptoService,
                                                      DomainContextProvider domainProvider,
@@ -59,7 +64,8 @@ public class DynamicDiscoveryCertificateCleanupService {
                                                      SecurityProfileProvider securityProfileProvider,
                                                      SecurityProfileService securityProfileService,
                                                      DynamicPartyDao dynamicPartyDao,
-                                                     DynamicPartyCertificateAliases dynamicPartyCertificateAliases) {
+                                                     DynamicPartyCertificateAliases dynamicPartyCertificateAliases,
+                                                     DomibusTaskExecutor domainTaskExecutor) {
         this.dynamicDiscoveryLookupDao = dynamicDiscoveryLookupDao;
         this.multiDomainCryptoService = multiDomainCryptoService;
         this.domainProvider = domainProvider;
@@ -68,6 +74,7 @@ public class DynamicDiscoveryCertificateCleanupService {
         this.securityProfileService = securityProfileService;
         this.dynamicPartyDao = dynamicPartyDao;
         this.dynamicPartyCertificateAliases = dynamicPartyCertificateAliases;
+        this.domainTaskExecutor = domainTaskExecutor;
     }
 
     /**
@@ -220,6 +227,17 @@ public class DynamicDiscoveryCertificateCleanupService {
             LOG.debug("No discovered certificates eligible for manual party removal");
             return;
         }
+        domainTaskExecutor.executeWithLock(() -> {
+            deleteUnchangedCertificates(certificateFingerprintsByAlias);
+            return null;
+        }, DB_SYNC_LOCK_KEY, JAVA_CHANGE_LOCK);
+    }
+
+    /**
+     * Rechecks and removes captured aliases under the existing crypto lock shared with certificate uploads.
+     * The nested crypto removal uses the same Java monitor or joins the transaction holding the database lock.
+     */
+    private void deleteUnchangedCertificates(Map<String, String> certificateFingerprintsByAlias) {
         final List<String> aliasesToDelete = getUnchangedUnprotectedAliases(certificateFingerprintsByAlias);
         if (aliasesToDelete.isEmpty()) {
             LOG.debug("No certificates remain eligible after checking the updated PMode and truststore");
@@ -232,7 +250,7 @@ public class DynamicDiscoveryCertificateCleanupService {
     /**
      * Rechecks the captured aliases after saving the party list. Retained parties and local keys take precedence;
      * an absent entry or a changed fingerprint is skipped. This comparison detects changes since selection, not
-     * independent discovery evidence for ENCRYPT, and does not lock the truststore against another node's writes.
+     * independent discovery evidence for ENCRYPT. The caller holds the crypto mutation lock through deletion.
      *
      * @param certificateFingerprintsByAlias aliases and current fingerprints captured before party removal
      * @return unchanged aliases no longer required by the saved configuration or local keys

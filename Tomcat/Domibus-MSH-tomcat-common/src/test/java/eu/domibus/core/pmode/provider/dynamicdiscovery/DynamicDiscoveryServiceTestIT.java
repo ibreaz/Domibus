@@ -4,6 +4,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import ch.qos.logback.core.AppenderBase;
 import org.slf4j.LoggerFactory;
 import com.fasterxml.jackson.core.type.TypeReference;
 import eu.domibus.AbstractTomcatTestIT;
@@ -5698,6 +5699,349 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * Replaces a certificate while manual cleanup is paused after its final fingerprint check. An unprotected
+     * writer completes before deletion resumes and exposes the regression; a protected writer waits for deletion
+     * and then persists the replacement. Covers legacy/profile aliases with both Java and database crypto locks.
+     */
+    @ParameterizedTest
+    @CsvSource({"false,SIGN,false", "true,SIGN,false", "true,ENCRYPT,false", "false,SIGN,true", "true,SIGN,true", "true,ENCRYPT,true"})
+    public void manualPartyRemovalPreservesCertificateReplacedAfterFingerprintCheck(boolean profilesActive,
+                                                                                  CertificatePurpose replacedPurpose,
+                                                                                  boolean clustered) throws Exception {
+        assertConcurrentCertificateReplacement(profilesActive, replacedPurpose, clustered, true);
+    }
+
+    /** A replacement completed after initial capture must be detected by the final check and retained. */
+    @ParameterizedTest
+    @CsvSource({"false,SIGN,false", "true,SIGN,false", "true,ENCRYPT,false", "false,SIGN,true", "true,SIGN,true", "true,ENCRYPT,true"})
+    public void manualPartyRemovalPreservesCertificateReplacedBeforeFinalCheck(boolean profilesActive,
+                                                                             CertificatePurpose replacedPurpose,
+                                                                             boolean clustered) throws Exception {
+        assertConcurrentCertificateReplacement(profilesActive, replacedPurpose, clustered, false);
+    }
+
+    /** Uses real domain transactions and crypto persistence; only the interleaving is controlled. */
+    private void assertConcurrentCertificateReplacement(boolean profilesActive, CertificatePurpose replacedPurpose,
+                                                        boolean clustered, boolean afterFinalCheck) throws Exception {
+        try (ManualPartyRemovalFixture fixture = new ManualPartyRemovalFixture("0208:concurrent-certificate-replacement", profilesActive)) {
+            fixture.discoverReceiver();
+            final List<eu.domibus.api.party.Party> parties = fixture.retainedParties();
+            final long originalPmodeId = pModeService.getCurrentPMode().getId();
+            final String replacedAlias = securityProfileService.getCertificateAliasForPurpose(fixture.partyName, fixture.configuration, replacedPurpose);
+            final X509Certificate replacement = pkiUtil.createCertificateWithSubject(
+                    BigInteger.valueOf(1756905), "CN=concurrent-replacement,O=eDelivery,C=EU");
+            assertNotEquals(fixture.signCertificate, replacement);
+            assertNotEquals(fixture.encryptCertificate, replacement);
+            final KeystorePersistenceInfo truststoreInfo = keystorePersistenceService.getTrustStorePersistenceInfo();
+
+            try (VerifiedCertificateRemovalProbe probe = new VerifiedCertificateRemovalProbe(replacedAlias, clustered, afterFinalCheck)) {
+                final CompletableFuture<List<ValidationIssue>> save = submitConcurrentPartyOperation(() -> probe.saveParties(parties));
+                CompletableFuture<Boolean> upload = null;
+                try {
+                    assertTrue(probe.checkReached.await(30, TimeUnit.SECONDS), "Save must reach the requested fingerprint-check boundary");
+                    upload = probe.replaceCertificate(replacement, replacedAlias);
+                    probe.awaitUploadCompletedOrBlocked(upload);
+                    if (!afterFinalCheck) {
+                        assertTrue(upload.isDone(), "The replacement must complete before the final fingerprint check");
+                    }
+                    if (upload.isDone()) {
+                        assertTrue(upload.get(30, TimeUnit.SECONDS));
+                        assertEquals(replacement, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, replacedAlias));
+                        assertEquals(replacement, readPersistedPartyRemovalTruststore(truststoreInfo).getCertificate(replacedAlias),
+                                "The replacement must really reach the truststore file before deletion resumes");
+                    }
+                } finally {
+                    probe.resumeDeletion.countDown();
+                    save.get(30, TimeUnit.SECONDS);
+                    if (upload != null) {
+                        assertTrue(upload.get(30, TimeUnit.SECONDS));
+                    }
+                }
+                assertEquals(1, probe.observations.get(), "The probe must pause exactly one certificate check");
+            }
+
+            final boolean cachedReceiverPresent = isPartyPresentInTheResponderParties(fixture.partyName);
+            final X509Certificate certificateAfterRemoval = multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, replacedAlias);
+            final KeyStore persistedTruststore = readPersistedPartyRemovalTruststore(truststoreInfo);
+            LOG.info("Concurrent certificate replacement; profiles [{}], purpose [{}], clustered [{}], after final check [{}], alias [{}], present in memory [{}], present on disk [{}], party persisted [{}]",
+                    profilesActive, replacedPurpose, clustered, afterFinalCheck, replacedAlias, certificateAfterRemoval != null,
+                    persistedTruststore.containsAlias(replacedAlias), dynamicPartyDao.findDynamicParty(fixture.partyName) != null);
+            assertAll("Successful party removal must preserve the concurrently replaced certificate",
+                    () -> assertEquals(replacement, certificateAfterRemoval, "The replacement must remain in the loaded truststore"),
+                    () -> assertEquals(replacement, persistedTruststore.getCertificate(replacedAlias), "The replacement must remain in the persisted truststore"),
+                    () -> assertFalse(cachedReceiverPresent),
+                    () -> assertNull(dynamicPartyDao.findDynamicParty(fixture.partyName)),
+                    () -> assertNull(multiDomainPModeProvider.getPartyByName(fixture.partyName)),
+                    () -> assertNotEquals(originalPmodeId, pModeService.getCurrentPMode().getId()));
+        }
+    }
+
+    /** Reads the physical domain truststore without reloading or changing the crypto service's cached copy. */
+    private KeyStore readPersistedPartyRemovalTruststore(KeystorePersistenceInfo truststoreInfo) throws Exception {
+        final KeyStore persistedStore = KeyStore.getInstance(truststoreInfo.getType());
+        try (InputStream content = new ByteArrayInputStream(keystorePersistenceService.loadStore(truststoreInfo).getContent())) {
+            persistedStore.load(content, truststoreInfo.getPassword().toCharArray());
+        }
+        return persistedStore;
+    }
+
+    /**
+     * Pauses at existing fingerprint/cleanup log boundaries. Observes real Java-monitor or H2 row-lock contention,
+     * so a timeout is never accepted as proof of serialization. Each upload owns an independent domain transaction.
+     */
+    private class VerifiedCertificateRemovalProbe implements AutoCloseable {
+        private final CountDownLatch checkReached = new CountDownLatch(1);
+        private final CountDownLatch resumeDeletion = new CountDownLatch(1);
+        private final AtomicInteger observations = new AtomicInteger();
+        private final Logger logger = (Logger) LoggerFactory.getLogger(DynamicDiscoveryCertificateCleanupService.class);
+        private final Level originalLevel = logger.getLevel();
+        private final AppenderBase<ILoggingEvent> appender;
+        private final JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
+        private final AtomicReference<Thread> uploadingThread = new AtomicReference<>();
+        private final AtomicReference<Integer> uploadSession = new AtomicReference<>();
+        private final boolean clustered;
+        private final boolean originalClustered;
+        private Thread savingThread;
+        private Integer saveSession;
+
+        private VerifiedCertificateRemovalProbe(String replacedAlias, boolean clustered, boolean afterFinalCheck) {
+            this.clustered = clustered;
+            originalClustered = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_DEPLOYMENT_CLUSTERED);
+            setClusteredProperty(clustered);
+            appender = new AppenderBase<>() {
+                @Override
+                protected void append(ILoggingEvent event) {
+                    final boolean finalCheck = "Deleting discovery certificate aliases [{}] for manually removed dynamic parties".equals(event.getMessage())
+                            && event.getFormattedMessage().contains(replacedAlias);
+                    final boolean initialCheck = event.getMessage().startsWith("SIGN certificate alias")
+                            && event.getMessage().contains("matches a recorded discovery fingerprint");
+                    if (Thread.currentThread() == savingThread && (afterFinalCheck ? finalCheck : initialCheck)
+                            && observations.compareAndSet(0, 1)) {
+                        pauseBeforeDeletion();
+                    }
+                }
+            };
+            appender.start();
+            logger.setLevel(Level.DEBUG);
+            logger.addAppender(appender);
+        }
+
+        private void pauseBeforeDeletion() {
+            assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
+            saveSession = jdbcTemplate.queryForObject("SELECT SESSION_ID()", Integer.class);
+            checkReached.countDown();
+            try {
+                assertTrue(resumeDeletion.await(30, TimeUnit.SECONDS), "The test must resume certificate deletion");
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError("Interrupted while waiting for the concurrent certificate replacement", exception);
+            }
+        }
+
+        private CompletableFuture<Boolean> replaceCertificate(X509Certificate replacement, String alias) {
+            return submitConcurrentPartyOperation(() -> new TransactionTemplate(partyRemovalTransactionManager).execute(status -> {
+                uploadingThread.set(Thread.currentThread());
+                uploadSession.set(jdbcTemplate.queryForObject("SELECT SESSION_ID()", Integer.class));
+                return multiDomainCertificateProvider.addCertificateToTrustStore(DOMAIN, replacement, alias, true);
+            }));
+        }
+
+        /** Allows the original unprotected interleaving, or verifies the writer really waits on cleanup's lock. */
+        private void awaitUploadCompletedOrBlocked(CompletableFuture<Boolean> upload) {
+            await().atMost(10, TimeUnit.SECONDS).pollInterval(10, TimeUnit.MILLISECONDS)
+                    .until(() -> upload.isDone() || isUploadBlockedByCleanup());
+            LOG.info("Concurrent certificate upload; clustered [{}], completed before cleanup resumed [{}]", clustered, upload.isDone());
+        }
+
+        private boolean isUploadBlockedByCleanup() {
+            if (uploadSession.get() == null) {
+                return false;
+            }
+            if (clustered) {
+                // Test-only H2 diagnostics identify this upload's session and the saving transaction that blocks it.
+                return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM INFORMATION_SCHEMA.SESSIONS "
+                                + "WHERE SESSION_ID = ? AND BLOCKER_ID = ? AND UPPER(EXECUTING_STATEMENT) LIKE '%TB_LOCK%'",
+                        Integer.class, uploadSession.get(), saveSession) == 1;
+            }
+            final ThreadInfo info = ManagementFactory.getThreadMXBean().getThreadInfo(uploadingThread.get().getId(), 30);
+            return info != null && info.getThreadState() == Thread.State.BLOCKED
+                    && info.getLockOwnerId() == savingThread.getId()
+                    && Arrays.stream(info.getStackTrace()).anyMatch(frame ->
+                    frame.getClassName().equals("eu.domibus.core.multitenancy.lock.SynchronizationService"));
+        }
+
+        private List<ValidationIssue> saveParties(List<eu.domibus.api.party.Party> parties) {
+            savingThread = Thread.currentThread();
+            return partyService.updateParties(parties, new HashMap<>());
+        }
+
+        @Override
+        public void close() {
+            resumeDeletion.countDown();
+            logger.detachAppender(appender);
+            logger.setLevel(originalLevel);
+            appender.stop();
+            setClusteredProperty(originalClustered);
+        }
+    }
+
+    /**
+     * Reads sending processes while invalidation or a normal PMode refresh clears their cached references.
+     * Real discovery supplies the processes and distinct SIGN/ENCRYPT certificates; the probe only controls
+     * the interleaving after the reader has observed a nonempty collection and before it selects that collection.
+     */
+    @ParameterizedTest
+    @CsvSource({"false,false,false", "false,false,true", "false,true,false", "false,true,true",
+            "true,false,false", "true,false,true", "true,true,false", "true,true,true"})
+    public void dynamicProcessReadSurvivesConcurrentCacheClear(boolean profilesActive, boolean filtered,
+                                                               boolean refresh) throws Exception {
+        try (ManualPartyRemovalFixture fixture = new ManualPartyRemovalFixture("0208:concurrent-process-cache", profilesActive)) {
+            fixture.discoverReceiver();
+            final DynamicDiscoveryPModeProvider provider =
+                    (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
+            final List<String> expectedNames = readSendingProcesses(provider, filtered).stream()
+                    .map(Process::getName).sorted().collect(Collectors.toList());
+            assertFalse(expectedNames.isEmpty(), "The real sending PMode must supply dynamic processes");
+            try (DynamicProcessCacheProbe probe = new DynamicProcessCacheProbe(provider)) {
+                final CompletableFuture<Collection<Process>> read = submitConcurrentPartyOperation(() -> {
+                    probe.readerThread = Thread.currentThread();
+                    return readSendingProcesses(provider, filtered);
+                });
+                CompletableFuture<Void> clear = null;
+                try {
+                    assertTrue(probe.nonemptyCheckReached.await(30, TimeUnit.SECONDS), "The reader must observe the populated cache");
+                    clear = submitConcurrentPartyOperation(() -> {
+                        probe.writerThread.set(Thread.currentThread());
+                        if (refresh) {
+                            provider.refresh();
+                        } else {
+                            provider.invalidateConfiguration();
+                        }
+                        return null;
+                    });
+                    probe.awaitClearOrLockContention(clear);
+                    LOG.info("Concurrent dynamic-process read; profiles [{}], filtered [{}], refresh [{}], responder cache null [{}]",
+                            profilesActive, filtered, refresh, probe.target.dynamicResponderProcesses == null);
+                    probe.resumeRead.countDown();
+                    final Collection<Process> processes = assertDoesNotThrow(() -> read.get(30, TimeUnit.SECONDS),
+                            "Concurrent cache clearing must not fail dynamic-process selection");
+                    assertNotNull(processes, "Concurrent cache clearing must not return null dynamic processes");
+                    assertEquals(expectedNames, processes.stream().map(Process::getName).sorted().collect(Collectors.toList()));
+                } finally {
+                    probe.resumeRead.countDown();
+                    probe.resumeReload.countDown();
+                    if (clear != null) {
+                        clear.get(30, TimeUnit.SECONDS);
+                    }
+                    // Join even a failed reader before restoring shared PMode state; the assertion above reports its cause.
+                    read.handle((result, failure) -> null).get(30, TimeUnit.SECONDS);
+                }
+            }
+            assertTrue(isPartyPresentInTheResponderParties(fixture.partyName));
+            assertNotNull(dynamicPartyDao.findDynamicParty(fixture.partyName));
+            assertEquals(fixture.signCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.signAlias));
+            assertEquals(fixture.encryptCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.encryptAlias));
+        }
+    }
+
+    /** Exercises both public process-selection methods used by dynamic-discovery consumers. */
+    private Collection<Process> readSendingProcesses(DynamicDiscoveryPModeProvider provider, boolean filtered) {
+        return filtered ? provider.getDynamicProcesses(ProcessingType.PUSH, MSHRole.SENDING)
+                : provider.getDynamicProcesses(MSHRole.SENDING);
+    }
+
+    /**
+     * Preserves the real process objects and isEmpty result, pausing only the first reader's completed check.
+     * Normal refresh is paused at its existing load log, after clearing caches and before rebuilding them.
+     * Monitor ownership is observed directly so the same test can validate a reader protected by the PMode lock.
+     */
+    private class DynamicProcessCacheProbe implements AutoCloseable {
+        private final CountDownLatch nonemptyCheckReached = new CountDownLatch(1);
+        private final CountDownLatch resumeRead = new CountDownLatch(1);
+        private final CountDownLatch reloadReached = new CountDownLatch(1);
+        private final CountDownLatch resumeReload = new CountDownLatch(1);
+        private final AtomicReference<Thread> writerThread = new AtomicReference<>();
+        private final Object configurationLock = ConfigurationLockContainer.getForDomain(DOMAIN);
+        private final DynamicDiscoveryPModeProvider provider;
+        private final DynamicDiscoveryPModeProvider target;
+        private final Logger logger = (Logger) LoggerFactory.getLogger(DynamicDiscoveryPModeProvider.class);
+        private final Level originalLevel = logger.getLevel();
+        private final AppenderBase<ILoggingEvent> appender;
+        private Thread readerThread;
+
+        private DynamicProcessCacheProbe(DynamicDiscoveryPModeProvider provider) {
+            this.provider = provider;
+            target = AopTestUtils.getUltimateTargetObject(provider);
+            final Collection<Process> originalProcesses = target.dynamicResponderProcesses;
+            assertNotNull(originalProcesses);
+            assertFalse(originalProcesses.isEmpty());
+            target.dynamicResponderProcesses = new ArrayList<>(originalProcesses) {
+                @Override
+                public boolean isEmpty() {
+                    final boolean empty = super.isEmpty();
+                    if (Thread.currentThread() == readerThread && nonemptyCheckReached.getCount() > 0) {
+                        nonemptyCheckReached.countDown();
+                        awaitResume(resumeRead, "dynamic-process reader");
+                    }
+                    return empty;
+                }
+            };
+            appender = new AppenderBase<>() {
+                @Override
+                protected void append(ILoggingEvent event) {
+                    if (Thread.currentThread() == writerThread.get()
+                            && "Initialising the dynamic discovery configuration.".equals(event.getMessage())) {
+                        reloadReached.countDown();
+                        awaitResume(resumeReload, "PMode reload");
+                    }
+                }
+            };
+            appender.start();
+            logger.setLevel(Level.DEBUG);
+            logger.addAppender(appender);
+        }
+
+        private void awaitResume(CountDownLatch latch, String operation) {
+            try {
+                assertTrue(latch.await(30, TimeUnit.SECONDS), "The test must resume " + operation);
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError("Interrupted while waiting to resume " + operation, exception);
+            }
+        }
+
+        /** Accepts an actual clear/load boundary or verifies the writer waits on the reader's domain monitor. */
+        private void awaitClearOrLockContention(CompletableFuture<Void> clear) {
+            await().atMost(10, TimeUnit.SECONDS).pollInterval(10, TimeUnit.MILLISECONDS)
+                    .until(() -> clear.isDone() || reloadReached.getCount() == 0 || isWriterBlockedByReader());
+            if (clear.isDone()) {
+                clear.join();
+            }
+        }
+
+        private boolean isWriterBlockedByReader() {
+            final Thread writer = writerThread.get();
+            if (writer == null) {
+                return false;
+            }
+            final ThreadInfo info = ManagementFactory.getThreadMXBean().getThreadInfo(writer.getId());
+            return info != null && info.getThreadState() == Thread.State.BLOCKED && info.getLockInfo() != null
+                    && info.getLockInfo().getIdentityHashCode() == System.identityHashCode(configurationLock)
+                    && info.getLockOwnerId() == readerThread.getId();
+        }
+
+        @Override
+        public void close() {
+            resumeRead.countDown();
+            resumeReload.countDown();
+            logger.detachAppender(appender);
+            logger.setLevel(originalLevel);
+            appender.stop();
+            provider.refresh();
         }
     }
 

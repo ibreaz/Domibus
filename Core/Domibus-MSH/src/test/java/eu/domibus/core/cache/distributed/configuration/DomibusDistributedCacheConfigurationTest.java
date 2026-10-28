@@ -62,6 +62,7 @@ class DomibusDistributedCacheConfigurationTest {
             applicationContext.registerBean(DomibusPropertyProvider.class, () -> domibusPropertyProvider);
             applicationContext.registerBean(DomibusDistributedCacheConfigurationHelper.class, () -> domibusDistributedCacheConfigurationHelper);
             applicationContext.registerBean(ServerInfoService.class, () -> serverInfoService("localhost01"));
+            applicationContext.registerBean(HazelcastServerNameValidator.class);
             applicationContext.register(DomibusDistributedCacheConfiguration.class);
 
             applicationContext.refresh();
@@ -105,6 +106,7 @@ class DomibusDistributedCacheConfigurationTest {
             applicationContext.registerBean(DomibusPropertyProvider.class, () -> domibusPropertyProvider);
             applicationContext.registerBean(DomibusDistributedCacheConfigurationHelper.class, () -> mock(DomibusDistributedCacheConfigurationHelper.class));
             applicationContext.registerBean(ServerInfoService.class, () -> serverInfoService("localhost"));
+            applicationContext.registerBean(HazelcastServerNameValidator.class);
             applicationContext.register(DomibusDistributedCacheConfiguration.class);
 
             // when

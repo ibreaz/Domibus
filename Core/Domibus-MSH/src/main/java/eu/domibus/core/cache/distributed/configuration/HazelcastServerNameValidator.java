@@ -2,10 +2,13 @@ package eu.domibus.core.cache.distributed.configuration;
 
 import com.hazelcast.cluster.Member;
 import com.hazelcast.core.HazelcastInstance;
+import eu.domibus.api.cluster.ClusterDeploymentCondition;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import org.springframework.context.annotation.Conditional;
+import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Objects;
@@ -17,6 +20,8 @@ import java.util.Objects;
  * @author maierga
  * @since 5.2.2
  */
+@Conditional(ClusterDeploymentCondition.class)
+@Service
 public class HazelcastServerNameValidator {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(HazelcastServerNameValidator.class);

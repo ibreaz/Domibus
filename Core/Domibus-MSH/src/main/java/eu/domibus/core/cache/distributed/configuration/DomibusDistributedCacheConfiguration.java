@@ -43,9 +43,12 @@ public class DomibusDistributedCacheConfiguration {
 
     protected DomibusDistributedCacheConfigurationHelper distributedCacheConfigurationHelper;
 
-    public DomibusDistributedCacheConfiguration(DomibusPropertyProvider domibusPropertyProvider, DomibusDistributedCacheConfigurationHelper distributedCacheConfigurationHelper) {
+    private HazelcastServerNameValidator hazelcastServerNameValidator;
+
+    public DomibusDistributedCacheConfiguration(DomibusPropertyProvider domibusPropertyProvider, DomibusDistributedCacheConfigurationHelper distributedCacheConfigurationHelper, HazelcastServerNameValidator hazelcastServerNameValidator) {
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.distributedCacheConfigurationHelper = distributedCacheConfigurationHelper;
+        this.hazelcastServerNameValidator = hazelcastServerNameValidator;
     }
 
     @Bean(name = DomibusCacheConstants.DISTRIBUTED_CACHE_MANAGER)
@@ -116,7 +119,7 @@ public class DomibusDistributedCacheConfiguration {
 
     protected void validateUniqueServerName(HazelcastInstance instance, String serverName) {
         try {
-            new HazelcastServerNameValidator().validateUniqueServerName(instance, serverName);
+            hazelcastServerNameValidator.validateUniqueServerName(instance, serverName);
         } catch (DomibusCoreException e) {
             LOG.error("Shutting down the distributed cache: the server name is not unique in the cluster");
             instance.shutdown();

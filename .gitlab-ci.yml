@@ -16,7 +16,7 @@ include:
 # Global Variables
 # ─────────────────────────────────────────────────────────────────────────────
 variables:
-  DS_JAVA_VERSION: "8"
+  DS_JAVA_VERSION: "17"
 
   # Use branch/scheduled pipelines, not MR-specific security pipelines.
   AST_ENABLE_MR_PIPELINES: "false"

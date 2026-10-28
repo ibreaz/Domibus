@@ -86,8 +86,10 @@ public class DynamicDiscoveryCertificateCleanupService {
 
         final List<SecurityProfileConfiguration> configurations = securityProfileProvider.getSecurityProfileConfigurations(domainProvider.getCurrentDomain());
         final Set<String> protectedAliases = dynamicPartyCertificateAliases.getProtectedAliases(expiredPartyNames, configurations);
+        final Map<String, Set<String>> fingerprintsByPartyName =
+                dynamicDiscoveryLookupDao.findExpiredCertificateFingerprints(expiredPartyNames, dateLimit);
         final Set<String> aliasesToDelete = getDiscoveryCertificateAliases(expiredPartyNames, configurations,
-                dynamicDiscoveryLookupDao.findExpiredCertificateFingerprints(expiredPartyNames, dateLimit), getTruststoreEntriesByAlias());
+                fingerprintsByPartyName, getTruststoreEntriesByAlias());
         for (String protectedAlias : protectedAliases) {
             if (aliasesToDelete.remove(protectedAlias)) {
                 LOG.info("Keeping expired DDC certificate alias [{}] because it is reserved by remaining configuration or a local key", protectedAlias);
@@ -181,17 +183,26 @@ public class DynamicDiscoveryCertificateCleanupService {
                     partyName, signatureAlias);
             return;
         }
-        final String reason;
-        if (CollectionUtils.isEmpty(fingerprintsByPartyName.get(partyName))) {
-            reason = "there is no recorded dynamic-discovery SIGN fingerprint";
-        } else if (!truststoreEntries.containsKey(signatureAlias)) {
-            reason = "SIGN certificate [" + signatureAlias + "] is missing";
-        } else {
-            reason = "SIGN certificate [" + signatureAlias + "] does not match any recorded dynamic-discovery SIGN fingerprint";
-        }
+        final String reason = getUnverifiedCertificateRemovalReason(
+                fingerprintsByPartyName.get(partyName), signatureAlias, truststoreEntries);
         issues.add(new ValidationIssue("Cannot delete dynamic party [" + partyName + "]: certificate aliases "
                 + unverifiedAliases + " cannot be removed because " + reason
                 + ". Review the truststore and dynamic-discovery records before retrying.", ValidationIssue.Level.ERROR));
+    }
+
+    /**
+     * Explains why existing aliases cannot be removed after the SIGN fingerprint validation failed.
+     * Missing discovery fingerprints take precedence over a missing SIGN certificate; ENCRYPT is not checked independently.
+     */
+    private String getUnverifiedCertificateRemovalReason(Set<String> recordedSignFingerprints, String signatureAlias,
+                                                         Map<String, StoreEntry> truststoreEntries) {
+        if (CollectionUtils.isEmpty(recordedSignFingerprints)) {
+            return "there is no recorded dynamic-discovery SIGN fingerprint";
+        }
+        if (!truststoreEntries.containsKey(signatureAlias)) {
+            return "SIGN certificate [" + signatureAlias + "] is missing";
+        }
+        return "SIGN certificate [" + signatureAlias + "] does not match any recorded dynamic-discovery SIGN fingerprint";
     }
 
     /**

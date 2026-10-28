@@ -36,6 +36,8 @@ public class DynamicDiscoveryLookupDao extends BasicDao<DynamicDiscoveryLookupEn
     /**
      * Reads recorded SIGN fingerprints for the supplied internal party names in the current domain, including
      * both FINAL_RECIPIENT and PARTY_TO lookups. Manual party removal has no discovery-age cutoff.
+     * A read transaction keeps the EntityManager open while the same query is reused across batches,
+     * including when the caller has no transaction.
      *
      * @param partyNames internal dynamic-party names, not PartyId values or certificate aliases
      * @return distinct nonblank SIGN fingerprints grouped by party name; parties without fingerprints are omitted
@@ -53,6 +55,8 @@ public class DynamicDiscoveryLookupDao extends BasicDao<DynamicDiscoveryLookupEn
     /**
      * Reads SIGN fingerprints only from discovery lookups strictly older than the expiry cutoff. An undated lookup
      * cannot supply evidence for expiry cleanup. The caller separately determines which parties have no active lookups.
+     * A read transaction keeps the EntityManager open while the same query is reused across batches,
+     * including when the caller has no transaction.
      *
      * @param partyNames internal names of parties selected for expiry cleanup
      * @param dateLimit exclusive upper bound for the lookup's last discovery time

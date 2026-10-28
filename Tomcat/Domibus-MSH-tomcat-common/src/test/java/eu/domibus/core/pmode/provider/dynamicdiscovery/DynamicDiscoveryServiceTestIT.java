@@ -314,6 +314,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 
     @AfterEach
     public void clean() {
+        // MockMvc clears request authentication; restore the test administrator for PMode cleanup.
+        setAuth();
         try {
             domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_CLIENT_SPECIFICATION, DynamicDiscoveryClientSpecification.OASIS.getName());
             domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, false);

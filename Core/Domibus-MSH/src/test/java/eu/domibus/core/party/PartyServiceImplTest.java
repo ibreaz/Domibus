@@ -35,6 +35,7 @@ import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import java.security.KeyStore;
 import java.security.cert.X509Certificate;
@@ -113,6 +114,9 @@ public class PartyServiceImplTest {
 
     @Mock
     DynamicDiscoveryCertificateCleanupService dynamicDiscoveryCertificateCleanupService;
+
+    @Mock
+    private PlatformTransactionManager transactionManager;
 
     @BeforeEach
     public void setUp() {

@@ -24,6 +24,7 @@ import eu.domibus.core.message.dictionary.PartyRoleDictionaryService;
 import eu.domibus.core.message.pull.MpcService;
 import eu.domibus.core.party.DynamicPartyDao;
 import eu.domibus.core.pmode.provider.CachingPModeProvider;
+import eu.domibus.core.pmode.provider.ConfigurationLockContainer;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.PModeMismatchException;
@@ -153,37 +154,46 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         }
     }
 
+    /**
+     * Selects dynamic processes for the message exchange under the domain's PMode lock. The nonempty check,
+     * selection and filtering must share the lock used by refresh and invalidation, which clear these references.
+     */
     public Collection<Process> getDynamicProcesses(ProcessingType processingType, final MSHRole mshRole) {
-        // TODO investigate why the configuration is empty when these lists are initialized in the first place
-        if (CollectionUtils.isEmpty(dynamicResponderProcesses) && CollectionUtils.isEmpty(dynamicInitiatorProcesses)) {
-            // this is needed when the processes were not initialized in the init()
-            LOG.debug("Refreshing the configuration.");
-            refresh();
-        }
+        synchronized (ConfigurationLockContainer.getForDomain(domain)) {
+            // TODO investigate why the configuration is empty when these lists are initialized in the first place
+            if (CollectionUtils.isEmpty(dynamicResponderProcesses) && CollectionUtils.isEmpty(dynamicInitiatorProcesses)) {
+                // this is needed when the processes were not initialized in the init()
+                LOG.debug("Refreshing the configuration.");
+                refresh();
+            }
 
-        Collection<Process> processes;
-        if (processingType == ProcessingType.PUSH) {
-            processes = MSHRole.SENDING == mshRole ? dynamicResponderProcesses : dynamicInitiatorProcesses;
-        } else {
-            processes = MSHRole.SENDING == mshRole ? dynamicInitiatorProcesses : dynamicResponderProcesses;
+            Collection<Process> processes;
+            if (processingType == ProcessingType.PUSH) {
+                processes = MSHRole.SENDING == mshRole ? dynamicResponderProcesses : dynamicInitiatorProcesses;
+            } else {
+                processes = MSHRole.SENDING == mshRole ? dynamicInitiatorProcesses : dynamicResponderProcesses;
+            }
+            LOG.debug("Filtering dynamic processes for processingType [{}] and MSHRole [{}]. Found [{}] processes", processingType, mshRole, processes.size());
+            processes = processes.stream()
+                    .filter(process -> getProcessingType(process) == processingType)
+                    .collect(Collectors.toList());
+            LOG.debug("After filtering, found [{}] processes for processingType [{}] and MSHRole [{}]", processes.size(), processingType, mshRole);
+            return processes;
         }
-        LOG.debug("Filtering dynamic processes for processingType [{}] and MSHRole [{}]. Found [{}] processes", processingType, mshRole, processes.size());
-        processes = processes.stream()
-                .filter(process -> getProcessingType(process) == processingType)
-                .collect(Collectors.toList());
-        LOG.debug("After filtering, found [{}] processes for processingType [{}] and MSHRole [{}]", processes.size(), processingType, mshRole);
-        return processes;
     }
 
+    /** Selects the cached process collection under the same domain lock as PMode refresh and invalidation. */
     public Collection<Process> getDynamicProcesses(final MSHRole mshRole) {
-        // TODO investigate why the configuration is empty when these lists are initialized in the first place
-        if (CollectionUtils.isEmpty(dynamicResponderProcesses) && CollectionUtils.isEmpty(dynamicInitiatorProcesses)) {
-            // this is needed when the processes were not initialized in the init()
-            LOG.info("Refreshing the configuration.");
-            refresh();
-        }
+        synchronized (ConfigurationLockContainer.getForDomain(domain)) {
+            // TODO investigate why the configuration is empty when these lists are initialized in the first place
+            if (CollectionUtils.isEmpty(dynamicResponderProcesses) && CollectionUtils.isEmpty(dynamicInitiatorProcesses)) {
+                // this is needed when the processes were not initialized in the init()
+                LOG.info("Refreshing the configuration.");
+                refresh();
+            }
 
-        return MSHRole.SENDING.equals(mshRole) ? dynamicResponderProcesses : dynamicInitiatorProcesses;
+            return MSHRole.SENDING.equals(mshRole) ? dynamicResponderProcesses : dynamicInitiatorProcesses;
+        }
     }
 
     protected Collection<Process> findDynamicResponderProcesses() {

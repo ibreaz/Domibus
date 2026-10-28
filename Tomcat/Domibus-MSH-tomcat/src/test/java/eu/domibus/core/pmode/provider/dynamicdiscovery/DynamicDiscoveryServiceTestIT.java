@@ -3,6 +3,7 @@ package eu.domibus.core.pmode.provider.dynamicdiscovery;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.AppenderBase;
 import ch.qos.logback.core.read.ListAppender;
 import com.fasterxml.jackson.core.type.TypeReference;
 import eu.domibus.AbstractTomcatTestIT;
@@ -18,6 +19,7 @@ import eu.domibus.api.model.*;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomainService;
+import eu.domibus.api.multitenancy.ExecutorWaitPolicy;
 import eu.domibus.api.party.PartyService;
 import eu.domibus.api.pki.KeyStoreContentInfo;
 import eu.domibus.api.pki.KeystorePersistenceInfo;
@@ -28,6 +30,7 @@ import eu.domibus.api.pmode.PModeArchiveInfo;
 import eu.domibus.api.pmode.PModeException;
 import eu.domibus.api.pmode.PModeService;
 import eu.domibus.api.pmode.PModeValidationException;
+import eu.domibus.api.pmode.ValidationIssue;
 import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.scheduler.DomibusQuartzStatusService;
@@ -64,6 +67,7 @@ import eu.domibus.core.message.dictionary.NotificationStatusDao;
 import eu.domibus.core.party.DynamicPartyDao;
 import eu.domibus.core.party.PartyResponseRo;
 import eu.domibus.core.pmode.multitenancy.MultiDomainPModeProvider;
+import eu.domibus.core.pmode.provider.ConfigurationLockContainer;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.pmode.provider.PModeProviderFactoryImpl;
 import eu.domibus.core.util.DateUtilImpl;
@@ -113,6 +117,8 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jms.core.JmsTemplate;
 import org.springframework.orm.jpa.JpaTransactionManager;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.util.AopTestUtils;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MvcResult;
@@ -131,6 +137,8 @@ import javax.sql.DataSource;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.management.ManagementFactory;
+import java.lang.management.ThreadInfo;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
@@ -140,11 +148,17 @@ import java.security.cert.X509Certificate;
 import java.security.interfaces.RSAPublicKey;
 import java.time.OffsetDateTime;
 import java.util.*;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryServicePEPPOLConfigurationMockup.*;
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
@@ -5055,12 +5069,10 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     }
 
     /**
-     * Known gap tracked in EDELIVERY-17618 (deferred from EDELIVERY-17569): updateParties invalidates the PMode caches
-     * only when an exception is thrown inside the method. A failure at commit happens after the method returned, so the
-     * caches keep the uncommitted PMode until the next reload. Fails on the current code at the process-cache assertion;
-     * enable it when rollback-time invalidation (for example a rollback-phase transactional event listener) is implemented.
+     * Rejects commit after the truststore write succeeds. The explicit party-save transaction must report this
+     * failure before releasing the domain's PMode lock and invalidate the uncommitted configuration. Checks cache
+     * recovery before another getter can reload it; file-backed certificate restoration remains outside this contract.
      */
-    @Disabled("EDELIVERY-17618 (deferred from EDELIVERY-17569): cache invalidation after a commit-time failure of the party-list save")
     @ParameterizedTest
     @CsvSource({"false", "true"})
     public void manualPartyRemovalRecoversPmodeCachesWhenCommitFails(boolean profilesActive) throws Exception {
@@ -5073,7 +5085,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             final DomibusConfigurationManagerSpi configurationProvider = Mockito.spy(DomibusConfigurationManagerSpiProvider.getConfigurationProvider());
             final IllegalStateException commitFailure = new IllegalStateException("EDELIVERY-17569: injected commit failure");
             // The truststore write succeeds inside the party-save transaction; the transaction then fails before commit,
-            // after the method body has completed.
+            // after the transactional callback has completed but before updateParties returns.
             Mockito.doAnswer(invocation -> {
                 TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                     @Override
@@ -5556,6 +5568,588 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                 LOG.info("Received RELOAD_PMODE after party-save commit; profiles [{}], JMS resource bound before commit [{}]",
                         profilesActive, beforeCommit.jmsResourceBound());
             }
+        }
+    }
+
+    /**
+     * Overlaps two Parties Save commands for the same dynamic receiver. The first command has refreshed the
+     * shared PMode from uncommitted changes and then fails before writing the truststore. A second successful
+     * command must still remove the receiver and its certificates after the first transaction rolls back.
+     */
+    @ParameterizedTest
+    @CsvSource({"false", "true"})
+    public void concurrentPartyRemovalMustNotUseAnotherSavesUncommittedPmode(boolean profilesActive) throws Exception {
+        try (ManualPartyRemovalFixture fixture = new ManualPartyRemovalFixture("0208:concurrent-party-removal", profilesActive)) {
+            fixture.discoverReceiver();
+            final List<eu.domibus.api.party.Party> firstParties = fixture.retainedParties();
+            final List<eu.domibus.api.party.Party> secondParties = fixture.retainedParties();
+            final long originalPmodeId = pModeService.getCurrentPMode().getId();
+            final KeystorePersistenceInfo truststoreInfo = keystorePersistenceService.getTrustStorePersistenceInfo();
+            try (ConcurrentPartyRemovalProbe probe = new ConcurrentPartyRemovalProbe(truststoreInfo.getFileLocation())) {
+                final CompletableFuture<RuntimeException> firstSave = submitConcurrentPartyOperation(() -> probe.failFirstSave(firstParties));
+                CompletableFuture<List<ValidationIssue>> secondSave = null;
+                try {
+                    assertTrue(probe.firstWriteReached.await(30, TimeUnit.SECONDS), "First save must reach the real truststore write boundary");
+                    assertNotNull(dynamicPartyDao.findDynamicParty(fixture.partyName), "Another transaction still sees the committed party");
+                    assertEquals(originalPmodeId, pModeService.getCurrentPMode().getId());
+                    secondSave = probe.submitCompetingOperation(() -> partyService.updateParties(secondParties, new HashMap<>()));
+                    probe.awaitCompetingOperationBlocked();
+                    probe.releaseFirstWrite.countDown();
+                    final RuntimeException firstFailure = firstSave.get(30, TimeUnit.SECONDS);
+                    assertSame(probe.writeFailure, ExceptionUtils.throwableOfType(firstFailure, IOException.class));
+                    secondSave.get(30, TimeUnit.SECONDS);
+                    assertNotEquals(originalPmodeId, pModeService.getCurrentPMode().getId(), "The second save must really commit");
+
+                    final boolean cachedPartyPresent = isPartyPresentInTheResponderParties(fixture.partyName);
+                    LOG.info("Concurrent Parties Save after rollback; profiles [{}], cached receiver remains [{}], persisted party remains [{}]",
+                            profilesActive, cachedPartyPresent,
+                            dynamicPartyDao.findDynamicParty(fixture.partyName) != null);
+                    assertAll("A successful concurrent Parties Save must remove the requested dynamic receiver",
+                            () -> assertFalse(cachedPartyPresent, "Dynamic process cache must not retain the removed receiver"),
+                            () -> assertNull(dynamicPartyDao.findDynamicParty(fixture.partyName), "Committed dynamic party must be removed"),
+                            () -> assertNull(multiDomainPModeProvider.getPartyByName(fixture.partyName), "Loaded PMode must not retain the receiver"),
+                            () -> assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.signAlias), "SIGN certificate must be removed"),
+                            () -> assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.encryptAlias), "ENCRYPT certificate must be removed"));
+                } finally {
+                    probe.releaseFirstWrite.countDown();
+                    firstSave.get(30, TimeUnit.SECONDS);
+                    if (secondSave != null) {
+                        secondSave.get(30, TimeUnit.SECONDS);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Overlaps two requests to remove the same dynamic receiver while the first save is still uncommitted.
+     * The second command must wait on the domain's PMode lock and then commit without undoing the first removal
+     * in the PMode, dynamic-party table, process cache or persisted truststore.
+     */
+    @ParameterizedTest
+    @CsvSource({"false", "true"})
+    public void concurrentSuccessfulPartyRemovalKeepsCommittedState(boolean profilesActive) throws Exception {
+        try (ManualPartyRemovalFixture fixture = new ManualPartyRemovalFixture("0208:concurrent-successful-removal", profilesActive)) {
+            fixture.discoverReceiver();
+            final List<eu.domibus.api.party.Party> firstParties = fixture.retainedParties();
+            final List<eu.domibus.api.party.Party> secondParties = fixture.retainedParties();
+            final long originalPmodeId = pModeService.getCurrentPMode().getId();
+            final KeystorePersistenceInfo truststoreInfo = keystorePersistenceService.getTrustStorePersistenceInfo();
+            try (ConcurrentPartyRemovalProbe probe = new ConcurrentPartyRemovalProbe(truststoreInfo.getFileLocation(), false)) {
+                final CompletableFuture<List<ValidationIssue>> firstSave = submitConcurrentPartyOperation(() -> probe.saveFirst(firstParties));
+                CompletableFuture<List<ValidationIssue>> secondSave = null;
+                try {
+                    assertTrue(probe.firstWriteReached.await(30, TimeUnit.SECONDS), "First save must pause before the physical truststore write");
+                    secondSave = probe.submitCompetingOperation(() -> partyService.updateParties(secondParties, new HashMap<>()));
+                    probe.awaitCompetingOperationBlocked();
+                } finally {
+                    probe.releaseFirstWrite.countDown();
+                    firstSave.get(30, TimeUnit.SECONDS);
+                    if (secondSave != null) {
+                        secondSave.get(30, TimeUnit.SECONDS);
+                        LOG.info("Concurrent removals; profiles [{}], both saves committed after serialization", profilesActive);
+                    }
+                }
+
+                assertNotEquals(originalPmodeId, pModeService.getCurrentPMode().getId());
+                assertFalse(isPartyPresentInTheResponderParties(fixture.partyName), "Process cache must reflect the committed removal before any PMode reload");
+                assertNull(dynamicPartyDao.findDynamicParty(fixture.partyName));
+                assertNull(multiDomainPModeProvider.getPartyByName(fixture.partyName));
+                assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.signAlias));
+                assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.encryptAlias));
+                multiDomainCertificateProvider.resetTrustStore(DOMAIN);
+                assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.signAlias), "Persisted SIGN certificate must be removed");
+                assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.encryptAlias), "Persisted ENCRYPT certificate must be removed");
+            }
+        }
+    }
+
+    /**
+     * Starts sending PMode resolution while Parties Save has removed the receiver only in its transaction/cache.
+     * Registration must wait on the same domain lock until the save commits, then retain a usable receiver and
+     * purpose certificates. The original interleaving failed at a PartyIdType foreign key and left a cached ghost.
+     * The endpoint metadata variants cover both a cache hit and a new SMP-fixture lookup after cache eviction.
+     */
+    @ParameterizedTest
+    @CsvSource({"false,false", "false,true", "true,false", "true,true"})
+    public void concurrentDiscoveryAndPartyRemovalKeepConsistentReceiver(boolean profilesActive, boolean evictCache) throws Exception {
+        try (ManualPartyRemovalFixture fixture = new ManualPartyRemovalFixture("0208:concurrent-removal-discovery", profilesActive)) {
+            fixture.discoverReceiver();
+            final List<eu.domibus.api.party.Party> parties = fixture.retainedParties();
+            if (evictCache) {
+                domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, fixture.lookupCacheKey);
+                dynamicDiscoveryLookupService.clearFinalRecipientAccessPointUrlsCache();
+            }
+            final UserMessage message = buildUserMessage(fixture.finalRecipient);
+            message.setMessageId(UUID.randomUUID() + "@domibus.eu");
+            final KeystorePersistenceInfo truststoreInfo = keystorePersistenceService.getTrustStorePersistenceInfo();
+            try (ConcurrentPartyRemovalProbe probe = new ConcurrentPartyRemovalProbe(truststoreInfo.getFileLocation(), false)) {
+                final CompletableFuture<List<ValidationIssue>> save = submitConcurrentPartyOperation(() -> probe.saveFirst(parties));
+                CompletableFuture<ConcurrentDiscoveryOutcome> discovery = null;
+                try {
+                    assertTrue(probe.firstWriteReached.await(30, TimeUnit.SECONDS), "Save must pause before writing the truststore");
+                    discovery = probe.submitCompetingOperation(() -> resolveConcurrentMessage(message));
+                    probe.awaitCompetingOperationBlocked();
+                } finally {
+                    probe.releaseFirstWrite.countDown();
+                    save.get(30, TimeUnit.SECONDS);
+                    if (discovery != null) {
+                        final ConcurrentDiscoveryOutcome outcome = discovery.get(30, TimeUnit.SECONDS);
+                        assertConcurrentDiscoveryState(fixture, outcome, profilesActive, evictCache);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Replaces a certificate while manual cleanup is paused after its final fingerprint check. An unprotected
+     * writer completes before deletion resumes and exposes the regression; a protected writer waits for deletion
+     * and then persists the replacement. Covers legacy/profile aliases with both Java and database crypto locks.
+     */
+    @ParameterizedTest
+    @CsvSource({"false,SIGN,false", "true,SIGN,false", "true,ENCRYPT,false", "false,SIGN,true", "true,SIGN,true", "true,ENCRYPT,true"})
+    public void manualPartyRemovalPreservesCertificateReplacedAfterFingerprintCheck(boolean profilesActive,
+                                                                                  CertificatePurpose replacedPurpose,
+                                                                                  boolean clustered) throws Exception {
+        assertConcurrentCertificateReplacement(profilesActive, replacedPurpose, clustered, true);
+    }
+
+    /** A replacement completed after initial capture must be detected by the final check and retained. */
+    @ParameterizedTest
+    @CsvSource({"false,SIGN,false", "true,SIGN,false", "true,ENCRYPT,false", "false,SIGN,true", "true,SIGN,true", "true,ENCRYPT,true"})
+    public void manualPartyRemovalPreservesCertificateReplacedBeforeFinalCheck(boolean profilesActive,
+                                                                             CertificatePurpose replacedPurpose,
+                                                                             boolean clustered) throws Exception {
+        assertConcurrentCertificateReplacement(profilesActive, replacedPurpose, clustered, false);
+    }
+
+    /** Uses real domain transactions and crypto persistence; only the interleaving is controlled. */
+    private void assertConcurrentCertificateReplacement(boolean profilesActive, CertificatePurpose replacedPurpose,
+                                                        boolean clustered, boolean afterFinalCheck) throws Exception {
+        try (ManualPartyRemovalFixture fixture = new ManualPartyRemovalFixture("0208:concurrent-certificate-replacement", profilesActive)) {
+            fixture.discoverReceiver();
+            final List<eu.domibus.api.party.Party> parties = fixture.retainedParties();
+            final long originalPmodeId = pModeService.getCurrentPMode().getId();
+            final String replacedAlias = securityProfileService.getCertificateAliasForPurpose(fixture.partyName, fixture.configuration, replacedPurpose);
+            final X509Certificate replacement = pkiUtil.createCertificateWithSubject(
+                    BigInteger.valueOf(1756905), "CN=concurrent-replacement,O=eDelivery,C=EU");
+            assertNotEquals(fixture.signCertificate, replacement);
+            assertNotEquals(fixture.encryptCertificate, replacement);
+            final KeystorePersistenceInfo truststoreInfo = keystorePersistenceService.getTrustStorePersistenceInfo();
+
+            try (VerifiedCertificateRemovalProbe probe = new VerifiedCertificateRemovalProbe(replacedAlias, clustered, afterFinalCheck)) {
+                final CompletableFuture<List<ValidationIssue>> save = submitConcurrentPartyOperation(() -> probe.saveParties(parties));
+                CompletableFuture<Boolean> upload = null;
+                try {
+                    assertTrue(probe.checkReached.await(30, TimeUnit.SECONDS), "Save must reach the requested fingerprint-check boundary");
+                    upload = probe.replaceCertificate(replacement, replacedAlias);
+                    probe.awaitUploadCompletedOrBlocked(upload);
+                    if (!afterFinalCheck) {
+                        assertTrue(upload.isDone(), "The replacement must complete before the final fingerprint check");
+                    }
+                    if (upload.isDone()) {
+                        assertTrue(upload.get(30, TimeUnit.SECONDS));
+                        assertEquals(replacement, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, replacedAlias));
+                        assertEquals(replacement, readPersistedPartyRemovalTruststore(truststoreInfo).getCertificate(replacedAlias),
+                                "The replacement must really reach the truststore file before deletion resumes");
+                    }
+                } finally {
+                    probe.resumeDeletion.countDown();
+                    save.get(30, TimeUnit.SECONDS);
+                    if (upload != null) {
+                        assertTrue(upload.get(30, TimeUnit.SECONDS));
+                    }
+                }
+                assertEquals(1, probe.observations.get(), "The probe must pause exactly one certificate check");
+            }
+
+            final boolean cachedReceiverPresent = isPartyPresentInTheResponderParties(fixture.partyName);
+            final X509Certificate certificateAfterRemoval = multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, replacedAlias);
+            final KeyStore persistedTruststore = readPersistedPartyRemovalTruststore(truststoreInfo);
+            LOG.info("Concurrent certificate replacement; profiles [{}], purpose [{}], clustered [{}], after final check [{}], alias [{}], present in memory [{}], present on disk [{}], party persisted [{}]",
+                    profilesActive, replacedPurpose, clustered, afterFinalCheck, replacedAlias, certificateAfterRemoval != null,
+                    persistedTruststore.containsAlias(replacedAlias), dynamicPartyDao.findDynamicParty(fixture.partyName) != null);
+            assertAll("Successful party removal must preserve the concurrently replaced certificate",
+                    () -> assertEquals(replacement, certificateAfterRemoval, "The replacement must remain in the loaded truststore"),
+                    () -> assertEquals(replacement, persistedTruststore.getCertificate(replacedAlias), "The replacement must remain in the persisted truststore"),
+                    () -> assertFalse(cachedReceiverPresent),
+                    () -> assertNull(dynamicPartyDao.findDynamicParty(fixture.partyName)),
+                    () -> assertNull(multiDomainPModeProvider.getPartyByName(fixture.partyName)),
+                    () -> assertNotEquals(originalPmodeId, pModeService.getCurrentPMode().getId()));
+        }
+    }
+
+    /** Reads the physical domain truststore without reloading or changing the crypto service's cached copy. */
+    private KeyStore readPersistedPartyRemovalTruststore(KeystorePersistenceInfo truststoreInfo) throws Exception {
+        final KeyStore persistedStore = KeyStore.getInstance(truststoreInfo.getType());
+        try (InputStream content = new ByteArrayInputStream(keystorePersistenceService.loadStore(truststoreInfo).getContent())) {
+            persistedStore.load(content, truststoreInfo.getPassword().toCharArray());
+        }
+        return persistedStore;
+    }
+
+    /**
+     * Pauses at existing fingerprint/cleanup log boundaries. Observes real Java-monitor or H2 row-lock contention,
+     * so a timeout is never accepted as proof of serialization. Each upload owns an independent domain transaction.
+     */
+    private class VerifiedCertificateRemovalProbe implements AutoCloseable {
+        private final CountDownLatch checkReached = new CountDownLatch(1);
+        private final CountDownLatch resumeDeletion = new CountDownLatch(1);
+        private final AtomicInteger observations = new AtomicInteger();
+        private final Logger logger = (Logger) LoggerFactory.getLogger(DynamicDiscoveryCertificateCleanupService.class);
+        private final Level originalLevel = logger.getLevel();
+        private final AppenderBase<ILoggingEvent> appender;
+        private final JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
+        private final AtomicReference<Thread> uploadingThread = new AtomicReference<>();
+        private final AtomicReference<Integer> uploadSession = new AtomicReference<>();
+        private final boolean clustered;
+        private final boolean originalClustered;
+        private Thread savingThread;
+        private Integer saveSession;
+
+        private VerifiedCertificateRemovalProbe(String replacedAlias, boolean clustered, boolean afterFinalCheck) {
+            this.clustered = clustered;
+            originalClustered = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_DEPLOYMENT_CLUSTERED);
+            setClusteredProperty(clustered);
+            appender = new AppenderBase<>() {
+                @Override
+                protected void append(ILoggingEvent event) {
+                    final boolean finalCheck = "Deleting discovery certificate aliases [{}] for manually removed dynamic parties".equals(event.getMessage())
+                            && event.getFormattedMessage().contains(replacedAlias);
+                    final boolean initialCheck = event.getMessage().startsWith("SIGN certificate alias")
+                            && event.getMessage().contains("matches a recorded discovery fingerprint");
+                    if (Thread.currentThread() == savingThread && (afterFinalCheck ? finalCheck : initialCheck)
+                            && observations.compareAndSet(0, 1)) {
+                        pauseBeforeDeletion();
+                    }
+                }
+            };
+            appender.start();
+            logger.setLevel(Level.DEBUG);
+            logger.addAppender(appender);
+        }
+
+        private void pauseBeforeDeletion() {
+            assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
+            saveSession = jdbcTemplate.queryForObject("SELECT SESSION_ID()", Integer.class);
+            checkReached.countDown();
+            try {
+                assertTrue(resumeDeletion.await(30, TimeUnit.SECONDS), "The test must resume certificate deletion");
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError("Interrupted while waiting for the concurrent certificate replacement", exception);
+            }
+        }
+
+        private CompletableFuture<Boolean> replaceCertificate(X509Certificate replacement, String alias) {
+            return submitConcurrentPartyOperation(() -> new TransactionTemplate(partyRemovalTransactionManager).execute(status -> {
+                uploadingThread.set(Thread.currentThread());
+                uploadSession.set(jdbcTemplate.queryForObject("SELECT SESSION_ID()", Integer.class));
+                return multiDomainCertificateProvider.addCertificateToTrustStore(DOMAIN, replacement, alias, true);
+            }));
+        }
+
+        /** Allows the original unprotected interleaving, or verifies the writer really waits on cleanup's lock. */
+        private void awaitUploadCompletedOrBlocked(CompletableFuture<Boolean> upload) {
+            await().atMost(10, TimeUnit.SECONDS).pollInterval(10, TimeUnit.MILLISECONDS)
+                    .until(() -> upload.isDone() || isUploadBlockedByCleanup());
+            LOG.info("Concurrent certificate upload; clustered [{}], completed before cleanup resumed [{}]", clustered, upload.isDone());
+        }
+
+        private boolean isUploadBlockedByCleanup() {
+            if (uploadSession.get() == null) {
+                return false;
+            }
+            if (clustered) {
+                // Test-only H2 diagnostics identify this upload's session and the saving transaction that blocks it.
+                return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM INFORMATION_SCHEMA.SESSIONS "
+                                + "WHERE SESSION_ID = ? AND BLOCKER_ID = ? AND UPPER(EXECUTING_STATEMENT) LIKE '%TB_LOCK%'",
+                        Integer.class, uploadSession.get(), saveSession) == 1;
+            }
+            final ThreadInfo info = ManagementFactory.getThreadMXBean().getThreadInfo(uploadingThread.get().getId(), 30);
+            return info != null && info.getThreadState() == Thread.State.BLOCKED
+                    && info.getLockOwnerId() == savingThread.getId()
+                    && Arrays.stream(info.getStackTrace()).anyMatch(frame ->
+                    frame.getClassName().equals("eu.domibus.core.multitenancy.lock.SynchronizationService"));
+        }
+
+        private List<ValidationIssue> saveParties(List<eu.domibus.api.party.Party> parties) {
+            savingThread = Thread.currentThread();
+            return partyService.updateParties(parties, new HashMap<>());
+        }
+
+        @Override
+        public void close() {
+            resumeDeletion.countDown();
+            logger.detachAppender(appender);
+            logger.setLevel(originalLevel);
+            appender.stop();
+            setClusteredProperty(originalClustered);
+        }
+    }
+
+    /**
+     * Reads sending processes while invalidation or a normal PMode refresh clears their cached references.
+     * Real discovery supplies the processes and distinct SIGN/ENCRYPT certificates; the probe only controls
+     * the interleaving after the reader has observed a nonempty collection and before it selects that collection.
+     */
+    @ParameterizedTest
+    @CsvSource({"false,false,false", "false,false,true", "false,true,false", "false,true,true",
+            "true,false,false", "true,false,true", "true,true,false", "true,true,true"})
+    public void dynamicProcessReadSurvivesConcurrentCacheClear(boolean profilesActive, boolean filtered,
+                                                               boolean refresh) throws Exception {
+        try (ManualPartyRemovalFixture fixture = new ManualPartyRemovalFixture("0208:concurrent-process-cache", profilesActive)) {
+            fixture.discoverReceiver();
+            final DynamicDiscoveryPModeProvider provider =
+                    (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
+            final List<String> expectedNames = readSendingProcesses(provider, filtered).stream()
+                    .map(Process::getName).sorted().collect(Collectors.toList());
+            assertFalse(expectedNames.isEmpty(), "The real sending PMode must supply dynamic processes");
+            try (DynamicProcessCacheProbe probe = new DynamicProcessCacheProbe(provider)) {
+                final CompletableFuture<Collection<Process>> read = submitConcurrentPartyOperation(() -> {
+                    probe.readerThread = Thread.currentThread();
+                    return readSendingProcesses(provider, filtered);
+                });
+                CompletableFuture<Void> clear = null;
+                try {
+                    assertTrue(probe.nonemptyCheckReached.await(30, TimeUnit.SECONDS), "The reader must observe the populated cache");
+                    clear = submitConcurrentPartyOperation(() -> {
+                        probe.writerThread.set(Thread.currentThread());
+                        if (refresh) {
+                            provider.refresh();
+                        } else {
+                            provider.invalidateConfiguration();
+                        }
+                        return null;
+                    });
+                    probe.awaitClearOrLockContention(clear);
+                    LOG.info("Concurrent dynamic-process read; profiles [{}], filtered [{}], refresh [{}], responder cache null [{}]",
+                            profilesActive, filtered, refresh, probe.target.dynamicResponderProcesses == null);
+                    probe.resumeRead.countDown();
+                    final Collection<Process> processes = assertDoesNotThrow(() -> read.get(30, TimeUnit.SECONDS),
+                            "Concurrent cache clearing must not fail dynamic-process selection");
+                    assertNotNull(processes, "Concurrent cache clearing must not return null dynamic processes");
+                    assertEquals(expectedNames, processes.stream().map(Process::getName).sorted().collect(Collectors.toList()));
+                } finally {
+                    probe.resumeRead.countDown();
+                    probe.resumeReload.countDown();
+                    if (clear != null) {
+                        clear.get(30, TimeUnit.SECONDS);
+                    }
+                    // Join even a failed reader before restoring shared PMode state; the assertion above reports its cause.
+                    read.handle((result, failure) -> null).get(30, TimeUnit.SECONDS);
+                }
+            }
+            assertTrue(isPartyPresentInTheResponderParties(fixture.partyName));
+            assertNotNull(dynamicPartyDao.findDynamicParty(fixture.partyName));
+            assertEquals(fixture.signCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.signAlias));
+            assertEquals(fixture.encryptCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.encryptAlias));
+        }
+    }
+
+    /** Exercises both public process-selection methods used by dynamic-discovery consumers. */
+    private Collection<Process> readSendingProcesses(DynamicDiscoveryPModeProvider provider, boolean filtered) {
+        return filtered ? provider.getDynamicProcesses(ProcessingType.PUSH, MSHRole.SENDING)
+                : provider.getDynamicProcesses(MSHRole.SENDING);
+    }
+
+    /**
+     * Preserves the real process objects and isEmpty result, pausing only the first reader's completed check.
+     * Normal refresh is paused at its existing load log, after clearing caches and before rebuilding them.
+     * Monitor ownership is observed directly so the same test can validate a reader protected by the PMode lock.
+     */
+    private class DynamicProcessCacheProbe implements AutoCloseable {
+        private final CountDownLatch nonemptyCheckReached = new CountDownLatch(1);
+        private final CountDownLatch resumeRead = new CountDownLatch(1);
+        private final CountDownLatch reloadReached = new CountDownLatch(1);
+        private final CountDownLatch resumeReload = new CountDownLatch(1);
+        private final AtomicReference<Thread> writerThread = new AtomicReference<>();
+        private final Object configurationLock = ConfigurationLockContainer.getForDomain(DOMAIN);
+        private final DynamicDiscoveryPModeProvider provider;
+        private final DynamicDiscoveryPModeProvider target;
+        private final Logger logger = (Logger) LoggerFactory.getLogger(DynamicDiscoveryPModeProvider.class);
+        private final Level originalLevel = logger.getLevel();
+        private final AppenderBase<ILoggingEvent> appender;
+        private Thread readerThread;
+
+        private DynamicProcessCacheProbe(DynamicDiscoveryPModeProvider provider) {
+            this.provider = provider;
+            target = AopTestUtils.getUltimateTargetObject(provider);
+            final Collection<Process> originalProcesses = target.dynamicResponderProcesses;
+            assertNotNull(originalProcesses);
+            assertFalse(originalProcesses.isEmpty());
+            target.dynamicResponderProcesses = new ArrayList<>(originalProcesses) {
+                @Override
+                public boolean isEmpty() {
+                    final boolean empty = super.isEmpty();
+                    if (Thread.currentThread() == readerThread && nonemptyCheckReached.getCount() > 0) {
+                        nonemptyCheckReached.countDown();
+                        awaitResume(resumeRead, "dynamic-process reader");
+                    }
+                    return empty;
+                }
+            };
+            appender = new AppenderBase<>() {
+                @Override
+                protected void append(ILoggingEvent event) {
+                    if (Thread.currentThread() == writerThread.get()
+                            && "Initialising the dynamic discovery configuration.".equals(event.getMessage())) {
+                        reloadReached.countDown();
+                        awaitResume(resumeReload, "PMode reload");
+                    }
+                }
+            };
+            appender.start();
+            logger.setLevel(Level.DEBUG);
+            logger.addAppender(appender);
+        }
+
+        private void awaitResume(CountDownLatch latch, String operation) {
+            try {
+                assertTrue(latch.await(30, TimeUnit.SECONDS), "The test must resume " + operation);
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError("Interrupted while waiting to resume " + operation, exception);
+            }
+        }
+
+        /** Accepts an actual clear/load boundary or verifies the writer waits on the reader's domain monitor. */
+        private void awaitClearOrLockContention(CompletableFuture<Void> clear) {
+            await().atMost(10, TimeUnit.SECONDS).pollInterval(10, TimeUnit.MILLISECONDS)
+                    .until(() -> clear.isDone() || reloadReached.getCount() == 0 || isWriterBlockedByReader());
+            if (clear.isDone()) {
+                clear.join();
+            }
+        }
+
+        private boolean isWriterBlockedByReader() {
+            final Thread writer = writerThread.get();
+            if (writer == null) {
+                return false;
+            }
+            final ThreadInfo info = ManagementFactory.getThreadMXBean().getThreadInfo(writer.getId());
+            return info != null && info.getThreadState() == Thread.State.BLOCKED && info.getLockInfo() != null
+                    && info.getLockInfo().getIdentityHashCode() == System.identityHashCode(configurationLock)
+                    && info.getLockOwnerId() == readerThread.getId();
+        }
+
+        @Override
+        public void close() {
+            resumeRead.countDown();
+            resumeReload.countDown();
+            logger.detachAppender(appender);
+            logger.setLevel(originalLevel);
+            appender.stop();
+            provider.refresh();
+        }
+    }
+
+    private record ConcurrentDiscoveryOutcome(MessageExchangeConfiguration exchange, Exception failure) { }
+
+    /** Resolves through the real sending path and preserves a concurrent rejection for state verification. */
+    private ConcurrentDiscoveryOutcome resolveConcurrentMessage(UserMessage message) {
+        try {
+            return new ConcurrentDiscoveryOutcome(multiDomainPModeProvider.findUserMessageExchangeContext(
+                    message, MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT), null);
+        } catch (Exception exception) {
+            LOG.info("Concurrent discovery rejected while Parties Save commits; checking resulting receiver state", exception);
+            return new ConcurrentDiscoveryOutcome(null, exception);
+        }
+    }
+
+    /** Checks the cached consumer before a PMode getter can hide an inconsistent receiver by reloading it. */
+    private void assertConcurrentDiscoveryState(ManualPartyRemovalFixture fixture, ConcurrentDiscoveryOutcome outcome,
+                                                boolean profilesActive, boolean evictCache) throws Exception {
+        final boolean cachedPartyPresent = isPartyPresentInTheResponderParties(fixture.partyName);
+        final boolean persistedPartyPresent = dynamicPartyDao.findDynamicParty(fixture.partyName) != null;
+        LOG.info("Concurrent discovery/removal; profiles [{}], evicted [{}], discovery succeeded [{}], cached receiver [{}], persisted receiver [{}]",
+                profilesActive, evictCache, outcome.failure() == null, cachedPartyPresent, persistedPartyPresent);
+        assertEquals(persistedPartyPresent, cachedPartyPresent, "Process cache must agree with the committed dynamic receiver");
+        assertNull(outcome.failure(), "Discovery must succeed after waiting for Parties Save to commit");
+        assertNotNull(outcome.exchange());
+        assertEquals(fixture.partyName, outcome.exchange().getReceiverParty());
+        assertTrue(persistedPartyPresent, "Successful discovery must persist its receiver");
+        assertEquals(fixture.signCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.signAlias));
+        assertEquals(fixture.encryptCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.encryptAlias));
+    }
+
+    /** Runs an independent command through the existing executor's domain and authentication propagation. */
+    private <T> CompletableFuture<T> submitConcurrentPartyOperation(Callable<T> operation) {
+        final Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        return CompletableFuture.supplyAsync(() -> domainTaskExecutor.submitCallable(
+                operation, DOMAIN, authentication, ExecutorWaitPolicy.WAIT, 30L, TimeUnit.SECONDS, null));
+    }
+
+    /** Pauses the real truststore write and observes competing workers waiting on the domain's PMode monitor. */
+    private class ConcurrentPartyRemovalProbe implements AutoCloseable {
+        private final CountDownLatch firstWriteReached = new CountDownLatch(1);
+        private final CountDownLatch releaseFirstWrite = new CountDownLatch(1);
+        private final AtomicReference<Thread> competingThread = new AtomicReference<>();
+        private final Object configurationLock = ConfigurationLockContainer.getForDomain(DOMAIN);
+        private final IOException writeFailure = new IOException("EDELIVERY-17569: concurrent first-save truststore failure");
+        private final DomibusConfigurationManagerSpi configurationProvider;
+        private Thread savingThread;
+
+        private ConcurrentPartyRemovalProbe(String truststoreLocation) {
+            this(truststoreLocation, true);
+        }
+
+        private ConcurrentPartyRemovalProbe(String truststoreLocation, boolean failWrite) {
+            configurationProvider = Mockito.spy(DomibusConfigurationManagerSpiProvider.getConfigurationProvider());
+            Mockito.doAnswer(invocation -> {
+                assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
+                assertTrue(Thread.holdsLock(configurationLock), "The save must hold the PMode lock while its transaction is open");
+                savingThread = Thread.currentThread();
+                firstWriteReached.countDown();
+                assertTrue(releaseFirstWrite.await(30, TimeUnit.SECONDS), "The test must release the first write");
+                if (failWrite) {
+                    throw new DomibusConfigurationManagerSpiException("Could not write truststore", writeFailure);
+                }
+                return invocation.callRealMethod();
+            }).when(configurationProvider).storeResource(Mockito.argThat(resource -> truststoreLocation.equals(resource.getLocation())));
+        }
+
+        /** Captures the real domain executor worker, without changing the command's transaction or locks. */
+        private <T> CompletableFuture<T> submitCompetingOperation(Callable<T> operation) {
+            return submitConcurrentPartyOperation(() -> {
+                competingThread.set(Thread.currentThread());
+                return operation.call();
+            });
+        }
+
+        /** Observes monitor ownership directly; elapsed time alone is not evidence that the command was serialized. */
+        private void awaitCompetingOperationBlocked() {
+            await().atMost(10, TimeUnit.SECONDS).pollInterval(10, TimeUnit.MILLISECONDS).untilAsserted(() -> {
+                final Thread worker = competingThread.get();
+                assertNotNull(worker, "The competing domain executor worker must start");
+                final ThreadInfo info = ManagementFactory.getThreadMXBean().getThreadInfo(worker.getId());
+                assertNotNull(info);
+                assertEquals(Thread.State.BLOCKED, info.getThreadState());
+                assertNotNull(info.getLockInfo());
+                assertEquals(System.identityHashCode(configurationLock), info.getLockInfo().getIdentityHashCode());
+                assertEquals(savingThread.getId(), info.getLockOwnerId(), "The competing worker must wait for the actual saving thread");
+            });
+        }
+
+        private RuntimeException failFirstSave(List<eu.domibus.api.party.Party> parties) {
+            final RuntimeException error = assertThrows(RuntimeException.class, () -> saveFirst(parties));
+            LOG.info("Expected first concurrent party-save failure before truststore write", error);
+            return error;
+        }
+
+        private List<ValidationIssue> saveFirst(List<eu.domibus.api.party.Party> parties) {
+            // Mockito's static scope belongs to this worker; the probe controls only its physical truststore write.
+            try (MockedStatic<DomibusConfigurationManagerSpiProvider> provider = Mockito.mockStatic(
+                    DomibusConfigurationManagerSpiProvider.class, Mockito.CALLS_REAL_METHODS)) {
+                provider.when(DomibusConfigurationManagerSpiProvider::getConfigurationProvider).thenReturn(configurationProvider);
+                return partyService.updateParties(parties, new HashMap<>());
+            }
+        }
+
+        @Override
+        public void close() {
+            releaseFirstWrite.countDown();
         }
     }
 

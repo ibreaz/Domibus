@@ -13,7 +13,6 @@ import eu.domibus.test.AbstractIT;
 import eu.domibus.test.common.BackendConnectorMock;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,7 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 public class AbstractTomcatTestIT extends AbstractIT {
     protected static final String CSRF_COOKIE_NAME = "XSRF-TOKEN";
     protected static final String CSRF_HEADER_NAME = "X-XSRF-TOKEN";
-    protected static final String DOMIBUS_NODE_ID = "domibus.node.id";
 
     @Autowired
     protected BackendConnectorMock backendConnectorMock;
@@ -49,14 +47,6 @@ public class AbstractTomcatTestIT extends AbstractIT {
 
     @TempDir
     private static Path TEMP_DIR;
-
-    /**
-     * The tests run with domibus.deployment.clustered=true, which requires domibus.node.id on Tomcat.
-     */
-    @BeforeAll
-    static void setDomibusNodeId() {
-        System.setProperty(DOMIBUS_NODE_ID, "01");
-    }
 
     @DynamicPropertySource
     static void dynamicProperties(DynamicPropertyRegistry registry) {

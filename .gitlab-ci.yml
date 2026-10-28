@@ -77,6 +77,12 @@ dependency_scanning:
       -Djava.awt.headless=true
     # Temporary diagnostic logging: shows the Maven output when the analyzer fails.
     SECURE_LOG_LEVEL: "debug"
+  # org.roda-project:commons-ip2 is only published on artifactory.keep.pt, which is
+  # not reachable from the runner. Seed it into the analyzer's local repository so
+  # Maven never needs to contact KEEPS-Artifacts for it.
+  before_script:
+    - mkdir -p "$CI_PROJECT_DIR/.m2/repository"
+    - cp -R "$CI_PROJECT_DIR/.gitlab/m2-seed/." "$CI_PROJECT_DIR/.m2/repository/"
   cache:
     key: "maven-${CI_DEFAULT_BRANCH}"
     paths:

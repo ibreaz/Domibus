@@ -10,8 +10,8 @@ import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.api.security.SecurityProfileConfiguration;
 import eu.domibus.api.security.SecurityProfileException;
 import eu.domibus.common.ErrorCode;
-import eu.domibus.common.model.configuration.Process;
 import eu.domibus.common.model.configuration.*;
+import eu.domibus.common.model.configuration.Process;
 import eu.domibus.common.model.parties.DynamicIdentifier;
 import eu.domibus.common.model.parties.DynamicParty;
 import eu.domibus.core.ebms3.EbMS3Exception;
@@ -126,6 +126,17 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     @Override
     public void init() {
         load();
+    }
+
+    /**
+     * Discards the dynamic initiator/responder process references along with the loaded PMode. Clearing only the
+     * base configuration would leave discovery using process instances changed by a failed party-list save.
+     */
+    @Override
+    protected void clearConfigurationCaches() {
+        dynamicResponderProcesses = null;
+        dynamicInitiatorProcesses = null;
+        super.clearConfigurationCaches();
     }
 
     @Override

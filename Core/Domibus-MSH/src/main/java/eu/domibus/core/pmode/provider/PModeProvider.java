@@ -18,8 +18,8 @@ import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.api.util.xml.UnmarshallerResult;
 import eu.domibus.api.util.xml.XMLUtil;
 import eu.domibus.common.ErrorCode;
-import eu.domibus.common.model.configuration.Process;
 import eu.domibus.common.model.configuration.*;
+import eu.domibus.common.model.configuration.Process;
 import eu.domibus.common.model.parties.DynamicParty;
 import eu.domibus.core.crypto.SecurityProfileProviderImpl;
 import eu.domibus.core.ebms3.EbMS3Exception;
@@ -108,6 +108,13 @@ public abstract class PModeProvider {
     protected abstract void init();
 
     public abstract void refresh();
+
+    /**
+     * Discards the loaded PMode and derived process caches for the current domain without reloading the database.
+     * Used when a party-list save fails inside an open transaction: an immediate refresh could reload its uncommitted
+     * changes. This is an explicit invalidation operation, not a transaction-completion callback or cluster broadcast.
+     */
+    public abstract void invalidateConfiguration();
 
     public abstract boolean isConfigurationLoaded();
 

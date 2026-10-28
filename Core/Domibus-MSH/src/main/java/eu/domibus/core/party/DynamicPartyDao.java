@@ -1,7 +1,7 @@
 package eu.domibus.core.party;
 
-import eu.domibus.common.model.configuration.Process;
 import eu.domibus.common.model.configuration.*;
+import eu.domibus.common.model.configuration.Process;
 import eu.domibus.common.model.parties.*;
 import eu.domibus.core.dao.BasicDao;
 import eu.domibus.logging.DomibusLogger;
@@ -52,6 +52,13 @@ public class DynamicPartyDao extends BasicDao<DynamicParty> {
     @Transactional(readOnly = true)
     public List<String> findDynamicPartyNames() {
         return em.createNamedQuery("DynamicParty.findNames", String.class).getResultList();
+    }
+
+    /** Checks persisted dynamic-party existence without loading identifiers or process associations. */
+    public boolean existsDynamicParty(String partyName) {
+        final TypedQuery<Long> query = em.createNamedQuery("DynamicParty.countByName", Long.class);
+        query.setParameter("NAME", partyName);
+        return query.getSingleResult() > 0;
     }
 
     @Transactional

@@ -9,8 +9,8 @@ import eu.domibus.api.pmode.PModeArchiveInfo;
 import eu.domibus.api.pmode.PModeException;
 import eu.domibus.api.pmode.ValidationIssue;
 import eu.domibus.api.security.SecurityProfile;
-import eu.domibus.common.model.configuration.Process;
 import eu.domibus.common.model.configuration.*;
+import eu.domibus.common.model.configuration.Process;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.pmode.provider.LegConfigurationPerMpc;
@@ -55,6 +55,11 @@ public class MultiDomainPModeProvider extends PModeProvider {
     @Override
     public void refresh() {
         getCurrentPModeProvider().refresh();
+    }
+
+    @Override
+    public void invalidateConfiguration() {
+        getCurrentPModeProvider().invalidateConfiguration();
     }
 
     public PModeProvider getCurrentPModeProvider() {

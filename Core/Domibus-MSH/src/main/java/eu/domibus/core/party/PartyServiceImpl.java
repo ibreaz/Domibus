@@ -19,12 +19,13 @@ import eu.domibus.api.pmode.PModeException;
 import eu.domibus.api.pmode.PModeValidationException;
 import eu.domibus.api.pmode.ValidationIssue;
 import eu.domibus.api.property.DomibusPropertyProvider;
-import eu.domibus.common.model.configuration.Process;
 import eu.domibus.common.model.configuration.*;
+import eu.domibus.common.model.configuration.Process;
 import eu.domibus.core.converter.PartyCoreMapper;
 import eu.domibus.core.message.dictionary.PartyIdDao;
 import eu.domibus.core.pmode.ConfigurationDAO;
 import eu.domibus.core.pmode.provider.PModeProvider;
+import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryCertificateCleanupService;
 import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryLookupDao;
 import eu.domibus.core.pmode.validation.PModeValidationHelper;
 import eu.domibus.logging.DomibusLogger;
@@ -32,7 +33,6 @@ import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.XmlProcessingException;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -63,44 +63,43 @@ public class PartyServiceImpl implements PartyService {
 
     public static final String EXCEPTION_CANNOT_DELETE_PARTY_CURRENT_SYSTEM = "Cannot delete the party describing the current system.";
 
-    @Autowired
-    private PartyCoreMapper partyConverter;
+    private final PartyCoreMapper partyConverter;
+    private final PModeProvider pModeProvider;
+    protected final MultiDomainCryptoService multiDomainCertificateProvider;
+    protected final DomainContextProvider domainProvider;
+    protected final CertificateService certificateService;
+    final PModeValidationHelper pModeValidationHelper;
+    protected final DomibusPropertyProvider domibusPropertyProvider;
+    private final PartyCoreMapper partyCoreMapper;
+    private final PartyIdDao partyIdDao;
+    protected final ConfigurationDAO configurationDAO;
+    protected final DynamicPartyDao dynamicPartyDao;
+    protected final DynamicDiscoveryLookupDao dynamicDiscoveryLookupDao;
+    protected final SignalService signalService;
+    private final DynamicDiscoveryCertificateCleanupService dynamicDiscoveryCertificateCleanupService;
 
-    @Autowired
-    private PModeProvider pModeProvider;
-
-    @Autowired
-    protected MultiDomainCryptoService multiDomainCertificateProvider;
-
-    @Autowired
-    protected DomainContextProvider domainProvider;
-
-    @Autowired
-    protected CertificateService certificateService;
-
-    @Autowired
-    PModeValidationHelper pModeValidationHelper;
-
-    @Autowired
-    protected DomibusPropertyProvider domibusPropertyProvider;
-
-    @Autowired
-    private PartyCoreMapper partyCoreMapper;
-
-    @Autowired
-    private PartyIdDao partyIdDao;
-
-    @Autowired
-    protected ConfigurationDAO configurationDAO;
-
-    @Autowired
-    protected DynamicPartyDao dynamicPartyDao;
-
-    @Autowired
-    protected DynamicDiscoveryLookupDao dynamicDiscoveryLookupDao;
-
-    @Autowired
-    protected SignalService signalService;
+    public PartyServiceImpl(PartyCoreMapper partyConverter, PModeProvider pModeProvider,
+                            MultiDomainCryptoService multiDomainCertificateProvider, DomainContextProvider domainProvider,
+                            CertificateService certificateService, PModeValidationHelper pModeValidationHelper,
+                            DomibusPropertyProvider domibusPropertyProvider, PartyCoreMapper partyCoreMapper, PartyIdDao partyIdDao,
+                            ConfigurationDAO configurationDAO, DynamicPartyDao dynamicPartyDao,
+                            DynamicDiscoveryLookupDao dynamicDiscoveryLookupDao, SignalService signalService,
+                            DynamicDiscoveryCertificateCleanupService dynamicDiscoveryCertificateCleanupService) {
+        this.partyConverter = partyConverter;
+        this.pModeProvider = pModeProvider;
+        this.multiDomainCertificateProvider = multiDomainCertificateProvider;
+        this.domainProvider = domainProvider;
+        this.certificateService = certificateService;
+        this.pModeValidationHelper = pModeValidationHelper;
+        this.domibusPropertyProvider = domibusPropertyProvider;
+        this.partyCoreMapper = partyCoreMapper;
+        this.partyIdDao = partyIdDao;
+        this.configurationDAO = configurationDAO;
+        this.dynamicPartyDao = dynamicPartyDao;
+        this.dynamicDiscoveryLookupDao = dynamicDiscoveryLookupDao;
+        this.signalService = signalService;
+        this.dynamicDiscoveryCertificateCleanupService = dynamicDiscoveryCertificateCleanupService;
+    }
 
     /**
      * {@inheritDoc}
@@ -514,43 +513,67 @@ public class PartyServiceImpl implements PartyService {
         }
     }
 
+    /**
+     * Saves the Admin Console party list in the current domain. Dynamic parties are stored separately from the
+     * PMode XML, so their discovery SIGN fingerprints and certificate aliases must be checked before removing them.
+     * Certificate uploads precede dynamic-certificate cleanup; the truststore writes are not part of the database
+     * transaction. An exception inside this method invalidates the loaded PMode and derived process caches without
+     * reloading uncommitted data. A failure during transaction commit occurs outside this handler.
+     *
+     * @param partyList retained parties; dynamic parties are removed from this list before updating the PMode XML
+     * @param partyToCertificateMap uploaded certificates indexed by party name
+     * @return validation issues reported while saving the PMode
+     * @throws PModeValidationException if an existing certificate cannot be verified for dynamic-party removal
+     */
     @Override
+    @Transactional
     public List<ValidationIssue> updateParties(List<Party> partyList, Map<String, String> partyToCertificateMap) throws PModeValidationException {
         sanitizeParties(partyList);
 
         validatePartyCertificates(partyToCertificateMap);
 
-        // first of all deal with dynamic parties
-        removeDynamicParties(partyList);
+        // Capture certificate references before deleting the dynamic rows; raw PMode XML omits them.
+        final List<String> dynamicPartyNamesToRemove = findDynamicPartyNamesToRemove(partyList);
+        final Map<String, String> certificateFingerprintsByAlias =
+                dynamicDiscoveryCertificateCleanupService.getCertificateFingerprintsForDynamicPartyRemoval(dynamicPartyNamesToRemove);
+        try {
+            dynamicPartyNamesToRemove.forEach(dynamicPartyDao::deleteByName);
 
-        Configuration configuration = getCurrentConfiguration();
+            Configuration configuration = getCurrentConfiguration();
 
-        //exclude dynamic parties because they are not in the raw pMode
-        partyList.removeIf(Party::isDynamic);
-        ReplacementResult replacementResult = replaceParties(partyList, configuration);
+            //exclude dynamic parties because they are not in the raw pMode
+            partyList.removeIf(Party::isDynamic);
+            ReplacementResult replacementResult = replaceParties(partyList, configuration);
 
-        List<ValidationIssue> result = updateConfiguration(new Date(), replacementResult.getUpdatedConfiguration());
+            List<ValidationIssue> result = updateConfiguration(new Date(), replacementResult.getUpdatedConfiguration());
 
-        updatePartyCertificate(partyToCertificateMap, replacementResult);
+            updatePartyCertificate(partyToCertificateMap, replacementResult, certificateFingerprintsByAlias);
 
-        return result;
+            return result;
+        } catch (RuntimeException | Error exception) {
+            // Spring rolls back on exit. Reloading here would cache the uncommitted PMode again.
+            pModeProvider.invalidateConfiguration();
+            throw exception;
+        }
     }
 
-    private void removeDynamicParties(List<Party> partyList) {
-        //deal only with dynamic parties here
-        List<Party> dynamicNewParties = partyList.stream().filter(Party::isDynamic).collect(toList());
-
-        List<eu.domibus.common.model.configuration.Party> dynamicExistingParties = pModeProvider.findAllParties().stream()
-                .filter(party -> party.isDynamic())
+    /**
+     * Finds dynamic parties omitted from the submitted Admin Console list using the loaded PMode, which includes
+     * discovered parties. Comparing only the PMode XML would miss these separately persisted parties.
+     *
+     * @param partyList parties retained by the user
+     * @return internal names of dynamic parties selected for removal, not PartyId values or certificate aliases
+     */
+    private List<String> findDynamicPartyNamesToRemove(List<Party> partyList) {
+        final Set<String> retainedDynamicPartyNames = partyList.stream()
+                .filter(Party::isDynamic)
+                .map(Party::getName)
+                .collect(toSet());
+        return pModeProvider.findAllParties().stream()
+                .filter(eu.domibus.common.model.configuration.Party::isDynamic)
+                .map(eu.domibus.common.model.configuration.Party::getName)
+                .filter(partyName -> !retainedDynamicPartyNames.contains(partyName))
                 .collect(toList());
-
-        List<String> partiesToremove = dynamicExistingParties.stream()
-                .map(party -> party.getName())
-                .filter(name -> dynamicNewParties.stream().noneMatch(newP -> newP.getName().equals(name)))
-                .collect(toList());
-
-        //remove from db directly
-        partiesToremove.forEach(partyName -> dynamicPartyDao.deleteByName(partyName));
     }
 
     protected void validatePartyCertificates(Map<String, String> partyToCertificateMap) {
@@ -590,17 +613,24 @@ public class PartyServiceImpl implements PartyService {
     }
 
     /**
-     * Updates certificates for parties
+     * Updates certificates for the saved party list: remove obsolete static-party aliases, apply uploads, remove
+     * eligible dynamic-party aliases, then synchronize certificate metadata. Uploads run before dynamic cleanup so
+     * an upload failure cannot remove a dynamic party's certificates before database rollback restores that party.
+     * Earlier completed truststore writes are not undone if a later operation fails.
      *
-     * @param partyToCertificateMap
-     * @param replacementResult
+     * @param partyToCertificateMap uploaded certificates indexed by party name
+     * @param replacementResult updated PMode and static parties removed from it
+     * @param certificateFingerprintsByAlias discovery certificates captured before removing dynamic parties
      */
-    protected void updatePartyCertificate(Map<String, String> partyToCertificateMap, ReplacementResult replacementResult) {
+    protected void updatePartyCertificate(Map<String, String> partyToCertificateMap, ReplacementResult replacementResult,
+                                          Map<String, String> certificateFingerprintsByAlias) {
 
         List<String> aliases = getRemovedParties(replacementResult);
         removePartyCertificate(aliases);
 
         addPartyCertificate(partyToCertificateMap);
+
+        dynamicDiscoveryCertificateCleanupService.deleteCertificatesForRemovedDynamicParties(certificateFingerprintsByAlias);
 
         // trigger update certificate table
         Domain currentDomain = domainProvider.getCurrentDomain();
@@ -850,6 +880,10 @@ public class PartyServiceImpl implements PartyService {
      */
     @Override
     public void deleteParty(String partyName) throws PModeException {
+        if (pModeProvider.isDynamicParty(partyName)) {
+            throw new PModeException(DomibusCoreErrorCode.DOM_003, "Dynamic party [" + partyName
+                    + "] cannot be deleted through the party API. Use Parties -> Save in the Admin Console.");
+        }
         Configuration configuration = getCurrentConfiguration();
 
         doRemoveParty(configuration, partyName);

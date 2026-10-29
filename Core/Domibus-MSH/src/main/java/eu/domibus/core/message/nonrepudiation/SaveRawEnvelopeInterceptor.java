@@ -10,6 +10,9 @@ import eu.domibus.core.util.SoapUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.MessageConstants;
+import eu.domibus.telemetry.SpanNames;
+import eu.domibus.telemetry.Spans;
+import io.opentelemetry.api.trace.SpanKind;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.cxf.binding.soap.SoapMessage;
@@ -56,36 +59,38 @@ public class SaveRawEnvelopeInterceptor extends AbstractSoapInterceptor {
         if (!shouldSaveOutEnvelope(message.getExchange())) {
             return; // there is no out envelope to save, more info was already logged inside the method
         }
-        MessageType messageType = (MessageType) message.getExchange().get(MSHDispatcher.MESSAGE_TYPE_OUT);
-        Long messageEntityId = getMessageEntityId(message.getExchange());
+        Spans.runInSpan(SpanNames.NON_REPUDIATION_SAVE, SpanKind.INTERNAL, () -> {
+            MessageType messageType = (MessageType) message.getExchange().get(MSHDispatcher.MESSAGE_TYPE_OUT);
+            Long messageEntityId = getMessageEntityId(message.getExchange());
 
-        String ebmsMessageId = (String) message.getExchange().get(UserMessage.MESSAGE_ID_CONTEXT_PROPERTY);
-        String outgoingUserMessageId = (String) message.getExchange().get(DispatchClientDefaultProvider.MESSAGE_ID);
-
-        if (messageType == MessageType.USER_MESSAGE) {
-            LOG.info("Saving the outgoing message raw xml envelope: message type is [{}]; outgoing user message id: [{}] with message entity id: [{}]; in response to incoming message id: [{}]", messageType, outgoingUserMessageId, messageEntityId, ebmsMessageId);
-        } else if (messageType == MessageType.SIGNAL_MESSAGE) {
-            LOG.info("Saving the outgoing message raw xml envelope: message type is [{}]; in response to incoming user message id: [{}] with message entity id: [{}]", messageType, ebmsMessageId, messageEntityId);
-        }
-
-        try {
-            SOAPMessage soapContent = message.getContent(SOAPMessage.class);
-            String rawXMLMessage = soapUtil.getRawXMLMessage(soapContent);
+            String ebmsMessageId = (String) message.getExchange().get(UserMessage.MESSAGE_ID_CONTEXT_PROPERTY);
+            String outgoingUserMessageId = (String) message.getExchange().get(DispatchClientDefaultProvider.MESSAGE_ID);
 
             if (messageType == MessageType.USER_MESSAGE) {
-                nonRepudiationService.saveUserMessageRawEnvelope(rawXMLMessage, messageEntityId);
-                LOG.debug("Saved the outgoing user message envelope for user message id [{}], entity id [{}]", outgoingUserMessageId, messageEntityId);
+                LOG.info("Saving the outgoing message raw xml envelope: message type is [{}]; outgoing user message id: [{}] with message entity id: [{}]; in response to incoming message id: [{}]", messageType, outgoingUserMessageId, messageEntityId, ebmsMessageId);
             } else if (messageType == MessageType.SIGNAL_MESSAGE) {
-                nonRepudiationService.saveSignalMessageRawEnvelope(rawXMLMessage, messageEntityId);
-                LOG.debug("Saved the outgoing signal message envelope for user message id [{}], entity id [{}]", ebmsMessageId, messageEntityId);
-            } else {
-                LOG.error("Unknown message type: [{}] for message entity id [{}]", messageType, messageEntityId);
+                LOG.info("Saving the outgoing message raw xml envelope: message type is [{}]; in response to incoming user message id: [{}] with message entity id: [{}]", messageType, ebmsMessageId, messageEntityId);
             }
-        } catch (TransformerException e) {
-            throw new WebServiceException(new IllegalArgumentException(e));
-        } catch (Exception e) { //saving the raw envelope should not prevent the successful exchange of messages
-            LOG.error("Could not save outgoing message raw envelope for message entity id [{}]", messageEntityId, e);
-        }
+
+            try {
+                SOAPMessage soapContent = message.getContent(SOAPMessage.class);
+                String rawXMLMessage = soapUtil.getRawXMLMessage(soapContent);
+
+                if (messageType == MessageType.USER_MESSAGE) {
+                    nonRepudiationService.saveUserMessageRawEnvelope(rawXMLMessage, messageEntityId);
+                    LOG.debug("Saved the outgoing user message envelope for user message id [{}], entity id [{}]", outgoingUserMessageId, messageEntityId);
+                } else if (messageType == MessageType.SIGNAL_MESSAGE) {
+                    nonRepudiationService.saveSignalMessageRawEnvelope(rawXMLMessage, messageEntityId);
+                    LOG.debug("Saved the outgoing signal message envelope for user message id [{}], entity id [{}]", ebmsMessageId, messageEntityId);
+                } else {
+                    LOG.error("Unknown message type: [{}] for message entity id [{}]", messageType, messageEntityId);
+                }
+            } catch (TransformerException e) {
+                throw new WebServiceException(new IllegalArgumentException(e));
+            } catch (Exception e) { //saving the raw envelope should not prevent the successful exchange of messages
+                LOG.error("Could not save outgoing message raw envelope for message entity id [{}]", messageEntityId, e);
+            }
+        });
     }
 
     private Long getMessageEntityId(Exchange exchange) {

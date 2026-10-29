@@ -14,6 +14,9 @@ import eu.domibus.core.message.dictionary.MshRoleDao;
 import eu.domibus.core.security.AuthorizationServiceImpl;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import eu.domibus.telemetry.SpanNames;
+import eu.domibus.telemetry.Spans;
+import io.opentelemetry.api.trace.SpanKind;
 import org.springframework.stereotype.Service;
 
 import javax.xml.bind.JAXBException;
@@ -72,13 +75,15 @@ public class IncomingUserMessageHandler extends AbstractIncomingMessageHandler {
         List<PartInfo> partInfoList = userMessagePayloadService.handlePayloads(request, ebms3Messaging, ebms3MessageFragmentType);
         partInfoList.stream().forEach(partInfo -> partInfo.setUserMessage(userMessage));
 
-        userMessageValidatorSpiService.validate(request, userMessage, partInfoList);
+        Spans.runInSpan(SpanNames.INBOUND_VALIDATE, SpanKind.INTERNAL, () -> {
+            userMessageValidatorSpiService.validate(request, userMessage, partInfoList);
 
-        if (ebms3MessageFragmentType != null) {
-            userMessage.setMessageFragment(true);
-        }
+            if (ebms3MessageFragmentType != null) {
+                userMessage.setMessageFragment(true);
+            }
 
-        authorizationService.authorizeUserMessage(request, userMessage, securityProfile);
+            authorizationService.authorizeUserMessage(request, userMessage, securityProfile);
+        });
         final SOAPMessage response = userMessageHandlerService.handleNewUserMessage(exchangeConfig, processingType, request, userMessage, ebms3MessageFragmentType, partInfoList);
 
         attachmentCleanupService.cleanAttachments(request);

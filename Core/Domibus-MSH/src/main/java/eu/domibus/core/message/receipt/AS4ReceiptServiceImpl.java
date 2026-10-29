@@ -27,6 +27,9 @@ import eu.domibus.core.util.xml.XMLUtilImpl;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
+import eu.domibus.telemetry.SpanNames;
+import eu.domibus.telemetry.Spans;
+import io.opentelemetry.api.trace.SpanKind;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.io.IOUtils;
 import org.springframework.stereotype.Service;
@@ -128,12 +131,14 @@ public class AS4ReceiptServiceImpl implements AS4ReceiptService {
                                        final Boolean nonRepudiation,
                                        final Boolean duplicate,
                                        final Boolean selfSendingFlag) throws EbMS3Exception {
-        SOAPMessage responseMessage = null;
+        if (!ReplyPattern.RESPONSE.equals(replyPattern)) {
+            return null;
+        }
 
-        if (ReplyPattern.RESPONSE.equals(replyPattern)) {
+        return Spans.inSpan(SpanNames.RECEIPT_GENERATE, SpanKind.INTERNAL, () -> {
             LOG.debug("Generating receipt for incoming message");
             try {
-                responseMessage = xmlUtil.getMessageFactorySoap12().createMessage();
+                SOAPMessage responseMessage = xmlUtil.getMessageFactorySoap12().createMessage();
                 String messageId;
                 String timestamp;
 
@@ -163,6 +168,7 @@ public class AS4ReceiptServiceImpl implements AS4ReceiptService {
                 responseMessage.getSOAPPart().setContent(new DOMSource(domResult.getNode()));
 
                 LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_RECEIPT_GENERATED, nonRepudiation);
+                return responseMessage;
             } catch (TransformerConfigurationException | SOAPException | IOException e) {
                 LOG.businessError(DomibusMessageCode.BUS_MESSAGE_RECEIPT_FAILURE);
                 throw new UserMessageException(DomibusCoreErrorCode.DOM_001, "Error generating receipt", e);
@@ -176,8 +182,7 @@ public class AS4ReceiptServiceImpl implements AS4ReceiptService {
                         .mshRole(MSHRole.RECEIVING)
                         .build();
             }
-        }
-        return responseMessage;
+        });
     }
 
     /**

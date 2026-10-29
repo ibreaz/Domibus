@@ -56,4 +56,28 @@ public class SpanAttributes {
 
     /** JMS correlation id of the backend request/reply. */
     public static final String JMS_CORRELATION_ID = "jms.correlationId";
+
+    /** Type of the notification sent to a backend plugin (e.g. MESSAGE_RECEIVED). */
+    public static final String NOTIFICATION_TYPE = "notification.type";
+
+    /** Name of the backend plugin a message or a notification is meant for. */
+    public static final String BACKEND_NAME = "backend.name";
+
+    /** Message partition channel (MPC) of a pull exchange. */
+    public static final String MPC = "mpc";
+
+    /** Identifier of an eArchiving batch. */
+    public static final String EARCHIVE_BATCH_ID = "earchive.batch.id";
+
+    /** Group id shared by the fragments of a large message (Split and Join). */
+    public static final String SPLITJOIN_GROUP_ID = "splitjoin.group.id";
+
+    /** Retention deletion strategy in use (e.g. DEFAULT, PARTITIONS). */
+    public static final String RETENTION_DELETION_STRATEGY = "retention.deletion_strategy";
+
+    /** Number of user messages handled by a batch operation. */
+    public static final String MESSAGE_COUNT = "message.count";
+
+    /** Number of database partitions handled by an operation. */
+    public static final String PARTITION_COUNT = "partition.count";
 }

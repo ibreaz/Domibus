@@ -22,6 +22,11 @@ import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
 import eu.domibus.messaging.MessageConstants;
 import eu.domibus.plugin.Submission;
+import eu.domibus.telemetry.SpanAttributes;
+import eu.domibus.telemetry.SpanNames;
+import eu.domibus.telemetry.Spans;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanKind;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
@@ -29,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * @author Ioana Dragusanu
@@ -88,37 +94,41 @@ public class MessagingServiceImpl implements MessagingService {
             return;
         }
 
-        final Boolean testMessage = checkTestMessage(userMessage.getServiceValue(), userMessage.getActionValue());
-        userMessage.setTestMessage(testMessage);
+        Spans.runInSpan(SpanNames.PAYLOAD_STORE, SpanKind.INTERNAL, () -> {
+            Spans.setIfNotBlank(Span.current(), SpanAttributes.MESSAGE_ROLE, Objects.toString(mshRole, null));
 
-        if (MSHRole.SENDING == mshRole && userMessage.isSourceMessage()) {
-            final Domain currentDomain = domainContextProvider.getCurrentDomain();
+            final Boolean testMessage = checkTestMessage(userMessage.getServiceValue(), userMessage.getActionValue());
+            userMessage.setTestMessage(testMessage);
 
-            if (partInfoService.scheduleSourceMessagePayloads(partInfoList)) {
+            if (MSHRole.SENDING == mshRole && userMessage.isSourceMessage()) {
+                final Domain currentDomain = domainContextProvider.getCurrentDomain();
 
-                partInfoService.validatePayloadSizeBeforeSchedulingSave(legConfiguration, partInfoList);
+                if (partInfoService.scheduleSourceMessagePayloads(partInfoList)) {
 
-                //stores the payloads asynchronously
-                domainTaskExecutor.submitLongRunningTask(
-                        () -> {
-                            LOG.debug("Scheduling the SourceMessage saving");
-                            storeSourceMessagePayloads(userMessage, partInfoList, mshRole, legConfiguration, backendName, true);
-                        },
-                        currentDomain,
-                        null,
-                        exception -> {
-                            LOG.error("Error saving SourceMessage", exception);
-                            updateRetryLoggingService.setSourceMessageAsFailed(userMessage);
-                        });
+                    partInfoService.validatePayloadSizeBeforeSchedulingSave(legConfiguration, partInfoList);
+
+                    //stores the payloads asynchronously
+                    domainTaskExecutor.submitLongRunningTask(
+                            () -> {
+                                LOG.debug("Scheduling the SourceMessage saving");
+                                storeSourceMessagePayloads(userMessage, partInfoList, mshRole, legConfiguration, backendName, true);
+                            },
+                            currentDomain,
+                            null,
+                            exception -> {
+                                LOG.error("Error saving SourceMessage", exception);
+                                updateRetryLoggingService.setSourceMessageAsFailed(userMessage);
+                            });
+                } else {
+                    //stores the payloads synchronously
+                    storeSourceMessagePayloads(userMessage, partInfoList, mshRole, legConfiguration, backendName, false);
+                }
             } else {
-                //stores the payloads synchronously
-                storeSourceMessagePayloads(userMessage, partInfoList, mshRole, legConfiguration, backendName, false);
+                storePayloads(userMessage, partInfoList, mshRole, legConfiguration, backendName, false);
             }
-        } else {
-            storePayloads(userMessage, partInfoList, mshRole, legConfiguration, backendName, false);
-        }
 
-        LOG.debug("Saving Messaging");
+            LOG.debug("Saving Messaging");
+        });
     }
 
     @Transactional

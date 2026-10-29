@@ -185,8 +185,8 @@
         <jdk.version>8</jdk.version>
         <maven.compiler.source>${jdk.version}</maven.compiler.source>
         <maven.compiler.target>${jdk.version}</maven.compiler.target>
-        <maven-core.version>3.9.16</maven-core.version>
-        <!-- Transitive dependency of maven-core, managed in order to fix CVE-2017-1000487, CVE-2022-4244, CVE-2022-4245 and CVE-2025-67030 -->
+        <maven-core.version>3.1.1</maven-core.version>
+        <!-- Transitive dependency of maven-core (provided scope, used only by the DuplicateDependenciesRule enforcer rule), managed in order to fix CVE-2017-1000487, CVE-2022-4244, CVE-2022-4245 and CVE-2025-67030 -->
         <plexus-utils.version>3.6.1</plexus-utils.version>
         <javassist.version>3.28.0-GA</javassist.version>
         <project.scm.id>edelivery-scm</project.scm.id>

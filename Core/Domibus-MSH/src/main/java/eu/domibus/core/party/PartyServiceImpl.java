@@ -28,6 +28,7 @@ import eu.domibus.core.pmode.provider.ConfigurationLockContainer;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryCertificateCleanupService;
 import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryLookupDao;
+import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryLookupService;
 import eu.domibus.core.pmode.validation.PModeValidationHelper;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -81,6 +82,7 @@ public class PartyServiceImpl implements PartyService {
     protected final SignalService signalService;
     private final DynamicDiscoveryCertificateCleanupService dynamicDiscoveryCertificateCleanupService;
     private final PlatformTransactionManager transactionManager;
+    private final DynamicDiscoveryLookupService dynamicDiscoveryLookupService;
 
     public PartyServiceImpl(PartyCoreMapper partyConverter, PModeProvider pModeProvider,
                             MultiDomainCryptoService multiDomainCertificateProvider, DomainContextProvider domainProvider,
@@ -89,7 +91,7 @@ public class PartyServiceImpl implements PartyService {
                             ConfigurationDAO configurationDAO, DynamicPartyDao dynamicPartyDao,
                             DynamicDiscoveryLookupDao dynamicDiscoveryLookupDao, SignalService signalService,
                             DynamicDiscoveryCertificateCleanupService dynamicDiscoveryCertificateCleanupService,
-                            PlatformTransactionManager transactionManager) {
+                            PlatformTransactionManager transactionManager, DynamicDiscoveryLookupService dynamicDiscoveryLookupService) {
         this.partyConverter = partyConverter;
         this.pModeProvider = pModeProvider;
         this.multiDomainCertificateProvider = multiDomainCertificateProvider;
@@ -105,6 +107,7 @@ public class PartyServiceImpl implements PartyService {
         this.signalService = signalService;
         this.dynamicDiscoveryCertificateCleanupService = dynamicDiscoveryCertificateCleanupService;
         this.transactionManager = transactionManager;
+        this.dynamicDiscoveryLookupService = dynamicDiscoveryLookupService;
     }
 
     /**
@@ -569,6 +572,8 @@ public class PartyServiceImpl implements PartyService {
         List<ValidationIssue> result = updateConfiguration(new Date(), replacementResult.getUpdatedConfiguration());
 
         updatePartyCertificate(partyToCertificateMap, replacementResult, certificateFingerprintsByAlias);
+
+        dynamicDiscoveryLookupService.deleteDdcLookupsByPartyNames(dynamicPartyNamesToRemove);
 
         return result;
     }

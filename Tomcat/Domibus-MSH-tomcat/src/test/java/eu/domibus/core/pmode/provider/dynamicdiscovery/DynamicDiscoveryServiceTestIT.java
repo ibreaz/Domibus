@@ -6111,7 +6111,6 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                                 try {
                                     return partyService.updateParties(parties, new HashMap<>());
                                 } finally {
-                                    probe.logIdentifierRows("before Parties Save transaction completion");
                                     probe.jdbc.execute("SET LOCK_TIMEOUT 3000");
                                 }
                             }));
@@ -6144,6 +6143,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                 assertAll("Discovery and Parties Save must complete without a row-lock timeout",
                         () -> assertDoesNotThrow(() -> discovery.get(1, TimeUnit.SECONDS)),
                         () -> assertDoesNotThrow(() -> completedSave.get(1, TimeUnit.SECONDS)));
+                assertEquals(0, probe.countOrphanedPartyChildRows(),
+                        "Deleting the party while discovery replaces its identifiers must not leave identifiers or process associations without a party");
             }
             assertNull(dynamicPartyDao.findDynamicParty(fixture.partyName));
             assertNull(multiDomainPModeProvider.getPartyByName(fixture.partyName));
@@ -6167,16 +6168,12 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         private Integer discoverySession;
 
         private final String partyName;
-        private final Logger pmodeLogger = (Logger) LoggerFactory.getLogger(PModeProvider.class);
 
         private DiscoveryPartyRowLockProbe(String partyName) {
             this.partyName = partyName;
             appender = new AppenderBase<>() {
                 @Override
                 protected void append(ILoggingEvent event) {
-                    if (Thread.currentThread() == savingThread.get() && "Updating the PMode".equals(event.getMessage())) {
-                        logIdentifierRows("after dynamic-party deletion, before PMode rewrite");
-                    }
                     if (Thread.currentThread() == discoveryThread
                             && event.getMessage().startsWith("Using resolved PMode receiver name")
                             && event.getFormattedMessage().contains(partyName)) {
@@ -6195,15 +6192,20 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             appender.start();
             logger.setLevel(Level.DEBUG);
             logger.addAppender(appender);
-            pmodeLogger.addAppender(appender);
         }
 
-        /** Reads the real transaction's identifier state, including rows detached from their party. */
-        private void logIdentifierRows(String boundary) {
-            LOG.info("FK investigation [{}]: [{}]", boundary, jdbc.queryForList(
-                    "SELECT i.ID_PK, i.PARTY_ID, i.FK_PARTY, i.FK_PARTY_ID_TYPE, p.NAME "
-                            + "FROM TB_PM_PARTY_IDENTIFIER i LEFT JOIN TB_PM_PARTY p ON p.ID_PK = i.FK_PARTY "
-                            + "WHERE p.NAME = ? OR p.ID_PK IS NULL", partyName));
+        /**
+         * Counts committed party child rows (identifiers and process associations) without a parent party;
+         * a concurrent deletion must not leave any. Runs in a transaction so the connection uses the domain schema.
+         */
+        private int countOrphanedPartyChildRows() {
+            return new TransactionTemplate(partyRemovalTransactionManager).execute(status ->
+                    jdbc.queryForObject("SELECT COUNT(*) FROM TB_PM_PARTY_IDENTIFIER i "
+                            + "LEFT JOIN TB_PM_PARTY p ON p.ID_PK = i.FK_PARTY WHERE p.ID_PK IS NULL", Integer.class)
+                    + jdbc.queryForObject("SELECT COUNT(*) FROM TB_PM_JOIN_PROCESS_INIT_PARTY j "
+                            + "LEFT JOIN TB_PM_PARTY p ON p.ID_PK = j.PARTY_FK WHERE p.ID_PK IS NULL", Integer.class)
+                    + jdbc.queryForObject("SELECT COUNT(*) FROM TB_PM_JOIN_PROCESS_RESP_PARTY j "
+                            + "LEFT JOIN TB_PM_PARTY p ON p.ID_PK = j.PARTY_FK WHERE p.ID_PK IS NULL", Integer.class));
         }
 
         private void awaitSaveWaitingOnDiscovery() {
@@ -6232,7 +6234,6 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         public void close() {
             resumeDiscovery.countDown();
             logger.detachAppender(appender);
-            pmodeLogger.detachAppender(appender);
             logger.setLevel(originalLevel);
             appender.stop();
         }

@@ -250,37 +250,43 @@ public class JMSPluginImpl extends AbstractBackendConnector<MapMessage, MapMessa
 
     @Override
     public void messageReceiveFailed(MessageReceiveFailureEvent messageReceiveFailureEvent) {
-        checkEnabled();
+        Spans.runInSpan(SpanNames.PLUGIN_JMS_NOTIFICATION_SEND, SpanKind.INTERNAL, () -> {
+            Span.current().setAttribute(SpanAttributes.NOTIFICATION_TYPE, NotificationType.MESSAGE_RECEIVED_FAILURE.name());
+            checkEnabled();
 
-        LOG.debug("Handling messageReceiveFailed");
-        final JmsMessageDTO jmsMessageDTO = new ErrorMessageCreator(
-                messageReceiveFailureEvent.getMessageEntityId(),
-                messageReceiveFailureEvent.getMessageId(),
-                messageReceiveFailureEvent.getErrorResult(),
-                messageReceiveFailureEvent.getEndpoint(),
-                NotificationType.MESSAGE_RECEIVED_FAILURE).createMessage();
+            LOG.debug("Handling messageReceiveFailed");
+            final JmsMessageDTO jmsMessageDTO = new ErrorMessageCreator(
+                    messageReceiveFailureEvent.getMessageEntityId(),
+                    messageReceiveFailureEvent.getMessageId(),
+                    messageReceiveFailureEvent.getErrorResult(),
+                    messageReceiveFailureEvent.getEndpoint(),
+                    NotificationType.MESSAGE_RECEIVED_FAILURE).createMessage();
 
-        QueueContext queueContext = createQueueContext(messageReceiveFailureEvent);
-        sendJmsMessage(jmsMessageDTO, queueContext, JMSPLUGIN_QUEUE_CONSUMER_NOTIFICATION_ERROR, JMSPLUGIN_QUEUE_CONSUMER_NOTIFICATION_ERROR_ROUTING);
+            QueueContext queueContext = createQueueContext(messageReceiveFailureEvent);
+            sendJmsMessage(jmsMessageDTO, queueContext, JMSPLUGIN_QUEUE_CONSUMER_NOTIFICATION_ERROR, JMSPLUGIN_QUEUE_CONSUMER_NOTIFICATION_ERROR_ROUTING);
+        });
     }
 
     @Override
     public void messageSendFailed(final MessageSendFailedEvent event) {
-        checkEnabled();
+        Spans.runInSpan(SpanNames.PLUGIN_JMS_NOTIFICATION_SEND, SpanKind.INTERNAL, () -> {
+            Span.current().setAttribute(SpanAttributes.NOTIFICATION_TYPE, NotificationType.MESSAGE_SEND_FAILURE.name());
+            checkEnabled();
 
-        final ErrorResult errorResult = getErrorResult(event.getMessageId(), MSHRole.SENDING);
-        final JmsMessageDTO jmsMessageDTO = new ErrorMessageCreator(
-                event.getMessageEntityId(),
-                event.getMessageId(),
-                errorResult,
-                null,
-                NotificationType.MESSAGE_SEND_FAILURE).createMessage();
-        if (errorResult == null) {
-            LOG.info("No error found for message [{}] with mshRole [{}]. Set manually Message id", event.getMessageId(), MSHRole.SENDING);
-            jmsMessageDTO.setProperty(MESSAGE_ID, event.getMessageId());
-        }
-        QueueContext queueContext = createQueueContext(event);
-        sendJmsMessage(jmsMessageDTO, queueContext, JMSPLUGIN_QUEUE_PRODUCER_NOTIFICATION_ERROR, JMSPLUGIN_QUEUE_PRODUCER_NOTIFICATION_ERROR_ROUTING);
+            final ErrorResult errorResult = getErrorResult(event.getMessageId(), MSHRole.SENDING);
+            final JmsMessageDTO jmsMessageDTO = new ErrorMessageCreator(
+                    event.getMessageEntityId(),
+                    event.getMessageId(),
+                    errorResult,
+                    null,
+                    NotificationType.MESSAGE_SEND_FAILURE).createMessage();
+            if (errorResult == null) {
+                LOG.info("No error found for message [{}] with mshRole [{}]. Set manually Message id", event.getMessageId(), MSHRole.SENDING);
+                jmsMessageDTO.setProperty(MESSAGE_ID, event.getMessageId());
+            }
+            QueueContext queueContext = createQueueContext(event);
+            sendJmsMessage(jmsMessageDTO, queueContext, JMSPLUGIN_QUEUE_PRODUCER_NOTIFICATION_ERROR, JMSPLUGIN_QUEUE_PRODUCER_NOTIFICATION_ERROR_ROUTING);
+        });
     }
 
     protected ErrorResult getErrorResult(String messageId, MSHRole mshRole) {
@@ -310,14 +316,17 @@ public class JMSPluginImpl extends AbstractBackendConnector<MapMessage, MapMessa
     @Counter(clazz = JMSPluginImpl.class, value = "messageSendSuccess")
     @Override
     public void messageSendSuccess(MessageSendSuccessEvent event) {
-        checkEnabled();
+        Spans.runInSpan(SpanNames.PLUGIN_JMS_NOTIFICATION_SEND, SpanKind.INTERNAL, () -> {
+            Span.current().setAttribute(SpanAttributes.NOTIFICATION_TYPE, NotificationType.MESSAGE_SEND_SUCCESS.name());
+            checkEnabled();
 
-        LOG.debug("Handling messageSendSuccess");
-        final JmsMessageDTO jmsMessageDTO = new SignalMessageCreator(event.getMessageEntityId(), event.getMessageId(), NotificationType.MESSAGE_SEND_SUCCESS).createMessage();
+            LOG.debug("Handling messageSendSuccess");
+            final JmsMessageDTO jmsMessageDTO = new SignalMessageCreator(event.getMessageEntityId(), event.getMessageId(), NotificationType.MESSAGE_SEND_SUCCESS).createMessage();
 
-        QueueContext queueContext = createQueueContext(event);
-        jmsMessageDTO.setJmsCorrelationId(queueContext.getJmsCorrelationId());
-        sendJmsMessage(jmsMessageDTO, queueContext, JMSPLUGIN_QUEUE_REPLY, JMSPLUGIN_QUEUE_REPLY_ROUTING);
+            QueueContext queueContext = createQueueContext(event);
+            jmsMessageDTO.setJmsCorrelationId(queueContext.getJmsCorrelationId());
+            sendJmsMessage(jmsMessageDTO, queueContext, JMSPLUGIN_QUEUE_REPLY, JMSPLUGIN_QUEUE_REPLY_ROUTING);
+        });
     }
 
     @Override

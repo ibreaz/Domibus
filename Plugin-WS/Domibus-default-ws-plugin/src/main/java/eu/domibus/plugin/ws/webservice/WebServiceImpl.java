@@ -692,52 +692,53 @@ public class WebServiceImpl implements WebServicePluginInterface {
     public void retrieveMessage(RetrieveMessageRequest retrieveMessageRequest,
                                 Holder<RetrieveMessageResponse> retrieveMessageResponse,
                                 Holder<Messaging> ebMSHeaderInfo) throws RetrieveMessageFault {
+        Spans.runInSpan(SpanNames.PLUGIN_WS_DOWNLOAD, SpanKind.INTERNAL, () -> {
+            final JAXBElement<Long> messageEntityIDElement = retrieveMessageRequest.getMessageEntityID();
+            Long messageEntityID = null;
+            if (messageEntityIDElement != null) {
+                messageEntityID = messageEntityIDElement.getValue();
+            }
 
-        final JAXBElement<Long> messageEntityIDElement = retrieveMessageRequest.getMessageEntityID();
-        Long messageEntityID = null;
-        if (messageEntityIDElement != null) {
-            messageEntityID = messageEntityIDElement.getValue();
-        }
+            final JAXBElement<String> messageIDElement = retrieveMessageRequest.getMessageID();
+            String messageId = null;
+            if (messageIDElement != null) {
+                messageId = messageIDElement.getValue();
+            }
+            validateMessageIdForRetrieveMessage(messageId, messageEntityID);
 
-        final JAXBElement<String> messageIDElement = retrieveMessageRequest.getMessageID();
-        String messageId = null;
-        if (messageIDElement != null) {
-            messageId = messageIDElement.getValue();
-        }
-        validateMessageIdForRetrieveMessage(messageId, messageEntityID);
+            String trimmedMessageId = messageExtService.cleanMessageIdentifier(messageId);
+            boolean markAsDownloaded = toBooleanDefaultIfNull(toBooleanObject(retrieveMessageRequest.getMarkAsDownloaded()), true);  //workaround jaxws bug
 
-        String trimmedMessageId = messageExtService.cleanMessageIdentifier(messageId);
-        boolean markAsDownloaded = toBooleanDefaultIfNull(toBooleanObject(retrieveMessageRequest.getMarkAsDownloaded()), true);  //workaround jaxws bug
+            WSMessageLogEntity wsMessageLogEntity = getWSMessageLogEntity(trimmedMessageId, messageEntityID);
 
-        WSMessageLogEntity wsMessageLogEntity = getWSMessageLogEntity(trimmedMessageId, messageEntityID);
+            if (markAsDownloaded && wsMessageLogEntity == null) {
+                Object messageIdentifier = trimmedMessageId != null ? trimmedMessageId : messageEntityID;
+                LOG.businessError(BUS_MSG_NOT_FOUND, messageIdentifier);
+                throw new RetrieveMessageFault(MESSAGE_NOT_FOUND_ID + messageIdentifier + "]", webServicePluginExceptionFactory.createFaultMessageIdNotFound(messageIdentifier + ""));
+            }
 
-        if (markAsDownloaded && wsMessageLogEntity == null) {
-            Object messageIdentifier = trimmedMessageId != null ? trimmedMessageId : messageEntityID;
-            LOG.businessError(BUS_MSG_NOT_FOUND, messageIdentifier);
-            throw new RetrieveMessageFault(MESSAGE_NOT_FOUND_ID + messageIdentifier + "]", webServicePluginExceptionFactory.createFaultMessageIdNotFound(messageIdentifier + ""));
-        }
+            UserMessage userMessage = downloadUserMessage(trimmedMessageId, messageEntityID, markAsDownloaded);
 
-        UserMessage userMessage = downloadUserMessage(trimmedMessageId, messageEntityID, markAsDownloaded);
-
-        // To avoid blocking errors during the Header's response validation
-        if (userMessage.getCollaborationInfo().getAgreementRef() != null && StringUtils.isEmpty(userMessage.getCollaborationInfo().getAgreementRef().getValue())) {
-            userMessage.getCollaborationInfo().setAgreementRef(null);
-        }
+            // To avoid blocking errors during the Header's response validation
+            if (userMessage.getCollaborationInfo().getAgreementRef() != null && StringUtils.isEmpty(userMessage.getCollaborationInfo().getAgreementRef().getValue())) {
+                userMessage.getCollaborationInfo().setAgreementRef(null);
+            }
 
 
-        Messaging messaging = new Messaging();
-        messaging.setUserMessage(userMessage);
-        ebMSHeaderInfo.value = messaging;
-        retrieveMessageResponse.value = WEBSERVICE_OF.createRetrieveMessageResponse();
+            Messaging messaging = new Messaging();
+            messaging.setUserMessage(userMessage);
+            ebMSHeaderInfo.value = messaging;
+            retrieveMessageResponse.value = WEBSERVICE_OF.createRetrieveMessageResponse();
 
-        fillInfoPartsForLargeFiles(retrieveMessageResponse, messaging);
+            fillInfoPartsForLargeFiles(retrieveMessageResponse, messaging);
 
-        try {
-            messageAcknowledgeExtService.acknowledgeMessageDeliveredWithUnsecureLoginAllowed(trimmedMessageId, new Timestamp(System.currentTimeMillis()), markAsDownloaded);
-        } catch (AuthenticationExtException | MessageAcknowledgeExtException e) {
-            //if an error occurs related to the message acknowledgement do not block the download message operation
-            LOG.error("Error acknowledging message [" + retrieveMessageRequest.getMessageID() + "]", e);
-        }
+            try {
+                messageAcknowledgeExtService.acknowledgeMessageDeliveredWithUnsecureLoginAllowed(trimmedMessageId, new Timestamp(System.currentTimeMillis()), markAsDownloaded);
+            } catch (AuthenticationExtException | MessageAcknowledgeExtException e) {
+                //if an error occurs related to the message acknowledgement do not block the download message operation
+                LOG.error("Error acknowledging message [" + retrieveMessageRequest.getMessageID() + "]", e);
+            }
+        });
     }
 
     protected void validateMessageIdForRetrieveMessage(String messageId, Long messageEntityId) throws RetrieveMessageFault {

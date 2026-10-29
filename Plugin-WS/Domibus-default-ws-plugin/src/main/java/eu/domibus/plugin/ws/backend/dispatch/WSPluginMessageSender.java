@@ -15,6 +15,9 @@ import eu.domibus.plugin.ws.connector.WSPluginImpl;
 import eu.domibus.plugin.ws.exception.WSMessageLogNotFoundException;
 import eu.domibus.plugin.ws.exception.WSPluginException;
 import eu.domibus.plugin.ws.message.WSMessageLogService;
+import eu.domibus.telemetry.SpanNames;
+import eu.domibus.telemetry.Spans;
+import io.opentelemetry.api.trace.SpanKind;
 import org.springframework.stereotype.Service;
 
 import static eu.domibus.plugin.ws.property.WSPluginPropertyManager.PUSH_MARK_AS_DOWNLOADED;
@@ -66,38 +69,40 @@ public class WSPluginMessageSender {
     @Timer(clazz = WSPluginMessageSender.class, value = "wsplugin_outgoing_backend_message_notification")
     @Counter(clazz = WSPluginMessageSender.class, value = "wsplugin_outgoing_backend_message_notification")
     public void sendNotification(final WSBackendMessageLogEntity backendMessage) {
-        LOG.debug("Rule [{}] Send backend notification [{}] for backend message entity id [{}]",
-                backendMessage.getRuleName(),
-                backendMessage.getType(),
-                backendMessage.getEntityId());
-        WSPluginDispatchRule dispatchRule = null;
-        String messageId = null;
-        try {
-            dispatchRule = rulesService.getRule(backendMessage.getRuleName());
-            String endpoint = dispatchRule.getEndpoint();
-            LOG.debug("Endpoint identified: [{}]", endpoint);
-            dispatcher.dispatch(messageBuilder.buildSOAPMessage(backendMessage), endpoint);
-            backendMessage.setBackendMessageStatus(WSBackendMessageStatus.SENT);
-            messageId = backendMessage.getMessageId();
-            LOG.info("Backend notification [{}] for domibus id [{}] sent to [{}] successfully",
+        Spans.runInSpan(SpanNames.PLUGIN_WS_NOTIFICATION_PUSH, SpanKind.INTERNAL, () -> {
+            LOG.debug("Rule [{}] Send backend notification [{}] for backend message entity id [{}]",
+                    backendMessage.getRuleName(),
                     backendMessage.getType(),
-                    messageId,
-                    endpoint);
+                    backendMessage.getEntityId());
+            WSPluginDispatchRule dispatchRule = null;
+            String messageId = null;
+            try {
+                dispatchRule = rulesService.getRule(backendMessage.getRuleName());
+                String endpoint = dispatchRule.getEndpoint();
+                LOG.debug("Endpoint identified: [{}]", endpoint);
+                dispatcher.dispatch(messageBuilder.buildSOAPMessage(backendMessage), endpoint);
+                backendMessage.setBackendMessageStatus(WSBackendMessageStatus.SENT);
+                messageId = backendMessage.getMessageId();
+                LOG.info("Backend notification [{}] for domibus id [{}] sent to [{}] successfully",
+                        backendMessage.getType(),
+                        messageId,
+                        endpoint);
 
-            if (backendMessage.getType() == WSBackendMessageType.SUBMIT_MESSAGE) {
-                boolean markAsDownloaded = domibusPropertyExtService.getBooleanProperty(PUSH_MARK_AS_DOWNLOADED);
-                LOG.debug("Found the property [{}] set to [{}]", PUSH_MARK_AS_DOWNLOADED, markAsDownloaded);
-                wsPlugin.downloadMessage(messageId, null, markAsDownloaded);
+                if (backendMessage.getType() == WSBackendMessageType.SUBMIT_MESSAGE) {
+                    boolean markAsDownloaded = domibusPropertyExtService.getBooleanProperty(PUSH_MARK_AS_DOWNLOADED);
+                    LOG.debug("Found the property [{}] set to [{}]", PUSH_MARK_AS_DOWNLOADED, markAsDownloaded);
+                    wsPlugin.downloadMessage(messageId, null, markAsDownloaded);
+                }
+            } catch (final WSMessageLogNotFoundException wsmlnfEx) {
+                LOG.warn("WSMessageLogEntity not found for message id [{}]", messageId, wsmlnfEx);
+            } catch (Throwable t) {//NOSONAR: Catching Throwable is done on purpose in order to even catch out of memory exceptions.
+                LOG.error("Error occurred when sending backend message with ID [{}]", backendMessage.getEntityId(), t);
+                if (dispatchRule == null) {
+                    throw new WSPluginException("No dispatch rule found for backend message id [" + backendMessage.getEntityId() + "]");
+                }
+                reliabilityService.handleReliability(backendMessage, dispatchRule);
             }
-        } catch (final WSMessageLogNotFoundException wsmlnfEx) {
-            LOG.warn("WSMessageLogEntity not found for message id [{}]", messageId, wsmlnfEx);
-        } catch (Throwable t) {//NOSONAR: Catching Throwable is done on purpose in order to even catch out of memory exceptions.
-            LOG.error("Error occurred when sending backend message with ID [{}]", backendMessage.getEntityId(), t);
-            if (dispatchRule == null) {
-                throw new WSPluginException("No dispatch rule found for backend message id [" + backendMessage.getEntityId() + "]");
-            }
-            reliabilityService.handleReliability(backendMessage, dispatchRule);
-        }
+        });
     }
 
 }

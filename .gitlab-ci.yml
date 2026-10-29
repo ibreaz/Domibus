@@ -1,73 +1,297 @@
-# Domibus security-only pipeline
+# .gitlab-ci.yml
+# Domibus GitLab CI Pipeline — bugfix/5.1.11
+# Converted from Bamboo CI configuration
 
 stages:
-  - test
-
-workflow:
-  rules:
-    # Nightly pipeline schedule
-    - if: '$CI_PIPELINE_SOURCE == "schedule"'
-
-    # Manual pipeline from the GitLab UI
-    - if: '$CI_PIPELINE_SOURCE == "web"'
-
-    # Do not run automatically following repository mirroring
-    - when: never
+  - prepare
+  - build
+  - security-scanning
 
 include:
-  # Static Application Security Testing
   - template: Jobs/SAST.gitlab-ci.yml
-
-  # Maven dependency vulnerability scanning
   - template: Jobs/Dependency-Scanning.gitlab-ci.yml
-
-  # Credentials, passwords, tokens and keys
   - template: Jobs/Secret-Detection.gitlab-ci.yml
 
+# ─────────────────────────────────────────────────────────────────────────────
+# Global Variables
+# ─────────────────────────────────────────────────────────────────────────────
 variables:
-  # Enable Advanced SAST when supported by GitLab Ultimate.
-#  GITLAB_ADVANCED_SAST_ENABLED: "true"
-  DS_JAVA_VERSION: "8"
+  DS_JAVA_VERSION: "17"
 
-  # The scheduled branch pipeline is sufficient.
+  # Use branch/scheduled pipelines, not MR-specific security pipelines.
   AST_ENABLE_MR_PIPELINES: "false"
 
-  DS_INCLUDE_DEV_DEPENDENCIES: "false"
+  # Keep security analyzers out of normal push and manual build pipelines.
+  # Security-only pipelines override these defaults in workflow:rules below.
+  SAST_DISABLED: "true"
+  DEPENDENCY_SCANNING_DISABLED: "true"
+  SECRET_DETECTION_DISABLED: "true"
 
-  # Domibus contains deeply nested Maven modules.
+  # Find nested POM and Angular dependency files.
   DS_MAX_DEPTH: "-1"
 
-  # Required by the legacy Gemnasium analyzer.
-  MAVEN_CLI_OPTS: >-
-    -DskipTests
-    --batch-mode
-    --errors
-    --fail-at-end
-    --show-version
-    --no-transfer-progress
+  # Let GitLab Runner select its concurrency-safe checkout directory. Security
+  # analyzers run in parallel and must not share a pipeline-level Git worktree.
+  # fetch + full git-clean gives each runner-managed worktree a clean state.
+  GIT_STRATEGY: fetch
+  GIT_CLEAN_FLAGS: "-ffdx"
 
-  MAVEN_OPTS: >-
-    -Dhttps.protocols=TLSv1.2
-    -Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository
-    -Dorg.slf4j.simpleLogger.showDateTime=true
-    -Djava.awt.headless=true
+  # NOTE: toolchain variables (JAVA_HOME, MAVEN_HOME, MAVEN_OPTS, M2_REPO) are
+  # defined on the maven-build job only. Global variables are inherited by the
+  # included security analyzer jobs, where these host paths do not exist.
 
-  # Temporary diagnostic logging.
-  SECURE_LOG_LEVEL: "debug"
+  # ── Maven settings ──────────────────────────────────────────────────────────
+  DOMIBUS_DISTRIBUTION: "Core/Domibus-MSH-distribution/target"
+
+  # Maven lifecycle goals selected by the Export Maven Goal stage
+  MAVEN_PUSH_GOAL: "deploy"
+  MAVEN_NON_PUSH_GOAL: "install"
+  # Set to any non-empty string to force artefact release on non-main branches
+  FORCE_RELEASE_ARTEFACTS: ""
+  MAIN_BRANCH_RELEASE_ARTEFACTS: "EDELIVERY-17524-5.1.11"
+
 
 sast:
+  stage: security-scanning
   tags:
-    - cq-sans-dind     # Set this job to only run on our new specialized runner
+    - cq-sans-dind
 
 dependency_scanning:
+  stage: security-scanning
   tags:
-    - cq-sans-dind     # Set this job to only run on our new specialized runner
+    - cq-sans-dind
+  variables:
+    DS_INCLUDE_DEV_DEPENDENCIES: "false"
+    # Required by the legacy Gemnasium analyzer.
+    MAVEN_CLI_OPTS: >-
+      -DskipTests
+      --batch-mode
+      --errors
+      --fail-at-end
+      --show-version
+      --no-transfer-progress
+    MAVEN_OPTS: >-
+      -Dhttps.protocols=TLSv1.2
+      -Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository
+      -Dorg.slf4j.simpleLogger.showDateTime=true
+      -Djava.awt.headless=true
+    # Temporary diagnostic logging: shows the Maven output when the analyzer fails.
+    SECURE_LOG_LEVEL: "debug"
+  # org.roda-project:commons-ip2 is only published on artifactory.keep.pt, which is
+  # not reachable from the runner. Seed it into the analyzer's local repository so
+  # Maven never needs to contact KEEPS-Artifacts for it.
+  before_script:
+    - mkdir -p "$CI_PROJECT_DIR/.m2/repository"
+    - cp -R "$CI_PROJECT_DIR/.gitlab/m2-seed/." "$CI_PROJECT_DIR/.m2/repository/"
+  cache:
+    key: "maven-${CI_DEFAULT_BRANCH}"
+    paths:
+      - .m2/repository/
 
 .secret-analyzer:
+  stage: security-scanning
   tags:
-    - cq-sans-dind     # Set this job to only run on our new specialized runner
+    - cq-sans-dind
 
-cache:
-  key: "maven-${CI_DEFAULT_BRANCH}"
-  paths:
-    - .m2/repository/
+# ─────────────────────────────────────────────────────────────────────────────
+# Workflow Rules
+#
+# GitLab uses push webhooks rather than repository polling.
+# To replicate polling behaviour, go to Settings -> Repository -> Mirroring
+# and enable "Trigger pipelines", or add a scheduled run under
+# CI/CD -> Schedules with your preferred interval.
+# ─────────────────────────────────────────────────────────────────────────────
+workflow:
+  name: "Domibus 5.1.11 / 0. Domibus / $CI_COMMIT_BRANCH"
+  rules:
+    # Enable security-only pipelines started by the nightly schedule or manually.
+    - if: '$SECURITY_SCAN_ONLY == "true" && ($CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web")'
+      variables:
+        SAST_DISABLED: "false"
+        DEPENDENCY_SCANNING_DISABLED: "false"
+        SECRET_DETECTION_DISABLED: "false"
+
+    # Prevent an unmarked schedule from running the full Maven build.
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+      when: never
+
+    # Normal push and manual pipelines continue to run the Maven build.
+    - if: '$CI_PIPELINE_SOURCE == "push"'
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Stage 1 — Export Maven Goal
+#
+# Mirrors the Bamboo "Export Maven Goal" script step and the subsequent
+# "Inject maven_goal.properties" variable-injection step.
+#
+# The computed MAVEN_GOAL value is forwarded to the build stage via a GitLab
+# dotenv artifact (reports.dotenv), which is the native GitLab equivalent of
+# Bamboo's "Inject variables" task.
+# ─────────────────────────────────────────────────────────────────────────────
+export-maven-goal:
+  stage: prepare
+
+  rules:
+    - if: '$SECURITY_SCAN_ONLY == "true"'
+      when: never
+    - when: on_success
+
+  tags:
+    - java
+    - docker
+    - mvn
+  script:
+    - |
+      echo "Checking if this is a plan branch build: CI_COMMIT_BRANCH=[${CI_COMMIT_BRANCH}]"
+
+      #TODO: Fix deployment to GitLab Maven Repository(the below branch 5.1.11- is left incorrect on purpose to not push Gitlab artifacts to Bitbucket) 
+      # and uncomment the below section if needed.
+      if [ "${CI_COMMIT_BRANCH}" == "bugfix/5.1.11-" ]; then
+        echo "Building main branch"
+        maven_goal="${MAVEN_PUSH_GOAL}"
+      else
+        echo "Building custom branch"
+        if [ -n "${FORCE_RELEASE_ARTEFACTS}" ]; then
+          echo "Artefacts will be released anyway!"
+          maven_goal="${MAVEN_PUSH_GOAL}"
+        else
+          maven_goal="${MAVEN_NON_PUSH_GOAL}"
+        fi
+      fi
+
+      echo "maven_goal=${maven_goal}"
+
+      # Bamboo-compatible properties file (preserved as a build artefact)
+      echo "maven_goal=${maven_goal}" > maven_goal.properties
+
+      # GitLab dotenv -- injects MAVEN_GOAL as a CI variable into downstream jobs
+      echo "MAVEN_GOAL=${maven_goal}" > maven_goal.env
+  artifacts:
+    reports:
+      # Injects every KEY=VALUE line as a GitLab CI variable in the build job
+      dotenv: maven_goal.env
+    paths:
+      - maven_goal.properties
+    expire_in: 1 day
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Stage 2 — Maven Build
+# ─────────────────────────────────────────────────────────────────────────────
+maven-build:
+  stage: build
+
+  rules:
+    - if: '$SECURITY_SCAN_ONLY == "true"'
+      when: never
+    - when: on_success
+
+  tags:
+    - java
+    - docker
+    - mvn
+  variables:
+    # ── Toolchain ─────────────────────────────────────────────────────────────
+    JAVA_HOME: "/usr/lib/jvm/temurin-8-jdk-amd64"
+    MAVEN_HOME: "/home/edelivery/.sdkman/candidates/maven/apache-maven-3.9.9"
+    # Folded scalar joins continuation lines with spaces -> single-line value
+    MAVEN_OPTS: >-
+      -Xmx2048m
+      -Djava.net.preferIPv4Stack=true
+    M2_REPO: "/etc/maven/repo"
+  needs:
+    - job: export-maven-goal
+      artifacts: true            # Makes the MAVEN_GOAL dotenv variable available
+  script:
+    # Prepend the pinned Maven 3.9.9 and JDK 11 binaries to PATH
+    - export PATH="${MAVEN_HOME}/bin:${JAVA_HOME}/bin:${PATH}"
+    - java -version
+    - mvn --version
+    #- echo "Running Maven with goal: ${MAVEN_GOAL}"
+    # Execute the build.
+    # Add the required server/profile flags for your target, e.g.:
+    #   -P tomcat,default-plugins,database,sample-configuration,UI,distribution
+    - >-
+      mvn clean ${MAVEN_GOAL}
+      -Dmaven.repo.local="${M2_REPO}"
+      -Dnexus.username="${NEXUS_USERNAME}"
+      -Dnexus.password="${NEXUS_PASSWORD}"
+      -Pswagger -Ptomcat -Pwildfly -Pweblogic -Pweblogic-ecas -Pdefault-plugins -Pdatabase -Psample-configuration
+      -Pdistribution -P!selenium_local -P!bamboo-remote -Plicenses-process -P!bamboo-rest -PUI
+      -Dfailsafe.runOrder=alphabetical -X -s /etc/maven/settings.xml
+      2>&1 | tee maven-build.log
+  artifacts:
+    # Collect artefacts even when the build fails (e.g. to review test reports)
+    when: always
+    # Both artefact definitions expire after one day
+    expire_in: 1 day
+    # ── Test results ────────────────────────────────────────────────────────
+    reports:
+      junit:
+        - "**/target/surefire-reports/*.xml"
+        - "**/target/failsafe-reports/*.xml"
+    # ── Build artefacts (GitLab merges named collections into one archive) ──
+    # Artefact 1 — dependencies-check
+    #   Bamboo location : domibus/target   | copy pattern: dependency-check-report*
+    # Artefact 2 — THIRD-PARTY.txt
+    #   Bamboo location : target           | copy pattern: **/THIRD-PARTY.txt
+    # GitLab compresses artefact archives automatically (no extra config needed).
+    paths:
+      - "target/dependency-check-report*"
+      - "**/THIRD-PARTY.txt"
+      - "Core/Domibus-MSH-distribution/target/**"
+      - "maven-build.log"
+
+
+  ########################
+  #TODO: check the deployment to GitLab Maven Repository and uncomment the below section if needed. Also check where the
+  # 5.2.2 version deploys the artifacts
+
+#  # As of Maven 3.3.0 instead of this you MAY define these options in `.mvn/maven.config` so the same config is used
+#  # when running from the command line.
+#  # As of Maven 3.6.1, the use of `--no-tranfer-progress` (or `-ntp`) suppresses download and upload messages. The use
+#  # of the `Slf4jMavenTransferListener` is no longer necessary.
+#  # `installAtEnd` and `deployAtEnd` are only effective with recent version of the corresponding plugins.
+#  MAVEN_CLI_OPTS: >-
+#    --batch-mode
+#    --errors
+#    --fail-at-end
+#    --show-version
+#    --no-transfer-progress
+#    -DinstallAtEnd=true
+#    -DdeployAtEnd=true
+#
+## Cache downloaded dependencies and plugins between builds.
+## To keep cache across branches add 'key: "$CI_JOB_NAME"'
+## Be aware that `mvn deploy` will install the built jar into this repository. If you notice your cache size
+## increasing, consider adding `-Dmaven.install.skip=true` to `MAVEN_OPTS` or in `.mvn/maven.config`
+#cache:
+#  paths:
+#    - .m2/repository
+#
+## To deploy packages from CI, create a `ci_settings.xml` file
+## For deploying packages to GitLab's Maven Repository: See https://docs.gitlab.com/ee/user/packages/maven_repository/index.html#create-maven-packages-with-gitlab-cicd for more details.
+## Please note: The GitLab Maven Repository is currently only available in GitLab Premium / Ultimate.
+## For `master` or `main` branch run `mvn deploy` automatically.
+#deploy-domibus:jdk11:
+#  stage: deploy
+#  script:
+#    - if [ ! -f ci_settings.xml ]; then
+#      echo "CI settings missing\! If deploying to GitLab Maven Repository, please see https://docs.gitlab.com/ee/user/packages/maven_repository/index.html#create-maven-packages-with-gitlab-cicd for instructions.";
+#      fi
+#    - curl -s https://gitlab.com/gitlab-org/incubation-engineering/mobile-devops/download-secure-files/-/raw/main/installer | bash
+#    - chmod +x .secure_files/install.sh
+#    - .secure_files/install.sh
+#    - sed -i.bak '/<distributionManagement>/,/<\/distributionManagement>/c \
+#      \<distributionManagement\>\
+#      \<repository\>\
+#      \<id\>gitlab-maven\</id\>\
+#      \<url\>${CI_API_V4_URL}\/projects\/${CI_PROJECT_ID}\/packages\/maven\</url\>\
+#      \</repository\>\
+#      \<snapshotRepository\>\
+#      \<id\>gitlab-maven\</id\>\
+#      \<url\>${CI_API_V4_URL}\/projects\/${CI_PROJECT_ID}\/packages\/maven\</url\>\
+#      \</snapshotRepository\>\
+#      \</distributionManagement\>' pom.xml && cat pom.xml
+#    - export JAVA_HOME=/usr/lib/jvm/temurin-8-jdk-amd64
+#    - 'mvn $MAVEN_CLI_OPTS deploy --settings ci_settings.xml'

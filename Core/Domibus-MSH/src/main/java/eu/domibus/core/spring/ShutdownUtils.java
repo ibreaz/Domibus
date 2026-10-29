@@ -35,7 +35,7 @@ public class ShutdownUtils {
 
     public static void shutdownLogger() {
         try {
-            LOG.warn(WarningUtil.warnOutput("Domibus is stopping."));
+            LOG.warn(WarningUtil.warnOutput("Stopping Domibus logging."));
             LOG.info("Stop ch.qos.logback.classic.LoggerContext");
             LoggerContext loggerContext = (LoggerContext) LoggerFactory.getILoggerFactory();
 

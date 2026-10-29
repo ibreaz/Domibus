@@ -8,11 +8,14 @@ import org.ehcache.config.ResourceType;
 import org.ehcache.config.units.EntryUnit;
 import org.ehcache.config.units.MemoryUnit;
 import org.ehcache.jsr107.EhcacheCachingProvider;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedConstruction;
@@ -28,6 +31,7 @@ import java.net.URI;
 import java.time.Duration;
 import java.util.List;
 
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_CACHE_LOCATION;
 import static org.mockito.Answers.RETURNS_DEEP_STUBS;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -39,6 +43,7 @@ import static org.mockito.Mockito.*;
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
+@ResourceLock(Resources.SYSTEM_PROPERTIES)
 public class DomibusCacheConfigurationTest {
 
     @Spy
@@ -47,10 +52,26 @@ public class DomibusCacheConfigurationTest {
 
     private String externalEhCacheFileLocation;
 
+    private String previousCacheLocation;
+
+    private ClassLoader previousCacheRegionClassLoader;
+
     @BeforeEach
     public void init() throws Exception {
+        previousCacheLocation = System.getProperty(DOMIBUS_CACHE_LOCATION);
+        previousCacheRegionClassLoader = (ClassLoader) ReflectionTestUtils.getField(DomibusCacheRegionFactory.class, "classLoader");
         // The external ehcache file used by the "...FromExternalFile" tests
         externalEhCacheFileLocation = new ClassPathResource("config/ehcache/ehcache-overwrite-test.xml").getFile().getAbsolutePath();
+    }
+
+    @AfterEach
+    void restoreCacheConfiguration() {
+        if (previousCacheLocation == null) {
+            System.clearProperty(DOMIBUS_CACHE_LOCATION);
+        } else {
+            System.setProperty(DOMIBUS_CACHE_LOCATION, previousCacheLocation);
+        }
+        DomibusCacheRegionFactory.setBeanClassLoader(previousCacheRegionClassLoader);
     }
 
     private void prepareTestEhCacheFiles() {
@@ -77,9 +98,10 @@ public class DomibusCacheConfigurationTest {
         prepareTestEhCacheFiles();
         doReturn(true).when(domibusCacheConfiguration).externalCacheFileExists();
 
-        try (MockedConstruction<DomibusApplicationInitializerHelper> ignored = mockInitializerHelper()) {
+        try (EhcacheCachingProvider domibusEhcacheCachingProvider = domibusCacheConfiguration.domibusEhcacheCachingProvider();
+             MockedConstruction<DomibusApplicationInitializerHelper> ignored = mockInitializerHelper()) {
             //tested method
-            JCacheCacheManager cacheManager = (JCacheCacheManager) domibusCacheConfiguration.cacheManager();
+            JCacheCacheManager cacheManager = (JCacheCacheManager) domibusCacheConfiguration.cacheManager(domibusEhcacheCachingProvider);
 
             // Unwrap to Ehcache manager
             CacheManager nativeManager = cacheManager.getCacheManager().unwrap(CacheManager.class);
@@ -111,9 +133,10 @@ public class DomibusCacheConfigurationTest {
         prepareTestEhCacheFiles();
         doReturn(true).when(domibusCacheConfiguration).externalCacheFileExists();
 
-        try (MockedConstruction<DomibusApplicationInitializerHelper> ignored = mockInitializerHelper()) {
+        try (EhcacheCachingProvider domibusEhcacheCachingProvider = domibusCacheConfiguration.domibusEhcacheCachingProvider();
+             MockedConstruction<DomibusApplicationInitializerHelper> ignored = mockInitializerHelper()) {
             //tested method
-            JCacheCacheManager cacheManager = (JCacheCacheManager) domibusCacheConfiguration.cacheManager();
+            JCacheCacheManager cacheManager = (JCacheCacheManager) domibusCacheConfiguration.cacheManager(domibusEhcacheCachingProvider);
 
             // Unwrap to Ehcache manager
             CacheManager nativeManager = cacheManager.getCacheManager().unwrap(CacheManager.class);
@@ -148,9 +171,10 @@ public class DomibusCacheConfigurationTest {
         prepareTestEhCacheFiles();
         doReturn(true).when(domibusCacheConfiguration).externalCacheFileExists();
 
-        try (MockedConstruction<DomibusApplicationInitializerHelper> ignored = mockInitializerHelper()) {
+        try (EhcacheCachingProvider domibusEhcacheCachingProvider = domibusCacheConfiguration.domibusEhcacheCachingProvider();
+             MockedConstruction<DomibusApplicationInitializerHelper> ignored = mockInitializerHelper()) {
             //tested method
-            JCacheCacheManager cacheManager = (JCacheCacheManager) domibusCacheConfiguration.cacheManager();
+            JCacheCacheManager cacheManager = (JCacheCacheManager) domibusCacheConfiguration.cacheManager(domibusEhcacheCachingProvider);
 
             // Unwrap to Ehcache manager
             CacheManager nativeManager = cacheManager.getCacheManager().unwrap(CacheManager.class);
@@ -187,9 +211,10 @@ public class DomibusCacheConfigurationTest {
         prepareTestEhCacheFiles();
         doReturn(false).when(domibusCacheConfiguration).externalCacheFileExists();
 
-        try (MockedConstruction<DomibusApplicationInitializerHelper> ignored = mockInitializerHelper()) {
+        try (EhcacheCachingProvider domibusEhcacheCachingProvider = domibusCacheConfiguration.domibusEhcacheCachingProvider();
+             MockedConstruction<DomibusApplicationInitializerHelper> ignored = mockInitializerHelper()) {
             //tested method
-            org.springframework.cache.CacheManager cacheManager = domibusCacheConfiguration.cacheManager();
+            org.springframework.cache.CacheManager cacheManager = domibusCacheConfiguration.cacheManager(domibusEhcacheCachingProvider);
 
             Assertions.assertNotNull(cacheManager.getCache("policyCacheDefault"));
             Assertions.assertNotNull(cacheManager.getCache("jmsDestinations"));

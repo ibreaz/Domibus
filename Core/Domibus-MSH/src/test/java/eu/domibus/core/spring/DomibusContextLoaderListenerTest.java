@@ -4,6 +4,8 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.AppenderBase;
+import eu.domibus.api.property.DomibusPropertyException;
+import eu.domibus.core.logging.RecordingLogAppender;
 import eu.domibus.core.plugin.classloader.PluginClassLoader;
 import eu.domibus.core.shutdown.DomibusShutdownCoordinator;
 import eu.domibus.core.shutdown.DomibusShutdownService;
@@ -11,6 +13,7 @@ import jakarta.servlet.ServletContextEvent;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.DisposableBean;
+import org.springframework.beans.factory.BeanCreationException;
 import org.springframework.jms.listener.DefaultMessageListenerContainer;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.mock.web.MockServletContext;
@@ -141,6 +144,51 @@ class DomibusContextLoaderListenerTest {
 
         assertEquals(List.of("plugin classloader", "logging"), closed);
         verify(plugins).close();
+    }
+
+    @Test
+    void failedStartupReleasesBeansAndExplainsThatTomcatMustBeStoppedBeforeRelaunching() throws Exception {
+        List<String> closed = new CopyOnWriteArrayList<>();
+        DomibusPropertyException configurationFailure = new DomibusPropertyException("Invalid broker configuration");
+        Logger logger = (Logger) LoggerFactory.getLogger(DomibusContextLoaderListener.class);
+        Level previousLevel = logger.getLevel();
+        RecordingLogAppender appender = new RecordingLogAppender();
+        appender.start();
+        logger.setLevel(Level.ERROR);
+        logger.addAppender(appender);
+        try (GenericWebApplicationContext context = new GenericWebApplicationContext()) {
+            MockServletContext servletContext = new MockServletContext();
+            context.setServletContext(servletContext);
+            context.registerBean("initializedResource", DisposableBean.class,
+                    () -> () -> closed.add("application resource"));
+            context.registerBean("invalidConfiguration", Object.class, () -> {
+                throw configurationFailure;
+            }, definition -> definition.setDependsOn("initializedResource"));
+            PluginClassLoader plugins = pluginClassLoader(context, closed);
+            RecordingListener listener = new RecordingListener(context, plugins, closed);
+            ServletContextEvent event = new ServletContextEvent(servletContext);
+
+            BeanCreationException startupFailure = assertThrows(BeanCreationException.class,
+                    () -> listener.contextInitialized(event));
+
+            assertSame(configurationFailure, startupFailure.getMostSpecificCause());
+            assertFalse(context.isActive());
+            assertEquals(List.of("application resource"), closed);
+            List<ILoggingEvent> events = appender.getEvents();
+            assertEquals(1, events.size());
+            ILoggingEvent diagnostic = events.get(0);
+            assertTrue(diagnostic.getFormattedMessage().contains("application server has not been stopped"));
+            assertTrue(diagnostic.getFormattedMessage().contains("shutdown.sh"));
+            assertNotNull(diagnostic.getThrowableProxy());
+
+            listener.contextDestroyed(event);
+
+            assertEquals(List.of("application resource", "plugin classloader", "logging"), closed);
+        } finally {
+            logger.detachAppender(appender);
+            logger.setLevel(previousLevel);
+            appender.stop();
+        }
     }
 
     @Test

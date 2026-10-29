@@ -6071,6 +6071,173 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         }
     }
 
+    /**
+     * Keeps discovery's flushed party update in an outer transaction, then starts Parties Save on another worker.
+     * The probe verifies the real database row wait before allowing discovery to select process candidates again.
+     * Both commands must finish successfully, including when the receiver has distinct SIGN/ENCRYPT certificates.
+     */
+    @ParameterizedTest
+    @CsvSource({"false", "true"})
+    public void discoveryWithOuterTransactionDoesNotDeadlockPartyRemoval(boolean profilesActive) throws Exception {
+        try (ManualPartyRemovalFixture fixture = new ManualPartyRemovalFixture("0208:discovery-save-lock-order", profilesActive)) {
+            fixture.discoverReceiver();
+            final List<eu.domibus.api.party.Party> parties = fixture.retainedParties();
+            final DynamicDiscoveryPModeProvider provider =
+                    (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
+            final UserMessage message = buildUserMessage(fixture.finalRecipient);
+            message.setMessageId(UUID.randomUUID() + "@domibus.eu");
+            try (DiscoveryPartyRowLockProbe probe = new DiscoveryPartyRowLockProbe(fixture.partyName)) {
+                final CompletableFuture<Void> discovery = submitConcurrentPartyOperation(() ->
+                        new TransactionTemplate(partyRemovalTransactionManager).execute(status -> {
+                            probe.discoveryThread = Thread.currentThread();
+                            probe.discoverySession = probe.jdbc.queryForObject("SELECT SESSION_ID()", Integer.class);
+                            try {
+                                provider.lookupAndUpdateConfigurationForToPartyId(fixture.lookupCacheKey, message,
+                                        DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+                            } catch (EbMS3Exception exception) {
+                                throw new IllegalStateException("Discovery failed inside its outer transaction", exception);
+                            }
+                            return null;
+                        }));
+                CompletableFuture<List<ValidationIssue>> save = null;
+                try {
+                    assertTrue(probe.partyFlushed.await(30, TimeUnit.SECONDS), "Discovery must flush its receiver and release the PMode monitor");
+                    save = submitConcurrentPartyOperation(() ->
+                            new TransactionTemplate(partyRemovalTransactionManager).execute(status -> {
+                                probe.savingThread.set(Thread.currentThread());
+                                probe.saveSession.set(probe.jdbc.queryForObject("SELECT SESSION_ID()", Integer.class));
+                                // Bound the deliberately reproduced DB wait, allowing time to inspect both lock owners.
+                                probe.jdbc.execute("SET LOCK_TIMEOUT 10000");
+                                try {
+                                    return partyService.updateParties(parties, new HashMap<>());
+                                } finally {
+                                    probe.logIdentifierRows("before Parties Save transaction completion");
+                                    probe.jdbc.execute("SET LOCK_TIMEOUT 3000");
+                                }
+                            }));
+                    probe.awaitSaveWaitingOnDiscovery();
+                    probe.resumeDiscovery.countDown();
+                    await().atMost(5, TimeUnit.SECONDS).pollInterval(10, TimeUnit.MILLISECONDS)
+                            .until(() -> discovery.isDone() || probe.discoveryWaitsOnSave());
+                    LOG.info("Discovery/Parties Save lock order; profiles [{}], discovery waits on save monitor [{}], save waits on discovery row [{}]",
+                            profilesActive, probe.discoveryWaitsOnSave(), probe.saveWaitsOnDiscoveryRow());
+                } finally {
+                    probe.resumeDiscovery.countDown();
+                    // Join both real transactions before restoring the shared PMode, even if either command fails.
+                    if (save != null) {
+                        save.handle((result, failure) -> {
+                            if (failure != null) {
+                                LOG.info("Parties Save failed during the discovery row-lock overlap", failure);
+                            }
+                            return null;
+                        }).get(30, TimeUnit.SECONDS);
+                    }
+                    discovery.handle((result, failure) -> {
+                        if (failure != null) {
+                            LOG.info("Discovery failed during the Parties Save lock overlap", failure);
+                        }
+                        return null;
+                    }).get(30, TimeUnit.SECONDS);
+                }
+                assertNotNull(save);
+                final CompletableFuture<List<ValidationIssue>> completedSave = save;
+                assertAll("Discovery and Parties Save must complete without a row-lock timeout",
+                        () -> assertDoesNotThrow(() -> discovery.get(1, TimeUnit.SECONDS)),
+                        () -> assertDoesNotThrow(() -> completedSave.get(1, TimeUnit.SECONDS)));
+            }
+            assertNull(dynamicPartyDao.findDynamicParty(fixture.partyName));
+            assertNull(multiDomainPModeProvider.getPartyByName(fixture.partyName));
+            assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.signAlias));
+            assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.encryptAlias));
+        }
+    }
+
+    /** Controls only the interleaving; persistence, row locks and domain-monitor ownership remain real. */
+    private class DiscoveryPartyRowLockProbe implements AutoCloseable {
+        private final CountDownLatch partyFlushed = new CountDownLatch(1);
+        private final CountDownLatch resumeDiscovery = new CountDownLatch(1);
+        private final JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+        private final AtomicReference<Thread> savingThread = new AtomicReference<>();
+        private final AtomicReference<Integer> saveSession = new AtomicReference<>();
+        private final Object configurationLock = ConfigurationLockContainer.getForDomain(DOMAIN);
+        private final Logger logger = (Logger) LoggerFactory.getLogger(DynamicDiscoveryPModeProvider.class);
+        private final Level originalLevel = logger.getLevel();
+        private final AppenderBase<ILoggingEvent> appender;
+        private Thread discoveryThread;
+        private Integer discoverySession;
+
+        private final String partyName;
+        private final Logger pmodeLogger = (Logger) LoggerFactory.getLogger(PModeProvider.class);
+
+        private DiscoveryPartyRowLockProbe(String partyName) {
+            this.partyName = partyName;
+            appender = new AppenderBase<>() {
+                @Override
+                protected void append(ILoggingEvent event) {
+                    if (Thread.currentThread() == savingThread.get() && "Updating the PMode".equals(event.getMessage())) {
+                        logIdentifierRows("after dynamic-party deletion, before PMode rewrite");
+                    }
+                    if (Thread.currentThread() == discoveryThread
+                            && event.getMessage().startsWith("Using resolved PMode receiver name")
+                            && event.getFormattedMessage().contains(partyName)) {
+                        assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
+                        assertFalse(Thread.holdsLock(configurationLock), "Registration has released its Java lock while the outer transaction retains DB locks");
+                        partyFlushed.countDown();
+                        try {
+                            assertTrue(resumeDiscovery.await(30, TimeUnit.SECONDS), "The test must resume discovery");
+                        } catch (InterruptedException exception) {
+                            Thread.currentThread().interrupt();
+                            throw new AssertionError("Interrupted while discovery retains its party row lock", exception);
+                        }
+                    }
+                }
+            };
+            appender.start();
+            logger.setLevel(Level.DEBUG);
+            logger.addAppender(appender);
+            pmodeLogger.addAppender(appender);
+        }
+
+        /** Reads the real transaction's identifier state, including rows detached from their party. */
+        private void logIdentifierRows(String boundary) {
+            LOG.info("FK investigation [{}]: [{}]", boundary, jdbc.queryForList(
+                    "SELECT i.ID_PK, i.PARTY_ID, i.FK_PARTY, i.FK_PARTY_ID_TYPE, p.NAME "
+                            + "FROM TB_PM_PARTY_IDENTIFIER i LEFT JOIN TB_PM_PARTY p ON p.ID_PK = i.FK_PARTY "
+                            + "WHERE p.NAME = ? OR p.ID_PK IS NULL", partyName));
+        }
+
+        private void awaitSaveWaitingOnDiscovery() {
+            await().atMost(5, TimeUnit.SECONDS).pollInterval(10, TimeUnit.MILLISECONDS).until(this::saveWaitsOnDiscoveryRow);
+        }
+
+        private boolean saveWaitsOnDiscoveryRow() {
+            if (saveSession.get() == null) {
+                return false;
+            }
+            return jdbc.queryForObject("SELECT COUNT(*) FROM INFORMATION_SCHEMA.SESSIONS "
+                            + "WHERE SESSION_ID = ? AND BLOCKER_ID = ? AND UPPER(EXECUTING_STATEMENT) LIKE '%TB_PM_PARTY%'",
+                    Integer.class, saveSession.get(), discoverySession) == 1;
+        }
+
+        private boolean discoveryWaitsOnSave() {
+            final Thread saver = savingThread.get();
+            final ThreadInfo info = ManagementFactory.getThreadMXBean().getThreadInfo(discoveryThread.getId());
+            return saver != null && info != null && info.getThreadState() == Thread.State.BLOCKED
+                    && info.getLockInfo() != null
+                    && info.getLockInfo().getIdentityHashCode() == System.identityHashCode(configurationLock)
+                    && info.getLockOwnerId() == saver.getId();
+        }
+
+        @Override
+        public void close() {
+            resumeDiscovery.countDown();
+            logger.detachAppender(appender);
+            pmodeLogger.detachAppender(appender);
+            logger.setLevel(originalLevel);
+            appender.stop();
+        }
+    }
+
     private record ConcurrentDiscoveryOutcome(MessageExchangeConfiguration exchange, Exception failure) { }
 
     /** Resolves through the real sending path and preserves a concurrent rejection for state verification. */

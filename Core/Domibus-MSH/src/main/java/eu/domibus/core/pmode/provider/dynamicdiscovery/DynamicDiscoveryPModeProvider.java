@@ -645,7 +645,14 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
 
         //update party in the Pmode with the latest discovered values; synchronized
         final String partyType = receiverParty.getType();
-        synchronizedCall(() -> addReceiverPartyInPush(userMessage, partyEndpointInfo, receiverParty));
+        final List<String> partyProcessNames = new ArrayList<>();
+        synchronizedCall(() -> {
+            addReceiverPartyInPush(userMessage, partyEndpointInfo, receiverParty);
+            // The outer transaction can retain party-row locks after this callback returns. Capture process names
+            // while still holding the PMode monitor, so Parties Save cannot take it before this final cache read.
+            final Collection<Process> processCandidates = getCandidateProcesses(userMessage, ProcessingType.PUSH, MSHRole.SENDING);
+            partyProcessNames.addAll(getProcessNames(processCandidates));
+        });
 
         final MessageExchangeConfiguration exchangeConfig = resolveSendingPushExchangeConfiguration(userMessage);
         final String receiverPartyName = exchangeConfig.getReceiverParty();
@@ -655,8 +662,6 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         //save the final recipient value and URL in the database
         final String finalRecipientValue = userMessageServiceHelper.getFinalRecipientValue(userMessage);
         final String receiverURL = endpointInfo.getAddress();
-        Collection<Process> processCandidates = getCandidateProcesses(userMessage, ProcessingType.PUSH, MSHRole.SENDING);
-        final List<String> partyProcessNames = getProcessNames(processCandidates);
 
         //we add the certificate in the Domibus truststore, domain specific
         //save certificate in the truststore using synchronization

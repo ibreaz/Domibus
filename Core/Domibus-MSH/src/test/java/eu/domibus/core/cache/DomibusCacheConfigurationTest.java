@@ -43,6 +43,7 @@ import static org.mockito.Mockito.*;
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
+// Cache creation changes domibus.cache.location; prevent concurrent tests using the same lock from interfering before restoration.
 @ResourceLock(Resources.SYSTEM_PROPERTIES)
 public class DomibusCacheConfigurationTest {
 

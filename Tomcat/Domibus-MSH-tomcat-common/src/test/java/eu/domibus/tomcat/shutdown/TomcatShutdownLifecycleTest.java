@@ -1,5 +1,6 @@
 package eu.domibus.tomcat.shutdown;
 
+import eu.domibus.api.property.DomibusPropertyException;
 import eu.domibus.core.shutdown.DomibusShutdownCoordinator;
 import eu.domibus.core.shutdown.DomibusShutdownFilter;
 import eu.domibus.core.shutdown.DomibusShutdownService;
@@ -22,6 +23,8 @@ import org.springframework.mock.env.MockEnvironment;
 import org.springframework.web.context.support.GenericWebApplicationContext;
 
 import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -54,6 +57,32 @@ class TomcatShutdownLifecycleTest {
 
     @TempDir
     Path directory;
+
+    @Test
+    void failedStartupReleasesApplicationResourcesButLeavesTomcatRunning() throws Exception {
+        int connectorPort;
+        try (Application application = new Application(directory, 5)) {
+            application.failStartupAfterResourceCreation();
+
+            application.start();
+
+            assertFalse(application.getGenericWebApplicationContext().isActive());
+            assertEquals(LifecycleState.STOPPED, application.getStandardContext().getState());
+            assertTrue(application.getEvents().contains("application resource destroyed"));
+            assertTrue(application.getEvents().contains("logging stopped"));
+            assertEquals(LifecycleState.STARTED, application.getServerState());
+            HttpResponse<String> response = application.requestOnNewConnection("/services/msh");
+            assertEquals(404, response.statusCode(), "Tomcat remains reachable after the Domibus deployment fails");
+            connectorPort = application.getConnectorPort();
+        }
+
+        // The explicit Tomcat teardown above releases its connector; application failure alone does not.
+        assertThrows(IOException.class, () -> {
+            try (Socket socket = new Socket()) {
+                socket.connect(new InetSocketAddress("127.0.0.1", connectorPort), 1000);
+            }
+        });
+    }
 
     @ParameterizedTest
     @ValueSource(strings = {"server", "service"})
@@ -215,6 +244,12 @@ class TomcatShutdownLifecycleTest {
             genericWebApplicationContext.registerBean("database", DisposableBean.class, () -> () -> events.add("application resource destroyed"));
             DomibusContextLoaderListener contextLoaderListener = new DomibusContextLoaderListener(genericWebApplicationContext, null) {
                 @Override
+                protected void shutdownLogging() {
+                    // Failed startup uses the unmanaged cleanup path; preserve the test JVM's logging.
+                    events.add("logging stopped");
+                }
+
+                @Override
                 protected void shutdownLoggingContext() {
                     // Keep the test JVM's logging alive; the separate logging suite verifies flushing.
                     events.add("logging stopped");
@@ -270,6 +305,12 @@ class TomcatShutdownLifecycleTest {
             return requestEntered;
         }
 
+        private void failStartupAfterResourceCreation() {
+            genericWebApplicationContext.registerBean("invalidBrokerConfiguration", Object.class, () -> {
+                throw new DomibusPropertyException("activeMQ.persistent must be true for shared-store embedded HA");
+            }, beanDefinition -> beanDefinition.setDependsOn("database"));
+        }
+
         private void blockListenerShutdown(CountDownLatch releaseProvider) {
             DefaultMessageListenerContainer listener = mock(DefaultMessageListenerContainer.class);
             doAnswer(invocation -> {
@@ -315,6 +356,14 @@ class TomcatShutdownLifecycleTest {
 
         private StandardContext getStandardContext() {
             return standardContext;
+        }
+
+        private LifecycleState getServerState() {
+            return tomcat.getServer().getState();
+        }
+
+        private int getConnectorPort() {
+            return tomcat.getConnector().getLocalPort();
         }
 
         private void start() throws Exception {

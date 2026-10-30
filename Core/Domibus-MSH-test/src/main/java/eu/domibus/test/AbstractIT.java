@@ -110,6 +110,7 @@ public abstract class AbstractIT {
     public static final String TEST_SUPER_PASSWORD = "123456";
     public static final String DOMIBUS_CONFIG_LOCATION = "target/test-classes";
     public static final String RETRY_STRING = "Retry [{}] [{}]";
+    public static final String DOMIBUS_NODE_ID = "domibus.node.id";
 
     public final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -179,6 +180,7 @@ public abstract class AbstractIT {
         final File domibusConfigLocation = new File(DOMIBUS_CONFIG_LOCATION);
         String absolutePath = domibusConfigLocation.getAbsolutePath();
         System.setProperty("domibus.config.location", absolutePath);
+        setDomibusNodeId();
 
         RetryTemplate retryTemplate = retryTemplate();
         copyActiveMQFile(domibusConfigLocation);
@@ -280,6 +282,13 @@ public abstract class AbstractIT {
     }
 
     protected abstract List<BackendConnector<?, ?>> getBackendConnectors();
+
+    /**
+     * The tests run with domibus.deployment.clustered=true, which requires domibus.node.id on Tomcat.
+     */
+    protected static void setDomibusNodeId() {
+        System.setProperty(DOMIBUS_NODE_ID, "01");
+    }
 
     protected static void copyActiveMQFile(File domibusConfigLocation) throws IOException {
         DomibusResourcesUtil.copyActiveMQFile(domibusConfigLocation);

@@ -34,12 +34,9 @@ import static eu.domibus.core.message.retention.PartitionService.PARTITION_NAME_
 import static eu.domibus.core.message.retention.PartitionServiceTest.*;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.empty;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.anyString;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PARTITIONS_DROP_MAX_PARTITIONS;
 
 /**
  * @author idragusa
@@ -122,7 +119,7 @@ public class MessageRetentionPartitionsServiceTest {
         service.deleteExpiredMessages();
 
         verify(service, never()).verifyIfAllMessagesAreArchived("P124");
-        verify(userMessageDao, never()).dropPartitions(anyString());
+        verify(userMessageDao, never()).dropPartitions(anyString(), anyInt(), anyInt());
         verifyNoInteractions(partInfoService);
     }
 
@@ -136,7 +133,7 @@ public class MessageRetentionPartitionsServiceTest {
         doAnswer(invocation -> {
             stopping.set(true);
             return null;
-        }).when(userMessageDao).dropPartitions("P123");
+        }).when(userMessageDao).dropPartitions(eq("P123"), anyInt(), anyInt());
 
         service.deleteExpiredMessages();
 
@@ -151,6 +148,7 @@ public class MessageRetentionPartitionsServiceTest {
         doReturn(true).when(service).verifyIfAllMessagesAreArchived(anyString());
         doReturn(true).when(service).verifyIfAllMessagesAreExpired(anyString());
         when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_MAX_PARTITIONS)).thenReturn(2);
+        lenient().when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_PARTITIONS_DROP_BATCH_SIZE)).thenReturn(10);
         return service;
     }
 

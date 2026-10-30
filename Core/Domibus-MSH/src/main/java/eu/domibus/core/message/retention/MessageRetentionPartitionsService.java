@@ -190,7 +190,18 @@ public class MessageRetentionPartitionsService implements MessageRetentionServic
         }
 
         // A dropped partition cannot be selected again after restart; finish its filesystem cleanup.
-        partInfoService.deleteAllPayloadFromFileSystem(toDeletePartition);
+        partInfoService.deleteAllPayloadFromFileSystem(successfullyDropped);
+    }
+
+    /**
+     * Splits a list into sublists of at most {@code chunkSize} elements.
+     */
+    protected <T> List<List<T>> splitIntoChunks(List<T> list, int chunkSize) {
+        List<List<T>> chunks = new ArrayList<>();
+        for (int i = 0; i < list.size(); i += chunkSize) {
+            chunks.add(list.subList(i, Math.min(i + chunkSize, list.size())));
+        }
+        return chunks;
     }
 
     private List<DatabasePartition> getPartitionsToDelete(List<DatabasePartition> expiredPartitionNames, int maxPartitionsDrop) {

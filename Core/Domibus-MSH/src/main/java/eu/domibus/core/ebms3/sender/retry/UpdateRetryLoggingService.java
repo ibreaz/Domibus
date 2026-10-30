@@ -7,7 +7,6 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.jms.recovery.JmsRecoveryCapture;
-import eu.domibus.core.message.MessageStatusDao;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.message.UserMessageLogDefaultService;
 import eu.domibus.core.message.nonrepudiation.UserMessageRawEnvelopeDao;
@@ -26,7 +25,6 @@ import jakarta.validation.constraints.NotNull;
 
 import java.util.Date;
 
-import static eu.domibus.api.model.ProcessingType.PUSH;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_RECOVERY_ENABLED;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_RETRY_MESSAGE_EXPIRATION_DELAY;
 import static eu.domibus.logging.DomibusMessageCode.BUS_MESSAGE_RETRY_MESSAGE_ATTEMPT;
@@ -74,7 +72,6 @@ public class UpdateRetryLoggingService {
                                      MessageAttemptService messageAttemptService,
                                      MessageRetentionDefaultService messageRetentionService,
                                      MessageGroupDao messageGroupDao,
-                                     MessageStatusDao messageStatusDao,
                                      ReprogrammableService reprogrammableService,
                                      JmsRecoveryCapture jmsRecoveryCapture) {
         this.backendNotificationService = backendNotificationService;

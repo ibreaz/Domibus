@@ -18,6 +18,7 @@ import java.security.cert.X509Certificate;
 import java.util.Calendar;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * @author Cosmin Baciu
@@ -25,8 +26,8 @@ import java.util.Map;
  */
 @Configuration
 public class DynamicDiscoveryServicePEPPOLConfigurationMockup {
-    // Counter to track dynamic discovery invocations per party
-    public static final Map<String, Integer> lookupCounter = new HashMap<>();
+    // Concurrent discovery tests update different parties and may query the same party simultaneously.
+    public static final Map<String, Integer> lookupCounter = new ConcurrentHashMap<>();
 
     public static void resetLookupCounter(String partyName) {
         lookupCounter.put(partyName, 0);
@@ -128,7 +129,7 @@ public class DynamicDiscoveryServicePEPPOLConfigurationMockup {
                     throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "Could not find the configuration for dynamic discovery identifier [" + dynamicDiscoveryIdentifierValue + "]");
                 }
                 // Increment the lookup counter for the party
-                lookupCounter.put(dynamicDiscoveryIdentifierValue, lookupCounter.getOrDefault(dynamicDiscoveryIdentifierValue, 0) + 1);
+                lookupCounter.merge(dynamicDiscoveryIdentifierValue, 1, Integer::sum);
                 return configuration.getEndpoint();
             }
         };

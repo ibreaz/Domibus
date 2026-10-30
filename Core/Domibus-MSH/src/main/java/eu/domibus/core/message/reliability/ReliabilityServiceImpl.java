@@ -92,7 +92,6 @@ public class ReliabilityServiceImpl implements ReliabilityService {
     @Override
     @Transactional(propagation = Propagation.REQUIRED)
     public void handleReliability(ReliabilityDTO reliabilityDTO) {
-        LOG.debug("Handling reliability with reliability check result [{}]", reliabilityDTO.getReliabilityCheck());
         jmsRecoveryCapture.bindToCurrentTransaction();
         UserMessage userMessage = reliabilityDTO.getUserMessage();
         UserMessageLog userMessageLog = reliabilityDTO.getUserMessageLog();

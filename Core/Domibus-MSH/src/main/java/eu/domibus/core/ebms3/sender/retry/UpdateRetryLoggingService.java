@@ -8,7 +8,6 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.jms.recovery.JmsRecoveryCapture;
-import eu.domibus.core.message.MessageStatusDao;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.message.UserMessageLogDefaultService;
 import eu.domibus.core.message.nonrepudiation.UserMessageRawEnvelopeDao;
@@ -74,7 +73,6 @@ public class UpdateRetryLoggingService {
                                      MessageAttemptService messageAttemptService,
                                      MessageRetentionDefaultService messageRetentionService,
                                      MessageGroupDao messageGroupDao,
-                                     MessageStatusDao messageStatusDao,
                                      ReprogrammableService reprogrammableService,
                                      JmsRecoveryCapture jmsRecoveryCapture) {
         this.backendNotificationService = backendNotificationService;

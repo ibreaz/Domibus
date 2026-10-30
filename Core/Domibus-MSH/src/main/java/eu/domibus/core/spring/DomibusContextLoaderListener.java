@@ -32,7 +32,14 @@ public class DomibusContextLoaderListener extends ContextLoaderListener {
 
     @Override
     public void contextInitialized(ServletContextEvent servletContextEvent) {
-        super.contextInitialized(servletContextEvent);
+        try {
+            super.contextInitialized(servletContextEvent);
+        } catch (RuntimeException | Error failure) {
+            // Spring releases initialized beans, but a failed deployment does not stop the container.
+            LOG.error("Domibus startup failed; the application server has not been stopped. "
+                    + "On Tomcat, run shutdown.sh and wait for the JVM to exit before running startup.sh again.", failure);
+            throw failure;
+        }
     }
 
     /**

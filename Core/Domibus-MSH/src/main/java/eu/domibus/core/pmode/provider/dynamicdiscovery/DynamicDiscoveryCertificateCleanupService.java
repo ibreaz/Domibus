@@ -3,6 +3,9 @@ package eu.domibus.core.pmode.provider.dynamicdiscovery;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomibusTaskExecutor;
+import eu.domibus.api.pki.CertificateService;
+import eu.domibus.api.pki.KeystorePersistenceInfo;
+import eu.domibus.api.pki.KeystorePersistenceService;
 import eu.domibus.api.pki.MultiDomainCryptoService;
 import eu.domibus.api.pki.SecurityProfileProvider;
 import eu.domibus.api.pki.SecurityProfileService;
@@ -55,6 +58,8 @@ public class DynamicDiscoveryCertificateCleanupService {
     private final DynamicPartyDao dynamicPartyDao;
     private final DynamicPartyCertificateAliases dynamicPartyCertificateAliases;
     private final DomibusTaskExecutor domainTaskExecutor;
+    private final CertificateService certificateService;
+    private final KeystorePersistenceService keystorePersistenceService;
 
     /** Reuses the existing domain, persistence, profile and crypto synchronization services. */
     public DynamicDiscoveryCertificateCleanupService(DynamicDiscoveryLookupDao dynamicDiscoveryLookupDao,
@@ -65,7 +70,9 @@ public class DynamicDiscoveryCertificateCleanupService {
                                                      SecurityProfileService securityProfileService,
                                                      DynamicPartyDao dynamicPartyDao,
                                                      DynamicPartyCertificateAliases dynamicPartyCertificateAliases,
-                                                     DomibusTaskExecutor domainTaskExecutor) {
+                                                     DomibusTaskExecutor domainTaskExecutor,
+                                                     CertificateService certificateService,
+                                                     KeystorePersistenceService keystorePersistenceService) {
         this.dynamicDiscoveryLookupDao = dynamicDiscoveryLookupDao;
         this.multiDomainCryptoService = multiDomainCryptoService;
         this.domainProvider = domainProvider;
@@ -75,6 +82,8 @@ public class DynamicDiscoveryCertificateCleanupService {
         this.dynamicPartyDao = dynamicPartyDao;
         this.dynamicPartyCertificateAliases = dynamicPartyCertificateAliases;
         this.domainTaskExecutor = domainTaskExecutor;
+        this.certificateService = certificateService;
+        this.keystorePersistenceService = keystorePersistenceService;
     }
 
     /**
@@ -249,8 +258,9 @@ public class DynamicDiscoveryCertificateCleanupService {
 
     /**
      * Rechecks the captured aliases after saving the party list. Retained parties and local keys take precedence;
-     * an absent entry or a changed fingerprint is skipped. This comparison detects changes since selection, not
-     * independent discovery evidence for ENCRYPT. The caller holds the crypto mutation lock through deletion.
+     * an absent entry or a changed persisted fingerprint is skipped. This comparison detects changes since selection,
+     * not independent discovery evidence for ENCRYPT. The caller holds the crypto mutation lock through the persisted
+     * truststore read and deletion, so both operations see the same store version even before a peer's reload notification.
      *
      * @param certificateFingerprintsByAlias aliases and current fingerprints captured before party removal
      * @return unchanged aliases no longer required by the saved configuration or local keys
@@ -258,7 +268,7 @@ public class DynamicDiscoveryCertificateCleanupService {
     private List<String> getUnchangedUnprotectedAliases(Map<String, String> certificateFingerprintsByAlias) {
         // The PMode is already updated: exclude no parties from protection, so every retained party remains protected.
         final Set<String> protectedAliases = dynamicPartyCertificateAliases.getProtectedAliases(List.of());
-        final Map<String, StoreEntry> currentEntries = getTruststoreEntriesByAlias();
+        final Map<String, StoreEntry> currentEntries = getPersistedTruststoreEntriesByAlias();
         final List<String> aliasesToDelete = new ArrayList<>();
         for (Map.Entry<String, String> certificateFingerprint : certificateFingerprintsByAlias.entrySet()) {
             final String alias = certificateFingerprint.getKey();
@@ -277,8 +287,24 @@ public class DynamicDiscoveryCertificateCleanupService {
     }
 
     private Map<String, StoreEntry> getTruststoreEntriesByAlias() {
+        final List<StoreEntry> entries = multiDomainCryptoService.getTrustStoreEntries(domainProvider.getCurrentDomain());
+        return getTruststoreEntriesByAlias(entries);
+    }
+
+    /**
+     * Reads the current domain's persisted truststore under the caller's crypto mutation lock. Acquiring that lock
+     * does not refresh Merlin's cached store after a peer update; reading persistence directly avoids reload callbacks.
+     */
+    private Map<String, StoreEntry> getPersistedTruststoreEntriesByAlias() {
+        final KeystorePersistenceInfo persistenceInfo = keystorePersistenceService.getTrustStorePersistenceInfo();
+        final List<StoreEntry> entries = certificateService.getStoreEntries(persistenceInfo);
+        return getTruststoreEntriesByAlias(entries);
+    }
+
+    /** Indexes cached or persisted entries using the same case-insensitive certificate-alias comparison. */
+    private Map<String, StoreEntry> getTruststoreEntriesByAlias(List<StoreEntry> entries) {
         final Map<String, StoreEntry> truststoreEntries = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
-        for (StoreEntry entry : multiDomainCryptoService.getTrustStoreEntries(domainProvider.getCurrentDomain())) {
+        for (StoreEntry entry : entries) {
             truststoreEntries.put(entry.getName(), entry);
         }
         return truststoreEntries;

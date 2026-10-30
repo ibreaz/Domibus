@@ -15,6 +15,7 @@ import eu.domibus.core.party.DynamicPartyDao;
 import eu.domibus.core.pmode.ConfigurationDAO;
 import eu.domibus.core.pmode.multitenancy.MultiDomainPModeProvider;
 import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryDeletePmodePartiesCommandTask;
+import eu.domibus.web.rest.PModeResource;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.aopalliance.intercept.MethodInterceptor;
@@ -22,6 +23,7 @@ import org.aopalliance.intercept.MethodInvocation;
 import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -100,6 +102,9 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
     @Autowired
     private DynamicDiscoveryDeletePmodePartiesCommandTask deletePmodePartiesCommand;
 
+    @Autowired
+    private PModeResource pModeResource;
+
     private byte[] pmode;
 
     @BeforeEach
@@ -127,9 +132,32 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
     @ParameterizedTest(name = "Parties Save starts first: {0}, service upload: {1}")
     @CsvSource({"false,false", "true,false", "false,true", "true,true"})
     void uploadAndPartiesSaveCompleteWithoutLockInversion(boolean saveFirst, boolean serviceUpload) throws Exception {
+        assertWritersComplete(saveFirst, () -> upload(pmode, serviceUpload), null);
+    }
+
+    /** Restore selects a persisted older version; Save writes a third endpoint to make serialization visible. */
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void restoreAndPartiesSaveCompleteWithoutLockInversion(boolean saveFirst) throws Exception {
+        final long archivedId = prepareArchivedPMode();
+        final String archivedEndpoint = configurationEndpoint(pmode);
+        assertWritersComplete(saveFirst, () -> restoreArchivedPMode(archivedId), archivedEndpoint);
+        final String expectedEndpoint = saveFirst ? archivedEndpoint : "http://saved.example/msh";
+        assertEquals(expectedEndpoint, pModeProvider.getGatewayParty().getEndpoint());
+        assertEquals(expectedEndpoint, configurationDAO.readEager().getParty().getEndpoint());
+        assertEquals(expectedEndpoint, configurationEndpoint(pModeService.getPModeFile(pModeProvider.getCurrentPmode().getId())));
+        assertNotEquals(archivedId, pModeProvider.getCurrentPmode().getId(), "Restore creates a new archive entry");
+        assertArrayEquals(pmode, pModeService.getPModeFile(archivedId), "The selected archived version remains unchanged");
+    }
+
+    private void assertWritersComplete(boolean saveFirst, Callable<List<ValidationIssue>> writer, String restoredEndpoint) throws Exception {
         final List<Party> parties = partyService.getParties(null, null, null, null, null, 0, Integer.MAX_VALUE);
         assertFalse(parties.isEmpty());
-        try (PModeWriteProbe probe = new PModeWriteProbe(saveFirst, serviceUpload)) {
+        if (restoredEndpoint != null) {
+            parties.stream().filter(party -> party.getName().equals(pModeProvider.getGatewayParty().getName()))
+                    .forEach(party -> party.setEndpoint("http://saved.example/msh"));
+        }
+        try (PModeWriteProbe probe = new PModeWriteProbe(saveFirst, writer, restoredEndpoint)) {
             CompletableFuture<List<ValidationIssue>> upload = null;
             CompletableFuture<List<ValidationIssue>> save = null;
             boolean cycleObserved;
@@ -176,6 +204,9 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
                     () -> assertFalse(cycleObserved, "Upload waits for Save's domain monitor while Save waits for Upload's SQL rows"),
                     () -> assertDoesNotThrow(() -> completedUpload.get(1, TimeUnit.SECONDS)),
                     () -> assertDoesNotThrow(() -> completedSave.get(1, TimeUnit.SECONDS)));
+            if (restoredEndpoint != null) {
+                assertTrue(probe.restorationCommitted.get(), "The selected archive must be restored and committed before the next writer");
+            }
             assertEquals(parties.size(), pModeProvider.findAllParties().size());
             assertEquals(parties.size(), configurationDAO.readEager().getBusinessProcesses().getParties().size());
         }
@@ -189,6 +220,21 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void clusterDeletionDoesNotInvertProviderAndDomainMonitors(boolean throughPartiesSave) throws Exception {
+        final List<Party> parties = partyService.getParties(null, null, null, null, null, 0, Integer.MAX_VALUE);
+        assertClusterDeletionOrder(() -> throughPartiesSave ? partyService.updateParties(parties, new HashMap<>()) : upload(pmode, false));
+    }
+
+    @Test
+    void restoreAndClusterDeletionDoNotInvertProviderAndDomainMonitors() throws Exception {
+        final long archivedId = prepareArchivedPMode();
+        assertClusterDeletionOrder(() -> restoreArchivedPMode(archivedId));
+        assertEquals(configurationEndpoint(pmode), pModeProvider.getGatewayParty().getEndpoint());
+        assertEquals(configurationEndpoint(pmode), configurationDAO.readEager().getParty().getEndpoint());
+        assertArrayEquals(pmode, pModeService.getPModeFile(pModeProvider.getCurrentPmode().getId()));
+        assertNotEquals(archivedId, pModeProvider.getCurrentPmode().getId());
+    }
+
+    private void assertClusterDeletionOrder(Callable<List<ValidationIssue>> operation) throws Exception {
         final Object provider = AopTestUtils.getUltimateTargetObject(((MultiDomainPModeProvider) pModeProvider).getCurrentPModeProvider());
         final Object domainLock = ConfigurationLockContainer.getForDomain(domainContextProvider.getCurrentDomain());
         final List<Party> parties = partyService.getParties(null, null, null, null, null, 0, Integer.MAX_VALUE);
@@ -220,7 +266,7 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
         try {
             writer = submitOperation(() -> {
                 writerThread.set(Thread.currentThread());
-                return throughPartiesSave ? partyService.updateParties(parties, new HashMap<>()) : upload(pmode, false);
+                return operation.call();
             });
             assertTrue(refreshEntered.await(10, TimeUnit.SECONDS));
             deletion = submitOperation(() -> {
@@ -445,6 +491,33 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
         assertEquals("http://changed.example/msh", pModeProvider.getGatewayParty().getEndpoint());
     }
 
+    private long prepareArchivedPMode() {
+        assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
+        assertTrue(dynamicPartyDao.findDynamicParties().isEmpty(), "Restore concurrency fixture must be exclusively static");
+        // Persist both versions through the application service, never by fabricating an archive through a DAO.
+        pModeService.updatePModeFile(pmode, "EDELIVERY-17629 archived static version");
+        final long archivedId = pModeProvider.getCurrentPmode().getId();
+        pModeService.updatePModeFile(changedGatewayEndpoint(), "EDELIVERY-17629 newer static version");
+        assertNotEquals(archivedId, pModeProvider.getCurrentPmode().getId());
+        assertEquals("http://changed.example/msh", pModeProvider.getGatewayParty().getEndpoint());
+        assertNotEquals(configurationEndpoint(pmode), pModeProvider.getGatewayParty().getEndpoint());
+        return archivedId;
+    }
+
+    private List<ValidationIssue> restoreArchivedPMode(long archivedId) {
+        assertFalse(TransactionSynchronizationManager.isActualTransactionActive(), "Real Restore entry must not inherit a test transaction");
+        final List<ValidationIssue> issues = pModeResource.restorePmode(archivedId).getIssues();
+        assertFalse(TransactionSynchronizationManager.isActualTransactionActive(), "Restore must finish its transaction before returning");
+        return issues;
+    }
+
+    private String configurationEndpoint(byte[] content) {
+        final Configuration configuration = pModeProvider.getPModeConfiguration(content);
+        final String gatewayName = pModeProvider.getGatewayParty().getName();
+        return configuration.getBusinessProcesses().getPartiesXml().getParty().stream()
+                .filter(party -> gatewayName.equals(party.getName())).findFirst().orElseThrow().getEndpoint();
+    }
+
     private byte[] changedGatewayEndpoint() {
         final Configuration configuration = pModeProvider.getPModeConfiguration(pmode);
         final String gatewayName = pModeProvider.getGatewayParty().getName();
@@ -512,11 +585,14 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
         private final MethodInterceptor configurationAdvice = this::observeConfigurationWrite;
         private final MethodInterceptor partyAdvice = this::observePartyRead;
         private final boolean saveFirst;
-        private final boolean serviceUpload;
+        private final Callable<List<ValidationIssue>> writer;
+        private final String restoredEndpoint;
+        private final AtomicBoolean restorationCommitted = new AtomicBoolean();
 
-        private PModeWriteProbe(boolean saveFirst, boolean serviceUpload) {
+        private PModeWriteProbe(boolean saveFirst, Callable<List<ValidationIssue>> writer, String restoredEndpoint) {
             this.saveFirst = saveFirst;
-            this.serviceUpload = serviceUpload;
+            this.writer = writer;
+            this.restoredEndpoint = restoredEndpoint;
             configurationProxy.addAdvice(0, configurationAdvice);
             partyProxy.addAdvice(0, partyAdvice);
         }
@@ -524,7 +600,7 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
         private CompletableFuture<List<ValidationIssue>> submitUpload() {
             return submitOperation(() -> {
                 uploadThread.set(Thread.currentThread());
-                return upload(pmode, serviceUpload);
+                return writer.call();
             });
         }
 
@@ -574,6 +650,23 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
             final Object result = invocation.proceed();
             if (worker == uploadThread.get() && "flush".equals(invocation.getMethod().getName())) {
                 assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
+                if (restoredEndpoint != null) {
+                    TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                        @Override
+                        public void beforeCommit(boolean readOnly) {
+                            assertTrue(Thread.holdsLock(configurationLock));
+                            assertEquals(restoredEndpoint, pModeProvider.getGatewayParty().getEndpoint());
+                            assertEquals(restoredEndpoint, configurationDAO.readEager().getParty().getEndpoint());
+                            assertArrayEquals(pmode, pModeService.getPModeFile(pModeProvider.getCurrentPmode().getId()));
+                        }
+
+                        @Override
+                        public void afterCompletion(int status) {
+                            assertTrue(Thread.holdsLock(configurationLock));
+                            restorationCommitted.set(status == STATUS_COMMITTED);
+                        }
+                    });
+                }
                 uploadFlushed.countDown();
                 assertTrue(resumeUpload.await(15, TimeUnit.SECONDS), "Resume Upload after the competing Save has started");
             }

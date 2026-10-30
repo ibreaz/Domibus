@@ -94,6 +94,14 @@ public class DomibusPropertyMetadata {
     private DomibusPropertyMetadata parent;
 
     /**
+     * Identifies metadata materialized for a concrete composable child name.
+     * The metadata can be shared across domains; its presence alone does not establish that
+     * the child exists in the current domain. A materialized group also includes children
+     * that do not yet have a value.
+     */
+    private boolean dynamicChild;
+
+    /**
      * Used here to copy the corresponding info from the DomibusPropertyMetadataDTO class, aka the external modules metadata
      * It is used to specify if the value is stored in its own (external module) property bag or in the core property bag
      */
@@ -183,6 +191,7 @@ public class DomibusPropertyMetadata {
         this.encrypted = source.encrypted;
         this.storedGlobally = source.storedGlobally;
         this.parent = source.parent;
+        this.dynamicChild = source.dynamicChild;
         this.composableChildrenPattern = source.composableChildrenPattern;
     }
 
@@ -348,6 +357,14 @@ public class DomibusPropertyMetadata {
 
     public boolean isChildProperty() {
         return parent != null;
+    }
+
+    public boolean isDynamicChild() {
+        return dynamicChild;
+    }
+
+    public void setDynamicChild(boolean dynamicChild) {
+        this.dynamicChild = dynamicChild;
     }
 
     public String getParentName() {

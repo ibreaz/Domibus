@@ -32,7 +32,9 @@ import static eu.domibus.api.model.MessageState.READY;
         @NamedQuery(name = "MessagingLock.findWaitingForReceipt", query = "from MessagingLock m where m.messageState = 'WAITING' AND m.nextAttempt<:CURRENT_TIMESTAMP AND m.modificationTime<:OLDER_THAN order by m.entityId")
 })
 @NamedNativeQuery(name = "MessagingLock.lockQuerySkipBlocked_MySQL",
-        query = "SELECT ID_PK,MESSAGE_TYPE,MESSAGE_RECEIVED,MESSAGE_STATE,MESSAGE_ID,INITIATOR,MPC,SEND_ATTEMPTS,SEND_ATTEMPTS_MAX,NEXT_ATTEMPT,FK_TIMEZONE_OFFSET,MESSAGE_STALED,CREATED_BY,CREATION_TIME,MODIFIED_BY,MODIFICATION_TIME " +
+        // NOTE: NO_INDEX_MERGE prevents the MySQL optimizer from combining multiple index scans for this query (the optimizer will still pick a suitable index);
+        // allowing it to merge multiple indexes can lead to deadlocks (this behavior might be fixed/changed in future MySQL versions, but as of 8.4.11 it is not).
+        query = "SELECT /*+ NO_INDEX_MERGE(ml) */ ID_PK,MESSAGE_TYPE,MESSAGE_RECEIVED,MESSAGE_STATE,MESSAGE_ID,INITIATOR,MPC,SEND_ATTEMPTS,SEND_ATTEMPTS_MAX,NEXT_ATTEMPT,FK_TIMEZONE_OFFSET,MESSAGE_STALED,CREATED_BY,CREATION_TIME,MODIFIED_BY,MODIFICATION_TIME " +
                 "FROM TB_MESSAGING_LOCK ml " +
                 "WHERE ml.MESSAGE_STATE='READY' " +
                 "AND ml.MPC=:MPC " +

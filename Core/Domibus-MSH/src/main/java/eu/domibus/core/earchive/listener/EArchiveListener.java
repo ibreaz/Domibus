@@ -7,6 +7,7 @@ import eu.domibus.core.earchive.BatchEArchiveDTOBuilder;
 import eu.domibus.core.earchive.EArchivingDefaultService;
 import eu.domibus.core.earchive.eark.DomibusEARKSIPResult;
 import eu.domibus.core.earchive.eark.FileSystemEArchivePersistence;
+import eu.domibus.core.jms.recovery.JmsRecoveryService;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.core.util.JmsUtil;
@@ -51,6 +52,8 @@ public class EArchiveListener implements MessageListener {
 
     private final EArchiveErrorHandler eArchiveErrorHandler;
 
+    private final JmsRecoveryService jmsRecoveryService;
+
     public EArchiveListener(
             FileSystemEArchivePersistence fileSystemEArchivePersistence,
             DatabaseUtil databaseUtil,
@@ -58,7 +61,8 @@ public class EArchiveListener implements MessageListener {
             EArchivingDefaultService eArchivingDefaultService,
             JmsUtil jmsUtil,
             DomibusPropertyProvider domibusPropertyProvider,
-            EArchiveErrorHandler eArchiveErrorHandler) {
+            EArchiveErrorHandler eArchiveErrorHandler,
+            JmsRecoveryService jmsRecoveryService) {
         this.fileSystemEArchivePersistence = fileSystemEArchivePersistence;
         this.databaseUtil = databaseUtil;
         this.eArchivingDefaultService = eArchivingDefaultService;
@@ -66,6 +70,7 @@ public class EArchiveListener implements MessageListener {
         this.eArchiveBatchUtil = eArchiveBatchUtil;
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.eArchiveErrorHandler = eArchiveErrorHandler;
+        this.jmsRecoveryService = jmsRecoveryService;
     }
 
     @Override
@@ -131,7 +136,11 @@ public class EArchiveListener implements MessageListener {
         }
         String manifestChecksum = exportInFileSystem(eArchiveBatch, userMessageDtos);
         eArchiveBatch.setManifestChecksum(manifestChecksum);
-        eArchivingDefaultService.executeBatchIsExported(eArchiveBatch, userMessageDtos);
+        // A committed export must stay EXPORTED if the JMS notification commit fails.
+        jmsRecoveryService.executeWithJmsRecovery(eArchiveBatch.getBatchId(),
+                () -> eArchivingDefaultService.executeBatchIsExported(eArchiveBatch, userMessageDtos),
+                failure -> LOG.warn("JMS notification commit failed after export completion committed for eArchive batch [{}]; preserving the committed export outcome",
+                        eArchiveBatch.getBatchId(), failure));
     }
 
     protected void onMessageArchiveBatch(EArchiveBatchEntity eArchiveBatch, List<EArchiveBatchUserMessage> userMessageDtos) {

@@ -4,6 +4,7 @@ import eu.domibus.api.model.*;
 import eu.domibus.api.multitenancy.RestoreMDCContextRunnable;
 import eu.domibus.api.usermessage.UserMessagePersistedEvent;
 import eu.domibus.common.model.configuration.LegConfiguration;
+import eu.domibus.core.jms.recovery.JmsRecoveryCapture;
 import eu.domibus.core.message.dictionary.MshRoleDao;
 import eu.domibus.core.message.nonrepudiation.UserMessageRawEnvelopeDao;
 import eu.domibus.core.message.signal.SignalMessageDao;
@@ -35,13 +36,17 @@ public class UserMessagePersistenceService {
     protected MessageStatusDao messageStatusDao;
 
     protected MshRoleDao mshRoleDao;
+
     protected ReceiptDao receiptDao;
 
     protected ApplicationEventPublisher applicationEventPublisher;
 
+    private final JmsRecoveryCapture jmsRecoveryCapture;
+
     public UserMessagePersistenceService(MessagingService messagingService, UserMessageLogDefaultService userMessageLogService, UserMessageRawEnvelopeDao rawEnvelopeLogDao,
                                          SignalMessageDao signalMessageDao, SignalMessageLogDao signalMessageLogDao, MessageStatusDao messageStatusDao,
-                                         MshRoleDao mshRoleDao, ReceiptDao receiptDao, ApplicationEventPublisher applicationEventPublisher) {
+                                         MshRoleDao mshRoleDao, ReceiptDao receiptDao, ApplicationEventPublisher applicationEventPublisher,
+                                         JmsRecoveryCapture jmsRecoveryCapture) {
         this.messagingService = messagingService;
         this.userMessageLogService = userMessageLogService;
         this.rawEnvelopeLogDao = rawEnvelopeLogDao;
@@ -51,6 +56,7 @@ public class UserMessagePersistenceService {
         this.mshRoleDao = mshRoleDao;
         this.receiptDao = receiptDao;
         this.applicationEventPublisher = applicationEventPublisher;
+        this.jmsRecoveryCapture = jmsRecoveryCapture;
     }
 
     @Transactional
@@ -58,6 +64,7 @@ public class UserMessagePersistenceService {
                                     List<PartInfo> partInfoList, NotificationStatus notificationStatus, String backendName,
                                     UserMessageRaw userMessageRaw, SignalMessageResult signalMessageResult, Runnable notifyBackend,
                                     String securityProfile) {
+        jmsRecoveryCapture.bindToCurrentTransaction();
         messagingService.saveUserMessageAndPayloads(userMessage, partInfoList, MSHRole.RECEIVING);
         LOG.putMDC(DomibusLogger.MDC_MESSAGE_ENTITY_ID, String.valueOf(userMessage.getEntityId()));
 

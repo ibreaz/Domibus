@@ -2,6 +2,7 @@ package eu.domibus.ext.services;
 
 import eu.domibus.messaging.MessagingProcessingException;
 import eu.domibus.plugin.Submission;
+import eu.domibus.plugin.handler.MessageSubmitResult;
 
 public interface MessageSubmitterExtService {
     /**
@@ -11,6 +12,18 @@ public interface MessageSubmitterExtService {
      * @param submitterName the name of the submitter
      * @return the messageId of the submitted message
      * @throws MessagingProcessingException if the message was rejected by the Domibus MSH
+     * @deprecated since 5.2 Use instead {@link #submitMessage(Submission messageData, String submitterName)}
      */
+    @Deprecated(since = "5.2")
     String submit(Submission messageData, String submitterName) throws MessagingProcessingException;
+
+    /**
+     * Submits a message to Domibus to be processed.
+     *
+     * @param messageData the message to be processed
+     * @param submitterName the name of the submitter
+     * @return the result of the submitted message
+     * @throws MessagingProcessingException if the message was rejected by the Domibus MSH
+     */
+    MessageSubmitResult submitMessage(Submission messageData, String submitterName) throws MessagingProcessingException;
 }

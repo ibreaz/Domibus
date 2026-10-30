@@ -39,13 +39,16 @@ public class DomibusPropertyWriteValidator {
 
     public DomibusPropertyMetadata validatePropertyWrite(String propertyName, String propertyValue) {
         DomibusPropertyMetadata propMeta = getPropertyMetadata(propertyName);
+        validatePropertyWrite(propertyName, propertyValue, propMeta);
 
+        return propMeta;
+    }
+
+    public void validatePropertyWrite(String propertyName, String propertyValue, DomibusPropertyMetadata propMeta) {
         validatePropertyMetadata(propertyName, propMeta);
         validatePropertyLength(propertyName, propertyValue);
         validatePropertyValue(propertyValue, propMeta);
         validateNumericPropertyMinAndMaxValue(propertyValue, propMeta);
-
-        return propMeta;
     }
 
     protected DomibusPropertyMetadata getPropertyMetadata(String propertyName) {

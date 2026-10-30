@@ -109,7 +109,7 @@ public class DomibusVaultPropertyProviderInitializerTestIT extends AbstractTomca
             final String secretPropertyValue = "mySecretValue";
 
             //we adapt the Vault regex to include the secret property
-            propertyProviderDispatcher.setInternalOrExternalProperty(null, DOMIBUS_PROPERTY_VAULT_INCLUDE_REGEX, ".*mySecretProperty", true);
+            propertyChangeManager.setInternalOrExternalProperty(null, DOMIBUS_PROPERTY_VAULT_INCLUDE_REGEX, ".*mySecretProperty", true);
 
             //property is not set in the vault so it should be null
             Assertions.assertNull(domibusPropertyProvider.getProperty(secretPropertyName));
@@ -127,7 +127,7 @@ public class DomibusVaultPropertyProviderInitializerTestIT extends AbstractTomca
             restoreOrRemoveProperty(vaultActiveProperty, initialVaultActive);
             restoreOrRemoveProperty(vaultProperty1, initialVaultProperty1);
             restoreOrRemoveProperty(vaultProperty2, initialVaultProperty2);
-            propertyProviderDispatcher.setInternalOrExternalProperty(null, DOMIBUS_PROPERTY_VAULT_INCLUDE_REGEX, initialVaultIncludeRegex, true);
+            propertyChangeManager.setInternalOrExternalProperty(null, DOMIBUS_PROPERTY_VAULT_INCLUDE_REGEX, initialVaultIncludeRegex, true);
             domibusVaultPropertyProvider.instances.clear();
             domibusVaultPropertyProvider.initializationStatusMap.clear();
             cacheManager.getCache(DomibusLocalCacheService.DOMIBUS_PROPERTY_CACHE).clear();

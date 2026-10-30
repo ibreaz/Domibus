@@ -1,6 +1,5 @@
 package eu.domibus;
 
-import eu.domibus.api.jms.JMSManager;
 import eu.domibus.core.alerts.listener.AlertListener;
 import eu.domibus.core.alerts.listener.PluginEvenListener;
 import eu.domibus.core.alerts.listener.generic.DefaultEventListener;
@@ -62,7 +61,7 @@ public class JmsConfiguration {
 
     @Primary
     @Bean
-    JMSManager jmsManager(@Qualifier(ALERT_MESSAGE_QUEUE) Queue alertMessageQueue) {
+    JMSManagerImpl jmsManager(@Qualifier(ALERT_MESSAGE_QUEUE) Queue alertMessageQueue) {
         return new JMSManagerImpl() {
             @Override
             public void convertAndSendToQueue(final Object message, final Queue destination, final String selector) {

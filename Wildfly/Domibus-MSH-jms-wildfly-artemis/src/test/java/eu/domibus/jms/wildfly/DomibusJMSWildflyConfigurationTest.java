@@ -9,6 +9,7 @@ import org.apache.activemq.artemis.api.core.management.ActiveMQServerControl;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.jmx.access.MBeanProxyFactoryBean;
+import org.springframework.jms.core.JmsTemplate;
 
 import javax.jms.ConnectionFactory;
 import javax.jms.Session;
@@ -17,6 +18,7 @@ import javax.management.MalformedObjectNameException;
 import java.lang.management.ManagementFactory;
 
 import static eu.domibus.jms.wildfly.DomibusJMSWildflyConfiguration.MQ_BROKER_NAME;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * @author Cosmin Baciu
@@ -60,14 +62,11 @@ public class DomibusJMSWildflyConfigurationTest {
     }
 
     @Test
-    public void jmsSender(@Injectable ConnectionFactory connectionFactory,
-                          @Mocked PriorityJmsTemplate jmsTemplate) {
-        domibusJMSWildflyConfiguration.jmsSender(connectionFactory);
-
-        new Verifications() {{
-            jmsTemplate.setSessionTransacted(true);
-            jmsTemplate.setSessionAcknowledgeMode(Session.SESSION_TRANSACTED);
-            jmsTemplate.setConnectionFactory(connectionFactory);
-        }};
+    public void jmsSender(@Injectable ConnectionFactory connectionFactory) {
+        JmsTemplate jmsTemplate = domibusJMSWildflyConfiguration.jmsSender(connectionFactory);
+        assertInstanceOf(PriorityJmsTemplate.class, jmsTemplate);
+        assertTrue(jmsTemplate.isSessionTransacted());
+        assertEquals(Session.SESSION_TRANSACTED, jmsTemplate.getSessionAcknowledgeMode());
+        assertSame(connectionFactory, jmsTemplate.getConnectionFactory());
     }
 }

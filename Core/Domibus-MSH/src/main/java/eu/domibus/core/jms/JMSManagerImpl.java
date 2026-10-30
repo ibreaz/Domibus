@@ -13,6 +13,9 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.AuthUtils;
 import eu.domibus.common.NotificationType;
 import eu.domibus.core.audit.AuditService;
+import eu.domibus.core.jms.recovery.JmsMessageSnapshot;
+import eu.domibus.core.jms.recovery.JmsRecoveryBeanResolver;
+import eu.domibus.core.jms.recovery.JmsRecoveryCapture;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.jms.spi.InternalJMSDestination;
@@ -67,6 +70,12 @@ public class JMSManagerImpl implements JMSManager {
             "domibus.backend.jms.errorNotifyConsumer",
             "domibus.backend.jms.errorNotifyProducer"
     };
+
+    @Autowired
+    private JmsRecoveryCapture jmsRecoveryCapture;
+
+    @Autowired
+    private JmsRecoveryBeanResolver jmsRecoveryBeanResolver;
 
     @Autowired
     private InternalJMSManager internalJmsManager;
@@ -211,11 +220,13 @@ public class JMSManagerImpl implements JMSManager {
 
     protected void sendMessageToQueue(JmsMessage message, String destination, InternalJmsMessage.MessageType messageType) {
         InternalJmsMessage internalJmsMessage = getInternalJmsMessage(message, destination, messageType);
+        jmsRecoveryCapture.captureMessage(internalJmsMessage, destination);
         internalJmsManager.sendMessage(internalJmsMessage, destination);
     }
 
     protected void sendMessageToQueue(JmsMessage message, String destination, InternalJmsMessage.MessageType messageType, JmsOperations jmsOperations) {
         InternalJmsMessage internalJmsMessage = getInternalJmsMessage(message, destination, messageType);
+        jmsRecoveryCapture.captureMessage(internalJmsMessage, destination, jmsOperations);
         internalJmsManager.sendMessage(internalJmsMessage, destination, jmsOperations);
     }
 
@@ -246,12 +257,42 @@ public class JMSManagerImpl implements JMSManager {
 
     protected void sendMessageToDestination(JmsMessage message, Destination destination, InternalJmsMessage.MessageType messageType, JmsOperations jmsOperations) {
         InternalJmsMessage internalJmsMessage = getInternalJmsMessage(message, messageType);
+        if (destination instanceof Queue queue) {
+            jmsRecoveryCapture.captureMessage(internalJmsMessage, queue, jmsOperations);
+        } else {
+            LOG.trace("Skipping JMS recovery capture for message type [{}]: the destination is not a Queue", messageType);
+        }
         internalJmsManager.sendMessage(internalJmsMessage, destination, jmsOperations);
     }
 
     protected void sendMessageToDestination(JmsMessage message, Destination destination, InternalJmsMessage.MessageType messageType) {
         InternalJmsMessage internalJmsMessage = getInternalJmsMessage(message, messageType);
+        if (destination instanceof Queue queue) {
+            // Capture after domain/destination enrichment, before the provider can mutate the message.
+            jmsRecoveryCapture.captureMessage(internalJmsMessage, queue);
+        } else {
+            LOG.trace("Skipping JMS recovery capture for message type [{}]: the destination is not a Queue", messageType);
+        }
         internalJmsManager.sendMessage(internalJmsMessage, destination);
+    }
+
+    /**
+     * Core recovery entry point, called inside the publisher's transaction.
+     * Snapshot properties are already enriched: send directly to the provider to preserve the captured
+     * domain and original queue, and avoid capturing recovered messages again.
+     */
+    public void sendRecoveredMessage(JmsMessageSnapshot jmsMessageSnapshot) {
+        LOG.trace("Publishing recovered JMS message to destination [{}], destination bean [{}], sender bean [{}], message type [{}]",
+                jmsMessageSnapshot.destination(), jmsMessageSnapshot.destinationBean(),
+                jmsMessageSnapshot.jmsOperationsBeanName(), jmsMessageSnapshot.messageType());
+        JmsOperations jmsOperations = jmsRecoveryBeanResolver.resolveJmsOperations(jmsMessageSnapshot.jmsOperationsBeanName());
+        InternalJmsMessage internalJmsMessage = jmsMessageSnapshot.toInternalJmsMessage();
+        if (jmsMessageSnapshot.destinationBean() != null) {
+            Queue queue = jmsRecoveryBeanResolver.resolveQueue(jmsMessageSnapshot);
+            internalJmsManager.sendMessage(internalJmsMessage, queue, jmsOperations);
+        } else {
+            internalJmsManager.sendMessage(internalJmsMessage, jmsMessageSnapshot.destination(), jmsOperations);
+        }
     }
 
     protected void addOriginalQueueToMessage(JmsMessage message, Queue destination) {

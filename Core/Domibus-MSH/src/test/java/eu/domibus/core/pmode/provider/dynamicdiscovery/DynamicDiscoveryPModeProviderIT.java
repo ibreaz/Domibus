@@ -15,6 +15,7 @@ import org.apache.commons.lang3.RandomUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -33,10 +34,10 @@ public class DynamicDiscoveryPModeProviderIT {
     public static final String PARTY_IDENTIFIER = "Name";
 
     private final DynamicDiscoveryPModeProvider dynamicDiscoveryPModeProvider = new DynamicDiscoveryPModeProvider(
-            null, new DynamicPartyNameGenerator(), Mockito.mock(DynamicDiscoveryCertificateStoreService.class));
+            null, new DynamicPartyNameGenerator(), Mockito.mock(DynamicDiscoveryCertificateStoreService.class), Mockito.mock(PlatformTransactionManager.class));
 
     private final CachingPModeProvider cachingPModeProvider = new DynamicDiscoveryPModeProvider(
-            DomainService.DEFAULT_DOMAIN, new DynamicPartyNameGenerator(), Mockito.mock(DynamicDiscoveryCertificateStoreService.class));
+            DomainService.DEFAULT_DOMAIN, new DynamicPartyNameGenerator(), Mockito.mock(DynamicDiscoveryCertificateStoreService.class), Mockito.mock(PlatformTransactionManager.class));
 
     @BeforeEach
     public void setUp() {

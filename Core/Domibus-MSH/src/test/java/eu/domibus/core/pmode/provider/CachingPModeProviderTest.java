@@ -38,12 +38,14 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import jakarta.jms.Topic;
 import jakarta.persistence.EntityManager;
 import jakarta.xml.bind.JAXBContext;
 import jakarta.xml.bind.JAXBException;
 import jakarta.xml.bind.Unmarshaller;
+
 import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
@@ -145,7 +147,7 @@ public class CachingPModeProviderTest {
 
     @BeforeEach
     public void setUp() {
-        cachingPModeProvider = org.mockito.Mockito.spy(new CachingPModeProvider(domain) {
+        cachingPModeProvider = org.mockito.Mockito.spy(new CachingPModeProvider(domain, org.mockito.Mockito.mock(PlatformTransactionManager.class)) {
             // Provide concrete implementations for abstract methods if needed
         });
         org.springframework.test.util.ReflectionTestUtils.setField(cachingPModeProvider, "securityProfileHelper", securityProfileHelper);

@@ -68,7 +68,6 @@ public class PModeDefaultService implements PModeService {
         return pModeProvider.getCurrentPmode();
     }
 
-    @Transactional
     @Override
     public List<ValidationIssue> updatePModeFile(byte[] bytes, String description) throws PModeValidationException {
         try {

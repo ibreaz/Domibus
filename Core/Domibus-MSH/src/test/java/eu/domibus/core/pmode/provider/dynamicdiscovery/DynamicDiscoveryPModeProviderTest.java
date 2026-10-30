@@ -52,8 +52,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import jakarta.xml.bind.JAXBContext;
+
 import java.io.InputStream;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -119,7 +121,7 @@ public class DynamicDiscoveryPModeProviderTest {
     // would otherwise use constructor injection and skip the @Autowired collaborators entirely
     @InjectMocks
     private DynamicDiscoveryPModeProvider dynamicDiscoveryPModeProvider = new DynamicDiscoveryPModeProvider(
-            DomainService.DEFAULT_DOMAIN, new DynamicPartyNameGenerator(), mock(DynamicDiscoveryCertificateStoreService.class));
+            DomainService.DEFAULT_DOMAIN, new DynamicPartyNameGenerator(), mock(DynamicDiscoveryCertificateStoreService.class), mock(PlatformTransactionManager.class));
 
     @Mock
     DynamicDiscoveryService dynamicDiscoveryService;

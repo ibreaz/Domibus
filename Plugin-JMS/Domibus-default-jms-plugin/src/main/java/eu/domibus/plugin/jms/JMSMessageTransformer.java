@@ -26,6 +26,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.text.MessageFormat;
@@ -160,10 +161,12 @@ public class JMSMessageTransformer implements MessageRetrievalTransformer<MapMes
     private int transformFromSubmissionHandlePayload(MapMessage messageOut, boolean putAttachmentsInQueue, int counter, Long userMessageEntityId, Submission.Payload p) throws JMSException, IOException {
         if (p.isInBody()) {
             if (p.getPayloadDatahandler() != null) {
-                byte[] result = IOUtils.toByteArray(p.getPayloadDatahandler().getInputStream());
-                messageOut.setBytes(MessageFormat.format(PAYLOAD_NAME_FORMAT, 1), result);
-                messageOut.setStringProperty(P1_IN_BODY, "true");
-                LOG.info("Added the payload in the JMS message with size {}", result.length);
+                try (InputStream inputStream = p.getPayloadDatahandler().getInputStream()) {
+                    byte[] result = IOUtils.toByteArray(inputStream);
+                    messageOut.setBytes(MessageFormat.format(PAYLOAD_NAME_FORMAT, 1), result);
+                    messageOut.setStringProperty(P1_IN_BODY, "true");
+                    LOG.info("Added the payload in the JMS message with size {}", result.length);
+                }
             }
 
             messageOut.setStringProperty(MessageFormat.format(PAYLOAD_MIME_TYPE_FORMAT, 1), findMime(p.getPayloadProperties()));
@@ -204,10 +207,12 @@ public class JMSMessageTransformer implements MessageRetrievalTransformer<MapMes
         }
         if (putAttachmentsInQueue) {
             LOG.debug("Putting the attachment in the JMS message");
-            byte[] result = IOUtils.toByteArray(p.getPayloadDatahandler().getInputStream());
-            messageOut.setBytes(propPayload, result);
+            try (InputStream inputStream = p.getPayloadDatahandler().getInputStream()) {
+                byte[] result = IOUtils.toByteArray(inputStream);
+                messageOut.setBytes(propPayload, result);
 
-            LOG.info("Added the attachment in the JMS message with size {} bytes", result.length);
+                LOG.info("Added the attachment in the JMS message with size {} bytes", result.length);
+            }
             return;
         }
         final JMSPluginAttachmentReferenceType attachmentReferenceType = getAttachmentReferenceType();

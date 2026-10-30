@@ -9,6 +9,7 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.common.model.configuration.ReceptionAwareness;
 import eu.domibus.core.ebms3.EbMS3Exception;
+import eu.domibus.core.jms.recovery.JmsRecoveryCapture;
 import eu.domibus.core.message.MessageStatusDao;
 import eu.domibus.core.message.UserMessageDefaultService;
 import eu.domibus.core.message.UserMessageLogDao;
@@ -128,8 +129,8 @@ public class RetryExpiredMessageMdcTest {
 
         updateRetryLoggingService = new UpdateRetryLoggingService(backendNotificationService, userMessageLogDao,
                 userMessageLogService, domibusPropertyProvider, rawEnvelopeLogDao, userMessageApiService,
-                messageAttemptService, messageRetentionService, messageGroupDao,
-                reprogrammableService);
+                messageAttemptService, pModeProvider, messageRetentionService, messageGroupDao, messageStatusDao,
+                reprogrammableService, mock(JmsRecoveryCapture.class));
 
         retryService = withMdcCleanAspect(newRetryDefaultService());
         legacyLegConfigurationLookup = withMdcCleanAspect(new LegacyLegConfigurationLookup(legConfiguration()));

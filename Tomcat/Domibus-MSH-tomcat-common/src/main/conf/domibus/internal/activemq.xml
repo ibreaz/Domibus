@@ -16,7 +16,10 @@
 
     <!-- One local broker, NOT the comma-separated JMX inventory in activeMQ.brokerName.
          Java resolves legacy standalone fallbacks. HA requires explicit embedded settings.
-         startAsync lets a standby wait for the shared-store lock without blocking Spring startup. -->
+         startAsync lets a standby wait for the shared-store lock without blocking Spring startup.
+         Keep useShutdownHook="false", including when migrating custom broker XML: Domibus must
+         finish accepted work before Spring stops the broker and releases the shared-store lock.
+         An independent broker JVM hook runs concurrently with Tomcat and bypasses that ordering. -->
     <broker id="broker" useJmx="${activeMQ.jmx.active}"
             brokerName="#domibusEmbeddedBrokerName"
             persistent="${activeMQ.persistent}" schedulerSupport="true"

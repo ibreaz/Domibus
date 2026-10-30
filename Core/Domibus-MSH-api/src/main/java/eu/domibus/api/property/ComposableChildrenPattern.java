@@ -3,6 +3,8 @@ package eu.domibus.api.property;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 
+import java.util.List;
+
 /**
  * Declares the exact runtime shape of the concrete child properties that can exist below a
  * composable parent metadata entry.
@@ -14,8 +16,8 @@ public enum ComposableChildrenPattern {
     /**
      * Declared child prototypes have the form {@code parent.[key].child}, where {@code [key]}
      * is a placeholder segment materialized from runtime-discovered nested keys.
-        * Example: declared prototype {@code domibus.security.profile.[key].key.private.sign.password}
-        * materialized as {@code domibus.security.profile.rsa.key.private.sign.password}.
+     * Example: declared prototype {@code domibus.security.profile.[profileName].key.private.sign.password}
+     * materialized as {@code domibus.security.profile.rsa.key.private.sign.password}.
      */
     TEMPLATE_KEYED_CHILDREN(true, true, false) {
         @Override
@@ -40,10 +42,22 @@ public enum ComposableChildrenPattern {
      * Declared metadata has the form {@code parent.[placeholder]}, where the placeholder itself
      * is the concrete leaf. In this shape the parent metadata acts as the fallback prototype when
      * no more specific child prototype exists.
-        * Example: declared template {@code domibus.entityManagerFactory.jpa.property.[propertyName]}
-        * materialized as {@code domibus.entityManagerFactory.jpa.property.hibernate.dialect}.
+     * Example: declared template {@code domibus.entityManagerFactory.jpa.property.[jpaPropertyKey]}
+     * materialized as {@code domibus.entityManagerFactory.jpa.property.hibernate.dialect}.
+     * Dots belong to the leaf name: {@code hibernate.dialect} is one dynamic key,
+     * not the group key {@code hibernate}.
      */
-    DIRECT_LEAF_TEMPLATE(true, false, true);
+    DIRECT_LEAF_TEMPLATE(true, false, true) {
+        @Override
+        public String getDynamicKey(String nestedProperty, String nameSeparator) {
+            return nestedProperty;
+        }
+
+        @Override
+        public boolean matchesMaterializedChildName(String childName, String suffix, String nameSeparator) {
+            return childName != null && childName.equals(suffix);
+        }
+    };
 
     private final boolean templatePrototypeLookup;
     private final boolean materializeConcreteKeyNode;
@@ -102,6 +116,29 @@ public enum ComposableChildrenPattern {
         }
 
         return childName.equals(suffix) || childName.startsWith(suffix + nameSeparator);
+    }
+
+    public boolean hasNestedChildProperty(List<String> nestedProperties, String relativeChildName, String nameSeparator) {
+        if (nestedProperties == null || nestedProperties.isEmpty() || relativeChildName == null) {
+            LOG.trace("Returning false for nested child property check on pattern [{}] because nested properties [{}] are empty or relative child name [{}] is null.",
+                    this, nestedProperties, relativeChildName);
+            return false;
+        }
+        String dynamicKey = getDynamicKey(relativeChildName, nameSeparator);
+        if (dynamicKey == null) {
+            LOG.trace("Returning false for nested child property check on pattern [{}] because dynamic key could not be derived from [{}].",
+                    this, relativeChildName);
+            return false;
+        }
+        boolean found = nestedProperties.stream()
+                .anyMatch(nestedProperty -> matchesDynamicKey(nestedProperty, dynamicKey, nameSeparator));
+        LOG.trace("Nested child property check for pattern [{}], relative child name [{}], dynamic key [{}]: [{}].",
+                this, relativeChildName, dynamicKey, found);
+        return found;
+    }
+
+    protected boolean matchesDynamicKey(String nestedProperty, String dynamicKey, String nameSeparator) {
+        return dynamicKey != null && dynamicKey.equals(getDynamicKey(nestedProperty, nameSeparator));
     }
 
     public String getDynamicKey(String nestedProperty, String nameSeparator) {

@@ -116,6 +116,11 @@ public class EArchiveBatchDispatcherService {
             LOG.debug("Dispatch eArchiving batches finished with last entityId [{}]", lastEntityIdProcessed);
         } else {
             if (BooleanUtils.isTrue(domibusPropertyProvider.getBooleanProperty(domain, DOMIBUS_EARCHIVE_EXPORT_EMPTY)) && eArchiveRequestType == EArchiveRequestType.CONTINUOUS) {
+                // This fallback creates new work; completed batches above still need their finalization.
+                if (shouldStop != null && shouldStop.getAsBoolean()) {
+                    LOG.info("Skipping empty eArchive batch creation because the scheduler is no longer available");
+                    return;
+                }
                 // create empty batch!
                 EArchiveBatchEntity eArchiveBatchWithoutMessages = createBatchAndEnqueue(lastEntityIdProcessed, domain, EArchiveRequestType.CONTINUOUS, new ArrayList<>());
                 LOG.debug("eArchive [{}] created with no messages", eArchiveBatchWithoutMessages.getBatchId());

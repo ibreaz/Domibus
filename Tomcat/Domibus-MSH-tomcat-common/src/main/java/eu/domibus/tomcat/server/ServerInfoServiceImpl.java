@@ -6,7 +6,9 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.server.ServerInfoService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import jakarta.annotation.PostConstruct;
 import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -29,6 +31,22 @@ public class ServerInfoServiceImpl implements ServerInfoService {
 
     @Autowired
     private DomibusPropertyProvider domibusPropertyProvider;
+
+    /**
+     * Fails the startup of a clustered deployment when domibus.node.id is not set.
+     * Without it all nodes get the same server name and ignore each other's cluster commands.
+     */
+    @PostConstruct
+    public void validateDomibusNodeId() {
+        if (!domibusPropertyProvider.getBooleanProperty(DOMIBUS_DEPLOYMENT_CLUSTERED)) {
+            return;
+        }
+        if (StringUtils.isBlank(getDomibusNodeId())) {
+            throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "Property [" + DOMIBUS_NODE_ID + "] is mandatory when ["
+                    + DOMIBUS_DEPLOYMENT_CLUSTERED + "] is true. Configure a unique -D" + DOMIBUS_NODE_ID
+                    + " value in each Tomcat's local JVM settings (setenv.sh/setenv.bat).");
+        }
+    }
 
     @Override
     public String getServerName() {
@@ -54,12 +72,16 @@ public class ServerInfoServiceImpl implements ServerInfoService {
 
         if (domibusPropertyProvider.getBooleanProperty(DOMIBUS_DEPLOYMENT_CLUSTERED)) {
             //we are appending the domibus.node.id defined in setenv.bat/sh file
-            final String domibusNodeId = System.getProperty(DOMIBUS_NODE_ID);
+            final String domibusNodeId = getDomibusNodeId();
             LOG.debug("Domibus node id=[{}]", domibusNodeId);
             serverName += domibusNodeId;
         }
 
         return serverName;
+    }
+
+    protected String getDomibusNodeId() {
+        return System.getProperty(DOMIBUS_NODE_ID);
     }
 
     public int getServerPort() {

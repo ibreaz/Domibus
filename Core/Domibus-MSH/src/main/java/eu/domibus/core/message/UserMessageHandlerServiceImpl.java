@@ -14,6 +14,7 @@ import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.common.model.configuration.Party;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
+import eu.domibus.core.jms.recovery.JmsRecoveryService;
 import eu.domibus.core.message.compression.CompressionException;
 import eu.domibus.core.message.compression.CompressionService;
 import eu.domibus.core.message.dictionary.MshRoleDao;
@@ -127,6 +128,9 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
 
     @Autowired
     protected UserMessagePersistenceService userMessagePersistenceService;
+
+    @Autowired
+    protected JmsRecoveryService jmsRecoveryService;
 
     @Autowired
     protected SubmissionValidatorService submissionValidatorService;
@@ -443,7 +447,11 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
         }
 
         metricRegistry.timer(name("saveIncomingMessage.timer")).time(
-                () -> userMessagePersistenceService.saveIncomingMessage(legConfiguration, userMessage, processingType, partInfoList, notificationStatus, backendName, userMessageRaw, signalMessageResult, notifyBackend, securityProfile)
+                () -> jmsRecoveryService.executeWithJmsRecovery(userMessage.getMessageId(),
+                        () -> userMessagePersistenceService.saveIncomingMessage(legConfiguration, userMessage, processingType, partInfoList, notificationStatus, backendName, userMessageRaw, signalMessageResult, notifyBackend, securityProfile),
+                        // Preserve the receipt and continue reception only when this persistence transaction committed.
+                        failure -> LOG.warn("JMS notification commit failed after incoming message [{}] was persisted; continuing receipt processing",
+                                userMessage.getMessageId(), failure))
         );
 
         return userMessage.getMessageId();

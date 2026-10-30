@@ -9,6 +9,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import jakarta.jms.JMSException;
+import jakarta.jms.MapMessage;
 import jakarta.jms.Message;
 import jakarta.jms.Session;
 import jakarta.jms.TextMessage;
@@ -17,6 +18,7 @@ import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 @ExtendWith(MockitoExtension.class)
 public class JMSMessageCreatorTest {
@@ -26,10 +28,13 @@ public class JMSMessageCreatorTest {
 
     @Mock
     Session session;
+
     @Mock
     Message message;
+
     @Mock
     TextMessage textMessage;
+
     @Mock
     InternalJmsMessage internalJmsMessage;
 
@@ -67,5 +72,27 @@ public class JMSMessageCreatorTest {
         verify(textMessage).setText("mycontent");
         verify(textMessage).setJMSType("mytype");
         verify(textMessage).setStringProperty("key1", "value1");
+    }
+
+    @Test
+    public void testCreateMapMessageWithHeadersAndProperties() throws JMSException {
+        InternalJmsMessage snapshotMessage = new InternalJmsMessage();
+        snapshotMessage.setMessageType(InternalJmsMessage.MessageType.MAP_MESSAGE);
+        snapshotMessage.setType("MESSAGE_SEND_SUCCESS");
+        snapshotMessage.setJmsCorrelationId("correlation");
+        snapshotMessage.setPriority(7);
+        snapshotMessage.setProperty("BODY", "notification");
+        snapshotMessage.setProperty("DOMAIN", "default");
+        MapMessage mapMessage = mock(MapMessage.class);
+        when(session.createMapMessage()).thenReturn(mapMessage);
+
+        assertSame(mapMessage, new JmsMessageCreator(snapshotMessage).createMessage(session));
+
+        verify(session, never()).createTextMessage();
+        verify(mapMessage).setJMSType("MESSAGE_SEND_SUCCESS");
+        verify(mapMessage).setJMSCorrelationID("correlation");
+        verify(mapMessage).setJMSPriority(7);
+        verify(mapMessage).setStringProperty("BODY", "notification");
+        verify(mapMessage).setStringProperty("DOMAIN", "default");
     }
 }

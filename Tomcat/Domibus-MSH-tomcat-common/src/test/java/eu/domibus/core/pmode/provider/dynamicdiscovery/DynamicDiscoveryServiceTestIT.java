@@ -54,6 +54,9 @@ import eu.domibus.configuration.spi.DomibusConfigurationManagerSpi;
 import eu.domibus.configuration.spi.DomibusConfigurationManagerSpiException;
 import eu.domibus.core.certificate.CertificateTestUtils;
 import eu.domibus.core.configuration.DomibusConfigurationManagerSpiProvider;
+import eu.domibus.core.crypto.DomainCryptoServiceFactory;
+import eu.domibus.core.crypto.DomainCryptoServiceImpl;
+import eu.domibus.core.crypto.ReloadTruststoreCommandTask;
 import eu.domibus.core.crypto.SecurityProfileProviderImpl;
 import eu.domibus.core.crypto.spi.DefaultAuthorizationServiceSpiImpl;
 import eu.domibus.core.crypto.spi.model.AuthorizationException;
@@ -76,6 +79,7 @@ import eu.domibus.core.util.DateUtilImpl;
 import eu.domibus.ext.exceptions.PartyExtServiceException;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import eu.domibus.messaging.MessageConstants;
 import eu.domibus.messaging.XmlProcessingException;
 import eu.domibus.test.common.PKIUtil;
 import eu.domibus.web.rest.ResourceTestingHelper;
@@ -5777,6 +5781,76 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                     () -> assertNull(dynamicPartyDao.findDynamicParty(fixture.partyName)),
                     () -> assertNull(multiDomainPModeProvider.getPartyByName(fixture.partyName)),
                     () -> assertNotEquals(originalPmodeId, pModeService.getCurrentPMode().getId()));
+        }
+    }
+
+    /**
+     * A peer commits a replacement to the shared truststore while Parties Save still sees the old certificate.
+     * Two real crypto instances have independent Merlin stores; the received RELOAD_TRUSTSTORE command is held
+     * until after Save. This isolates delayed cache refresh without overlapping writes or two deployed servers.
+     */
+    @ParameterizedTest
+    @CsvSource({"false,SIGN", "true,SIGN", "true,ENCRYPT"})
+    public void manualPartyRemovalPreservesPeerReplacementBeforeTruststoreReload(boolean profilesActive,
+                                                                                CertificatePurpose replacedPurpose) throws Exception {
+        try (ManualPartyRemovalFixture fixture = new ManualPartyRemovalFixture("0208:peer-truststore-replacement", profilesActive)) {
+            fixture.discoverReceiver();
+            assertTrue(domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_DEPLOYMENT_CLUSTERED));
+            final List<eu.domibus.api.party.Party> parties = fixture.retainedParties();
+            final String replacedAlias = securityProfileService.getCertificateAliasForPurpose(fixture.partyName, fixture.configuration, replacedPurpose);
+            final X509Certificate original = replacedPurpose == CertificatePurpose.SIGN ? fixture.signCertificate : fixture.encryptCertificate;
+            final X509Certificate replacement = pkiUtil.createCertificateWithSubject(
+                    BigInteger.valueOf(1756906), "CN=peer-replacement,O=eDelivery,C=EU");
+            assertNotEquals(original, replacement);
+            final KeystorePersistenceInfo truststoreInfo = keystorePersistenceService.getTrustStorePersistenceInfo();
+            final DomainCryptoServiceImpl nodeA = applicationContext.getBean(DomainCryptoServiceFactory.class).domainCryptoService(DOMAIN);
+            assertNotSame(nodeA.getTrustStore(), multiDomainCertificateProvider.getTrustStore(DOMAIN),
+                    "The peer and saving node must have independent in-memory truststores");
+            assertEquals(original, nodeA.getTrustStore().getCertificate(replacedAlias));
+
+            final Message delayedReload = replacePeerCertificateWithoutDeliveringReload(nodeA, replacement, replacedAlias);
+            assertFalse(TransactionSynchronizationManager.isActualTransactionActive(), "Peer replacement must commit before Save starts");
+            assertEquals(replacement, nodeA.getTrustStore().getCertificate(replacedAlias));
+            assertEquals(replacement, readPersistedPartyRemovalTruststore(truststoreInfo).getCertificate(replacedAlias));
+            assertEquals(original, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, replacedAlias),
+                    "Node B must still hold the old certificate before processing the delayed reload");
+
+            // Only remove the dynamic receiver: no uploads or static-party removals may refresh B before cleanup.
+            partyService.updateParties(parties, new HashMap<>());
+            final KeyStore persistedAfterSave = readPersistedPartyRemovalTruststore(truststoreInfo);
+            final ReloadTruststoreCommandTask reload = applicationContext.getBean(ReloadTruststoreCommandTask.class);
+            assertTrue(reload.canHandle(delayedReload.getStringProperty(Command.COMMAND)));
+            reload.execute(Map.of(MessageConstants.DOMAIN, delayedReload.getStringProperty(MessageConstants.DOMAIN)));
+            final X509Certificate certificateAfterReload = multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, replacedAlias);
+            LOG.info("Delayed peer truststore reload; profiles [{}], purpose [{}], replacement retained on disk [{}], retained on B [{}]",
+                    profilesActive, replacedPurpose, replacement.equals(persistedAfterSave.getCertificate(replacedAlias)),
+                    replacement.equals(certificateAfterReload));
+            assertAll("Parties Save on a stale peer must preserve the already committed replacement",
+                    () -> assertEquals(replacement, persistedAfterSave.getCertificate(replacedAlias), "Save must retain A's replacement in the shared truststore"),
+                    () -> assertEquals(replacement, certificateAfterReload, "Delayed reload must retain A's replacement on B"),
+                    () -> assertNull(dynamicPartyDao.findDynamicParty(fixture.partyName)),
+                    () -> assertNull(multiDomainPModeProvider.getPartyByName(fixture.partyName)));
+        }
+    }
+
+    /**
+     * Uses the existing transactional crypto writer and real broker, returning the notification without invoking
+     * B's reload handler. The caller delivers it after Parties Save, so publication and cache application differ.
+     */
+    private Message replacePeerCertificateWithoutDeliveringReload(DomainCryptoServiceImpl peer,
+                                                                  X509Certificate replacement, String alias) throws Exception {
+        try (Connection connection = clusterJmsSender.getConnectionFactory().createConnection();
+             Session session = connection.createSession(false, Session.AUTO_ACKNOWLEDGE);
+             MessageConsumer consumer = session.createConsumer(clusterCommandTopic,
+                     Command.COMMAND + " = '" + Command.RELOAD_TRUSTSTORE + "'")) {
+            connection.start();
+            final Boolean changed = new TransactionTemplate(partyRemovalTransactionManager)
+                    .execute(status -> peer.addCertificateToTrustStore(replacement, alias, true));
+            assertEquals(Boolean.TRUE, changed, "Node A must persist the replacement through the real crypto writer");
+            final Message notification = consumer.receive(5000);
+            assertNotNull(notification, "The committed peer replacement must publish RELOAD_TRUSTSTORE");
+            assertEquals(DOMAIN.getCode(), notification.getStringProperty(MessageConstants.DOMAIN));
+            return notification;
         }
     }
 

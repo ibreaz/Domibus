@@ -35,6 +35,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -118,8 +119,9 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
 
     /** Creates the domain-specific provider with shared naming and certificate-store services. */
     public DynamicDiscoveryPModeProvider(Domain domain, DynamicPartyNameGenerator dynamicPartyNameGenerator,
-                                         DynamicDiscoveryCertificateStoreService certificateStoreService) {
-        super(domain);
+                                         DynamicDiscoveryCertificateStoreService certificateStoreService,
+                                         PlatformTransactionManager transactionManager) {
+        super(domain, transactionManager);
         this.dynamicPartyNameGenerator = dynamicPartyNameGenerator;
         this.certificateStoreService = certificateStoreService;
     }
@@ -444,14 +446,18 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
 
     /**
      * Remove the provided parties from the PMode party list businessProcesses->parties and from each process initiator and responder parties
+     * Acquire the domain monitor before removeParty's instance monitor, including for cluster commands:
+     * a cache miss must not invert the monitor order used by PMode upload and Parties Save.
      */
     @Override
     public void removeParties(List<String> partyNames) {
-        LOG.info("Preparing to remove the following  parties [{}] from pMode", partyNames);
-        for (String partyName : partyNames) {
-            LOG.info("Removing from the PMode the party with name [{}]", partyName);
+        synchronized (ConfigurationLockContainer.getForDomain(domain)) {
+            LOG.info("Preparing to remove the following  parties [{}] from pMode", partyNames);
+            for (String partyName : partyNames) {
+                LOG.info("Removing from the PMode the party with name [{}]", partyName);
 
-            removeParty(partyName);
+                removeParty(partyName);
+            }
         }
     }
 

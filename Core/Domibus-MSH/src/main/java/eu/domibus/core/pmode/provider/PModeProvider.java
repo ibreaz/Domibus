@@ -46,6 +46,8 @@ import org.springframework.lang.Nullable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.xml.sax.SAXException;
 
 import javax.xml.bind.JAXBContext;
@@ -207,7 +209,6 @@ public abstract class PModeProvider {
         return unmarshallerResult.getResult();
     }
 
-    @Transactional(propagation = Propagation.REQUIRED)
     @PreAuthorize("hasAnyRole('ROLE_ADMIN','ROLE_AP_ADMIN')")
     public List<ValidationIssue> updatePModes(byte[] bytes, String description) throws XmlProcessingException, PModeException {
         LOG.info("Updating the PMode");
@@ -222,6 +223,7 @@ public abstract class PModeProvider {
         // retrieve preexisting dynamic parties before update
         List<DynamicParty> dynamicParties = onBeforePModeUpdate(configuration);
 
+        invalidateConfigurationOnRollback();
         try {
             configurationDAO.updateConfiguration(configuration);
         } catch (Exception ex) {
@@ -251,6 +253,21 @@ public abstract class PModeProvider {
         signalService.signalPModeUpdate();
 
         return issues;
+    }
+
+    /**
+     * Register only after validation: a rejected upload must retain the active configuration. Once writes begin,
+     * invalidate on rollback (including a later rollback of Parties Save) without reloading uncommitted state.
+     */
+    private void invalidateConfigurationOnRollback() {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status != STATUS_COMMITTED) {
+                    invalidateConfiguration();
+                }
+            }
+        });
     }
 
     protected void onAfterPModeUpdate(final List<DynamicParty> data) {

@@ -4943,6 +4943,30 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             return parties;
         }
 
+        /** Reads cache contents directly so URL lookup cannot hide missing publication by loading from the DB. */
+        private void assertDiscoveryMetadataPresent(int expectedSmpLookups) {
+            final DynamicDiscoveryLookupEntity lookup = dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient);
+            assertNotNull(lookup, "The discovered receiver must have a persisted lookup");
+            final EndpointInfo endpoint = assertInstanceOf(EndpointInfo.class,
+                    domibusLocalCacheService.getEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, lookupCacheKey));
+            assertAll("Persisted and cached discovery metadata must agree with the receiver",
+                    () -> assertEquals(partyName, lookup.getPartyName()),
+                    () -> assertEquals(DynamicDiscoveryValueSource.FINAL_RECIPIENT, lookup.getDynamicDiscoveryValueSource()),
+                    () -> assertEquals(finalRecipient, lookup.getFinalRecipientValue()),
+                    () -> assertEquals(endpoint.getAddress(), lookup.getFinalRecipientUrl()),
+                    () -> assertEquals(lookup.getFinalRecipientUrl(), dynamicDiscoveryLookupService.getFinalRecipientAccessPointUrls().get(finalRecipient)),
+                    () -> assertEquals(certificates, endpoint.getCertificates(), "Cached SIGN/ENCRYPT metadata must match the SMP fixture"),
+                    () -> assertEquals(expectedSmpLookups, getLookupCounter(finalRecipient), "Unexpected number of SMP lookups"));
+        }
+
+        private void assertDiscoveryMetadataRemoved() {
+            assertAll("Committed removal must leave no lookup or cached discovery metadata",
+                    () -> assertNull(dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient), "The removed receiver's lookup must be deleted"),
+                    () -> assertFalse(dynamicDiscoveryLookupService.getFinalRecipientAccessPointUrls().containsKey(finalRecipient), "The removed receiver's URL must be evicted"),
+                    () -> assertNull(domibusLocalCacheService.getEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, lookupCacheKey),
+                            "The removed receiver's endpoint metadata must be evicted"));
+        }
+
         @Override
         public void close() {
             assertAll("Restore manual party-removal test state",
@@ -5677,6 +5701,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     public void concurrentPartyRemovalMustNotUseAnotherSavesUncommittedPmode(boolean profilesActive) throws Exception {
         try (ManualPartyRemovalFixture fixture = new ManualPartyRemovalFixture("0208:concurrent-party-removal", profilesActive)) {
             fixture.discoverReceiver();
+            fixture.assertDiscoveryMetadataPresent(1);
             final List<eu.domibus.api.party.Party> firstParties = fixture.retainedParties();
             final List<eu.domibus.api.party.Party> secondParties = fixture.retainedParties();
             final long originalPmodeId = pModeService.getCurrentPMode().getId();
@@ -5695,6 +5720,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                     assertSame(probe.writeFailure, ExceptionUtils.throwableOfType(firstFailure, IOException.class));
                     secondSave.get(30, TimeUnit.SECONDS);
                     assertNotEquals(originalPmodeId, pModeService.getCurrentPMode().getId(), "The second save must really commit");
+                    fixture.assertDiscoveryMetadataRemoved();
 
                     final boolean cachedPartyPresent = isPartyPresentInTheResponderParties(fixture.partyName);
                     LOG.info("Concurrent Parties Save after rollback; profiles [{}], cached receiver remains [{}], persisted party remains [{}]",
@@ -5727,6 +5753,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     public void concurrentSuccessfulPartyRemovalKeepsCommittedState(boolean profilesActive) throws Exception {
         try (ManualPartyRemovalFixture fixture = new ManualPartyRemovalFixture("0208:concurrent-successful-removal", profilesActive)) {
             fixture.discoverReceiver();
+            fixture.assertDiscoveryMetadataPresent(1);
             final List<eu.domibus.api.party.Party> firstParties = fixture.retainedParties();
             final List<eu.domibus.api.party.Party> secondParties = fixture.retainedParties();
             final long originalPmodeId = pModeService.getCurrentPMode().getId();
@@ -5747,6 +5774,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                     }
                 }
 
+                fixture.assertDiscoveryMetadataRemoved();
                 assertNotEquals(originalPmodeId, pModeService.getCurrentPMode().getId());
                 assertFalse(isPartyPresentInTheResponderParties(fixture.partyName), "Process cache must reflect the committed removal before any PMode reload");
                 assertNull(dynamicPartyDao.findDynamicParty(fixture.partyName));
@@ -5764,13 +5792,15 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
      * Starts sending PMode resolution while Parties Save has removed the receiver only in its transaction/cache.
      * Registration must wait on the same domain lock until the save commits, then retain a usable receiver and
      * purpose certificates. The original interleaving failed at a PartyIdType foreign key and left a cached ghost.
-     * The endpoint metadata variants cover both a cache hit and a new SMP-fixture lookup after cache eviction.
+     * Endpoint metadata starts warm or explicitly evicted; Parties Save must force a fresh lookup in either case.
      */
     @ParameterizedTest
     @CsvSource({"false,false", "false,true", "true,false", "true,true"})
     public void concurrentDiscoveryAndPartyRemovalKeepConsistentReceiver(boolean profilesActive, boolean evictCache) throws Exception {
         try (ManualPartyRemovalFixture fixture = new ManualPartyRemovalFixture("0208:concurrent-removal-discovery", profilesActive)) {
             fixture.discoverReceiver();
+            fixture.assertDiscoveryMetadataPresent(1);
+            final long originalLookupId = dynamicDiscoveryLookupDao.findByFinalRecipient(fixture.finalRecipient).getEntityId();
             final List<eu.domibus.api.party.Party> parties = fixture.retainedParties();
             if (evictCache) {
                 domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, fixture.lookupCacheKey);
@@ -5792,6 +5822,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                     if (discovery != null) {
                         final ConcurrentDiscoveryOutcome outcome = discovery.get(30, TimeUnit.SECONDS);
                         assertConcurrentDiscoveryState(fixture, outcome, profilesActive, evictCache);
+                        assertNotEquals(originalLookupId, dynamicDiscoveryLookupDao.findByFinalRecipient(fixture.finalRecipient).getEntityId(),
+                                "Discovery after committed removal must create a new lookup row");
                     }
                 }
             }
@@ -6221,6 +6253,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     public void discoveryWithOuterTransactionDoesNotDeadlockPartyRemoval(boolean profilesActive) throws Exception {
         try (ManualPartyRemovalFixture fixture = new ManualPartyRemovalFixture("0208:discovery-save-lock-order", profilesActive)) {
             fixture.discoverReceiver();
+            fixture.assertDiscoveryMetadataPresent(1);
             final List<eu.domibus.api.party.Party> parties = fixture.retainedParties();
             final DynamicDiscoveryPModeProvider provider =
                     (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
@@ -6286,6 +6319,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                 assertEquals(0, probe.countOrphanedPartyChildRows(),
                         "Deleting the party while discovery replaces its identifiers must not leave identifiers or process associations without a party");
             }
+            fixture.assertDiscoveryMetadataRemoved();
             assertNull(dynamicPartyDao.findDynamicParty(fixture.partyName));
             assertNull(multiDomainPModeProvider.getPartyByName(fixture.partyName));
             assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.signAlias));
@@ -6404,6 +6438,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         assertNotNull(outcome.exchange());
         assertEquals(fixture.partyName, outcome.exchange().getReceiverParty());
         assertTrue(persistedPartyPresent, "Successful discovery must persist its receiver");
+        fixture.assertDiscoveryMetadataPresent(2);
         assertEquals(fixture.signCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.signAlias));
         assertEquals(fixture.encryptCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.encryptAlias));
     }

@@ -6,7 +6,7 @@ import eu.domibus.api.model.splitandjoin.MessageGroupEntity;
 import eu.domibus.api.model.splitandjoin.MessageHeaderEntity;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainService;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.api.scheduler.DomibusQuartzStatusService;
 import eu.domibus.common.MessageDaoTestUtil;
 import eu.domibus.core.ebms3.sender.MessageSenderListener;
@@ -85,7 +85,7 @@ class SplitAndJoinRetentionFlowIT extends AbstractTomcatTestIT {
     private ConfigurationDAO configurationDAO;
 
     @Autowired
-    private DomibusPropertyProvider domibusPropertyProvider;
+    private DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     private SubmissionUtil submissionUtil;

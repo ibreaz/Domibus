@@ -6,7 +6,7 @@ import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.pki.KeyStoreContentInfo;
 import eu.domibus.api.property.DomibusConfigurationService;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.core.crypto.MultiDomainCryptoServiceImpl;
 import eu.domibus.logging.DomibusLogger;
@@ -40,7 +40,7 @@ public class KeyStoreResourceIT extends BaseResourceIT {
     private KeystoreResource storeResource;
 
     @Autowired
-    DomibusPropertyProvider domibusPropertyProvider;
+    DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     DomibusConfigurationService domibusConfigurationService;

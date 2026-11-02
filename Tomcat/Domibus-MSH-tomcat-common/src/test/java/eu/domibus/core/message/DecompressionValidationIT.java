@@ -9,7 +9,7 @@ import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.core.ebms3.EbMS3Exception;
@@ -88,7 +88,7 @@ public class DecompressionValidationIT extends AbstractTomcatTestIT {
     protected SoapSampleUtil soapSampleUtil;
 
     @Autowired
-    protected DomibusPropertyProvider domibusPropertyProvider;
+    protected DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     protected CompressionService compressionService;

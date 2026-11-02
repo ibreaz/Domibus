@@ -7,7 +7,7 @@ import eu.domibus.api.pki.DomibusCertificateException;
 import eu.domibus.api.pki.KeyStoreContentInfo;
 import eu.domibus.api.pki.KeystorePersistenceInfo;
 import eu.domibus.api.pki.KeystorePersistenceService;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.api.property.encryption.PasswordDecryptionService;
 import eu.domibus.configuration.spi.DomibusConfigurationManagerSpi;
 import eu.domibus.configuration.spi.DomibusResource;
@@ -48,7 +48,7 @@ public class KeyStorePersistenceServiceImpl implements KeystorePersistenceServic
 
     private final DomainContextProvider domainContextProvider;
 
-    protected final DomibusPropertyProvider domibusPropertyProvider;
+    protected final DomibusPropertyManager domibusPropertyProvider;
 
     protected final DomibusRawPropertyProvider domibusRawPropertyProvider;
 
@@ -57,7 +57,7 @@ public class KeyStorePersistenceServiceImpl implements KeystorePersistenceServic
     public KeyStorePersistenceServiceImpl(CertificateHelper certificateHelper,
                                           PasswordDecryptionService passwordDecryptionService,
                                           DomainContextProvider domainContextProvider,
-                                          DomibusPropertyProvider domibusPropertyProvider,
+                                          DomibusPropertyManager domibusPropertyProvider,
                                           DomibusRawPropertyProvider domibusRawPropertyProvider,
                                           BackupService backupService) {
         this.certificateHelper = certificateHelper;

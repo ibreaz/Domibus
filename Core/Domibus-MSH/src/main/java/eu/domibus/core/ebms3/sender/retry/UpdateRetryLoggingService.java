@@ -6,6 +6,7 @@ import eu.domibus.api.model.*;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.common.model.configuration.LegConfiguration;
+import eu.domibus.core.jms.recovery.JmsRecoveryCapture;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.message.UserMessageLogDefaultService;
 import eu.domibus.core.message.nonrepudiation.UserMessageRawEnvelopeDao;
@@ -24,6 +25,7 @@ import jakarta.validation.constraints.NotNull;
 
 import java.util.Date;
 
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_RECOVERY_ENABLED;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_RETRY_MESSAGE_EXPIRATION_DELAY;
 import static eu.domibus.logging.DomibusMessageCode.BUS_MESSAGE_RETRY_MESSAGE_ATTEMPT;
 
@@ -59,6 +61,8 @@ public class UpdateRetryLoggingService {
 
     private final ReprogrammableService reprogrammableService;
 
+    private final JmsRecoveryCapture jmsRecoveryCapture;
+
     public UpdateRetryLoggingService(BackendNotificationService backendNotificationService,
                                      UserMessageLogDao userMessageLogDao,
                                      UserMessageLogDefaultService userMessageLogService,
@@ -68,7 +72,8 @@ public class UpdateRetryLoggingService {
                                      MessageAttemptService messageAttemptService,
                                      MessageRetentionDefaultService messageRetentionService,
                                      MessageGroupDao messageGroupDao,
-                                     ReprogrammableService reprogrammableService) {
+                                     ReprogrammableService reprogrammableService,
+                                     JmsRecoveryCapture jmsRecoveryCapture) {
         this.backendNotificationService = backendNotificationService;
         this.userMessageLogDao = userMessageLogDao;
         this.userMessageLogService = userMessageLogService;
@@ -79,6 +84,7 @@ public class UpdateRetryLoggingService {
         this.messageRetentionService = messageRetentionService;
         this.messageGroupDao = messageGroupDao;
         this.reprogrammableService = reprogrammableService;
+        this.jmsRecoveryCapture = jmsRecoveryCapture;
     }
 
     /**
@@ -92,6 +98,7 @@ public class UpdateRetryLoggingService {
      */
     @Transactional
     public void updatePushedMessageRetryLogging(final UserMessage userMessage, final LegConfiguration legConfiguration, final MessageAttempt messageAttempt, Throwable throwable) {
+        jmsRecoveryCapture.bindToCurrentTransaction();
         updateRetryLogging(userMessage, legConfiguration, MessageStatus.WAITING_FOR_RETRY, messageAttempt, throwable);
     }
 
@@ -144,6 +151,14 @@ public class UpdateRetryLoggingService {
         UserMessageLog userMessageLog = userMessageLogDao.findByEntityId(userMessage.getEntityId());
         if (userMessageLog == null) {
             LOG.error("User message log [{}] not found, could not update retry logging", userMessage.getEntityId());
+            return;
+        }
+        // Preserve successful delivery after a JMS commit failure only when recovery is enabled.
+        // Disabling recovery restores the previous retry handling, including for acknowledged messages.
+        if ((userMessageLog.getMessageStatus() == MessageStatus.ACKNOWLEDGED)
+                && Boolean.TRUE.equals(domibusPropertyProvider.getBooleanProperty(DOMIBUS_JMS_RECOVERY_ENABLED))) {
+            LOG.info("Skipping retry update for acknowledged message [{}] in status [{}]",
+                    userMessage.getEntityId(), userMessageLog.getMessageStatus());
             return;
         }
         userMessageLog.setSendAttempts(userMessageLog.getSendAttempts() + 1);
@@ -323,5 +338,3 @@ public class UpdateRetryLoggingService {
         reprogrammableService.setRescheduleInfo(userMessageLog, newNextAttempt);
     }
 }
-
-

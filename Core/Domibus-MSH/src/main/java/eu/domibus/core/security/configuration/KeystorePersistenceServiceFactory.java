@@ -3,7 +3,7 @@ package eu.domibus.core.security.configuration;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pki.KeystorePersistenceService;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.api.property.encryption.PasswordDecryptionService;
 import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.core.certificate.KeyStorePersistenceServiceImpl;
@@ -31,13 +31,13 @@ public class KeystorePersistenceServiceFactory {
 
     private final DomainContextProvider domainContextProvider;
 
-    private final DomibusPropertyProvider domibusPropertyProvider;
+    private final DomibusPropertyManager domibusPropertyProvider;
 
     private final DomibusRawPropertyProvider domibusRawPropertyProvider;
 
     private final BackupService backupService;
 
-    public KeystorePersistenceServiceFactory(CertificateHelper certificateHelper, PasswordDecryptionService passwordDecryptionService, DomainContextProvider domainContextProvider, DomibusPropertyProvider domibusPropertyProvider, DomibusRawPropertyProvider domibusRawPropertyProvider, BackupService backupService) {
+    public KeystorePersistenceServiceFactory(CertificateHelper certificateHelper, PasswordDecryptionService passwordDecryptionService, DomainContextProvider domainContextProvider, DomibusPropertyManager domibusPropertyProvider, DomibusRawPropertyProvider domibusRawPropertyProvider, BackupService backupService) {
         this.certificateHelper = certificateHelper;
         this.passwordDecryptionService = passwordDecryptionService;
         this.domainContextProvider = domainContextProvider;

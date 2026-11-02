@@ -170,6 +170,15 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
     }
 
     @Override
+    public void materializeComposableChildrenForProperty(String propertyName) {
+        DomibusPropertyMetadata propMeta = getPropertyMetadata(propertyName);
+        if (propMeta == null || propMeta.getParent() == null) {
+            return;
+        }
+        materializeComposableChildrenForSuffix(propMeta.getParentName(), getComposableSuffix(propMeta));
+    }
+
+    @Override
     public void removeComposableChildrenForSuffix(String parentPropertyName, String suffix) {
         String normalizedParentPropertyName = StringUtils.trimToNull(parentPropertyName);
         String normalizedSuffix = StringUtils.trimToNull(suffix);
@@ -184,6 +193,13 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
             if (parentMetadata == null) {
                 LOG.debug("Skipping explicit child metadata removal because parent [{}] is not present in the metadata map.",
                         normalizedParentPropertyName);
+                return;
+            }
+
+            // Concrete child metadata is shared; removal is safe only when no applicable scope still uses it.
+            if (composablePropertyHelper.hasComposableSuffixInAnyDomain(parentMetadata, normalizedSuffix)) {
+                LOG.debug("Keeping runtime child metadata for parent [{}] and suffix [{}] because nested properties still exist in another domain.",
+                        normalizedParentPropertyName, normalizedSuffix);
                 return;
             }
 
@@ -203,17 +219,41 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
         }
     }
 
+    @Override
+    public void removeComposableChildrenForProperty(String propertyName) {
+        DomibusPropertyMetadata propMeta = getPropertyMetadata(propertyName);
+        if (propMeta == null || propMeta.getParent() == null) {
+            return;
+        }
+        removeComposableChildrenForSuffix(propMeta.getParentName(), getComposableSuffix(propMeta));
+    }
+
+    protected String getComposableSuffix(DomibusPropertyMetadata propMeta) {
+        ComposableChildrenPattern pattern = propMeta.getParent().getComposableChildrenPattern();
+        return pattern != null ? pattern.getDynamicKey(propMeta.getChildName(), NAME_SEPARATOR) : propMeta.getChildName();
+    }
+
     protected boolean hasProperty(Map<String, DomibusPropertyMetadata> map, String propertyName) {
-        return map.containsKey(propertyName)
-                || hasComposableProperty(map, propertyName);
+        DomibusPropertyMetadata prop = map.get(propertyName);
+        if (prop != null && !prop.isDynamicChild()) {
+            LOG.trace("Found static property metadata [{}] in metadata map.", propertyName);
+            return true;
+        }
+        // A dynamic entry may have been materialized by another domain; check the current scope.
+        LOG.trace("Checking composable property existence for [{}] in current domain.", propertyName);
+        return hasComposableProperty(map, propertyName);
     }
 
     /**
-     * Checks if the given property name corresponds to a composable property with a declared value in property bag
+     * Checks whether a composable child is available in the current domain, or for global/super
+     * usage when the domain context is null, including the fallback permitted by its metadata.
+     * For {@link ComposableChildrenPattern#TEMPLATE_KEYED_CHILDREN}, one populated child makes its
+     * declared siblings available even when they have no values. The shared metadata map alone
+     * cannot establish existence.
      *
-     * @param map          the map with proerty metadata
+     * @param map          the shared property metadata
      * @param propertyName the name of the property
-     * @return true if it is
+     * @return whether the child is available in the current scope
      */
     protected boolean hasComposableProperty(Map<String, DomibusPropertyMetadata> map, String propertyName) {
         synchronized (propertyMetadataMapLock) {

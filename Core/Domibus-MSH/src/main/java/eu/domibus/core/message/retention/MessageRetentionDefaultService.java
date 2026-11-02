@@ -15,6 +15,7 @@ import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.core.pmode.provider.RetentionPModeHelper;
+import eu.domibus.core.shutdown.DomibusShutdownService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import jakarta.jms.Queue;
@@ -89,6 +90,9 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
     @Autowired
     private DatabaseUtil databaseUtil;
 
+    @Autowired
+    private DomibusShutdownService domibusShutdownService;
+
 
     @Override
     public boolean handlesDeletionStrategy(String retentionStrategy) {
@@ -113,16 +117,28 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
         final boolean eArchiveIsActive = BooleanUtils.isTrue(domibusPropertyProvider.getBooleanProperty(DOMIBUS_EARCHIVE_ACTIVE));
 
         for (final String mpc : mpcs) {
+            if (isStoppingRetention()) {
+                return;
+            }
             deleteExpiredMessages(mpc, expiredDownloadedMessagesLimit, expiredNotDownloadedMessagesLimit, expiredSentMessagesLimit, expiredPayloadDeletedMessagesLimit, eArchiveIsActive);
+        }
+        if (isStoppingRetention()) {
+            return;
         }
         deleteExpiredCreatedMessagesGlobal();
 
+        if (isStoppingRetention()) {
+            return;
+        }
         if (databaseUtil.isPartitionable()) {
             List<DatabasePartition> allPartitionNames = retentionPartitionsService.getAllPartitionNames();
             if (!allPartitionNames.isEmpty()) {
                 List<DatabasePartition> expiredPartitionNames = retentionPartitionsService.getExpiredPartitionNames(allPartitionNames);
                 List<String> emptyPartitions = getEmptyPartitionNames(expiredPartitionNames.stream().map(DatabasePartition::getPartitionName).collect(toList()));
                 for (String partitionName : emptyPartitions) {
+                    if (isStoppingRetention()) {
+                        return;
+                    }
                     LOG.debug("Verify partition [{}]", partitionName);
                     // To avoid SQL injection issues, check the partition name used in the next checks, inside native SQL queries
                     if (!partitionName.matches(PARTITION_NAME_REGEXP)) {
@@ -354,6 +370,9 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
 
         final Map<String, List<UserMessageLogDto>> createdMessagesPerMpc = new LinkedHashMap<>();
         for (UserMessageLogDto messageToClean : messagesToClean) {
+            if (isStoppingRetention()) {
+                return;
+            }
             final UserMessage userMessage = userMessageDao.findByEntityId(messageToClean.getEntityId());
             if (userMessage == null || userMessage.getMpcValue() == null) {
             LOG.warn("RETENTION CREATED: Skipping CREATED message [{}]/[{}] because its MPC could not be resolved",
@@ -365,13 +384,21 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
                 .add(messageToClean);
         }
 
-        createdMessagesPerMpc.forEach(this::deleteMessageMetadataAndPayload);
+        for (Map.Entry<String, List<UserMessageLogDto>> entry : createdMessagesPerMpc.entrySet()) {
+            if (isStoppingRetention()) {
+                return;
+            }
+            deleteMessageMetadataAndPayload(entry.getKey(), entry.getValue());
+        }
 
-        LOG.debug("RETENTION CREATED: Completed deletion of [{}] CREATED messages grouped in [{}] MPC buckets",
+        LOG.debug("RETENTION CREATED: Finished retention pass for [{}] selected CREATED messages grouped in [{}] MPC buckets",
             messagesToClean.size(), createdMessagesPerMpc.size());
     }
 
     private void deleteMessagePayload(List<UserMessageLogDto> messagesToClean) {
+        if (isStoppingRetention()) {
+            return;
+        }
         if (CollectionUtils.isEmpty(messagesToClean)) {
             LOG.debug("Found 0 message payloads to delete");
             return;
@@ -379,6 +406,7 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
         final int deleted = messagesToClean.size();
         LOG.debug("Attempting to delete the payloads of [{}] messages", deleted);
 
+        // Once a batch starts, finish its deletion and backend notification before checking again.
         deletionService.clearPayloadData(messagesToClean);
         List<UserMessageDeletionDto> userMessageDeletionDtos = messagesToClean.stream()
                 .map(userMessageLogDto -> new UserMessageDeletionDto(userMessageLogDto, ONLY_PAYLOAD))
@@ -395,7 +423,7 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
         final int deleted = messagesToClean.size();
         LOG.debug("Attempting to delete [{}] messages using mpc [{}]", deleted, mpc);
         deleteMessages(messagesToClean, mpc);
-        LOG.debug("Deleted [{}] messages using mpc [{}]", deleted, mpc);
+        LOG.debug("Finished retention pass for [{}] selected messages using mpc [{}]", deleted, mpc);
     }
 
     public void deleteMessages(List<UserMessageLogDto> userMessageLogs, String mpc) {
@@ -419,7 +447,10 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
         }
 
         LOG.debug("Scheduling delete messages [{}]", userMessageLogDtos);
-        userMessageLogDtos.forEach(messageLogDto -> {
+        for (UserMessageLogDto messageLogDto : userMessageLogDtos) {
+            if (isStoppingRetention()) {
+                return;
+            }
             JmsMessage message = JMSMessageBuilder.create()
                     .property(DELETE_TYPE, MessageDeleteType.SINGLE.name())
                     .property(MESSAGE_ID, messageLogDto.getMessageId())
@@ -429,7 +460,7 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
                     .property(ORIGINAL_SENDER, messageLogDto.getProperties().get(ORIGINAL_SENDER))
                     .build();
             jmsManager.sendMessageToQueue(message, retentionMessageQueue);
-        });
+        }
     }
 
     public void scheduleDeleteMessages(List<UserMessage> userMessages) {
@@ -497,6 +528,10 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
         List<UserMessageLogDto> userMessageLogsToDelete = orderSplitAndJoinSourceMessagesLast(userMessageLogs);
 
         while (CollectionUtils.isNotEmpty(userMessageLogsToDelete)) {
+            // The preceding transactional deletion and its notifications finish before another batch starts.
+            if (isStoppingRetention()) {
+                return;
+            }
             LOG.debug("messageIds size is [{}]", userMessageLogsToDelete.size());
             int currentBatch = userMessageLogsToDelete.size();
             if (currentBatch > maxBatch) {
@@ -508,6 +543,15 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
             LOG.debug("After removal messageIds size is [{}]", userMessageLogsToDelete.size());
             deletionService.deleteMessages(userMessageLogsBatch);
         }
+    }
+
+    /** Stops only independent retention units; accepted message-processing cleanup must still finish. */
+    private boolean isStoppingRetention() {
+        if (domibusShutdownService.isStopping()) {
+            LOG.info("Stopping retention before the next unit of work because application shutdown was requested");
+            return true;
+        }
+        return false;
     }
 
     /**

@@ -1,15 +1,19 @@
 package eu.domibus.core.pmode.provider.dynamicdiscovery;
 
+import eu.domibus.api.model.DynamicDiscoveryValueSource;
 import eu.domibus.api.model.PartyId;
 import eu.domibus.api.model.PartyRole;
 import eu.domibus.api.model.To;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.message.dictionary.PartyIdDictionaryService;
 import eu.domibus.core.message.dictionary.PartyRoleDictionaryService;
+import eu.domibus.logging.DomibusLogger;
+import eu.domibus.logging.DomibusLoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_CLIENT_SPECIFICATION;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_LOOKUP_SOURCE;
 
 /**
  * @author Ion Perpegel
@@ -17,6 +21,8 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
  */
 @Service
 public class DynamicDiscoveryHelper {
+    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DynamicDiscoveryHelper.class);
+
     private DynamicDiscoveryService dynamicDiscoveryService;
 
     private final PartyIdDictionaryService partyIdDictionaryService;
@@ -39,6 +45,21 @@ public class DynamicDiscoveryHelper {
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.dynamicDiscoveryServiceOASIS = dynamicDiscoveryServiceOASIS;
         this.dynamicDiscoveryServicePEPPOL = dynamicDiscoveryServicePEPPOL;
+    }
+
+    /**
+     * Preserves an explicit submission source, otherwise reads the current domain's configured default.
+     * Shared by message sending and PMode discovery; callers decide whether discovery is enabled.
+     */
+    public DynamicDiscoveryValueSource resolveDynamicDiscoveryValueSource(DynamicDiscoveryValueSource source) {
+        if (source != null) {
+            LOG.debug("Using supplied discovery source [{}]", source);
+            return source;
+        }
+        final DynamicDiscoveryValueSource configuredSource = DynamicDiscoveryValueSource.valueOf(
+                domibusPropertyProvider.getProperty(DOMIBUS_DYNAMICDISCOVERY_LOOKUP_SOURCE));
+        LOG.debug("Using configured discovery source [{}]", configuredSource);
+        return configuredSource;
     }
 
     public To getDynamicPartyTo(String toPartyId) {

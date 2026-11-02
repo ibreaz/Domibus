@@ -219,7 +219,7 @@ public abstract class PModeProvider {
         List<ValidationIssue> issues = pModeValidationService.validate(configuration);
 
         // retrieve preexisting dynamic parties before update
-        List<DynamicParty> dynamicParties = onBeforePModeUpdate();
+        List<DynamicParty> dynamicParties = onBeforePModeUpdate(configuration);
 
         try {
             configurationDAO.updateConfiguration(configuration);
@@ -255,7 +255,7 @@ public abstract class PModeProvider {
     protected void onAfterPModeUpdate(final List<DynamicParty> data) {
     }
 
-    protected List<DynamicParty> onBeforePModeUpdate() {
+    protected List<DynamicParty> onBeforePModeUpdate(Configuration configuration) {
         return null;
     }
 

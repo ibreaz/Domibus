@@ -30,6 +30,7 @@ import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;
 import eu.domibus.core.plugin.transformer.SubmissionAS4Transformer;
 import eu.domibus.core.pmode.PModeDefaultService;
 import eu.domibus.core.pmode.provider.PModeProvider;
+import eu.domibus.core.shutdown.DomibusShutdownService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
@@ -116,6 +117,8 @@ public class MessageSubmitterImpl implements MessageSubmitter {
 
     protected AsyncPayloadDownloadService asyncPayloadDownloadService;
 
+    protected DomibusShutdownService domibusShutdownService;
+
     public MessageSubmitterImpl() {
     }
 
@@ -140,7 +143,8 @@ public class MessageSubmitterImpl implements MessageSubmitter {
                                 TestMessageValidator testMessageValidator,
                                 BackendConnectorService backendConnectorService,
                                 DomibusPropertyProvider domibusPropertyProvider,
-                                AsyncPayloadDownloadService asyncPayloadDownloadService) {
+                                AsyncPayloadDownloadService asyncPayloadDownloadService,
+                                DomibusShutdownService domibusShutdownService) {
         this.authUtils = authUtils;
         this.splitAndJoinConfigurationService = splitAndJoinConfigurationService;
         this.pModeDefaultService = pModeDefaultService;
@@ -162,12 +166,14 @@ public class MessageSubmitterImpl implements MessageSubmitter {
         this.backendConnectorService = backendConnectorService;
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.asyncPayloadDownloadService = asyncPayloadDownloadService;
+        this.domibusShutdownService = domibusShutdownService;
     }
 
     @Timer(clazz = MessageSubmitterImpl.class, value = "submitMessage")
     @Counter(clazz = MessageSubmitterImpl.class, value = "submitMessage")
     @MDCKey({MDC_MESSAGE_ID, MDC_MESSAGE_ROLE, MDC_MESSAGE_ENTITY_ID, MDC_FROM, MDC_TO, MDC_SERVICE, MDC_ACTION, MDC_CONVERSATION_ID})
     public MessageSubmitResult  submitMessage(final Submission submission, final String backendName) throws MessagingProcessingException {
+        domibusShutdownService.checkSubmissionAllowed();
         if (!backendConnectorService.isBackendConnectorEnabled(backendName)) {
             throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, String.format("Backend connector [%s] is not enabled; Cancelling submit", backendName));
         }

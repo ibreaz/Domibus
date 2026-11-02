@@ -4,7 +4,7 @@ import eu.domibus.api.crypto.TLSMshCertificateManager;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pki.KeystorePersistenceInfo;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import org.springframework.stereotype.Service;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
@@ -12,10 +12,11 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 @Service
 public class TLSMshKeyStorePersistenceInfoImpl implements KeystorePersistenceInfo {
 
-    protected final DomibusPropertyProvider domibusPropertyProvider;
+    protected final DomibusPropertyManager domibusPropertyProvider;
+
     protected final DomainContextProvider domainContextProvider;
 
-    public TLSMshKeyStorePersistenceInfoImpl(DomibusPropertyProvider domibusPropertyProvider, DomainContextProvider domainContextProvider) {
+    public TLSMshKeyStorePersistenceInfoImpl(DomibusPropertyManager domibusPropertyProvider, DomainContextProvider domainContextProvider) {
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.domainContextProvider = domainContextProvider;
     }

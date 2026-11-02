@@ -2,11 +2,11 @@ package eu.domibus.core.message.reliability;
 
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.model.UserMessageLog;
-import eu.domibus.api.model.splitandjoin.MessageGroupEntity;
 import eu.domibus.api.pki.SecurityProfileService;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.core.ebms3.sender.ResponseHandler;
 import eu.domibus.core.ebms3.sender.retry.UpdateRetryLoggingService;
+import eu.domibus.core.jms.recovery.JmsRecoveryCapture;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.message.UserMessageLogDefaultService;
 import eu.domibus.core.message.nonrepudiation.NonRepudiationService;
@@ -15,7 +15,6 @@ import eu.domibus.core.message.splitandjoin.MessageGroupService;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -31,7 +30,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class ReliabilityServiceImpl implements ReliabilityService {
 
     private final static DomibusLogger LOG = DomibusLoggerFactory.getLogger(ReliabilityServiceImpl.class);
+
     public static final String SUCCESS = "SUCCESS";
+
+    @Autowired
+    protected JmsRecoveryCapture jmsRecoveryCapture;
 
     @Autowired
     private UserMessageLogDefaultService userMessageLogService;
@@ -69,9 +72,11 @@ public class ReliabilityServiceImpl implements ReliabilityService {
     @Override
     @Transactional(propagation = Propagation.REQUIRED)
     public void handleReliability(ReliabilityDTO reliabilityDTO) {
-        LOG.debug("Handling reliability with reliability check result [{}]", reliabilityDTO.getReliabilityCheck());
+        jmsRecoveryCapture.bindToCurrentTransaction();
         UserMessage userMessage = reliabilityDTO.getUserMessage();
         UserMessageLog userMessageLog = reliabilityDTO.getUserMessageLog();
+        LOG.debug("Handling reliability result [{}] for message [{}]",
+                reliabilityDTO.getReliabilityCheck(), userMessage.getMessageId());
 
         switch (reliabilityDTO.getReliabilityCheck()) {
             case OK:
@@ -119,6 +124,7 @@ public class ReliabilityServiceImpl implements ReliabilityService {
                 break;
         }
 
-        LOG.debug("Finished handling reliability for message [{}] with reliability check result [{}]", userMessage.getMessageId(), reliabilityDTO.getReliabilityCheck());
+        LOG.debug("Finished reliability processing for message [{}], result [{}]; awaiting transaction completion",
+                userMessage.getMessageId(), reliabilityDTO.getReliabilityCheck());
     }
 }

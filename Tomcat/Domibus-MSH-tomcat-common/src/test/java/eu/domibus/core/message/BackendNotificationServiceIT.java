@@ -5,7 +5,7 @@ import eu.domibus.api.message.MessageLogInfo;
 import eu.domibus.api.model.*;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.MessageStatus;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.api.security.SecurityProfileConfiguration;
 import eu.domibus.common.*;
 import eu.domibus.common.model.configuration.LegConfiguration;
@@ -64,7 +64,7 @@ public class BackendNotificationServiceIT extends DeleteMessageAbstractIT {
     protected ReliabilityChecker reliabilityChecker;
 
     @Autowired
-    protected DomibusPropertyProvider domibusPropertyProvider;
+    protected DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     NotificationStatusDao notificationStatusDao;
@@ -112,19 +112,22 @@ public class BackendNotificationServiceIT extends DeleteMessageAbstractIT {
         assertEquals(backendConnectorMock.getDeliverMessageEvent().getMessageId(), messageId);
     }
 
-    @Disabled("EDELIVERY-17315")
     @Test
     public void testValidateAndNotifyAsync() throws SOAPException, IOException, ParserConfigurationException, SAXException, EbMS3Exception {
-
+        // SoapSampleUtil binds the received messages to the pushTestcase1tc4Action leg
+        uploadPMode(null, Map.of("<legConfiguration name=\"pushTestcase1tc4Action\"",
+                "<legConfiguration name=\"pushTestcase1tc4Action\" asyncNotification=\"true\""));
         Mockito.when(pluginAsyncNotificationConfiguration.getBackendConnector()).thenReturn(backendConnectorMock);
         Mockito.when(pluginAsyncNotificationConfiguration.getBackendNotificationQueue()).thenReturn(notifyBackendWebServiceQueue);
 
         final SOAPMessage soapResponse = itTestsService.receiveMessage(filename, messageId);
 
-        domibusConditionUtil.waitUntilMessageHasStatus(messageId, MSHRole.SENDING, MessageStatus.NOT_FOUND);
-
         final Ebms3Messaging ebms3Messaging = messageUtil.getMessagingWithDom(soapResponse);
         assertNotNull(ebms3Messaging);
+
+        // the backend is notified through its notification queue, not through the synchronous callback
+        Mockito.verify(pluginAsyncNotificationConfiguration, Mockito.atLeastOnce()).getBackendNotificationQueue();
+        assertNull(backendConnectorMock.getDeliverMessageEvent());
     }
 
     @Test

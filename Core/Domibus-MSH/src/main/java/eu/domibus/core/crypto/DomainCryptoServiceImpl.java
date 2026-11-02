@@ -15,7 +15,9 @@ import eu.domibus.core.converter.DomibusCoreMapper;
 import eu.domibus.core.crypto.api.DomainCryptoService;
 import eu.domibus.core.crypto.spi.*;
 import eu.domibus.core.crypto.spi.model.*;
+import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
+import eu.domibus.core.security.AuthorizationExceptionConverter;
 import eu.domibus.ext.domain.PartyIdDTO;
 import eu.domibus.ext.domain.SecurityProfileDTO;
 import eu.domibus.ext.domain.UserMessageDTO;
@@ -205,6 +207,11 @@ public class DomainCryptoServiceImpl implements DomainCryptoService {
                             .cause(e)
                             .build());
             }
+        } catch (AuthorizationException e) {
+            EbMS3Exception ebMS3Exception = AuthorizationExceptionConverter.toEbMS3Exception(e);
+            ebMS3Exception.setRefToMessageId(LOG.getMDC(DomibusLogger.MDC_MESSAGE_ID));
+            ebMS3Exception.setMshRole(MSHRole.RECEIVING);
+            throw new WebServiceException(ebMS3Exception);
         }
     }
 

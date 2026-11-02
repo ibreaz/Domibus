@@ -20,12 +20,18 @@ import eu.domibus.core.converter.DomibusCoreMapper;
 import eu.domibus.core.crypto.spi.DomainCryptoServiceSpi;
 import eu.domibus.core.crypto.spi.DomainSpi;
 import eu.domibus.common.ErrorCode;
+import eu.domibus.core.crypto.spi.model.AuthenticationError;
+import eu.domibus.core.crypto.spi.model.AuthenticationException;
+import eu.domibus.core.crypto.spi.model.AuthorizationError;
+import eu.domibus.core.crypto.spi.model.AuthorizationException;
 import eu.domibus.core.crypto.spi.model.TrustContext;
 import eu.domibus.core.crypto.spi.model.UserMessageContext;
 import eu.domibus.core.crypto.spi.model.UserMessagePmodeData;
+import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.mapper.Ebms3Converter;
 import eu.domibus.core.ebms3.mapper.usermessage.Ebms3UserMessageMapperImpl;
 import eu.domibus.core.message.mapper.Ebms3MessagingUserMessageDtoMapper;
+import eu.domibus.core.security.DomibusAuthorizationError;
 import eu.domibus.core.util.MessageUtil;
 import eu.domibus.core.util.xml.XMLUtilImpl;
 import eu.domibus.ext.domain.SecurityProfileDTO;
@@ -58,6 +64,7 @@ import javax.xml.soap.MessageFactory;
 import javax.xml.soap.SOAPConstants;
 import javax.xml.soap.SOAPException;
 import javax.xml.soap.SOAPMessage;
+import javax.xml.ws.WebServiceException;
 import java.security.cert.X509Certificate;
 import java.util.Collection;
 import java.util.Collections;
@@ -359,6 +366,44 @@ public class DomainCryptoServiceImplTest {
     }
 
     /**
+     * A signing certificate refused by the module that verifies trust is reported to the other access point as the
+     * security error EBMS_0101.
+     */
+    @Test
+    void verifyTrust_certificateNotAccepted_sentAsEbms0101() throws WSSecurityException {
+        Message response = pushedMessageResponseFailingWith(new AuthenticationException(AuthenticationError.EBMS_0101, "certificate not accepted"));
+
+        EbMS3Exception sent = assertSentAsEbMS3Exception(response);
+
+        Assertions.assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0101, sent.getEbMS3ErrorCode());
+    }
+
+    /**
+     * When the module that verifies trust also asks an authorization system, a failure that has nothing to do with the
+     * certificate reaches the other access point as the same authorization error it gets from the authorization step.
+     */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("authorizationFailures")
+    void verifyTrust_authorizationFailure_sentAsTheAuthorizationError(AuthorizationError authorizationError, ErrorCode.EbMS3ErrorCode expectedErrorCode, String expectedMessage) throws WSSecurityException {
+        Message response = pushedMessageResponseFailingWith(new AuthorizationException(authorizationError, "authorization failure"));
+
+        EbMS3Exception sent = assertSentAsEbMS3Exception(response);
+
+        Assertions.assertEquals(expectedErrorCode, sent.getEbMS3ErrorCode());
+        Assertions.assertEquals(expectedMessage, sent.getMessage());
+    }
+
+    private static Stream<Arguments> authorizationFailures() {
+        return Stream.of(
+                Arguments.of(AuthorizationError.AUTHORIZATION_REJECTED, ErrorCode.EbMS3ErrorCode.EBMS_0004, DomibusAuthorizationError.A0001.toString()),
+                Arguments.of(AuthorizationError.AUTHORIZATION_CONNECTION_REJECTED, ErrorCode.EbMS3ErrorCode.EBMS_0004, DomibusAuthorizationError.A0002.toString()),
+                Arguments.of(AuthorizationError.TECHNICAL_ISSUE, ErrorCode.EbMS3ErrorCode.EBMS_0004, DomibusAuthorizationError.A0003.toString()),
+                Arguments.of(AuthorizationError.AUTHORIZATION_OTHER, ErrorCode.EbMS3ErrorCode.EBMS_0004, DomibusAuthorizationError.A0003.toString()),
+                Arguments.of(AuthorizationError.AUTHORIZATION_SYSTEM_DOWN, ErrorCode.EbMS3ErrorCode.EBMS_0004, DomibusAuthorizationError.A0004.toString()),
+                Arguments.of(AuthorizationError.INVALID_FORMAT, ErrorCode.EbMS3ErrorCode.EBMS_0001, "authorization failure"));
+    }
+
+    /**
      * A receipt or an error sent as its own request: after pulling a UserMessage from this access point, the other
      * access point sends back its receipt, or an error, in a separate request (e.g. a trader acknowledging a message
      * pulled from customs). Domibus is the server: when it resolved the leg of the signal, it found the pulled UserMessage
@@ -519,6 +564,20 @@ public class DomainCryptoServiceImplTest {
             interceptorChain.when(PhaseInterceptorChain::getCurrentMessage).thenReturn(receivedMessage);
             domainCryptoService.verifyTrust(CERTS, true, NO_CONSTRAINTS, NO_CONSTRAINTS);
         }
+    }
+
+    /**
+     * The response to a pushed UserMessage, whose trust verification fails with the given exception.
+     */
+    private Message pushedMessageResponseFailingWith(RuntimeException failure) throws WSSecurityException {
+        final DomainCryptoServiceSpi iamProvider = initWithTrustValidationEnabled();
+        doThrow(failure).when(iamProvider).verifyTrust(any(TrustContext.class));
+        return receivedAsClient(messagingWithUserMessage(userMessage("pushed-message-id", CUSTOMS_PARTY_ID, TRADER_PARTY_ID)), PUSH_PMODE_KEY);
+    }
+
+    private EbMS3Exception assertSentAsEbMS3Exception(Message receivedMessage) {
+        WebServiceException thrown = Assertions.assertThrows(WebServiceException.class, () -> verifyTrustOfReceivedMessage(receivedMessage));
+        return Assertions.assertInstanceOf(EbMS3Exception.class, thrown.getCause());
     }
 
     private static TrustContext captureTrustContext(DomainCryptoServiceSpi iamProvider) throws WSSecurityException {

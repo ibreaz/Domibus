@@ -113,6 +113,13 @@ public abstract class PModeProvider {
 
     public abstract void refresh();
 
+    /**
+     * Discards the loaded PMode and derived process caches for the current domain without reloading the database.
+     * Used when a party-list save fails inside an open transaction: an immediate refresh could reload its uncommitted
+     * changes. This is an explicit invalidation operation, not a transaction-completion callback or cluster broadcast.
+     */
+    public abstract void invalidateConfiguration();
+
     public abstract boolean isConfigurationLoaded();
 
     public abstract boolean hasLegWithSplittingConfiguration();

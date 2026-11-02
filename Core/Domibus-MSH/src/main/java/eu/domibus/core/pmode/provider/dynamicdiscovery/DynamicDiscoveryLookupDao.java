@@ -12,7 +12,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.persistence.TypedQuery;
 import java.util.Date;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import static eu.domibus.core.message.UserMessageLogDao.IN_CLAUSE_MAX_SIZE;
 
 /**
  * @author Cosmin Baciu
@@ -25,6 +31,70 @@ public class DynamicDiscoveryLookupDao extends BasicDao<DynamicDiscoveryLookupEn
 
     public DynamicDiscoveryLookupDao() {
         super(DynamicDiscoveryLookupEntity.class);
+    }
+
+    /**
+     * Reads recorded SIGN fingerprints for the supplied internal party names in the current domain, including
+     * both FINAL_RECIPIENT and PARTY_TO lookups. Manual party removal has no discovery-age cutoff.
+     * A read transaction keeps the EntityManager open while the same query is reused across batches,
+     * including when the caller has no transaction.
+     *
+     * @param partyNames internal dynamic-party names, not PartyId values or certificate aliases
+     * @return distinct nonblank SIGN fingerprints grouped by party name; parties without fingerprints are omitted
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Set<String>> findCertificateFingerprintsByPartyNames(List<String> partyNames) {
+        if (partyNames.isEmpty()) {
+            LOG.debug("No party names supplied for discovery lookup selection");
+            return Map.of();
+        }
+        final TypedQuery<Object[]> query = em.createNamedQuery("DynamicDiscoveryLookupEntity.findCertificateFingerprintsByPartyNames", Object[].class);
+        return findCertificateFingerprintsInBatches(partyNames, query);
+    }
+
+    /**
+     * Reads SIGN fingerprints only from discovery lookups strictly older than the expiry cutoff. An undated lookup
+     * cannot supply evidence for expiry cleanup. The caller separately determines which parties have no active lookups.
+     * A read transaction keeps the EntityManager open while the same query is reused across batches,
+     * including when the caller has no transaction.
+     *
+     * @param partyNames internal names of parties selected for expiry cleanup
+     * @param dateLimit exclusive upper bound for the lookup's last discovery time
+     * @return distinct nonblank SIGN fingerprints grouped by party name
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Set<String>> findExpiredCertificateFingerprints(List<String> partyNames, Date dateLimit) {
+        if (partyNames.isEmpty()) {
+            LOG.debug("No party names supplied for expired discovery fingerprint selection");
+            return Map.of();
+        }
+        final TypedQuery<Object[]> query = em.createNamedQuery("DynamicDiscoveryLookupEntity.findExpiredCertificateFingerprints", Object[].class)
+                .setParameter("DDC_TIME", dateLimit);
+        return findCertificateFingerprintsInBatches(partyNames, query);
+    }
+
+    /**
+     * Executes the fingerprint projection in batches of at most 1000 party names because Hibernate 5 on JEE8 does not
+     * split oversized Oracle IN predicates. Merges every batch without discarding alternative SIGN fingerprints for
+     * the same party. Existing query predicates, including the expiry cutoff when present, are retained for each batch.
+     *
+     * @param query projection returning internal party name followed by the recorded SIGN fingerprint
+     * @return merged fingerprint sets, excluding blank fingerprints
+     */
+    private Map<String, Set<String>> findCertificateFingerprintsInBatches(List<String> partyNames, TypedQuery<Object[]> query) {
+        final Map<String, Set<String>> fingerprintsByPartyName = new HashMap<>();
+        for (int start = 0; start < partyNames.size(); start += IN_CLAUSE_MAX_SIZE) {
+            final List<String> batchNames = partyNames.subList(start, Math.min(start + IN_CLAUSE_MAX_SIZE, partyNames.size()));
+            final List<Object[]> rows = query.setParameter("PARTY_NAMES", batchNames).getResultList();
+            for (Object[] row : rows) {
+                final String partyName = (String) row[0];
+                final String fingerprint = (String) row[1];
+                if (StringUtils.isNotBlank(fingerprint)) {
+                    fingerprintsByPartyName.computeIfAbsent(partyName, key -> new HashSet<>()).add(fingerprint);
+                }
+            }
+        }
+        return fingerprintsByPartyName;
     }
 
     /**

@@ -513,16 +513,30 @@ public abstract class CachingPModeProvider extends PModeProvider {
     @Override
     public void refresh() {
         synchronized (configurationLock) {
-            this.configuration = null;
-
-            this.pullProcessByMpcCache.clear();
-            this.pullProcessesByInitiatorCache.clear();
-
-            notifyListeners();
+            clearConfigurationCaches();
 
             //add here a listener when clearing the pmode cache
             this.init(); //reloads the config
         }
+    }
+
+    @Override
+    public void invalidateConfiguration() {
+        synchronized (configurationLock) {
+            clearConfigurationCaches();
+        }
+    }
+
+    /**
+     * Discards the loaded PMode, pull-process indexes and listener-managed PMode state without loading another
+     * configuration. Callers hold {@code configurationLock}; subclasses clear their derived process references
+     * before delegating so listeners cannot retain a configuration from a failed party-list save.
+     */
+    protected void clearConfigurationCaches() {
+        this.configuration = null;
+        this.pullProcessByMpcCache.clear();
+        this.pullProcessesByInitiatorCache.clear();
+        notifyListeners();
     }
 
     private void notifyListeners() {

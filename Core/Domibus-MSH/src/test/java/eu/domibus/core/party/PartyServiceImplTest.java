@@ -870,9 +870,6 @@ public class PartyServiceImplTest {
         when(domainProvider.getCurrentDomain()).thenReturn(currentDomain);
         doReturn(aliases).when(partyService).getRemovedParties(replacementResult);
         when(certificateService.loadCertificate("certificate_1")).thenReturn(x509Certificate);
-        // the stores feed saveCertificateAndLogRevocation, which the assertion below matches on
-        when(multiDomainCertificateProvider.getTrustStore(currentDomain)).thenReturn(mock(KeyStore.class));
-        when(multiDomainCertificateProvider.getKeyStore(currentDomain)).thenReturn(mock(KeyStore.class));
 
         // When
         partyService.updatePartyCertificate(partyToCertificateMap, replacementResult, Collections.emptyMap());
@@ -880,7 +877,7 @@ public class PartyServiceImplTest {
         // Then
         verify(multiDomainCertificateProvider, times(1)).removeCertificatesFromTrustStore(eq(currentDomain), eq(aliases));
         verify(multiDomainCertificateProvider, times(1)).addCertificatesToTrustStore(eq(currentDomain), anyList(), eq(true));
-        verify(certificateService, times(1)).saveCertificateAndLogRevocation(any(KeyStore.class), any(KeyStore.class), any(BooleanSupplier.class));
+        verify(certificateService, never()).saveCertificateAndLogRevocation(any(KeyStore.class), any(KeyStore.class), any(BooleanSupplier.class));
     }
 
     @Test

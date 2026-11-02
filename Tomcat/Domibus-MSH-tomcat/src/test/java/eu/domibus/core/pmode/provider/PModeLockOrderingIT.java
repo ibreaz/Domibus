@@ -1,9 +1,13 @@
 package eu.domibus.core.pmode.provider;
 
+import com.zaxxer.hikari.HikariDataSource;
 import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.cluster.Command;
 import eu.domibus.api.cluster.CommandProperty;
 import eu.domibus.api.cluster.SignalService;
+import eu.domibus.api.model.MSHRole;
+import eu.domibus.api.model.MSHRoleEntity;
+import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.ExecutorWaitPolicy;
 import eu.domibus.api.party.Party;
@@ -12,12 +16,14 @@ import eu.domibus.api.pmode.PModeService;
 import eu.domibus.api.pmode.ValidationIssue;
 import eu.domibus.common.model.configuration.Configuration;
 import eu.domibus.core.party.DynamicPartyDao;
+import eu.domibus.core.plugin.handler.MessageSubmitterImpl;
 import eu.domibus.core.pmode.ConfigurationDAO;
 import eu.domibus.core.pmode.multitenancy.MultiDomainPModeProvider;
 import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryDeletePmodePartiesCommandTask;
 import eu.domibus.web.rest.PModeResource;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import eu.domibus.test.common.MessageTestUtility;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.aopalliance.intercept.MethodInvocation;
 import org.apache.commons.io.IOUtils;
@@ -53,13 +59,20 @@ import javax.sql.DataSource;
 import java.io.InputStream;
 import java.lang.management.ManagementFactory;
 import java.lang.management.ThreadInfo;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -104,6 +117,9 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
 
     @Autowired
     private PModeResource pModeResource;
+
+    @Autowired
+    private MessageSubmitterImpl messageSubmitter;
 
     private byte[] pmode;
 
@@ -489,6 +505,178 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
         assertEquals(originalEndpoint, pModeProvider.getGatewayParty().getEndpoint());
         pModeProvider.updatePModes(changedPmode, "Retry after outer rollback");
         assertEquals("http://changed.example/msh", pModeProvider.getGatewayParty().getEndpoint());
+    }
+
+    /**
+     * Reproduces a resource cycle independent of SQL row locks: real fragment submissions own JDBC connections
+     * before discovery, while a PMode writer owns the monitor before borrowing one. The pool is expanded only
+     * after recording the cycle, so failures do not strand workers in the suite.
+     * One reader on a pool of one connection exposes the writer's first connection request. One reader on a pool
+     * of two leaves the writer exactly one connection, so only a further connection request under the monitor
+     * (Save's separate certificate transaction) can create the cycle. As many readers as connections saturate the pool.
+     */
+    @ParameterizedTest(name = "Connection-pool contention: {0}, readers [{1}], pool [{2}]")
+    @CsvSource({"save,1,2"})
+    void pmodeWriterMustNotBlockConnectionOwnerAtDomainMonitor(String writerKind, int readers, int poolSize) throws Exception {
+        final long archivedId = prepareArchivedPMode();
+        final List<Party> parties = partyService.getParties(null, null, null, null, null, 0, Integer.MAX_VALUE);
+        final Domain domain = domainContextProvider.getCurrentDomain();
+        final Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        final Object domainLock = ConfigurationLockContainer.getForDomain(domain);
+        final HikariDataSource pool = dataSource.unwrap(HikariDataSource.class);
+        final int originalMax = pool.getMaximumPoolSize();
+        final int originalMin = pool.getMinimumIdle();
+        final String discoveryProperty = "domibus.dynamicdiscovery.useDynamicDiscovery";
+        final boolean originalDiscovery = domibusPropertyProvider.getBooleanProperty(discoveryProperty);
+        final ExecutorService workers = Executors.newFixedThreadPool(readers + 1);
+        final Set<Thread> readerThreads = ConcurrentHashMap.newKeySet();
+        final AtomicReference<Thread> writerThread = new AtomicReference<>();
+        final CountDownLatch connectionsHeld = new CountDownLatch(readers);
+        final CountDownLatch resumeReaders = new CountDownLatch(1);
+        final CountDownLatch archiveRead = new CountDownLatch(1);
+        final CountDownLatch resumeRestore = new CountDownLatch(1);
+        final AtomicBoolean cycle = new AtomicBoolean();
+        final RuntimeException stopReader = new RuntimeException("Stop test fragment after real PMode resolution; roll back its transaction");
+        final Advised providerProxy = (Advised) pModeProvider;
+        final Advised serviceProxy = (Advised) pModeService;
+        final MethodInterceptor readerProbe = invocation -> {
+            if (!readerThreads.contains(Thread.currentThread())
+                    || !"findUserMessageExchangeContext".equals(invocation.getMethod().getName())) {
+                return invocation.proceed();
+            }
+            assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
+            // The real uniqueness SELECT has already borrowed the transaction's connection; the probe does no SQL.
+            assertTrue(pool.getHikariPoolMXBean().getActiveConnections() >= readers - connectionsHeld.getCount() + 1);
+            connectionsHeld.countDown();
+            assertTrue(resumeReaders.await(15, TimeUnit.SECONDS));
+            try {
+                return invocation.proceed(); // includes the real getDynamicProcesses monitor acquisition
+            } finally {
+                // The fixture has no matching dynamic process; no fragment persistence is needed for this probe.
+                throw stopReader;
+            }
+        };
+        final MethodInterceptor restoreProbe = invocation -> {
+            if ("restore".equals(writerKind) && Thread.currentThread() == writerThread.get()
+                    && "updatePModeFile".equals(invocation.getMethod().getName())) {
+                assertFalse(TransactionSynchronizationManager.isActualTransactionActive(), "Archive read must have completed");
+                archiveRead.countDown();
+                assertTrue(resumeRestore.await(15, TimeUnit.SECONDS));
+            }
+            return invocation.proceed();
+        };
+        final List<Future<?>> readerFutures = new ArrayList<>();
+        Future<?> writer = null;
+        try {
+            domibusPropertyProvider.setBooleanProperty(domain, discoveryProperty, true);
+            providerProxy.addAdvice(0, readerProbe);
+            serviceProxy.addAdvice(0, restoreProbe);
+            pool.setMinimumIdle(0);
+            pool.setMaximumPoolSize(poolSize);
+            pool.getHikariPoolMXBean().softEvictConnections();
+            await().atMost(10, TimeUnit.SECONDS).until(() -> pool.getHikariPoolMXBean().getTotalConnections() <= poolSize
+                    && pool.getHikariPoolMXBean().getActiveConnections() == 0);
+            final Callable<Void> write = () -> {
+                writerThread.set(Thread.currentThread());
+                if ("save".equals(writerKind)) {
+                    partyService.updateParties(parties, new HashMap<>());
+                } else if ("restore".equals(writerKind)) {
+                    restoreArchivedPMode(archivedId);
+                } else {
+                    upload(pmode, false);
+                }
+                return null;
+            };
+            if ("restore".equals(writerKind)) {
+                writer = submitPoolWorker(workers, domain, auth, write);
+                assertTrue(archiveRead.await(10, TimeUnit.SECONDS));
+            }
+            for (int reader = 0; reader < readers; reader++) {
+                readerFutures.add(submitPoolWorker(workers, domain, auth, () -> {
+                    readerThreads.add(Thread.currentThread());
+                    final UserMessage message = new MessageTestUtility().createSampleDefaultUserMessage();
+                    message.setMessageId("pool-cycle-" + UUID.randomUUID());
+                    final MSHRoleEntity role = new MSHRoleEntity();
+                    role.setRole(MSHRole.SENDING);
+                    message.setMshRole(role);
+                    message.getPartyInfo().getTo().getToPartyId().setValue("unknown-pool-cycle-recipient");
+                    final RuntimeException failure = assertThrows(RuntimeException.class,
+                            () -> messageSubmitter.submitMessageFragment(message, null, null, "pool-cycle-test"));
+                    assertSame(stopReader, failure, "Only the controlled post-resolution rollback is expected");
+                    return null;
+                }));
+            }
+            assertTrue(connectionsHeld.await(10, TimeUnit.SECONDS), "Real fragment submissions must reach PMode with JDBC connections");
+            if (writer == null) {
+                writer = submitPoolWorker(workers, domain, auth, write);
+            } else {
+                resumeRestore.countDown();
+            }
+            final Future<?> runningWriter = writer;
+            await().atMost(10, TimeUnit.SECONDS).until(() -> runningWriter.isDone()
+                    || pool.getHikariPoolMXBean().getThreadsAwaitingConnection() > 0);
+            resumeReaders.countDown();
+            await().atMost(10, TimeUnit.SECONDS).until(() -> {
+                final ThreadInfo writing = ManagementFactory.getThreadMXBean().getThreadInfo(new long[]{writerThread.get().getId()}, true, true)[0];
+                final boolean readerBlockedByWriter = readerThreads.stream().anyMatch(readerThread -> {
+                    final ThreadInfo reading = ManagementFactory.getThreadMXBean().getThreadInfo(readerThread.getId(), 40);
+                    return reading != null && writing != null && reading.getThreadState() == Thread.State.BLOCKED
+                            && reading.getLockOwnerId() == writing.getThreadId()
+                            && reading.getLockInfo().getIdentityHashCode() == System.identityHashCode(domainLock)
+                            && Arrays.stream(reading.getStackTrace()).anyMatch(frame -> frame.getMethodName().equals("getDynamicProcesses"));
+                });
+                cycle.set(readerBlockedByWriter && writing != null
+                        && Arrays.stream(writing.getLockedMonitors()).anyMatch(lock -> lock.getIdentityHashCode() == System.identityHashCode(domainLock))
+                        && Arrays.stream(writing.getStackTrace()).anyMatch(frame -> frame.getClassName().contains("HikariPool") && frame.getMethodName().equals("getConnection"))
+                        && pool.getHikariPoolMXBean().getActiveConnections() == poolSize
+                        && pool.getHikariPoolMXBean().getIdleConnections() == 0
+                        && pool.getHikariPoolMXBean().getThreadsAwaitingConnection() > 0);
+                return cycle.get() || (runningWriter.isDone() && readerFutures.stream().allMatch(Future::isDone));
+            });
+            LOG.info("Monitor/pool cycle [{}] for [{}], readers [{}], pool [{}]: active [{}], idle [{}], waiting [{}]; writer [{}]",
+                    cycle.get(), writerKind, readers, poolSize,
+                    pool.getHikariPoolMXBean().getActiveConnections(), pool.getHikariPoolMXBean().getIdleConnections(),
+                    pool.getHikariPoolMXBean().getThreadsAwaitingConnection(),
+                    ManagementFactory.getThreadMXBean().getThreadInfo(writerThread.get().getId(), 40));
+        } finally {
+            pool.setMaximumPoolSize(originalMax);
+            pool.setMinimumIdle(originalMin);
+            resumeReaders.countDown();
+            resumeRestore.countDown();
+            try {
+                // A borrower triggers pool expansion immediately; changing the limits alone waits for housekeeping.
+                try (java.sql.Connection ignored = pool.getConnection()) {
+                    // The extra connection breaks the observed cycle without waiting for the writer's timeout.
+                }
+                try {
+                    if (writer != null) writer.get(40, TimeUnit.SECONDS);
+                } finally {
+                    for (Future<?> reader : readerFutures) {
+                        reader.get(40, TimeUnit.SECONDS);
+                    }
+                }
+            } finally {
+                workers.shutdownNow();
+                assertTrue(workers.awaitTermination(10, TimeUnit.SECONDS));
+                providerProxy.removeAdvice(readerProbe);
+                serviceProxy.removeAdvice(restoreProbe);
+                domibusPropertyProvider.setBooleanProperty(domain, discoveryProperty, originalDiscovery);
+            }
+        }
+        assertFalse(cycle.get(), "PMode writer owns the domain monitor while waiting for a connection held by a submission blocked on that monitor");
+    }
+
+    private <T> Future<T> submitPoolWorker(ExecutorService executor, Domain domain, Authentication auth, Callable<T> operation) {
+        return executor.submit(() -> {
+            domainContextProvider.setCurrentDomain(domain);
+            SecurityContextHolder.getContext().setAuthentication(auth);
+            try {
+                return operation.call();
+            } finally {
+                SecurityContextHolder.clearContext();
+                domainContextProvider.clearCurrentDomain();
+            }
+        });
     }
 
     private long prepareArchivedPMode() {

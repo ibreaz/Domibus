@@ -5,7 +5,7 @@ import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.multitenancy.DomibusTaskExecutor;
 import eu.domibus.api.property.DomibusPropertyException;
 import eu.domibus.api.property.DomibusPropertyMetadata;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.core.ebms3.sender.retry.SmartRetryService;
 import eu.domibus.core.util.WarningUtil;
 import eu.domibus.ext.domain.ErrorDTO;
@@ -33,14 +33,15 @@ public class DomibusPropertyValidatorService {
 
     private static final Logger LOG = DomibusLoggerFactory.getLogger(DomibusPropertyValidatorService.class);
 
-    private final DomibusPropertyProvider domibusPropertyProvider;
+    private final DomibusPropertyManager domibusPropertyProvider;
+
     private final DomainService domainService;
     private final DomibusTaskExecutor domibusTaskExecutor;
     private final GlobalPropertyMetadataManager globalPropertyMetadataManager;
     private final SmartRetryService smartRetryService;
     private final ComposablePropertyMetadataResolver composablePropertyMetadataResolver;
 
-    public DomibusPropertyValidatorService(DomibusPropertyProvider domibusPropertyProvider,
+    public DomibusPropertyValidatorService(DomibusPropertyManager domibusPropertyProvider,
                                            DomainService domainService, DomibusTaskExecutor domibusTaskExecutor,
                                            GlobalPropertyMetadataManager globalPropertyMetadataManager,
                                            SmartRetryService smartRetryService,

@@ -6,7 +6,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.multitenancy.*;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.api.security.AuthRole;
 import eu.domibus.api.user.User;
 import eu.domibus.api.user.UserState;
@@ -15,6 +15,7 @@ import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.plugin.BackendConnectorProvider;
 import eu.domibus.core.pmode.provider.PModeProvider;
+import eu.domibus.core.property.PropertyChangeManager;
 import eu.domibus.core.property.PropertyProviderDispatcher;
 import eu.domibus.core.spring.DomibusApplicationContextListener;
 import eu.domibus.core.spring.DomibusRootConfiguration;
@@ -51,6 +52,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.springframework.test.context.transaction.BeforeTransaction;
 import org.springframework.test.context.web.WebAppConfiguration;
 import org.springframework.test.util.TestSocketUtils;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -154,10 +156,13 @@ public abstract class AbstractIT {
     protected BackendConnectorProvider backendConnectorProvider;
 
     @Autowired
-    public DomibusPropertyProvider domibusPropertyProvider;
+    public DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     public PropertyProviderDispatcher propertyProviderDispatcher;
+
+    @Autowired
+    public PropertyChangeManager propertyChangeManager;
 
     @PersistenceContext(unitName = JPAConstants.PERSISTENCE_UNIT_NAME)
     protected EntityManager em;
@@ -233,7 +238,10 @@ public abstract class AbstractIT {
     }
 
     @BeforeEach
+    @BeforeTransaction
     public void initInstance() {
+        // Transactional ITs must finish bootstrap and select the tenant before Spring
+        // opens their transaction; changing the domain afterwards cannot move its connection.
         setAuth();
         objectMapper.registerModule(new JavaTimeModule());
         objectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
@@ -264,7 +272,7 @@ public abstract class AbstractIT {
                 LOG.warn("Domibus Application Context initialization failed", ex);
             } finally {
                 springContextInitialized = true;
-                propertyProviderDispatcher.setInternalOrExternalProperty(null, "domibus.deployment.clustered", "false", true);
+                propertyChangeManager.setInternalOrExternalProperty(null, "domibus.deployment.clustered", "false", true);
             }
         }
         //set the default domain as the current domain
@@ -335,11 +343,10 @@ public abstract class AbstractIT {
         userManagementService.updateUsers(superUsers);
     }
 
-
     protected void setGlobalProperty(String name, String value) {
         final Domain currentDomainSafely = domainContextProvider.getCurrentDomainSafely();
         domainContextProvider.clearCurrentDomain();
-        domibusPropertyProvider.setProperty(name, value);
+        propertyChangeManager.setInternalOrExternalProperty(null, name, value, true);
 
         domainContextProvider.setCurrentDomain(currentDomainSafely);
     }
@@ -389,7 +396,6 @@ public abstract class AbstractIT {
         String jsonStr = new String(IOUtils.toByteArray(userMessageTemplate.getInputStream()), UTF_8);
         return new ObjectMapper().readValue(jsonStr, UserMessage.class);
     }
-
 
     protected void waitUntilDatabaseIsInitialized(Callable<Boolean> conditionEvaluator) {
         await().atMost(1, TimeUnit.MINUTES).pollInterval(500, TimeUnit.MILLISECONDS).until(conditionEvaluator);

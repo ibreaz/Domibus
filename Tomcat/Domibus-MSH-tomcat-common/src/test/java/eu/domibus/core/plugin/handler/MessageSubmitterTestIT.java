@@ -2,6 +2,9 @@ package eu.domibus.core.plugin.handler;
 
 import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.model.*;
+import eu.domibus.api.cache.DomibusLocalCacheService;
+import eu.domibus.api.dynamicdyscovery.DynamicDiscoveryLookupEntity;
+import eu.domibus.api.pmode.PModeArchiveInfo;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pki.MultiDomainCryptoService;
@@ -29,6 +32,9 @@ import eu.domibus.core.message.reliability.ReliabilityChecker;
 import eu.domibus.core.plugin.BackendConnectorProvider;
 import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryAssertionUtil;
 import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryClientSpecification;
+import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicPartyNameGenerator;
+import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryLookupDao;
+import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryLookupService;
 import eu.domibus.messaging.MessageConstants;
 import eu.domibus.messaging.MessagingProcessingException;
 import eu.domibus.messaging.PModeMismatchException;
@@ -50,11 +56,11 @@ import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.xml.sax.SAXException;
 
-import jakarta.activation.DataHandler;
-import jakarta.mail.util.ByteArrayDataSource;
+import javax.activation.DataHandler;
+import javax.mail.util.ByteArrayDataSource;
 import javax.xml.parsers.ParserConfigurationException;
-import jakarta.xml.soap.SOAPException;
-import jakarta.xml.soap.SOAPMessage;
+import javax.xml.soap.SOAPException;
+import javax.xml.soap.SOAPMessage;
 import java.io.IOException;
 import java.security.KeyStoreException;
 import java.security.cert.X509Certificate;
@@ -73,6 +79,18 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
 
     @Autowired
     DynamicDiscoveryAssertionUtil dynamicDiscoveryAssertionUtil;
+
+    @Autowired
+    DynamicPartyNameGenerator dynamicPartyNameGenerator;
+
+    @Autowired
+    DynamicDiscoveryLookupDao dynamicDiscoveryLookupDao;
+
+    @Autowired
+    DynamicDiscoveryLookupService dynamicDiscoveryLookupService;
+
+    @Autowired
+    DomibusLocalCacheService domibusLocalCacheService;
 
     @Autowired
     protected SubmissionUtil submissionUtil;
@@ -374,63 +392,72 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
     }
 
     @Test
-    void messageSendSuccessWithDynamicDiscovery() throws MessagingProcessingException, IOException, EbMS3Exception, SOAPException, KeyStoreException {
-        //we save the JMS manager to restore it later
-
-        itTestsService.modifyJmsManagerToSubmitUserMessage();
+    void messageSendSuccessWithDynamicDiscovery() throws Exception {
         final Domain currentDomain = domainContextProvider.getCurrentDomain();
-
-        //we create the SoapResponse following the dispatch to C3
-        final SOAPMessage soapMessage = soapSampleUtil.createSOAPMessage("validAS4Response.xml", "123");
-        Mockito.when(mshDispatcher.dispatch(Mockito.any(SOAPMessage.class), Mockito.anyString(), Mockito.any(Boolean.class), Mockito.any(SecurityProfileConfiguration.class), Mockito.any(LegConfiguration.class), Mockito.anyString())).thenReturn(soapMessage);
-
-        //reliability is OK
-        Mockito.when(reliabilityChecker.check(Mockito.any(SOAPMessage.class), Mockito.any(SOAPMessage.class), Mockito.any(ResponseResult.class), Mockito.any(Reliability.class))).thenReturn(ReliabilityChecker.CheckResult.OK);
-
-        //upload the Pmode for dynamic discovery
-        uploadPMode(null, "dataset/pmode/PModeDynamicDiscovery.xml", null);
-
-        //activate dynamic discovery
-        domibusPropertyProvider.setProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, "true");
-        domibusPropertyProvider.setProperty(DOMAIN, DOMIBUS_PARTYINFO_ROLES_VALIDATION_ENABLED, "false");
-        domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_CLIENT_SPECIFICATION, DynamicDiscoveryClientSpecification.PEPPOL.getName());
-        domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_TRANSPORTPROFILEAS_4, "peppol-transport-as4-v2_0");
-
-        //prepare the submission
-        Submission submission = submissionUtil.createSubmission();
-        final Submission.TypedProperty finalRecipientProperty = submission.getMessageProperties().stream().filter(typedProperty -> typedProperty.getKey().equals("finalRecipient")).findFirst().orElseThrow(() -> new RuntimeException("Could not find final recipient"));
-
-        final String expectedDiscoveredPartyName = "party1";
-
-        //we set the correct party type according to the Pmode
-        submission.getFromParties().clear();
-        submission.getFromParties().add(new Submission.Party("blue_gw", "urn:fdc:peppol.eu:2017:identifiers:ap"));
+        final PModeArchiveInfo originalPmode = pModeProvider.getCurrentPmode();
+        final byte[] originalPmodeBytes = originalPmode == null ? null : pModeProvider.getPModeFile(originalPmode.getId());
+        final Map<String, String> originalProperties = new LinkedHashMap<>();
+        for (String property : List.of(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY,
+                DOMIBUS_PARTYINFO_ROLES_VALIDATION_ENABLED, DOMIBUS_DYNAMICDISCOVERY_CLIENT_SPECIFICATION,
+                DOMIBUS_DYNAMICDISCOVERY_TRANSPORTPROFILEAS_4)) {
+            originalProperties.put(property, domibusPropertyProvider.getProperty(currentDomain, property));
+        }
+        final String discoveredPartyIdentifier = "party1";
+        final String partyType = "urn:fdc:peppol.eu:2017:identifiers:ap";
+        final String discoveredPartyName = dynamicPartyNameGenerator.generatePartyName(discoveredPartyIdentifier, partyType);
         final String finalRecipient = "0208:1111";
-        finalRecipientProperty.setValue(finalRecipient);
-        final String messageId = messageSubmitter.submitMessage(submission, BackendConnectorMock.BACKEND_CONNECTOR_NAME).getAs4MessageId();
+        Assertions.assertNull(dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient),
+                "The submission fixture must not reuse a lookup left by another test");
+        Assertions.assertNull(multiDomainCryptoService.getCertificateFromTruststore(currentDomain, discoveredPartyName));
+        final Object originalJmsManager = itTestsService.prepareMocksForSendingMessage(
+                "validAS4Response.xml", "123", ReliabilityChecker.CheckResult.OK);
+        String messageId = null;
+        try {
+            uploadPMode(null, "dataset/pmode/PModeDynamicDiscovery.xml", null);
+            domibusPropertyProvider.setProperty(currentDomain, DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, "true");
+            domibusPropertyProvider.setProperty(currentDomain, DOMIBUS_PARTYINFO_ROLES_VALIDATION_ENABLED, "false");
+            domibusPropertyProvider.setProperty(currentDomain, DOMIBUS_DYNAMICDISCOVERY_CLIENT_SPECIFICATION,
+                    DynamicDiscoveryClientSpecification.PEPPOL.getName());
+            domibusPropertyProvider.setProperty(currentDomain, DOMIBUS_DYNAMICDISCOVERY_TRANSPORTPROFILEAS_4,
+                    "peppol-transport-as4-v2_0");
 
-        //we check that the discovered certificate was added to the truststore by the dynamic discovery mechanism
-        final X509Certificate certificateFromTruststore = multiDomainCryptoService.getCertificateFromTruststore(currentDomain, expectedDiscoveredPartyName);
-        Assertions.assertNotNull(certificateFromTruststore);
+            Submission submission = submissionUtil.createSubmission();
+            final Submission.TypedProperty finalRecipientProperty = submission.getMessageProperties().stream()
+                    .filter(property -> property.getKey().equals("finalRecipient")).findFirst().orElseThrow();
+            submission.getFromParties().clear();
+            submission.getFromParties().add(new Submission.Party("blue_gw", partyType));
+            finalRecipientProperty.setValue(finalRecipient);
+            messageId = messageSubmitter.submitMessage(submission, BackendConnectorMock.BACKEND_CONNECTOR_NAME).getAs4MessageId();
 
-        //check that the party was added in the Pmode by the dynamic discovery mechanism
-        dynamicDiscoveryAssertionUtil.verifyIfPartyIsPresentInTheListOfPartiesFromPmode(2, expectedDiscoveredPartyName);
-        dynamicDiscoveryAssertionUtil.verifyIfPartyIsPresentInTheListOfPartiesFromPmode(2, expectedDiscoveredPartyName);
-
-        //check an entry was added in the lookup table by the dynamic discovery mechanism
-        dynamicDiscoveryAssertionUtil.verifyThatDynamicDiscoveryLookupWasAddedInTheDatabase(1, finalRecipient, expectedDiscoveredPartyName);
-
-        //legacy configuration (no explicit Security Profile on the leg/party): no security profile is recorded
-        assertUserMessageAndUserMessageLogAfterSubmission(messageId, submission, "blue_gw", expectedDiscoveredPartyName, null);
-
-        domibusPropertyProvider.setProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, "false");
-        domibusPropertyProvider.setProperty(DOMAIN, DOMIBUS_PARTYINFO_ROLES_VALIDATION_ENABLED, "true");
-        domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_CLIENT_SPECIFICATION, DynamicDiscoveryClientSpecification.OASIS.getName());
-        domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_TRANSPORTPROFILEAS_4, "bdxr-transport-ebms3-as4-v1p0");
-
-        multiDomainCryptoService.removeCertificateFromTrustStore(currentDomain, expectedDiscoveredPartyName);
-        itTestsService.deleteAllMessages(messageId);
-
+            Assertions.assertNotNull(multiDomainCryptoService.getCertificateFromTruststore(currentDomain, discoveredPartyName));
+            dynamicDiscoveryAssertionUtil.verifyIfPartyIsPresentInTheListOfPartiesFromPmode(2, discoveredPartyName);
+            dynamicDiscoveryAssertionUtil.verifyIfPartyIsPresentInTheResponderPartiesForAllProcesses(1, discoveredPartyName);
+            dynamicDiscoveryAssertionUtil.verifyThatDynamicDiscoveryLookupWasAddedInTheDatabase(
+                    1, finalRecipient, discoveredPartyIdentifier);
+            assertEquals(discoveredPartyName, dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient).getPartyName());
+            // Plugin notifications carry protocol identifiers, never generated internal names.
+            assertUserMessageAndUserMessageLogAfterSubmission(messageId, submission, "blue_gw", discoveredPartyIdentifier, null);
+        } finally {
+            itTestsService.resetBackJmsManager(originalJmsManager);
+            domainContextProvider.setCurrentDomain(currentDomain);
+            itTestsService.deleteAllMessages(messageId);
+            final DynamicDiscoveryLookupEntity lookup = dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient);
+            if (lookup != null) {
+                dynamicDiscoveryLookupDao.delete(lookup);
+            }
+            dynamicDiscoveryLookupService.clearFinalRecipientAccessPointUrlsCache();
+            domibusLocalCacheService.clearCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT);
+            pModeProvider.removePartiesAndPersist(List.of(discoveredPartyName));
+            multiDomainCryptoService.removeCertificateFromTrustStore(currentDomain, discoveredPartyName);
+            for (Map.Entry<String, String> property : originalProperties.entrySet()) {
+                domibusPropertyProvider.setProperty(currentDomain, property.getKey(), property.getValue());
+            }
+            if (originalPmodeBytes == null) {
+                deleteCurrentPMode();
+            } else {
+                pModeProvider.updatePModes(originalPmodeBytes, "Restore PMode after dynamic submission IT");
+            }
+        }
     }
 
     @Test

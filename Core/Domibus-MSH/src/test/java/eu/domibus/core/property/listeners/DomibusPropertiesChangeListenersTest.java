@@ -279,7 +279,8 @@ public class DomibusPropertiesChangeListenersTest {
         verify(payloadEncryptionService).createPayloadEncryptionKeyIfNotExists(any(Domain.class));
         verify(domibusProxyService, times(6)).resetProxy();
         verify(messageListenerContainerInitializer, times(7)).setConcurrency(any(Domain.class), anyString(), anyString());
-        verify(domibusScheduler, times(19)).rescheduleJob(any(Domain.class), anyString(), anyString());
+        verify(domibusScheduler, times(20)).rescheduleJob(any(Domain.class), anyString(), anyString());
+        verify(domibusScheduler).rescheduleJob(DomainService.DEFAULT_DOMAIN, "jmsRecoveryJob", "0 0/11 * * * ?");
         verify(domibusLocalCacheService, times(64)).clearCache(anyString());
         verify(pModeProvider).refresh();
 

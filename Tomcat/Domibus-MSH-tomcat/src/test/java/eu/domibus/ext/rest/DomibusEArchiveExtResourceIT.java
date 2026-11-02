@@ -8,7 +8,7 @@ import eu.domibus.api.earchive.EArchiveRequestType;
 import eu.domibus.api.jms.JmsMessage;
 import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.multitenancy.DomainService;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.api.util.TsidUtil;
 import eu.domibus.common.MessageDaoTestUtil;
 import eu.domibus.core.earchive.EArchiveBatchDao;
@@ -98,7 +98,7 @@ public class DomibusEArchiveExtResourceIT extends AbstractTomcatTestIT {
     EArchiveBatchUserMessageDao eArchiveBatchUserMessageDao;
 
     @Autowired
-    DomibusPropertyProvider domibusPropertyProvider;
+    DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     MessageDaoTestUtil messageDaoTestUtil;

@@ -24,7 +24,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-import jakarta.jms.MapMessage;
+import javax.jms.MapMessage;
 import java.io.IOException;
 import java.util.Collections;
 import java.util.List;
@@ -225,7 +225,7 @@ public class OriginalUserAndFinalRecipientTypeAndValueMatchIT extends AbstractJM
         jmsPlugin.receiveMessage(mapMessage);
         itTestsService.setJmsManager(savedJmsManagerField);
 
-        List<jakarta.jms.Message> messages = jmsMessageUtil.consumeMessages(JMS_BACKEND_REPLY_QUEUE_NAME, 2);
+        List<javax.jms.Message> messages = jmsMessageUtil.consumeMessages(JMS_BACKEND_REPLY_QUEUE_NAME, 2);
         assertNotNull(messages);
         assertTrue(messages.stream().anyMatch(msg -> {
             try {

@@ -19,7 +19,7 @@ import eu.domibus.messaging.XmlProcessingException;
 import eu.domibus.plugin.fs.queue.FSSendMessageListener;
 import eu.domibus.plugin.fs.worker.FSSendMessagesService;
 import eu.domibus.test.PModeUtil;
-import jakarta.jms.Queue;
+import javax.jms.Queue;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.time.DateUtils;
 import org.junit.jupiter.api.AfterEach;

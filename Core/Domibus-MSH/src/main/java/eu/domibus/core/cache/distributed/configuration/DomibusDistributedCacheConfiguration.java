@@ -5,7 +5,9 @@ import com.hazelcast.core.Hazelcast;
 import com.hazelcast.core.HazelcastInstance;
 import com.hazelcast.spring.cache.HazelcastCacheManager;
 import eu.domibus.api.cluster.ClusterDeploymentCondition;
+import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.server.ServerInfoService;
 import eu.domibus.common.DomibusCacheConstants;
 import eu.domibus.core.cache.distributed.DistributedCacheDao;
 import eu.domibus.logging.DomibusLogger;
@@ -17,8 +19,10 @@ import org.springframework.context.annotation.Configuration;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
+import static eu.domibus.core.cache.distributed.configuration.HazelcastServerNameValidator.NODE_NAME_ATTRIBUTE;
 
 
 /**
@@ -36,9 +40,12 @@ public class DomibusDistributedCacheConfiguration {
     protected DomibusPropertyProvider domibusPropertyProvider;
     protected DomibusDistributedCacheConfigurationHelper distributedCacheConfigurationHelper;
 
-    public DomibusDistributedCacheConfiguration(DomibusPropertyProvider domibusPropertyProvider, DomibusDistributedCacheConfigurationHelper distributedCacheConfigurationHelper) {
+    private HazelcastServerNameValidator hazelcastServerNameValidator;
+
+    public DomibusDistributedCacheConfiguration(DomibusPropertyProvider domibusPropertyProvider, DomibusDistributedCacheConfigurationHelper distributedCacheConfigurationHelper, HazelcastServerNameValidator hazelcastServerNameValidator) {
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.distributedCacheConfigurationHelper = distributedCacheConfigurationHelper;
+        this.hazelcastServerNameValidator = hazelcastServerNameValidator;
     }
 
     @Bean(name = DomibusCacheConstants.DISTRIBUTED_CACHE_MANAGER)
@@ -59,7 +66,7 @@ public class DomibusDistributedCacheConfiguration {
     }
 
     @Bean
-    public HazelcastInstance hazelcastInstance() {
+    public HazelcastInstance hazelcastInstance(ServerInfoService serverInfoService) {
         Config config = new Config();
         config.setClusterName(DOMIBUS_CLUSTER);
         config.setProperty("hazelcast.logging.type", "slf4j");
@@ -90,11 +97,25 @@ public class DomibusDistributedCacheConfiguration {
         members.addAll(clusterMembers);
         tcpIpConfig.setMembers(members);
 
+        final String serverName = Objects.toString(serverInfoService.getServerName(), "");
+        config.getMemberAttributeConfig().setAttribute(NODE_NAME_ATTRIBUTE, serverName);
+
         HazelcastInstance instance = Hazelcast.newHazelcastInstance(config);
         LOG.info("Started distributed cache");
+        validateUniqueServerName(instance, serverName);
         instance.getCluster().addMembershipListener(new HazelcastClusterMembershipListener());
         instance.addDistributedObjectListener(new HazelcastDistributedObjectListener());
 
         return instance;
+    }
+
+    protected void validateUniqueServerName(HazelcastInstance instance, String serverName) {
+        try {
+            hazelcastServerNameValidator.validateUniqueServerName(instance, serverName);
+        } catch (DomibusCoreException e) {
+            LOG.error("Shutting down the distributed cache: the server name is not unique in the cluster");
+            instance.shutdown();
+            throw e;
+        }
     }
 }

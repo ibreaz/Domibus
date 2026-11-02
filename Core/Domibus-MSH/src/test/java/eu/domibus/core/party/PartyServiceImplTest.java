@@ -21,19 +21,21 @@ import eu.domibus.common.model.configuration.*;
 import eu.domibus.core.converter.PartyCoreMapper;
 import eu.domibus.core.pmode.ConfigurationDAO;
 import eu.domibus.core.pmode.provider.PModeProvider;
+import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryCertificateCleanupService;
 import eu.domibus.core.pmode.validation.PModeValidationHelper;
 import eu.domibus.messaging.XmlProcessingException;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
-import org.mockito.Spy;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import java.security.KeyStore;
 import java.security.cert.X509Certificate;
@@ -109,6 +111,12 @@ public class PartyServiceImplTest {
 
     @Mock
     DynamicPartyDao dynamicPartyDao;
+
+    @Mock
+    DynamicDiscoveryCertificateCleanupService dynamicDiscoveryCertificateCleanupService;
+
+    @Mock
+    private PlatformTransactionManager transactionManager;
 
     @BeforeEach
     public void setUp() {
@@ -863,7 +871,7 @@ public class PartyServiceImplTest {
         when(multiDomainCertificateProvider.getKeyStore(currentDomain)).thenReturn(mock(KeyStore.class));
 
         // When
-        partyService.updatePartyCertificate(partyToCertificateMap, replacementResult);
+        partyService.updatePartyCertificate(partyToCertificateMap, replacementResult, Collections.emptyMap());
 
         // Then
         verify(multiDomainCertificateProvider, times(1)).removeCertificatesFromTrustStore(eq(currentDomain), eq(aliases));

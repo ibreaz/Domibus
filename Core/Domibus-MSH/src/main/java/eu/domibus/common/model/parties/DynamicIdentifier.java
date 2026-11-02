@@ -10,7 +10,14 @@ import javax.persistence.*;
 
 @Entity
 @Table(name = "TB_PM_PARTY_IDENTIFIER")
+@NamedQuery(name = "DynamicIdentifier.deleteByDynamicPartyName",
+        query = "delete from DynamicIdentifier i where i.partyEntityId in "
+                + "(select p.entityId from DynamicParty p where p.isDynamic = true and p.name = :NAME)")
 public class DynamicIdentifier extends AbstractBaseEntity {
+
+    // DynamicParty.identifiers owns this FK; the read-only mapping permits deletion by its parent without rewriting it.
+    @Column(name = "FK_PARTY", insertable = false, updatable = false)
+    private Long partyEntityId;
 
     @Column(name = "PARTY_ID")
     protected String partyId;

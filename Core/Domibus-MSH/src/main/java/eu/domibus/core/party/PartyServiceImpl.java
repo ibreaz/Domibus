@@ -528,6 +528,11 @@ public class PartyServiceImpl implements PartyService {
      * lock is released. On failure, the loaded PMode and derived process caches are invalidated under the same lock.
      * An enclosing caller transaction would retain control of its completion; this local lock does not serialize
      * other nodes. Truststore file writes remain outside database rollback.
+     * <p>
+     * The certificate table is synchronized from the truststore only after the lock and the transaction have
+     * completed, as in a truststore replacement: its separate transaction needs another connection, which must not be
+     * requested while holding the lock. A failure of this last step is propagated although the PMode and truststore
+     * changes are already persisted; the synchronization can be repeated and is also run by the scheduled certificate job.
      *
      * @param partyList retained parties; dynamic parties are removed from this list before updating the PMode XML
      * @param partyToCertificateMap uploaded certificates indexed by party name
@@ -536,15 +541,18 @@ public class PartyServiceImpl implements PartyService {
      */
     @Override
     public List<ValidationIssue> updateParties(List<Party> partyList, Map<String, String> partyToCertificateMap) throws PModeValidationException {
+        final List<ValidationIssue> result;
         synchronized (ConfigurationLockContainer.getForDomain(domainProvider.getCurrentDomain())) {
             try {
                 // The transaction must finish while discovery still waits on the domain's PMode lock.
-                return new TransactionTemplate(transactionManager).execute(status -> doUpdateParties(partyList, partyToCertificateMap));
+                result = new TransactionTemplate(transactionManager).execute(status -> doUpdateParties(partyList, partyToCertificateMap));
             } catch (RuntimeException | Error exception) {
                 pModeProvider.invalidateConfiguration();
                 throw exception;
             }
         }
+        synchronizeCertificateTable();
+        return result;
     }
 
     /**
@@ -634,7 +642,7 @@ public class PartyServiceImpl implements PartyService {
 
     /**
      * Updates certificates for the saved party list: remove obsolete static-party aliases, apply uploads, remove
-     * eligible dynamic-party aliases, then synchronize certificate metadata. Uploads run before dynamic cleanup so
+     * eligible dynamic-party aliases. Uploads run before dynamic cleanup so
      * an upload failure cannot remove a dynamic party's certificates before database rollback restores that party.
      * Earlier completed truststore writes are not undone if a later operation fails.
      *
@@ -651,8 +659,13 @@ public class PartyServiceImpl implements PartyService {
         addPartyCertificate(partyToCertificateMap);
 
         dynamicDiscoveryCertificateCleanupService.deleteCertificatesForRemovedDynamicParties(certificateFingerprintsByAlias);
+    }
 
-        // trigger update certificate table
+    /**
+     * Synchronizes the certificate table with the truststore and keystore of the current domain. It runs in its own
+     * transaction and must be called without holding the domain's PMode lock.
+     */
+    private void synchronizeCertificateTable() {
         Domain currentDomain = domainProvider.getCurrentDomain();
         final KeyStore trustStore = multiDomainCertificateProvider.getTrustStore(currentDomain);
         final KeyStore keyStore = multiDomainCertificateProvider.getKeyStore(currentDomain);

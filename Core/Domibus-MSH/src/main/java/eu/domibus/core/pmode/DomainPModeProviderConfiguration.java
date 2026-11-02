@@ -10,7 +10,6 @@ import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Scope;
-import org.springframework.transaction.PlatformTransactionManager;
 
 /**
  * @author Cosmin Baciu
@@ -23,13 +22,10 @@ public class DomainPModeProviderConfiguration {
 
     private final DynamicPartyNameGenerator dynamicPartyNameGenerator;
     private final DynamicDiscoveryCertificateStoreService certificateStoreService;
-    private final PlatformTransactionManager transactionManager;
 
     /** Supplies shared naming and certificate-store services to each domain-specific PMode provider. */
     public DomainPModeProviderConfiguration(DynamicPartyNameGenerator dynamicPartyNameGenerator,
-                                          DynamicDiscoveryCertificateStoreService certificateStoreService,
-                                          PlatformTransactionManager transactionManager) {
-        this.transactionManager = transactionManager;
+                                          DynamicDiscoveryCertificateStoreService certificateStoreService) {
         this.dynamicPartyNameGenerator = dynamicPartyNameGenerator;
         this.certificateStoreService = certificateStoreService;
     }
@@ -39,7 +35,7 @@ public class DomainPModeProviderConfiguration {
     public DynamicDiscoveryPModeProvider domainPModeProvider(Domain domain) {
         LOG.debug("Instantiating the PMode provider for domain [{}]", domain);
 
-        final DynamicDiscoveryPModeProvider pModeProvider = new DynamicDiscoveryPModeProvider(domain, dynamicPartyNameGenerator, certificateStoreService, transactionManager);
+        final DynamicDiscoveryPModeProvider pModeProvider = new DynamicDiscoveryPModeProvider(domain, dynamicPartyNameGenerator, certificateStoreService);
         return pModeProvider;
     }
 

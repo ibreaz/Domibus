@@ -13,22 +13,20 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.util.function.Supplier;
 
 /**
- * Executes work in a transaction that is completed while a given Java lock is still held.
+ * Executes work under a Java lock with REQUIRED transaction propagation. Begins or joins a transaction and obtains
+ * its JDBC connection before acquiring the lock. A transaction started here is committed or rolled back while the
+ * lock is held. A caller's transaction remains open; the caller must hold the same lock until it completes.
  * <p>
- * Order: begin the transaction and take its JDBC connection, take the lock, run the work, commit, release the lock.
- * <ul>
- * <li>The connection is taken before the lock. Threads that already hold a connection can wait for the lock, so the
- * lock owner must not wait for a connection from the pool: it would wait for those threads while they wait for it.</li>
- * <li>The transaction is completed under the lock, so that nobody who waits for the lock can proceed before the work
- * is committed or rolled back.</li>
- * </ul>
- * The transaction is handled with the transaction manager, not with {@code TransactionTemplate} or
- * {@code @Transactional}: those complete the transaction after their callback has returned, that is after the lock
- * has been released.
+ * Obtaining the connection first avoids holding the lock while waiting for a connection held by another thread
+ * that is waiting for this lock. Completing a transaction started here under the lock prevents another lock holder from reading
+ * database state before that transaction completes.
  * <p>
- * The work must stay short and must not request further connections, for example through a REQUIRES_NEW
- * transaction, because it runs while other threads wait for the lock. The transaction has the REQUIRED propagation:
- * a transaction joined from a caller is completed by the caller, which must hold the same lock until then.
+ * Starting a {@code TransactionTemplate} inside a synchronized block could acquire its connection under the lock.
+ * Putting the synchronized block inside the transaction callback would complete a new transaction after releasing
+ * the lock. The transaction manager is called explicitly to control both connection acquisition and completion.
+ * <p>
+ * The work must stay short and must not request an additional connection, for example through a REQUIRES_NEW
+ * transaction, while holding the lock: that connection could be held by another thread waiting for the same lock.
  *
  * @since 5.2.2
  */
@@ -61,13 +59,16 @@ public class SynchronizedTransactionService {
     }
 
     /**
-     * Runs the work in a transaction under the lock; see the class description for the order.
-     * On failure the transaction is rolled back, {@code onFailure} runs while the lock is still held and the
-     * exception is rethrown.
+     * Runs the work under the lock, completing a transaction started here before releasing it.
+     * If the work or transaction completion throws a RuntimeException or Error, requests rollback unless already
+     * completed, invokes {@code onFailure} under the lock even if rollback fails, and rethrows the original failure.
+     * For a caller's transaction, rollback marks it rollback-only; its completion remains with the caller.
+     * A failure while obtaining the transaction or connection occurs before the lock and does not invoke
+     * {@code onFailure}, since the work has not run.
      *
-     * @param lock      the Java lock to hold until the transaction has been completed
+     * @param lock      the Java lock held during the work and completion of a transaction started here
      * @param work      the work to run inside the transaction and under the lock
-     * @param onFailure invoked under the lock when the work or the completion of the transaction fails
+     * @param onFailure cleanup invoked under the lock on a work or transaction-completion failure
      * @return the result of the work
      */
     public <T> T execute(Object lock, Supplier<T> work, Runnable onFailure) {
@@ -80,8 +81,10 @@ public class SynchronizedTransactionService {
     }
 
     /**
-     * Variant for checked business exceptions. Like Spring's default @Transactional policy, checked exceptions
-     * do not request rollback; runtime failures and errors do. Completion still happens while holding the lock.
+     * Variant for checked business exceptions, with the same connection, lock and failure handling as {@link #execute}.
+     * Like Spring's default @Transactional policy, checked exceptions do not request rollback: commit is requested
+     * before rethrowing them. A transaction started here completes under the lock; a caller's transaction remains
+     * open for the caller to complete. RuntimeException and Error follow the rollback and cleanup path.
      */
     public <T, E extends Exception> T executeChecked(Object lock, TransactionWork<T, E> work, Runnable onFailure) throws E {
         // begin the transaction and take its connection now, before waiting for the lock
@@ -116,22 +119,20 @@ public class SynchronizedTransactionService {
         // the default definition uses REQUIRED, the same as @Transactional: begins a transaction or joins the caller's one
         final TransactionStatus transaction = transactionManager.getTransaction(new DefaultTransactionDefinition());
         try {
-            // entityManager: the JPA EntityManager bound to the current transaction.
-            // unwrap(Session.class): JPA has no access to the JDBC connection, so we take the underlying Hibernate session.
-            // doWork(...): Hibernate passes the session's JDBC connection to the callback, taking it from the pool if
-            // the session has none yet. The callback is empty on purpose: no SQL runs here, the connection only gets
-            // assigned to the transaction, which keeps it until it completes. A joined transaction already has it.
+            // Use the Hibernate Session to obtain the transaction's JDBC connection before acquiring the lock.
+            // The callback executes no SQL: it forces acquisition if the connection has not yet been obtained,
+            // including when joining a caller's transaction whose connection acquisition is still deferred.
             entityManager.unwrap(Session.class).doWork(connection -> {
             });
         } catch (RuntimeException | Error failure) {
-            // nothing was changed yet: end the transaction we began before rethrowing
+            // The work has not run: roll back a new transaction or mark the caller's transaction rollback-only.
             cleanUpAfterFailure(() -> rollbackIfNotCompleted(transaction), failure);
             throw failure;
         }
         return transaction;
     }
 
-    /** Always attempt both rollback and cache cleanup, preserving the operation's original failure. */
+    /** Runs one cleanup action, attaching its failure as suppressed without replacing the original failure. */
     private void cleanUpAfterFailure(Runnable cleanup, Throwable failure) {
         try {
             cleanup.run();
@@ -143,8 +144,8 @@ public class SynchronizedTransactionService {
     }
 
     /**
-     * A failed commit has already been rolled back and completed by Spring, and rolling back a completed transaction
-     * would fail and hide the original exception.
+     * Request rollback only while the transaction status is not completed. A second completion request would fail
+     * and obscure the original failure; a completed status alone does not establish whether the transaction committed.
      */
     private void rollbackIfNotCompleted(TransactionStatus transaction) {
         if (!transaction.isCompleted()) {

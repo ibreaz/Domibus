@@ -198,7 +198,7 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
         toReplace.put("profile=\"rsa\"", "");
         uploadPMode(null, "dataset/pmode/PModeTemplate.xml", toReplace);
 
-        // Active security profiles use the default non-legacy RSA profile when the leg omits its profile.
+        // With security profiles enabled and no profile on the receiver party or PMode leg, use the default RSA profile.
         sendMessageAndAssertSendSuccess("rsa");
     }
 

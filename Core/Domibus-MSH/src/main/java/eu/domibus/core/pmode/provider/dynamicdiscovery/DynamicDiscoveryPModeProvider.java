@@ -428,7 +428,7 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
             return;
         }
 
-        // Reserve JDBC before the monitor; own completion stays under it, including commit failures.
+        // Obtain the JDBC connection before the domain lock; complete a transaction started here under that lock.
         synchronizedTransactionService.execute(ConfigurationLockContainer.getForDomain(domain), () -> {
             LOG.info("Preparing to delete the following parties [{}] from pMode", partyNamesToDelete);
             try {
@@ -443,9 +443,9 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     }
 
     /**
-     * Remove the provided parties from the PMode party list businessProcesses->parties and from each process initiator and responder parties
-     * Reserve JDBC before the domain monitor and removeParty's instance monitor, including for cluster commands.
-     * A cache miss reloads detached entities; this command does not delete persisted parties.
+     * Removes the provided parties from the loaded PMode party list and from each process's initiator and responder
+     * parties. Obtains the transaction's JDBC connection before the domain PMode lock and removeParty's instance
+     * monitor, including for cluster commands. A cache miss reloads detached entities; persisted parties are not deleted.
      */
     @Override
     public void removeParties(List<String> partyNames) {

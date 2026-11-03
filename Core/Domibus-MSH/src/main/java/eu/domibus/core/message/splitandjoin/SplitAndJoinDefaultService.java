@@ -394,6 +394,8 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
             final String temporaryDirectoryLocation = domibusPropertyProvider.getProperty(DOMIBUS_ATTACHMENT_TEMP_STORAGE_LOCATION);
             LOG.debug("Using temporaryDirectoryLocation for attachments [{}]", temporaryDirectoryLocation);
             messageImpl.put(AttachmentDeserializer.ATTACHMENT_DIRECTORY, temporaryDirectoryLocation);
+            // the SourceMessage file is created by Domibus itself so the CXF default limit of 50MB per attachment must not apply
+            messageImpl.put(AttachmentDeserializer.ATTACHMENT_MAX_SIZE, Long.MAX_VALUE);
             messageImpl.setContent(InputStream.class, rawInputStream);
             messageImpl.put(Message.CONTENT_TYPE, contentTypeString);
 

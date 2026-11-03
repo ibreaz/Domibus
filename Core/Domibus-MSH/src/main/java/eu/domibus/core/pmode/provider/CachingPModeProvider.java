@@ -76,9 +76,6 @@ public abstract class CachingPModeProvider extends PModeProvider {
 
     private final Object configurationLock;
 
-    @Autowired
-    protected SynchronizedTransactionService synchronizedTransactionService;
-
     public CachingPModeProvider(Domain domain) {
         this.domain = domain;
         configurationLock = ConfigurationLockContainer.getForDomain(domain);
@@ -610,7 +607,7 @@ public abstract class CachingPModeProvider extends PModeProvider {
             try {
                 LOG.trace("Executing method [{}] at attempt no [{}]", method.getClass(), attemptNo);
                 synchronizedTransactionService.executeChecked(configurationLock, () -> {
-                    invalidateConfigurationOnRollback();
+                    synchronizedTransactionService.onCompletionWithoutCommit(this::invalidateConfiguration);
                     method.execute();
                     return null;
                 }, this::invalidateConfiguration);

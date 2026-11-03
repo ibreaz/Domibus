@@ -7,6 +7,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.DefaultTransactionDefinition;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.function.Supplier;
 
@@ -41,6 +43,21 @@ public class SynchronizedTransactionService {
 
     public SynchronizedTransactionService(PlatformTransactionManager transactionManager) {
         this.transactionManager = transactionManager;
+    }
+
+    /**
+     * Registers an action for completion without a confirmed commit, including an unknown outcome.
+     * Requires active transaction synchronization; a joined transaction completes with its caller.
+     */
+    public void onCompletionWithoutCommit(Runnable action) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status != STATUS_COMMITTED) {
+                    action.run();
+                }
+            }
+        });
     }
 
     /**

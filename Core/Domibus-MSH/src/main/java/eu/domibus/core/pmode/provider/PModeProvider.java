@@ -28,6 +28,7 @@ import eu.domibus.core.exception.ConfigurationException;
 import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.message.UserMessageDefaultService;
 import eu.domibus.core.message.pull.MpcService;
+import eu.domibus.core.multitenancy.lock.SynchronizedTransactionService;
 import eu.domibus.core.pmode.ConfigurationDAO;
 import eu.domibus.core.pmode.ConfigurationRawDAO;
 import eu.domibus.core.pmode.validation.PModeValidationHelper;
@@ -47,8 +48,6 @@ import org.springframework.lang.Nullable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.xml.sax.SAXException;
 
 import jakarta.xml.bind.JAXBContext;
@@ -79,6 +78,9 @@ public abstract class PModeProvider {
 
     @Autowired
     protected ConfigurationRawDAO configurationRawDAO;
+
+    @Autowired
+    protected SynchronizedTransactionService synchronizedTransactionService;
 
     @Autowired
     protected SignalService signalService;
@@ -229,7 +231,9 @@ public abstract class PModeProvider {
         // retrieve preexisting dynamic parties before update
         List<DynamicParty> dynamicParties = onBeforePModeUpdate(configuration);
 
-        invalidateConfigurationOnRollback();
+        // Register after validation so a rejected upload retains the active configuration.
+        // Also invalidate on a later caller rollback, without reloading uncommitted state.
+        synchronizedTransactionService.onCompletionWithoutCommit(this::invalidateConfiguration);
         try {
             configurationDAO.updateConfiguration(configuration);
         } catch (Exception ex) {
@@ -259,21 +263,6 @@ public abstract class PModeProvider {
         signalService.signalPModeUpdate();
 
         return issues;
-    }
-
-    /**
-     * Invalidate on rollback, including a later rollback of the caller, without reloading uncommitted state.
-     * PMode upload registers this only after validation so a rejected upload retains the active configuration.
-     */
-    protected void invalidateConfigurationOnRollback() {
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCompletion(int status) {
-                if (status != STATUS_COMMITTED) {
-                    invalidateConfiguration();
-                }
-            }
-        });
     }
 
     protected void onAfterPModeUpdate(final List<DynamicParty> data) {

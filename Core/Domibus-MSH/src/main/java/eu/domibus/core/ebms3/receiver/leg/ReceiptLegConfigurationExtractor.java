@@ -17,6 +17,8 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.cxf.binding.soap.SoapMessage;
 
+import static eu.domibus.core.crypto.TrustContextUserMessageResolver.ANSWERED_USER_MESSAGE;
+
 /**
  * @author Thomas Dussart
  * @since 3.3
@@ -79,6 +81,8 @@ public class ReceiptLegConfigurationExtractor extends AbstractSignalLegConfigura
             LOG.debug("Exchange context (pull exchange): [{}]", exchangeConfig);
         }
         setUpMessage(exchangeConfig);
+        // given to the IAM provider when it verifies the signing certificate of this receipt or error
+        message.getExchange().put(ANSWERED_USER_MESSAGE, userMessage);
     }
 
 }

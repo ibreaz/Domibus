@@ -1031,7 +1031,7 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
         assertTrue(cleanupCalled.get(), "Rollback failure must not skip the caller's cleanup callback");
     }
 
-    /** Characterizes the documented partial-success contract: certificate failure cannot undo committed PMode. */
+    /** A certificate table synchronization failure does not roll back the committed PMode update. */
     @Test
     void certificateSynchronizationFailureAfterCommitRetainsSavedPmode() throws Exception {
         final Object lock = ConfigurationLockContainer.getForDomain(domainContextProvider.getCurrentDomain());

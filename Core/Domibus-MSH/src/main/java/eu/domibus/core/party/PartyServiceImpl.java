@@ -522,17 +522,19 @@ public class PartyServiceImpl implements PartyService {
     }
 
     /**
-     * Saves the Admin Console party list as an exclusive PMode update, under the current domain's PMode lock shared
-     * with dynamic-party registration; see {@link SynchronizedTransactionService} for the order of connection, lock and
+     * Saves the Admin Console party list under the current domain's PMode lock, shared with dynamic-party
+     * registration; see {@link SynchronizedTransactionService} for the order of connection, lock and
      * transaction completion. The Admin Console calls without an enclosing transaction, so the transaction completes
-     * before the lock is released. On failure, the loaded PMode and derived process caches
-     * are invalidated under the same lock. An enclosing caller transaction would retain control of its completion;
+     * before the lock is released. If the save or its transaction completion fails, the loaded PMode and derived
+     * process caches are invalidated under the same lock. Failure to obtain the transaction's JDBC connection occurs
+     * before the save runs and does not invoke its invalidation callback. An enclosing transaction is completed by its caller;
      * this local lock does not serialize other nodes. Truststore file writes remain outside database rollback.
      * <p>
      * For a call without an enclosing transaction (the Admin Console path), the certificate table is synchronized
-     * from the truststore after the lock and transaction have completed. Its separate transaction needs another
-     * connection. A failure of this last step is propagated although the PMode and truststore changes are already
-     * persisted; synchronization can be repeated and is also run by the scheduled certificate job.
+     * from the current domain's truststore and keystore after the PMode transaction completes and the lock is released.
+     * The separate certificate transaction obtains a connection from the pool after the Save connection is released.
+     * A failure of this last step is propagated although the PMode and truststore changes are already persisted;
+     * synchronization can be repeated and is also run by SaveCertificateAndLogRevocationJob.
      *
      * @param partyList retained parties; dynamic parties are removed from this list before updating the PMode XML
      * @param partyToCertificateMap uploaded certificates indexed by party name
@@ -541,7 +543,7 @@ public class PartyServiceImpl implements PartyService {
      */
     @Override
     public List<ValidationIssue> updateParties(List<Party> partyList, Map<String, String> partyToCertificateMap) throws PModeValidationException {
-        // exclusive PMode update: the loaded PMode is invalidated under the lock if the save or its commit fails
+        // Invalidate the loaded PMode under the domain lock if the save or its transaction completion fails.
         final List<ValidationIssue> result = synchronizedTransactionService.execute(
                 ConfigurationLockContainer.getForDomain(domainProvider.getCurrentDomain()),
                 () -> doUpdateParties(partyList, partyToCertificateMap), pModeProvider::invalidateConfiguration);
@@ -635,14 +637,15 @@ public class PartyServiceImpl implements PartyService {
     }
 
     /**
-     * Updates certificates for the saved party list: remove obsolete static-party aliases, apply uploads, remove
-     * eligible dynamic-party aliases. Uploads run before dynamic cleanup so
-     * an upload failure cannot remove a dynamic party's certificates before database rollback restores that party.
+     * Updates certificates for the saved party list: remove obsolete certificate aliases for static parties, apply
+     * certificate uploads, then remove eligible certificate aliases for dynamic parties. A failed certificate upload
+     * prevents subsequent cleanup of certificates for removed dynamic parties.
      * Earlier completed truststore writes are not undone if a later operation fails.
      *
      * @param partyToCertificateMap uploaded certificates indexed by party name
      * @param replacementResult updated PMode and static parties removed from it
-     * @param certificateFingerprintsByAlias discovery certificates captured before removing dynamic parties
+     * @param certificateFingerprintsByAlias certificate fingerprints indexed by certificate alias, captured before
+     *                                       removing dynamic parties
      */
     protected void updatePartyCertificate(Map<String, String> partyToCertificateMap, ReplacementResult replacementResult,
                                           Map<String, String> certificateFingerprintsByAlias) {

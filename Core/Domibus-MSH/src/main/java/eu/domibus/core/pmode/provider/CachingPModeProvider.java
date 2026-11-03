@@ -578,9 +578,9 @@ public abstract class CachingPModeProvider extends PModeProvider {
     }
 
     /**
-     * Replaces the PMode as an exclusive PMode update: in one transaction that is completed while the domain PMode
-     * lock is held, see {@link SynchronizedTransactionService}. A caller with an enclosing transaction must hold this
-     * same lock before its SQL work and until that transaction completes.
+     * Updates the PMode under the domain PMode lock, using {@link SynchronizedTransactionService}. A transaction
+     * started here completes before the lock is released. A caller with an enclosing transaction must hold the same
+     * lock before its SQL work and until that transaction completes; this method does not complete the caller's transaction.
      */
     @Override
     public List<ValidationIssue> updatePModes(final byte[] bytes, String description) throws XmlProcessingException, PModeException {
@@ -591,12 +591,13 @@ public abstract class CachingPModeProvider extends PModeProvider {
     }
 
     /**
-     * Calls a method that tries to persist the pMode by using optimistic locking; needed for synchronization between nodes in the cluster
-     * If more than one node tries to add some parties, the last one overrites the parties added by others
+     * Persists PMode changes under the domain PMode lock, reloading the PMode before retrying an optimistic-lock
+     * conflict. Each attempt uses REQUIRED propagation; joining a caller's transaction does not replace it with a
+     * new transaction on retry. The domain lock does not serialize changes made on other cluster nodes.
      *
-     * @param method a method that persists the pMode
-     * @return number of attempts
-     * @throws EbMS3Exception
+     * @param method the PMode persistence operation
+     * @return zero-based index of the successful attempt
+     * @throws EbMS3Exception if the operation rejects the message exchange
      */
     public int synchronizedCall(CallableMethod method) throws EbMS3Exception {
         int maxAttempts = domibusPropertyProvider.getIntegerProperty(DOMIBUS_PMODE_UPDATE_LOCK_OPTIMISTIC_ATTEMPTS_MAX);
@@ -618,8 +619,8 @@ public abstract class CachingPModeProvider extends PModeProvider {
                     throw new DomibusSynchronizationException("Could not persist pMode after " + maxAttempts + " retrials", ex);
                 }
                 LOG.warn("Could not execute [{}] due to conflict (optimistic locking failed); retrying [{}] time...", method.getClass(), attemptNo + 1, ex);
-                // An owned failed transaction has finished and the monitor is released before acquiring another
-                // connection for reload/retry. REQUIRED still leaves an enclosing transaction with its caller.
+                // If this attempt started its transaction, it has completed and released the domain lock before
+                // reload/retry obtains a connection. A caller's transaction and any outer lock remain with the caller.
                 refresh();
             }
         }

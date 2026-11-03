@@ -124,6 +124,9 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
     @Autowired
     private eu.domibus.core.multitenancy.lock.SynchronizedTransactionService synchronizedTransactions;
 
+    @Autowired
+    private eu.domibus.core.certificate.CertificateDao certificateDao;
+
     private byte[] pmode;
 
     @BeforeEach
@@ -519,7 +522,7 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
      * (Save's separate certificate transaction) can create the cycle. As many readers as connections saturate the pool.
      */
     @ParameterizedTest(name = "Connection-pool contention: {0}, readers [{1}], pool [{2}]")
-    @CsvSource({"upload,1,1", "restore,1,1", "save,1,1", "save,1,2", "upload,2,2", "restore,2,2", "save,2,2", "refresh,1,1"})
+    @CsvSource({"upload,1,1", "restore,1,1", "save,1,1", "save,1,2", "upload,2,2", "restore,2,2", "save,2,2", "nested-save,1,2", "refresh,1,1"})
     void pmodeWriterMustNotBlockConnectionOwnerAtDomainMonitor(String writerKind, int readers, int poolSize) throws Exception {
         final long archivedId = prepareArchivedPMode();
         final List<Party> parties = partyService.getParties(null, null, null, null, null, 0, Integer.MAX_VALUE);
@@ -581,7 +584,26 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
                     && pool.getHikariPoolMXBean().getActiveConnections() == 0);
             final Callable<Void> write = () -> {
                 writerThread.set(Thread.currentThread());
-                if ("refresh".equals(writerKind)) {
+                if ("nested-save".equals(writerKind)) {
+                    final org.springframework.transaction.TransactionStatus status = pmodeTransactionManager.getTransaction(
+                            new org.springframework.transaction.support.DefaultTransactionDefinition());
+                    try {
+                        new JdbcTemplate(dataSource).queryForObject("SELECT 1", Integer.class);
+                    } catch (RuntimeException | Error failure) {
+                        pmodeTransactionManager.rollback(status);
+                        throw failure;
+                    }
+                    // Supported caller contract: no PMode SQL before the monitor; completion under it.
+                    synchronized (domainLock) {
+                        try {
+                            partyService.updateParties(parties, new HashMap<>());
+                            pmodeTransactionManager.commit(status);
+                        } catch (RuntimeException | Error failure) {
+                            if (!status.isCompleted()) pmodeTransactionManager.rollback(status);
+                            throw failure;
+                        }
+                    }
+                } else if ("refresh".equals(writerKind)) {
                     pModeProvider.refresh();
                 } else if ("save".equals(writerKind)) {
                     partyService.updateParties(parties, new HashMap<>());
@@ -715,6 +737,50 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
         assertEquals(originalEndpoint, configurationDAO.readEager().getParty().getEndpoint());
         assertEquals(originalVersion, pModeProvider.getCurrentPmode().getId());
         assertTrue(cleanupCalled.get(), "Rollback failure must not skip the caller's cleanup callback");
+    }
+
+    /** Characterizes the documented partial-success contract: certificate failure cannot undo committed PMode. */
+    @Test
+    void certificateSynchronizationFailureAfterCommitRetainsSavedPmode() throws Exception {
+        final Object lock = ConfigurationLockContainer.getForDomain(domainContextProvider.getCurrentDomain());
+        final long originalVersion = pModeProvider.getCurrentPmode().getId();
+        final List<Party> parties = partyService.getParties(null, null, null, null, null, 0, Integer.MAX_VALUE);
+        final String gateway = pModeProvider.getGatewayParty().getName();
+        parties.stream().filter(party -> gateway.equals(party.getName()))
+                .forEach(party -> party.setEndpoint("http://saved.example/msh"));
+        final RuntimeException rejection = new IllegalStateException("Injected certificate synchronization failure");
+        final AtomicBoolean reached = new AtomicBoolean();
+        final AtomicReference<Integer> certificateCompletion = new AtomicReference<>();
+        final MethodInterceptor failCertificateWrite = invocation -> {
+            if (!"removeUnusedCertificates".equals(invocation.getMethod().getName())) return invocation.proceed();
+            reached.set(true);
+            assertFalse(Thread.holdsLock(lock));
+            assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
+            // This is the separate certificate transaction; it must see the already committed PMode.
+            assertEquals("http://saved.example/msh", configurationDAO.readEager().getParty().getEndpoint());
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) { certificateCompletion.set(status); }
+            });
+            invocation.proceed(); // real certificate SQL, rolled back when the injected failure escapes
+            throw rejection;
+        };
+        final Advised proxy = (Advised) certificateDao;
+        proxy.addAdvice(0, failCertificateWrite);
+        try {
+            assertSame(rejection, assertThrows(RuntimeException.class,
+                    () -> partyService.updateParties(parties, new HashMap<>())));
+        } finally {
+            proxy.removeAdvice(failCertificateWrite);
+        }
+        assertTrue(reached.get());
+        assertEquals(TransactionSynchronization.STATUS_ROLLED_BACK, certificateCompletion.get());
+        assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
+        assertNotEquals(originalVersion, pModeProvider.getCurrentPmode().getId());
+        assertEquals("http://saved.example/msh", configurationDAO.readEager().getParty().getEndpoint());
+        assertEquals("http://saved.example/msh", pModeProvider.getGatewayParty().getEndpoint());
+        // Retry without the injected failure must remain usable.
+        assertDoesNotThrow(() -> partyService.updateParties(parties, new HashMap<>()));
     }
 
     private <T> Future<T> submitPoolWorker(ExecutorService executor, Domain domain, Authentication auth, Callable<T> operation) {

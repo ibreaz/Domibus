@@ -13,20 +13,16 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.util.function.Supplier;
 
 /**
- * Executes work under a Java lock with REQUIRED transaction propagation. Begins or joins a transaction and obtains
- * its JDBC connection before acquiring the lock. A transaction started here is committed or rolled back while the
- * lock is held. A caller's transaction remains open; the caller must hold the same lock until it completes.
- * <p>
- * Obtaining the connection first avoids holding the lock while waiting for a connection held by another thread
- * that is waiting for this lock. Completing a transaction started here under the lock prevents another lock holder from reading
- * database state before that transaction completes.
- * <p>
- * Starting a {@code TransactionTemplate} inside a synchronized block could acquire its connection under the lock.
- * Putting the synchronized block inside the transaction callback would complete a new transaction after releasing
- * the lock. The transaction manager is called explicitly to control both connection acquisition and completion.
- * <p>
- * The work must stay short and must not request an additional connection, for example through a REQUIRES_NEW
- * transaction, while holding the lock: that connection could be held by another thread waiting for the same lock.
+ * Runs work under a Java lock with REQUIRED transaction propagation.
+ * Obtains the transaction's JDBC connection before acquiring the lock to avoid
+ * a deadlock with threads that hold connections while waiting for the same lock.
+ *
+ * Completes a transaction started by this service before releasing the lock.
+ * An existing caller transaction remains open; the caller must hold the same
+ * lock until that transaction completes.
+ *
+ * Work executed under the lock must not acquire additional JDBC connections,
+ * including through REQUIRES_NEW transactions.
  *
  * @since 5.2.2
  */
@@ -35,7 +31,6 @@ public class SynchronizedTransactionService {
 
     private final PlatformTransactionManager transactionManager;
 
-    // used only to take the transaction's JDBC connection, see beginTransactionHoldingConnection
     @PersistenceContext
     private EntityManager entityManager;
 
@@ -44,8 +39,8 @@ public class SynchronizedTransactionService {
     }
 
     /**
-     * Registers an action for completion without a confirmed commit, including an unknown outcome.
-     * Requires active transaction synchronization; a joined transaction completes with its caller.
+     * Registers an action to run after rollback or an unknown transaction outcome.
+     * Requires active transaction synchronization.
      */
     public void onCompletionWithoutCommit(Runnable action) {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -59,35 +54,32 @@ public class SynchronizedTransactionService {
     }
 
     /**
-     * Runs the work under the lock, completing a transaction started here before releasing it.
-     * If the work or transaction completion throws a RuntimeException or Error, requests rollback unless already
-     * completed, invokes {@code onFailure} under the lock even if rollback fails, and rethrows the original failure.
-     * For a caller's transaction, rollback marks it rollback-only; its completion remains with the caller.
-     * A failure while obtaining the transaction or connection occurs before the lock and does not invoke
-     * {@code onFailure}, since the work has not run.
-     *
-     * @param lock      the Java lock held during the work and completion of a transaction started here
-     * @param work      the work to run inside the transaction and under the lock
-     * @param onFailure cleanup invoked under the lock on a work or transaction-completion failure
-     * @return the result of the work
+     * Runs the work using the transaction and lock rules described above.
+     * On RuntimeException or Error during work or completion, attempts rollback and runs {@code onFailure}
+     * under the lock, preserving the original failure. Failure to obtain the transaction or JDBC connection
+     * does not invoke {@code onFailure}.
      */
     public <T> T execute(Object lock, Supplier<T> work, Runnable onFailure) {
         return executeChecked(lock, work::get, onFailure);
     }
 
+    /**
+     * Operation passed to {@link SynchronizedTransactionService#executeChecked}, run inside the transaction
+     * and under the supplied lock. Allows checked exceptions to propagate without wrapping them in RuntimeException.
+     *
+     * @param <T> the result type
+     * @param <E> the exception type the operation can throw
+     */
     @FunctionalInterface
     public interface TransactionWork<T, E extends Exception> {
         T execute() throws E;
     }
 
     /**
-     * Variant for checked business exceptions, with the same connection, lock and failure handling as {@link #execute}.
-     * Like Spring's default @Transactional policy, checked exceptions do not request rollback: commit is requested
-     * before rethrowing them. A transaction started here completes under the lock; a caller's transaction remains
-     * open for the caller to complete. RuntimeException and Error follow the rollback and cleanup path.
+     * Variant of {@link #execute} that allows checked exceptions.
+     * Requests commit before rethrowing a checked exception, matching Spring's default rollback policy.
      */
     public <T, E extends Exception> T executeChecked(Object lock, TransactionWork<T, E> work, Runnable onFailure) throws E {
-        // begin the transaction and take its connection now, before waiting for the lock
         final TransactionStatus transaction = beginTransactionHoldingConnection();
         synchronized (lock) {
             try {
@@ -100,7 +92,6 @@ public class SynchronizedTransactionService {
                     transactionManager.commit(transaction);
                     throw businessFailure;
                 }
-                // committed while the lock is still held; a joined transaction is committed by its owner
                 transactionManager.commit(transaction);
                 return result;
             } catch (RuntimeException | Error failure) {
@@ -112,27 +103,23 @@ public class SynchronizedTransactionService {
     }
 
     /**
-     * Begins the transaction, or joins the caller's one, and makes the JDBC connection of that transaction be taken
-     * from the pool now instead of on the first SQL statement, which would run under the lock.
+     * Begins or joins a REQUIRED transaction and obtains its JDBC connection before the lock.
+     * Requests rollback if connection acquisition fails, preserving the original failure.
      */
     private TransactionStatus beginTransactionHoldingConnection() {
-        // the default definition uses REQUIRED, the same as @Transactional: begins a transaction or joins the caller's one
         final TransactionStatus transaction = transactionManager.getTransaction(new DefaultTransactionDefinition());
         try {
-            // Use the Hibernate Session to obtain the transaction's JDBC connection before acquiring the lock.
-            // The callback executes no SQL: it forces acquisition if the connection has not yet been obtained,
-            // including when joining a caller's transaction whose connection acquisition is still deferred.
+            // The empty callback forces JDBC connection acquisition without executing SQL.
             entityManager.unwrap(Session.class).doWork(connection -> {
             });
         } catch (RuntimeException | Error failure) {
-            // The work has not run: roll back a new transaction or mark the caller's transaction rollback-only.
             cleanUpAfterFailure(() -> rollbackIfNotCompleted(transaction), failure);
             throw failure;
         }
         return transaction;
     }
 
-    /** Runs one cleanup action, attaching its failure as suppressed without replacing the original failure. */
+    /** Runs cleanup without replacing the original failure; any cleanup failure is added as suppressed. */
     private void cleanUpAfterFailure(Runnable cleanup, Throwable failure) {
         try {
             cleanup.run();
@@ -144,8 +131,8 @@ public class SynchronizedTransactionService {
     }
 
     /**
-     * Request rollback only while the transaction status is not completed. A second completion request would fail
-     * and obscure the original failure; a completed status alone does not establish whether the transaction committed.
+     * Rolls back an unfinished transaction, or marks a caller's transaction rollback-only.
+     * Skips completed statuses to avoid hiding the original failure with a second completion attempt.
      */
     private void rollbackIfNotCompleted(TransactionStatus transaction) {
         if (!transaction.isCompleted()) {

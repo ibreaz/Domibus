@@ -23,6 +23,7 @@ import eu.domibus.common.model.configuration.*;
 import eu.domibus.common.model.configuration.Process;
 import eu.domibus.core.converter.PartyCoreMapper;
 import eu.domibus.core.message.dictionary.PartyIdDao;
+import eu.domibus.core.multitenancy.lock.SynchronizedTransactionService;
 import eu.domibus.core.pmode.ConfigurationDAO;
 import eu.domibus.core.pmode.provider.ConfigurationLockContainer;
 import eu.domibus.core.pmode.provider.PModeProvider;
@@ -36,9 +37,7 @@ import eu.domibus.messaging.XmlProcessingException;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.security.KeyStore;
 import java.security.cert.X509Certificate;
@@ -81,7 +80,7 @@ public class PartyServiceImpl implements PartyService {
     protected final DynamicDiscoveryLookupDao dynamicDiscoveryLookupDao;
     protected final SignalService signalService;
     private final DynamicDiscoveryCertificateCleanupService dynamicDiscoveryCertificateCleanupService;
-    private final PlatformTransactionManager transactionManager;
+    private final SynchronizedTransactionService synchronizedTransactionService;
     private final DynamicDiscoveryLookupService dynamicDiscoveryLookupService;
 
     public PartyServiceImpl(PartyCoreMapper partyConverter, PModeProvider pModeProvider,
@@ -91,7 +90,7 @@ public class PartyServiceImpl implements PartyService {
                             ConfigurationDAO configurationDAO, DynamicPartyDao dynamicPartyDao,
                             DynamicDiscoveryLookupDao dynamicDiscoveryLookupDao, SignalService signalService,
                             DynamicDiscoveryCertificateCleanupService dynamicDiscoveryCertificateCleanupService,
-                            PlatformTransactionManager transactionManager, DynamicDiscoveryLookupService dynamicDiscoveryLookupService) {
+                            SynchronizedTransactionService synchronizedTransactionService, DynamicDiscoveryLookupService dynamicDiscoveryLookupService) {
         this.partyConverter = partyConverter;
         this.pModeProvider = pModeProvider;
         this.multiDomainCertificateProvider = multiDomainCertificateProvider;
@@ -106,7 +105,7 @@ public class PartyServiceImpl implements PartyService {
         this.dynamicDiscoveryLookupDao = dynamicDiscoveryLookupDao;
         this.signalService = signalService;
         this.dynamicDiscoveryCertificateCleanupService = dynamicDiscoveryCertificateCleanupService;
-        this.transactionManager = transactionManager;
+        this.synchronizedTransactionService = synchronizedTransactionService;
         this.dynamicDiscoveryLookupService = dynamicDiscoveryLookupService;
     }
 
@@ -523,11 +522,12 @@ public class PartyServiceImpl implements PartyService {
     }
 
     /**
-     * Saves the Admin Console party list under the current domain's PMode lock, shared with dynamic-party registration.
-     * The Admin Console calls without an enclosing transaction, so the explicit transaction completes before the
-     * lock is released. On failure, the loaded PMode and derived process caches are invalidated under the same lock.
-     * An enclosing caller transaction would retain control of its completion; this local lock does not serialize
-     * other nodes. Truststore file writes remain outside database rollback.
+     * Saves the Admin Console party list as an exclusive PMode update, under the current domain's PMode lock shared
+     * with dynamic-party registration; see {@link SynchronizedTransactionService} for the order of connection, lock and
+     * transaction completion. The Admin Console calls without an enclosing transaction, so the transaction completes
+     * before the lock is released. On failure, the loaded PMode and derived process caches
+     * are invalidated under the same lock. An enclosing caller transaction would retain control of its completion;
+     * this local lock does not serialize other nodes. Truststore file writes remain outside database rollback.
      * <p>
      * The certificate table is synchronized from the truststore only after the lock and the transaction have
      * completed, as in a truststore replacement: its separate transaction needs another connection, which must not be
@@ -541,16 +541,10 @@ public class PartyServiceImpl implements PartyService {
      */
     @Override
     public List<ValidationIssue> updateParties(List<Party> partyList, Map<String, String> partyToCertificateMap) throws PModeValidationException {
-        final List<ValidationIssue> result;
-        synchronized (ConfigurationLockContainer.getForDomain(domainProvider.getCurrentDomain())) {
-            try {
-                // The transaction must finish while discovery still waits on the domain's PMode lock.
-                result = new TransactionTemplate(transactionManager).execute(status -> doUpdateParties(partyList, partyToCertificateMap));
-            } catch (RuntimeException | Error exception) {
-                pModeProvider.invalidateConfiguration();
-                throw exception;
-            }
-        }
+        // exclusive PMode update: the loaded PMode is invalidated under the lock if the save or its commit fails
+        final List<ValidationIssue> result = synchronizedTransactionService.execute(
+                ConfigurationLockContainer.getForDomain(domainProvider.getCurrentDomain()),
+                () -> doUpdateParties(partyList, partyToCertificateMap), pModeProvider::invalidateConfiguration);
         synchronizeCertificateTable();
         return result;
     }

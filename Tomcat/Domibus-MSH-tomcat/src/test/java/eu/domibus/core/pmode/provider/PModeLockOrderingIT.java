@@ -516,7 +516,7 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
      * (Save's separate certificate transaction) can create the cycle. As many readers as connections saturate the pool.
      */
     @ParameterizedTest(name = "Connection-pool contention: {0}, readers [{1}], pool [{2}]")
-    @CsvSource({"save,1,2"})
+    @CsvSource({"upload,1,1", "restore,1,1", "save,1,1", "save,1,2", "upload,2,2", "restore,2,2", "save,2,2"})
     void pmodeWriterMustNotBlockConnectionOwnerAtDomainMonitor(String writerKind, int readers, int poolSize) throws Exception {
         final long archivedId = prepareArchivedPMode();
         final List<Party> parties = partyService.getParties(null, null, null, null, null, 0, Integer.MAX_VALUE);

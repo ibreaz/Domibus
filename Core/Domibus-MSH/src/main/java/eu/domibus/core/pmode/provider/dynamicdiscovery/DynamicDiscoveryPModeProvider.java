@@ -35,7 +35,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -119,9 +118,8 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
 
     /** Creates the domain-specific provider with shared naming and certificate-store services. */
     public DynamicDiscoveryPModeProvider(Domain domain, DynamicPartyNameGenerator dynamicPartyNameGenerator,
-                                         DynamicDiscoveryCertificateStoreService certificateStoreService,
-                                         PlatformTransactionManager transactionManager) {
-        super(domain, transactionManager);
+                                         DynamicDiscoveryCertificateStoreService certificateStoreService) {
+        super(domain);
         this.dynamicPartyNameGenerator = dynamicPartyNameGenerator;
         this.certificateStoreService = certificateStoreService;
     }

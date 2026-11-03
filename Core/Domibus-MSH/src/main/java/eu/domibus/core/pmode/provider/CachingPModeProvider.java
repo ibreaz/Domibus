@@ -18,6 +18,7 @@ import eu.domibus.core.crypto.SecurityProfileProviderImpl;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.exception.ConfigurationException;
+import eu.domibus.core.multitenancy.lock.SynchronizedTransactionService;
 import eu.domibus.core.pmode.CallableMethod;
 import eu.domibus.core.pmode.LongestMatchWithWildcard;
 import eu.domibus.logging.DomibusLogger;
@@ -30,9 +31,7 @@ import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
-import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import javax.persistence.OptimisticLockException;
 import java.net.URI;
@@ -76,10 +75,10 @@ public abstract class CachingPModeProvider extends PModeProvider {
 
     private final Object configurationLock;
 
-    private final PlatformTransactionManager transactionManager;
+    @Autowired
+    private SynchronizedTransactionService synchronizedTransactionService;
 
-    public CachingPModeProvider(Domain domain, PlatformTransactionManager transactionManager) {
-        this.transactionManager = transactionManager;
+    public CachingPModeProvider(Domain domain) {
         this.domain = domain;
         configurationLock = ConfigurationLockContainer.getForDomain(domain);
     }
@@ -576,14 +575,16 @@ public abstract class CachingPModeProvider extends PModeProvider {
     }
 
     /**
-     * Uses the Parties Save lock order and retains the monitor through transaction completion. A caller with an
-     * enclosing transaction must hold this same monitor before its SQL work and until that transaction completes.
+     * Replaces the PMode as an exclusive PMode update: in one transaction that is completed while the domain PMode
+     * lock is held, see {@link SynchronizedTransactionService}. A caller with an enclosing transaction must hold this
+     * same lock before its SQL work and until that transaction completes.
      */
     @Override
     public List<ValidationIssue> updatePModes(final byte[] bytes, String description) throws XmlProcessingException, PModeException {
-        synchronized (configurationLock) {
-            return new TransactionTemplate(transactionManager).execute(status -> super.updatePModes(bytes, description));
-        }
+        // no cleanup callback: a rejected upload leaves the active configuration unchanged, and a failure after the
+        // first write is invalidated by the rollback synchronization registered in PModeProvider#updatePModes
+        return synchronizedTransactionService.execute(configurationLock, () -> super.updatePModes(bytes, description), () -> {
+        });
     }
 
     /**

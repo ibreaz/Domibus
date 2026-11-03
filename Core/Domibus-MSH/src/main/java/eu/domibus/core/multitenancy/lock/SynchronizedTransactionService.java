@@ -63,8 +63,8 @@ public class SynchronizedTransactionService {
                 transactionManager.commit(transaction);
                 return result;
             } catch (RuntimeException | Error failure) {
-                rollbackIfNotCompleted(transaction);
-                onFailure.run();
+                cleanUpAfterFailure(() -> rollbackIfNotCompleted(transaction), failure);
+                cleanUpAfterFailure(onFailure, failure);
                 throw failure;
             }
         }
@@ -87,10 +87,21 @@ public class SynchronizedTransactionService {
             });
         } catch (RuntimeException | Error failure) {
             // nothing was changed yet: end the transaction we began before rethrowing
-            transactionManager.rollback(transaction);
+            cleanUpAfterFailure(() -> rollbackIfNotCompleted(transaction), failure);
             throw failure;
         }
         return transaction;
+    }
+
+    /** Always attempt both rollback and cache cleanup, preserving the operation's original failure. */
+    private void cleanUpAfterFailure(Runnable cleanup, Throwable failure) {
+        try {
+            cleanup.run();
+        } catch (RuntimeException | Error cleanupFailure) {
+            if (cleanupFailure != failure) {
+                failure.addSuppressed(cleanupFailure);
+            }
+        }
     }
 
     /**

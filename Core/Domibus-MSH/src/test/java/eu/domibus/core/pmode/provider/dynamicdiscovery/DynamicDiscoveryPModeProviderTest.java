@@ -221,6 +221,16 @@ public class DynamicDiscoveryPModeProviderTest {
 
     @Test
     public void testFindDynamicProcesses() throws Exception {
+        // Unit fixture executes the work; real connection/transaction ordering is covered by PModeLockOrderingIT.
+        final eu.domibus.core.multitenancy.lock.SynchronizedTransactionService transactions =
+                org.mockito.Mockito.mock(eu.domibus.core.multitenancy.lock.SynchronizedTransactionService.class);
+        org.mockito.Mockito.when(transactions.execute(org.mockito.Mockito.any(), org.mockito.Mockito.any(), org.mockito.Mockito.any()))
+                .thenAnswer(invocation -> {
+                    synchronized (invocation.getArgument(0)) {
+                        return ((java.util.function.Supplier<?>) invocation.getArgument(1)).get();
+                    }
+                });
+        org.springframework.test.util.ReflectionTestUtils.setField(dynamicDiscoveryPModeProvider, "synchronizedTransactionService", transactions);
         Configuration testData = initializeConfiguration(DYNAMIC_DISCOVERY_ENABLED);
         doReturn(testData).when(configurationDAO).readEager();
         dynamicDiscoveryPModeProvider.init();

@@ -515,12 +515,11 @@ public abstract class CachingPModeProvider extends PModeProvider {
 
     @Override
     public void refresh() {
-        synchronized (configurationLock) {
+        synchronizedTransactionService.execute(configurationLock, () -> {
             clearConfigurationCaches();
-
-            //add here a listener when clearing the pmode cache
-            this.init(); //reloads the config
-        }
+            this.init(); // reload using the connection acquired before the monitor
+            return null;
+        }, this::invalidateConfiguration);
     }
 
     @Override

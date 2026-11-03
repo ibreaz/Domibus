@@ -121,6 +121,9 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
     @Autowired
     private MessageSubmitterImpl messageSubmitter;
 
+    @Autowired
+    private eu.domibus.core.multitenancy.lock.SynchronizedTransactionService synchronizedTransactions;
+
     private byte[] pmode;
 
     @BeforeEach
@@ -516,7 +519,7 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
      * (Save's separate certificate transaction) can create the cycle. As many readers as connections saturate the pool.
      */
     @ParameterizedTest(name = "Connection-pool contention: {0}, readers [{1}], pool [{2}]")
-    @CsvSource({"upload,1,1", "restore,1,1", "save,1,1", "save,1,2", "upload,2,2", "restore,2,2", "save,2,2"})
+    @CsvSource({"upload,1,1", "restore,1,1", "save,1,1", "save,1,2", "upload,2,2", "restore,2,2", "save,2,2", "refresh,1,1"})
     void pmodeWriterMustNotBlockConnectionOwnerAtDomainMonitor(String writerKind, int readers, int poolSize) throws Exception {
         final long archivedId = prepareArchivedPMode();
         final List<Party> parties = partyService.getParties(null, null, null, null, null, 0, Integer.MAX_VALUE);
@@ -578,7 +581,9 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
                     && pool.getHikariPoolMXBean().getActiveConnections() == 0);
             final Callable<Void> write = () -> {
                 writerThread.set(Thread.currentThread());
-                if ("save".equals(writerKind)) {
+                if ("refresh".equals(writerKind)) {
+                    pModeProvider.refresh();
+                } else if ("save".equals(writerKind)) {
                     partyService.updateParties(parties, new HashMap<>());
                 } else if ("restore".equals(writerKind)) {
                     restoreArchivedPMode(archivedId);
@@ -623,7 +628,8 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
                     return reading != null && writing != null && reading.getThreadState() == Thread.State.BLOCKED
                             && reading.getLockOwnerId() == writing.getThreadId()
                             && reading.getLockInfo().getIdentityHashCode() == System.identityHashCode(domainLock)
-                            && Arrays.stream(reading.getStackTrace()).anyMatch(frame -> frame.getMethodName().equals("getDynamicProcesses"));
+                            && Arrays.stream(reading.getStackTrace()).anyMatch(frame -> (frame.getMethodName().equals("getDynamicProcesses")
+                                    || frame.getMethodName().equals("doGetConfiguration")));
                 });
                 cycle.set(readerBlockedByWriter && writing != null
                         && Arrays.stream(writing.getLockedMonitors()).anyMatch(lock -> lock.getIdentityHashCode() == System.identityHashCode(domainLock))
@@ -664,6 +670,51 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
             }
         }
         assertFalse(cycle.get(), "PMode writer owns the domain monitor while waiting for a connection held by a submission blocked on that monitor");
+    }
+
+    /** Real database rollback followed by a transaction-manager error must still run the cleanup callback. */
+    @Test
+    void rollbackFailureStillInvokesCleanupUnderMonitor() throws Exception {
+        final Object lock = ConfigurationLockContainer.getForDomain(domainContextProvider.getCurrentDomain());
+        final long originalVersion = pModeProvider.getCurrentPmode().getId();
+        final String originalEndpoint = pModeProvider.getGatewayParty().getEndpoint();
+        final byte[] changed = changedGatewayEndpoint();
+        final RuntimeException workFailure = new IllegalStateException("Injected work failure");
+        final RuntimeException rollbackFailure = new org.springframework.transaction.TransactionSystemException("Injected rollback reporting failure");
+        final RuntimeException cleanupFailure = new IllegalStateException("Injected cleanup reporting failure");
+        final AtomicBoolean rolledBack = new AtomicBoolean();
+        final AtomicBoolean cleanupCalled = new AtomicBoolean();
+        final Object target = AopTestUtils.getUltimateTargetObject(synchronizedTransactions);
+        final Object originalManager = ReflectionTestUtils.getField(target, "transactionManager");
+        final PlatformTransactionManager failingManager = Mockito.mock(PlatformTransactionManager.class,
+                org.mockito.AdditionalAnswers.delegatesTo(pmodeTransactionManager));
+        Mockito.doAnswer(invocation -> {
+            pmodeTransactionManager.rollback(invocation.getArgument(0));
+            rolledBack.set(true);
+            throw rollbackFailure;
+        }).when(failingManager).rollback(Mockito.any());
+        ReflectionTestUtils.setField(target, "transactionManager", failingManager);
+        try {
+            final RuntimeException reported = assertThrows(RuntimeException.class, () -> synchronizedTransactions.execute(lock, () -> {
+                pModeProvider.updatePModes(changed, "Rollback error probe");
+                throw workFailure;
+            }, () -> {
+                assertTrue(Thread.holdsLock(lock));
+                cleanupCalled.set(true);
+                pModeProvider.invalidateConfiguration();
+                throw cleanupFailure;
+            }));
+            assertSame(workFailure, reported);
+            assertTrue(Arrays.asList(reported.getSuppressed()).contains(rollbackFailure));
+            assertTrue(Arrays.asList(reported.getSuppressed()).contains(cleanupFailure));
+        } finally {
+            ReflectionTestUtils.setField(target, "transactionManager", originalManager);
+        }
+        assertTrue(rolledBack.get(), "The test must execute the real database rollback");
+        assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
+        assertEquals(originalEndpoint, configurationDAO.readEager().getParty().getEndpoint());
+        assertEquals(originalVersion, pModeProvider.getCurrentPmode().getId());
+        assertTrue(cleanupCalled.get(), "Rollback failure must not skip the caller's cleanup callback");
     }
 
     private <T> Future<T> submitPoolWorker(ExecutorService executor, Domain domain, Authentication auth, Callable<T> operation) {

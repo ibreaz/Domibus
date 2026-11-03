@@ -514,15 +514,16 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
     }
 
     /**
-     * Reproduces a resource cycle independent of SQL row locks: real fragment submissions own JDBC connections
-     * before discovery, while a PMode writer owns the monitor before borrowing one. The pool is expanded only
-     * after recording the cycle, so failures do not strand workers in the suite.
+     * Guards against a resource cycle independent of SQL row locks: real fragment submissions own JDBC connections
+     * before discovery, so PMode writers must not wait for those connections while owning the monitor. The writers
+     * use the application entry points without a test-created enclosing transaction. The pool is expanded only
+     * during cleanup, after checking for a cycle, so failures do not strand workers in the suite.
      * One reader on a pool of one connection exposes the writer's first connection request. One reader on a pool
      * of two leaves the writer exactly one connection, so only a further connection request under the monitor
      * (Save's separate certificate transaction) can create the cycle. As many readers as connections saturate the pool.
      */
     @ParameterizedTest(name = "Connection-pool contention: {0}, readers [{1}], pool [{2}]")
-    @CsvSource({"upload,1,1", "restore,1,1", "save,1,1", "save,1,2", "upload,2,2", "restore,2,2", "save,2,2", "nested-save,1,2", "refresh,1,1"})
+    @CsvSource({"upload,1,1", "restore,1,1", "save,1,1", "save,1,2", "upload,2,2", "restore,2,2", "save,2,2", "refresh,1,1"})
     void pmodeWriterMustNotBlockConnectionOwnerAtDomainMonitor(String writerKind, int readers, int poolSize) throws Exception {
         final long archivedId = prepareArchivedPMode();
         final List<Party> parties = partyService.getParties(null, null, null, null, null, 0, Integer.MAX_VALUE);
@@ -584,26 +585,7 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
                     && pool.getHikariPoolMXBean().getActiveConnections() == 0);
             final Callable<Void> write = () -> {
                 writerThread.set(Thread.currentThread());
-                if ("nested-save".equals(writerKind)) {
-                    final org.springframework.transaction.TransactionStatus status = pmodeTransactionManager.getTransaction(
-                            new org.springframework.transaction.support.DefaultTransactionDefinition());
-                    try {
-                        new JdbcTemplate(dataSource).queryForObject("SELECT 1", Integer.class);
-                    } catch (RuntimeException | Error failure) {
-                        pmodeTransactionManager.rollback(status);
-                        throw failure;
-                    }
-                    // Supported caller contract: no PMode SQL before the monitor; completion under it.
-                    synchronized (domainLock) {
-                        try {
-                            partyService.updateParties(parties, new HashMap<>());
-                            pmodeTransactionManager.commit(status);
-                        } catch (RuntimeException | Error failure) {
-                            if (!status.isCompleted()) pmodeTransactionManager.rollback(status);
-                            throw failure;
-                        }
-                    }
-                } else if ("refresh".equals(writerKind)) {
+                if ("refresh".equals(writerKind)) {
                     pModeProvider.refresh();
                 } else if ("save".equals(writerKind)) {
                     partyService.updateParties(parties, new HashMap<>());

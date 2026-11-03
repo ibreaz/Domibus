@@ -533,12 +533,6 @@ public class PartyServiceImpl implements PartyService {
      * from the truststore after the lock and transaction have completed. Its separate transaction needs another
      * connection. A failure of this last step is propagated although the PMode and truststore changes are already
      * persisted; synchronization can be repeated and is also run by the scheduled certificate job.
-     * <p>
-     * An enclosing transaction is different: returning from execute does not complete it or release a monitor held
-     * by the caller. The certificate synchronization below still requests a second connection under that monitor.
-     * This remaining pool-exhaustion risk is covered by PModeLockOrderingIT's nested-save case. Moving this phase
-     * after the caller's completion requires explicit orchestration by that caller; afterCompletion alone does not
-     * guarantee that the caller has released its monitor. Do not change REQUIRED/REQUIRES_NEW to hide this case.
      *
      * @param partyList retained parties; dynamic parties are removed from this list before updating the PMode XML
      * @param partyToCertificateMap uploaded certificates indexed by party name

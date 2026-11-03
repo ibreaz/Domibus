@@ -439,7 +439,7 @@ public class DomainCryptoServiceImplTest {
         final DomainCryptoServiceSpi iamProvider = initWithKeyStoreReadOnly(false);
         when(domibusPropertyProvider.getBooleanProperty(domain, DOMIBUS_EXTENSION_IAM_TRUST_ENABLED)).thenReturn(true);
         Ebms3Converter ebms3Converter = new Ebms3Converter(null, new Ebms3UserMessageMapperImpl(null, null, null, null, null, null, null, null, null, null));
-        MessageUtil messageUtil = new MessageUtil(EBMS3_JAXB_CONTEXT, null, null, null, new XMLUtilImpl(domibusPropertyProvider), null, null, null);
+        MessageUtil messageUtil = new MessageUtil(EBMS3_JAXB_CONTEXT, null, null, null, new XMLUtilImpl(domibusPropertyProvider), null, null);
         domainCryptoService.trustContextUserMessageResolver = new TrustContextUserMessageResolver(new Ebms3MessagingUserMessageDtoMapper(), ebms3Converter, messageUtil);
         return iamProvider;
     }

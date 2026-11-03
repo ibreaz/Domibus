@@ -35,7 +35,7 @@ import static org.mockito.Mockito.when;
  * UserMessage from this access point.
  *
  * @author Ionut Breaz
- * @since 5.2.2
+ * @since 6.0
  */
 @ExtendWith(MockitoExtension.class)
 class ReceiptLegConfigurationExtractorTest {

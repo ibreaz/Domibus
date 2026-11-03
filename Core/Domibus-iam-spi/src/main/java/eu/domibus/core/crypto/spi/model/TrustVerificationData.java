@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
  * Data required for trust verification of incoming certificates.
  *
  * @author Ionut Breaz
- * @since 5.2.2
+ * @since 6.0
  */
 public class TrustVerificationData {
 

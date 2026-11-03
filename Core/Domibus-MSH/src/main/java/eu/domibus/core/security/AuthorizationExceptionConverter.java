@@ -14,7 +14,7 @@ import static eu.domibus.core.security.DomibusAuthorizationError.*;
  * Domibus authorizes a message or, when they also verify trust, during the trust verification.
  *
  * @author Ionut Breaz
- * @since 5.2.2
+ * @since 6.0
  */
 public final class AuthorizationExceptionConverter {
 

@@ -38,7 +38,7 @@ import static eu.domibus.messaging.MessageConstants.EMBS3_MESSAGING_OBJECT;
  * UserMessage expected to have signed the received message.
  *
  * @author Ionut Breaz
- * @since 5.2.2
+ * @since 6.0
  */
 @Service
 public class TrustContextUserMessageResolver {

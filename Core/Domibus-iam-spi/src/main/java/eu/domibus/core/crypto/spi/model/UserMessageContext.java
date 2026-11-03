@@ -7,7 +7,7 @@ import eu.domibus.ext.domain.UserMessageDTO;
  * Contextual UserMessage information required for trust verification and authorization.
  *
  * @author Ionut Breaz
- * @since 5.2.2
+ * @since 6.0
  */
 public class UserMessageContext {
 

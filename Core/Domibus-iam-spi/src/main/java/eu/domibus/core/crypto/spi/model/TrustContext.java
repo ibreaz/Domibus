@@ -10,7 +10,7 @@ import eu.domibus.ext.domain.PartyIdDTO;
  * names the party of that UserMessage expected to have signed the received message.
  *
  * @author Ionut Breaz
- * @since 5.2.2
+ * @since 6.0
  */
 public class TrustContext {
 

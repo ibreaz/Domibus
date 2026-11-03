@@ -17,7 +17,7 @@ import java.util.stream.Stream;
  * active: this includes the default one, used when no authorization extension is installed.
  *
  * @author Ionut Breaz
- * @since 5.2.2
+ * @since 6.0
  */
 class AuthorizationExceptionConverterTest {
 

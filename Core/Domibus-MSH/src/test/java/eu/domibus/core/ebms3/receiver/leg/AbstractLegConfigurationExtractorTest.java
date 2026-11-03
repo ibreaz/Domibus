@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * @author Ionut Breaz
- * @since 5.2.2
+ * @since 6.0
  */
 class AbstractLegConfigurationExtractorTest {
 

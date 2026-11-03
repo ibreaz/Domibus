@@ -1,5 +1,7 @@
 package eu.domibus.core.multitenancy.lock;
 
+import eu.domibus.logging.DomibusLogger;
+import eu.domibus.logging.DomibusLoggerFactory;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.hibernate.Session;
@@ -16,6 +18,8 @@ import java.util.function.Supplier;
  * Runs work under a Java lock with REQUIRED transaction propagation.
  * Obtains the transaction's JDBC connection before acquiring the lock to avoid
  * a deadlock with threads that hold connections while waiting for the same lock.
+ * Used, for example, by CachingPModeProvider.updatePModes for PMode upload and
+ * Restore, and by PartyServiceImpl.updateParties for Admin Console Parties Save.
  *
  * Completes a transaction started by this service before releasing the lock.
  * An existing caller transaction remains open; the caller must hold the same
@@ -28,6 +32,8 @@ import java.util.function.Supplier;
  */
 @Service
 public class SynchronizedTransactionService {
+
+    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(SynchronizedTransactionService.class);
 
     private final PlatformTransactionManager transactionManager;
 
@@ -47,6 +53,7 @@ public class SynchronizedTransactionService {
             @Override
             public void afterCompletion(int status) {
                 if (status != STATUS_COMMITTED) {
+                    LOG.debug("Running action after transaction completion without commit; status [{}]", status);
                     action.run();
                 }
             }
@@ -80,8 +87,12 @@ public class SynchronizedTransactionService {
      * Requests commit before rethrowing a checked exception, matching Spring's default rollback policy.
      */
     public <T, E extends Exception> T executeChecked(Object lock, TransactionWork<T, E> work, Runnable onFailure) throws E {
+        final int lockId = System.identityHashCode(lock);
+        LOG.debug("Starting transaction work for Java lock [{}]", lockId);
         final TransactionStatus transaction = beginTransactionHoldingConnection();
+        LOG.debug("Waiting for Java lock [{}]; new transaction [{}]", lockId, transaction.isNewTransaction());
         synchronized (lock) {
+            LOG.debug("Acquired Java lock [{}]", lockId);
             try {
                 final T result;
                 try {
@@ -89,13 +100,18 @@ public class SynchronizedTransactionService {
                 } catch (RuntimeException | Error failure) {
                     throw failure;
                 } catch (Exception businessFailure) {
+                    LOG.debug("Requesting commit after checked exception; lock [{}], new transaction [{}]", lockId, transaction.isNewTransaction());
                     transactionManager.commit(transaction);
+                    LOG.debug("Commit request returned; lock [{}], caller transaction remains open [{}]", lockId, !transaction.isNewTransaction());
                     throw businessFailure;
                 }
+                LOG.debug("Requesting commit; lock [{}], new transaction [{}]", lockId, transaction.isNewTransaction());
                 transactionManager.commit(transaction);
+                LOG.debug("Commit request returned; lock [{}], caller transaction remains open [{}]", lockId, !transaction.isNewTransaction());
                 return result;
             } catch (RuntimeException | Error failure) {
                 cleanUpAfterFailure(() -> rollbackIfNotCompleted(transaction), failure);
+                LOG.debug("Running failure cleanup under Java lock [{}]", lockId);
                 cleanUpAfterFailure(onFailure, failure);
                 throw failure;
             }
@@ -109,9 +125,11 @@ public class SynchronizedTransactionService {
     private TransactionStatus beginTransactionHoldingConnection() {
         final TransactionStatus transaction = transactionManager.getTransaction(new DefaultTransactionDefinition());
         try {
+            LOG.debug("Obtaining JDBC connection; new transaction [{}]", transaction.isNewTransaction());
             // The empty callback forces JDBC connection acquisition without executing SQL.
             entityManager.unwrap(Session.class).doWork(connection -> {
             });
+            LOG.debug("JDBC connection obtained; new transaction [{}]", transaction.isNewTransaction());
         } catch (RuntimeException | Error failure) {
             cleanUpAfterFailure(() -> rollbackIfNotCompleted(transaction), failure);
             throw failure;
@@ -136,7 +154,11 @@ public class SynchronizedTransactionService {
      */
     private void rollbackIfNotCompleted(TransactionStatus transaction) {
         if (!transaction.isCompleted()) {
+            LOG.debug("Requesting rollback; new transaction [{}]", transaction.isNewTransaction());
             transactionManager.rollback(transaction);
+            LOG.debug("Rollback request returned; caller transaction remains open [{}]", !transaction.isNewTransaction());
+        } else {
+            LOG.debug("Skipping rollback: transaction status is already completed");
         }
     }
 }

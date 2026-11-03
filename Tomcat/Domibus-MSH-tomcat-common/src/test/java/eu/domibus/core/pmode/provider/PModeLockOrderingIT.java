@@ -78,6 +78,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DEPLOYMENT_CLUSTERED;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -126,6 +127,15 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
 
     @Autowired
     private eu.domibus.core.certificate.CertificateDao certificateDao;
+
+    @Autowired
+    private eu.domibus.web.rest.TestingResource testingResource;
+    @Autowired
+    private eu.domibus.core.clustering.ControllerListenerService controllerListener;
+    @Autowired
+    private eu.domibus.core.ebms3.receiver.policy.SetPolicyInServerInterceptor incomingPolicy;
+    @Autowired
+    private eu.domibus.test.common.SoapSampleUtil soapSampleUtil;
 
     private byte[] pmode;
 
@@ -513,6 +523,26 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
         assertEquals("http://changed.example/msh", pModeProvider.getGatewayParty().getEndpoint());
     }
 
+    @Test
+    void realRetentionMustNotInvertConnectionAndMonitor() throws Exception {
+        pmodeWriterMustNotBlockConnectionOwnerAtDomainMonitor("retention-service", 1, 1);
+    }
+
+    @Test
+    void realTestingPageMustNotInvertConnectionAndMonitor() throws Exception {
+        pmodeWriterMustNotBlockConnectionOwnerAtDomainMonitor("testing-page", 1, 1);
+    }
+
+    @Test
+    void realClusterListenerMustNotInvertConnectionAndMonitor() throws Exception {
+        pmodeWriterMustNotBlockConnectionOwnerAtDomainMonitor("cluster-listener", 1, 1);
+    }
+
+    @Test
+    void realIncomingPolicyMustNotInvertConnectionAndMonitor() throws Exception {
+        pmodeWriterMustNotBlockConnectionOwnerAtDomainMonitor("incoming-policy", 1, 1);
+    }
+
     /**
      * Guards against a resource cycle independent of SQL row locks: real fragment submissions own JDBC connections
      * before discovery, so PMode writers must not wait for those connections while owning the monitor. The writers
@@ -543,10 +573,38 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
         final CountDownLatch archiveRead = new CountDownLatch(1);
         final CountDownLatch resumeRestore = new CountDownLatch(1);
         final AtomicBoolean cycle = new AtomicBoolean();
+        final CountDownLatch flowReady = new CountDownLatch(1);
+        final CountDownLatch resumeFlow = new CountDownLatch(1);
+        final AtomicBoolean actualFlowReached = new AtomicBoolean();
+        final AtomicBoolean dynamicReloadReached = new AtomicBoolean();
+        final String originalEncryption = domibusPropertyProvider.getProperty("domibus.security.encryption.enabled");
+        final AtomicReference<String> expiredParty = new AtomicReference<>();
         final RuntimeException stopReader = new RuntimeException("Stop test fragment after real PMode resolution; roll back its transaction");
         final Advised providerProxy = (Advised) pModeProvider;
         final Advised serviceProxy = (Advised) pModeService;
         final MethodInterceptor readerProbe = invocation -> {
+            if (Thread.currentThread() == writerThread.get()) {
+                if ("retention-service".equals(writerKind) && "removePartiesAndPersist".equals(invocation.getMethod().getName())) {
+                    assertEquals(List.of(expiredParty.get()), invocation.getArguments()[0]);
+                    assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
+                    actualFlowReached.set(true);
+                    flowReady.countDown();
+                    assertTrue(resumeFlow.await(15, TimeUnit.SECONDS));
+                }
+                if ("cluster-listener".equals(writerKind) && "removeParties".equals(invocation.getMethod().getName())) {
+                    assertTrue(TransactionSynchronizationManager.isActualTransactionActive(), "Real listener must supply its transaction");
+                    actualFlowReached.set(true);
+                }
+                if ("incoming-policy".equals(writerKind) && "findUserMessageExchangeContext".equals(invocation.getMethod().getName())) {
+                    actualFlowReached.set(true);
+                    assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
+                    assertEquals(0, pool.getHikariPoolMXBean().getActiveConnections(), "Earlier SOAP conversion SQL must have released its connection");
+                    flowReady.countDown();
+                    assertTrue(resumeFlow.await(15, TimeUnit.SECONDS));
+                    LOG.info("Incoming policy reaches PMode: transaction active [{}], pool active [{}]",
+                            TransactionSynchronizationManager.isActualTransactionActive(), pool.getHikariPoolMXBean().getActiveConnections());
+                }
+            }
             if (!readerThreads.contains(Thread.currentThread())
                     || !"findUserMessageExchangeContext".equals(invocation.getMethod().getName())) {
                 return invocation.proceed();
@@ -572,10 +630,31 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
             }
             return invocation.proceed();
         };
+        final MethodInterceptor incomingReloadProbe = invocation -> {
+            if (Thread.currentThread() == writerThread.get() && "readEager".equals(invocation.getMethod().getName())
+                    && Arrays.stream(Thread.currentThread().getStackTrace()).anyMatch(frame -> "getDynamicProcesses".equals(frame.getMethodName()))) {
+                dynamicReloadReached.set(true);
+                LOG.info("Incoming getDynamicProcesses reload: monitor [{}], transaction [{}], active connections [{}]",
+                        Thread.holdsLock(domainLock), TransactionSynchronizationManager.isActualTransactionActive(), pool.getHikariPoolMXBean().getActiveConnections());
+            }
+            return invocation.proceed();
+        };
+        final Advised configurationProxy = (Advised) configurationDAO;
         final List<Future<?>> readerFutures = new ArrayList<>();
         Future<?> writer = null;
         try {
             domibusPropertyProvider.setBooleanProperty(domain, discoveryProperty, true);
+            if ("retention-service".equals(writerKind)) {
+                expiredParty.set(createIncomingDynamicPartyForRetention());
+            }
+            if ("testing-page".equals(writerKind) || "cluster-listener".equals(writerKind)) {
+                invalidateThroughFailedUpload();
+            }
+            if ("incoming-policy".equals(writerKind)) {
+                uploadPMode(SERVICE_PORT);
+                domibusPropertyProvider.setBooleanProperty("domibus.security.encryption.enabled", false);
+            }
+            configurationProxy.addAdvice(0, incomingReloadProbe);
             providerProxy.addAdvice(0, readerProbe);
             serviceProxy.addAdvice(0, restoreProbe);
             pool.setMinimumIdle(0);
@@ -585,7 +664,31 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
                     && pool.getHikariPoolMXBean().getActiveConnections() == 0);
             final Callable<Void> write = () -> {
                 writerThread.set(Thread.currentThread());
-                if ("refresh".equals(writerKind)) {
+                if ("retention-service".equals(writerKind)) {
+                    partyService.removeDynamicPartiesOlderThan(new java.util.Date(System.currentTimeMillis() + 86400000L));
+                    assertNull(pModeProvider.getPartyByName(expiredParty.get()));
+                } else if ("testing-page".equals(writerKind)) {
+                    assertNotNull(testingResource.getSenderParty());
+                    actualFlowReached.set(true);
+                } else if ("cluster-listener".equals(writerKind)) {
+                    final org.apache.activemq.command.ActiveMQTextMessage command = new org.apache.activemq.command.ActiveMQTextMessage();
+                    command.setStringProperty(Command.COMMAND, Command.DELETE_PMODE_PARTIES);
+                    command.setStringProperty(eu.domibus.messaging.MessageConstants.DOMAIN, domain.getCode());
+                    command.setStringProperty(CommandProperty.ORIGIN_SERVER, "17629-peer-node");
+                    command.setStringProperty(CommandProperty.PMODE_PARTY_NAMES, "red_gw");
+                    controllerListener.onMessage(command);
+                } else if ("incoming-policy".equals(writerKind)) {
+                    final org.apache.cxf.binding.soap.SoapMessage message = soapSampleUtil.createSoapMessage("SOAPMessage2.xml", UUID.randomUUID() + "@domibus.eu");
+                    final String xml = getResourceFromClasspathAsString("dataset/as4/SOAPMessage2.xml")
+                            .replace("MESSAGE_ID", UUID.randomUUID() + "@domibus.eu")
+                            .replace(">domibus-blue</eb:PartyId>", ">17629-unknown-sender</eb:PartyId>");
+                    message.setContent(javax.xml.stream.XMLStreamReader.class, javax.xml.stream.XMLInputFactory.newInstance()
+                            .createXMLStreamReader(new java.io.StringReader(xml)));
+                    message.setContent(InputStream.class, new java.io.ByteArrayInputStream(xml.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                    final org.apache.cxf.interceptor.Fault fault = assertThrows(org.apache.cxf.interceptor.Fault.class, () -> incomingPolicy.handleMessage(message));
+                    assertInstanceOf(eu.domibus.core.ebms3.EbMS3Exception.class, fault.getCause());
+                    assertTrue(dynamicReloadReached.get(), "The incoming SOAP flow must reach getDynamicProcesses and refresh before rejecting the unknown sender");
+                } else if ("refresh".equals(writerKind)) {
                     pModeProvider.refresh();
                 } else if ("save".equals(writerKind)) {
                     partyService.updateParties(parties, new HashMap<>());
@@ -596,6 +699,10 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
                 }
                 return null;
             };
+            if ("retention-service".equals(writerKind) || "incoming-policy".equals(writerKind)) {
+                writer = submitPoolWorker(workers, domain, auth, write);
+                assertTrue(flowReady.await(10, TimeUnit.SECONDS), "Real flow must reach the pre-monitor probe");
+            }
             if ("restore".equals(writerKind)) {
                 writer = submitPoolWorker(workers, domain, auth, write);
                 assertTrue(archiveRead.await(10, TimeUnit.SECONDS));
@@ -620,6 +727,7 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
                 writer = submitPoolWorker(workers, domain, auth, write);
             } else {
                 resumeRestore.countDown();
+                resumeFlow.countDown();
             }
             final Future<?> runningWriter = writer;
             await().atMost(10, TimeUnit.SECONDS).until(() -> runningWriter.isDone()
@@ -653,6 +761,7 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
             pool.setMinimumIdle(originalMin);
             resumeReaders.countDown();
             resumeRestore.countDown();
+            resumeFlow.countDown();
             try {
                 // A borrower triggers pool expansion immediately; changing the limits alone waits for housekeeping.
                 try (java.sql.Connection ignored = pool.getConnection()) {
@@ -668,12 +777,213 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
             } finally {
                 workers.shutdownNow();
                 assertTrue(workers.awaitTermination(10, TimeUnit.SECONDS));
+                configurationProxy.removeAdvice(incomingReloadProbe);
                 providerProxy.removeAdvice(readerProbe);
                 serviceProxy.removeAdvice(restoreProbe);
+                if (expiredParty.get() != null) {
+                    partyService.removeDynamicPartiesOlderThan(new java.util.Date(System.currentTimeMillis() + 86400000L));
+                }
+                domibusPropertyProvider.setProperty("domibus.security.encryption.enabled", originalEncryption);
                 domibusPropertyProvider.setBooleanProperty(domain, discoveryProperty, originalDiscovery);
             }
         }
+        if (List.of("retention-service", "testing-page", "cluster-listener", "incoming-policy").contains(writerKind)) {
+            assertTrue(actualFlowReached.get(), "Real entry point was not reached");
+        }
+        if ("cluster-listener".equals(writerKind)) {
+            // onMessage clears its thread's domain on exit; verify from the caller's domain context after completion.
+            assertNull(pModeProvider.getPartyByName("red_gw"), "The cluster command must evict the cached party");
+            assertTrue(configurationDAO.readEager().getBusinessProcesses().getParties().stream()
+                    .anyMatch(party -> "red_gw".equals(party.getName())),
+                    "Committing the listener transaction must not persist cache-only removal");
+        }
         assertFalse(cycle.get(), "PMode writer owns the domain monitor while waiting for a connection held by a submission blocked on that monitor");
+    }
+
+    private void uploadIncomingDynamicPMode() throws Exception {
+        String xml = getResourceFromClasspathAsString("dataset/pmode/PModeTemplate.xml");
+        xml = xml.replace("</businessProcesses>", """
+                <process name="tc1DynamicProcess" agreement="" binding="push" initiatorRole="defaultSenderRole" mep="oneway" responderRole="defaultReceiverRole">
+                    <responderParties><responderParty name="blue_gw"/></responderParties>
+                    <legs><leg name="pushTestcase1tc1Action"/></legs>
+                </process></businessProcesses>
+                """);
+        pModeService.updatePModeFile(xml.getBytes(java.nio.charset.StandardCharsets.UTF_8), "Real retention setup");
+    }
+
+    private String createIncomingDynamicPartyForRetention() throws Exception {
+        uploadIncomingDynamicPMode();
+        final UserMessage message = new MessageTestUtility().createSampleDefaultUserMessage();
+        message.getPartyInfo().getTo().getToPartyId().setValue("domibus-blue");
+        message.getPartyInfo().getFrom().getFromPartyId().setValue("17629-expired-incoming-party");
+        message.setMessageId(UUID.randomUUID() + "@domibus.eu");
+        final String party = pModeProvider.findUserMessageExchangeContext(message, MSHRole.RECEIVING,
+                eu.domibus.api.model.ProcessingType.PUSH, null, eu.domibus.api.model.DynamicDiscoveryValueSource.PARTY_TO).getSenderParty();
+        assertTrue(pModeProvider.getPartyByName(party).isDynamic());
+        assertTrue(dynamicPartyDao.findDynamicParties().stream().anyMatch(value -> party.equals(value.getName())));
+        return party;
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void retentionFailureRollsBackRowsAndInvalidatesCache(boolean failAtCommit) throws Exception {
+        final Domain domain = domainContextProvider.getCurrentDomain();
+        final boolean discoveryEnabled = domibusPropertyProvider.getBooleanProperty(domain, DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY);
+        final RuntimeException failure = new IllegalStateException("Injected retention failure");
+        final AtomicBoolean rolledBackUnderMonitor = new AtomicBoolean();
+        final Advised daoProxy = (Advised) dynamicPartyDao;
+        final MethodInterceptor rejectRemoval = invocation -> {
+            final Object result = invocation.proceed();
+            if ("deleteByName".equals(invocation.getMethod().getName())) {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void beforeCommit(boolean readOnly) {
+                        if (failAtCommit) throw failure;
+                    }
+
+                    @Override
+                    public void afterCompletion(int status) {
+                        rolledBackUnderMonitor.set(status == STATUS_ROLLED_BACK
+                                && Thread.holdsLock(ConfigurationLockContainer.getForDomain(domain)));
+                    }
+                });
+                if (!failAtCommit) throw failure;
+            }
+            return result;
+        };
+        try {
+            domibusPropertyProvider.setBooleanProperty(domain, DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, true);
+            final String party = createIncomingDynamicPartyForRetention();
+            daoProxy.addAdvice(0, rejectRemoval);
+            try {
+                final RuntimeException reported = assertThrows(RuntimeException.class,
+                        () -> partyService.removeDynamicPartiesOlderThan(new java.util.Date(System.currentTimeMillis() + 86400000L)));
+                assertTrue(reported == failure || org.apache.commons.lang3.exception.ExceptionUtils.getThrowableList(reported).contains(failure));
+            } finally {
+                daoProxy.removeAdvice(rejectRemoval);
+            }
+            assertTrue(rolledBackUnderMonitor.get(), "Retention rollback must finish before releasing the monitor");
+            assertConfigurationCachesInvalidated();
+            assertNotNull(dynamicPartyDao.findAnyByName(party), "Failed retention must preserve the persisted party");
+            assertNotNull(pModeProvider.getPartyByName(party), "Reload must recover the rolled-back party");
+            partyService.removeDynamicPartiesOlderThan(new java.util.Date(System.currentTimeMillis() + 86400000L));
+            assertNull(dynamicPartyDao.findAnyByName(party));
+            assertNull(pModeProvider.getPartyByName(party));
+        } finally {
+            domibusPropertyProvider.setBooleanProperty(domain, DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, discoveryEnabled);
+        }
+    }
+
+    @Test
+    void incomingRegistrationRetriesAnOwnedTransactionAfterOptimisticCommitFailure() throws Exception {
+        final Domain domain = domainContextProvider.getCurrentDomain();
+        final boolean discoveryEnabled = domibusPropertyProvider.getBooleanProperty(domain, DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY);
+        final String encryptionEnabled = domibusPropertyProvider.getProperty("domibus.security.encryption.enabled");
+        final java.util.concurrent.atomic.AtomicInteger attempts = new java.util.concurrent.atomic.AtomicInteger();
+        final List<Integer> completions = new ArrayList<>();
+        final Advised daoProxy = (Advised) dynamicPartyDao;
+        final MethodInterceptor conflictAtFirstCommit = invocation -> {
+            final Object result = invocation.proceed();
+            if ("persistDynamicParty".equals(invocation.getMethod().getName())) {
+                final int attempt = attempts.incrementAndGet();
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void beforeCommit(boolean readOnly) {
+                        if (attempt == 1) throw new jakarta.persistence.OptimisticLockException("Injected concurrent party update");
+                    }
+
+                    @Override
+                    public void afterCompletion(int status) {
+                        assertTrue(Thread.holdsLock(ConfigurationLockContainer.getForDomain(domain)));
+                        completions.add(status);
+                    }
+                });
+            }
+            return result;
+        };
+        try {
+            domibusPropertyProvider.setBooleanProperty(domain, DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, true);
+            domibusPropertyProvider.setBooleanProperty("domibus.security.encryption.enabled", false);
+            uploadIncomingDynamicPMode();
+            final String messageId = UUID.randomUUID() + "@domibus.eu";
+            final org.apache.cxf.binding.soap.SoapMessage message = soapSampleUtil.createSoapMessage("SOAPMessage2.xml", messageId);
+            final String xml = getResourceFromClasspathAsString("dataset/as4/SOAPMessage2.xml")
+                    .replace("MESSAGE_ID", messageId)
+                    .replace(">domibus-blue</eb:PartyId>", ">17629-retried-incoming-party</eb:PartyId>")
+                    .replace(">domibus-red</eb:PartyId>", ">domibus-blue</eb:PartyId>");
+            message.setContent(javax.xml.stream.XMLStreamReader.class,
+                    javax.xml.stream.XMLInputFactory.newFactory().createXMLStreamReader(new java.io.StringReader(xml)));
+            message.setContent(InputStream.class, new java.io.ByteArrayInputStream(xml.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            daoProxy.addAdvice(0, conflictAtFirstCommit);
+            try {
+                incomingPolicy.handleMessage(message);
+            } finally {
+                daoProxy.removeAdvice(conflictAtFirstCommit);
+            }
+            assertEquals(2, attempts.get(), "A failed owned transaction must not poison the retry");
+            assertEquals(List.of(TransactionSynchronization.STATUS_ROLLED_BACK, TransactionSynchronization.STATUS_COMMITTED), completions);
+            final List<eu.domibus.common.model.parties.DynamicParty> parties = dynamicPartyDao.findDynamicParties();
+            assertEquals(1, parties.size());
+            assertNotNull(pModeProvider.getPartyByName(parties.get(0).getName()));
+        } finally {
+            domibusPropertyProvider.setProperty("domibus.security.encryption.enabled", encryptionEnabled);
+            domibusPropertyProvider.setBooleanProperty(domain, DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, discoveryEnabled);
+        }
+    }
+
+    private void invalidateThroughFailedUpload() throws Exception {
+        final RuntimeException rejection = new IllegalStateException("Injected failure before PMode commit");
+        final Advised proxy = (Advised) configurationDAO;
+        final MethodInterceptor rejectCommit = invocation -> {
+            final Object result = invocation.proceed();
+            if ("flush".equals(invocation.getMethod().getName())) {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void beforeCommit(boolean readOnly) { throw rejection; }
+                });
+            }
+            return result;
+        };
+        proxy.addAdvice(0, rejectCommit);
+        try {
+            assertSame(rejection, assertThrows(RuntimeException.class,
+                    () -> pModeService.updatePModeFile(changedGatewayEndpoint(), "Expected rollback before cold read")));
+        } finally {
+            proxy.removeAdvice(rejectCommit);
+        }
+        assertConfigurationCachesInvalidated();
+    }
+
+    /** Characterizes REQUIRED participation: catching a reload failure cannot make the outer transaction committable. */
+    @Test
+    void caughtRefreshFailureMarksEnclosingTransactionRollbackOnly() {
+        final RuntimeException failure = new IllegalStateException("Injected configuration reload failure");
+        final AtomicBoolean reached = new AtomicBoolean();
+        final Advised daoProxy = (Advised) configurationDAO;
+        final MethodInterceptor rejectReload = invocation -> {
+            if ("readEager".equals(invocation.getMethod().getName())) {
+                reached.set(true);
+                throw failure;
+            }
+            return invocation.proceed();
+        };
+        final long originalVersion = pModeProvider.getCurrentPmode().getId();
+        daoProxy.addAdvice(0, rejectReload);
+        try {
+            assertThrows(org.springframework.transaction.UnexpectedRollbackException.class,
+                    () -> new TransactionTemplate(pmodeTransactionManager).execute(status -> {
+                        assertSame(failure, assertThrows(RuntimeException.class, pModeProvider::refresh));
+                        assertTrue(status.isRollbackOnly());
+                        assertConfigurationCachesInvalidated();
+                        return null;
+                    }));
+        } finally {
+            daoProxy.removeAdvice(rejectReload);
+        }
+        assertTrue(reached.get());
+        assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
+        assertEquals(originalVersion, pModeProvider.getCurrentPmode().getId());
+        assertDoesNotThrow(pModeProvider::refresh);
     }
 
     /** Real database rollback followed by a transaction-manager error must still run the cleanup callback. */

@@ -54,11 +54,32 @@ public class SynchronizedTransactionService {
      * @return the result of the work
      */
     public <T> T execute(Object lock, Supplier<T> work, Runnable onFailure) {
+        return executeChecked(lock, work::get, onFailure);
+    }
+
+    @FunctionalInterface
+    public interface TransactionWork<T, E extends Exception> {
+        T execute() throws E;
+    }
+
+    /**
+     * Variant for checked business exceptions. Like Spring's default @Transactional policy, checked exceptions
+     * do not request rollback; runtime failures and errors do. Completion still happens while holding the lock.
+     */
+    public <T, E extends Exception> T executeChecked(Object lock, TransactionWork<T, E> work, Runnable onFailure) throws E {
         // begin the transaction and take its connection now, before waiting for the lock
         final TransactionStatus transaction = beginTransactionHoldingConnection();
         synchronized (lock) {
             try {
-                final T result = work.get();
+                final T result;
+                try {
+                    result = work.execute();
+                } catch (RuntimeException | Error failure) {
+                    throw failure;
+                } catch (Exception businessFailure) {
+                    transactionManager.commit(transaction);
+                    throw businessFailure;
+                }
                 // committed while the lock is still held; a joined transaction is committed by its owner
                 transactionManager.commit(transaction);
                 return result;

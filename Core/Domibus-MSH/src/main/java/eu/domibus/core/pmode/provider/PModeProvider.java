@@ -118,7 +118,7 @@ public abstract class PModeProvider {
     /**
      * Discards the loaded PMode and derived process caches for the current domain without reloading the database.
      * Used when a party-list save fails inside an open transaction: an immediate refresh could reload its uncommitted
-     * changes. This is an explicit invalidation operation, not a transaction-completion callback or cluster broadcast.
+     * changes. It can also be called on transaction rollback; it does not reload or broadcast to the cluster.
      */
     public abstract void invalidateConfiguration();
 
@@ -262,10 +262,10 @@ public abstract class PModeProvider {
     }
 
     /**
-     * Register only after validation: a rejected upload must retain the active configuration. Once writes begin,
-     * invalidate on rollback (including a later rollback of Parties Save) without reloading uncommitted state.
+     * Invalidate on rollback, including a later rollback of the caller, without reloading uncommitted state.
+     * PMode upload registers this only after validation so a rejected upload retains the active configuration.
      */
-    private void invalidateConfigurationOnRollback() {
+    protected void invalidateConfigurationOnRollback() {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCompletion(int status) {

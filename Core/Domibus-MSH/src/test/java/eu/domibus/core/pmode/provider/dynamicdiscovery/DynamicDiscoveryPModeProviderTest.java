@@ -219,9 +219,7 @@ public class DynamicDiscoveryPModeProviderTest {
         assertTrue(dynamicDiscoveryPModeProvider.dynamicDiscoveryService instanceof DynamicDiscoveryServicePEPPOL);
     }
 
-    @Test
-    public void testFindDynamicProcesses() throws Exception {
-        // Unit fixture executes the work; real connection/transaction ordering is covered by PModeLockOrderingIT.
+    private void useSynchronousTransactions(DynamicDiscoveryPModeProvider provider) {
         final eu.domibus.core.multitenancy.lock.SynchronizedTransactionService transactions =
                 org.mockito.Mockito.mock(eu.domibus.core.multitenancy.lock.SynchronizedTransactionService.class);
         org.mockito.Mockito.when(transactions.execute(org.mockito.Mockito.any(), org.mockito.Mockito.any(), org.mockito.Mockito.any()))
@@ -230,7 +228,13 @@ public class DynamicDiscoveryPModeProviderTest {
                         return ((java.util.function.Supplier<?>) invocation.getArgument(1)).get();
                     }
                 });
-        org.springframework.test.util.ReflectionTestUtils.setField(dynamicDiscoveryPModeProvider, "synchronizedTransactionService", transactions);
+        org.springframework.test.util.ReflectionTestUtils.setField(provider, "synchronizedTransactionService", transactions);
+    }
+
+    @Test
+    public void testFindDynamicProcesses() throws Exception {
+        // Unit fixture executes the work; real connection/transaction ordering is covered by PModeLockOrderingIT.
+        useSynchronousTransactions(dynamicDiscoveryPModeProvider);
         Configuration testData = initializeConfiguration(DYNAMIC_DISCOVERY_ENABLED);
         doReturn(testData).when(configurationDAO).readEager();
         dynamicDiscoveryPModeProvider.init();
@@ -280,6 +284,7 @@ public class DynamicDiscoveryPModeProviderTest {
         DynamicDiscoveryPModeProvider classUnderTest = mock(DynamicDiscoveryPModeProvider.class, withSettings().defaultAnswer(CALLS_REAL_METHODS));
         doReturn(testData).when(classUnderTest).doGetConfiguration();
         doNothing().when(classUnderTest).refresh();
+        useSynchronousTransactions(classUnderTest);
         ReflectionTestUtils.setField(classUnderTest, "domainProvider", domainProvider);
         ReflectionTestUtils.setField(classUnderTest, "domibusPropertyProvider", domibusPropertyProvider);
 
@@ -406,6 +411,7 @@ public class DynamicDiscoveryPModeProviderTest {
         DynamicDiscoveryPModeProvider classUnderTest = mock(DynamicDiscoveryPModeProvider.class, withSettings().defaultAnswer(CALLS_REAL_METHODS));
         doReturn(testData).when(classUnderTest).doGetConfiguration();
         doNothing().when(classUnderTest).refresh();
+        useSynchronousTransactions(classUnderTest);
         classUnderTest.dynamicResponderProcesses = classUnderTest.findDynamicResponderProcesses();
 
         UserMessage userMessage = buildUserMessageForDoDynamicThingsWithArguments(null, null, null, UNKNOWN_DYNAMIC_RESPONDER_PARTYID_VALUE, UNKNOWN_DYNAMIC_RESPONDER_PARTYID_TYPE, UNKNOWN_DYNAMIC_INITIATOR_PARTYID_VALUE, UNKNOWN_DYNAMIC_INITIATOR_PARTYID_TYPE, UUID.randomUUID().toString());

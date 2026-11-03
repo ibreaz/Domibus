@@ -76,7 +76,7 @@ public abstract class CachingPModeProvider extends PModeProvider {
     private final Object configurationLock;
 
     @Autowired
-    private SynchronizedTransactionService synchronizedTransactionService;
+    protected SynchronizedTransactionService synchronizedTransactionService;
 
     public CachingPModeProvider(Domain domain) {
         this.domain = domain;
@@ -85,11 +85,12 @@ public abstract class CachingPModeProvider extends PModeProvider {
 
     public Configuration doGetConfiguration() {
         if (this.configuration == null) {
-            synchronized (configurationLock) {
+            return synchronizedTransactionService.execute(configurationLock, () -> {
                 if (this.configuration == null) {
                     this.init();
                 }
-            }
+                return this.configuration;
+            }, this::invalidateConfiguration);
         }
         return this.configuration;
     }
@@ -514,12 +515,11 @@ public abstract class CachingPModeProvider extends PModeProvider {
 
     @Override
     public void refresh() {
-        synchronized (configurationLock) {
+        synchronizedTransactionService.execute(configurationLock, () -> {
             clearConfigurationCaches();
-
-            //add here a listener when clearing the pmode cache
-            this.init(); //reloads the config
-        }
+            this.init(); // reload using the connection acquired before the monitor
+            return null;
+        }, this::invalidateConfiguration);
     }
 
     @Override
@@ -596,30 +596,31 @@ public abstract class CachingPModeProvider extends PModeProvider {
      * @throws EbMS3Exception
      */
     public int synchronizedCall(CallableMethod method) throws EbMS3Exception {
-        synchronized (configurationLock) {
-            int maxAttempts = domibusPropertyProvider.getIntegerProperty(DOMIBUS_PMODE_UPDATE_LOCK_OPTIMISTIC_ATTEMPTS_MAX);
-            // always try at least once
-            maxAttempts = maxAttempts <= 0 ? 1 : maxAttempts;
+        int maxAttempts = domibusPropertyProvider.getIntegerProperty(DOMIBUS_PMODE_UPDATE_LOCK_OPTIMISTIC_ATTEMPTS_MAX);
+        // always try at least once
+        maxAttempts = maxAttempts <= 0 ? 1 : maxAttempts;
 
-            for (int attemptNo = 0; attemptNo < maxAttempts; attemptNo++) {
-                try {
-                    LOG.trace("Executing method [{}] at attempt no [{}]", method.getClass(), attemptNo);
-
+        for (int attemptNo = 0; attemptNo < maxAttempts; attemptNo++) {
+            try {
+                LOG.trace("Executing method [{}] at attempt no [{}]", method.getClass(), attemptNo);
+                synchronizedTransactionService.executeChecked(configurationLock, () -> {
+                    invalidateConfigurationOnRollback();
                     method.execute();
-
-                    LOG.trace("Executed method [{}] at attempt no [{}]", method.getClass(), attemptNo);
-                    return attemptNo;
-                } catch (OptimisticLockException | ObjectOptimisticLockingFailureException ex) {
-                    // checks here to avoid unnecessary refresh
-                    if (attemptNo == maxAttempts - 1) {
-                        throw new DomibusSynchronizationException("Could not persist pMode after " + maxAttempts + " retrials", ex);
-                    }
-                    LOG.warn("Could not execute [{}] due to conflict (optimistic locking failed); retrying [{}] time...", method.getClass(), attemptNo + 1, ex);
-                    refresh();
+                    return null;
+                }, this::invalidateConfiguration);
+                LOG.trace("Executed method [{}] at attempt no [{}]", method.getClass(), attemptNo);
+                return attemptNo;
+            } catch (OptimisticLockException | ObjectOptimisticLockingFailureException ex) {
+                if (attemptNo == maxAttempts - 1) {
+                    throw new DomibusSynchronizationException("Could not persist pMode after " + maxAttempts + " retrials", ex);
                 }
+                LOG.warn("Could not execute [{}] due to conflict (optimistic locking failed); retrying [{}] time...", method.getClass(), attemptNo + 1, ex);
+                // An owned failed transaction has finished and the monitor is released before acquiring another
+                // connection for reload/retry. REQUIRED still leaves an enclosing transaction with its caller.
+                refresh();
             }
-            throw new DomibusSynchronizationException("Could not persist pMode after " + maxAttempts + " attempts");
         }
+        throw new DomibusSynchronizationException("Could not persist pMode after " + maxAttempts + " attempts");
     }
 
     @Override

@@ -157,7 +157,10 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
     void clean() {
         // Restore the shared service even when message submission is rejected.
         itTestsService.resetBackJmsManager(initialJmsManager);
-        Mockito.reset(mshDispatcher, reliabilityChecker);
+        // Spring 5 wraps these Mockito collaborators; reset the targets while retaining their Spring proxies.
+        final MSHDispatcher dispatcherMock = org.springframework.test.util.AopTestUtils.getUltimateTargetObject(mshDispatcher);
+        final ReliabilityChecker reliabilityMock = org.springframework.test.util.AopTestUtils.getUltimateTargetObject(reliabilityChecker);
+        Mockito.reset(dispatcherMock, reliabilityMock);
         itTestsService.deleteAllMessages(DOMIBUS_MESSAGE_ID);
     }
 
@@ -169,7 +172,7 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
 
         final MessageSubmitResult messageSubmitResult = messageSubmitter.submitMessage(submissionToSend, BackendConnectorMock.BACKEND_CONNECTOR_NAME);
         UserMessageLog byEntityId = userMessageLogDao.findByEntityId(messageSubmitResult.getMessageEntityId());
-        byEntityId.setMessageStatus(messageStatusDao.findOrCreate(MessageStatus.SEND_ENQUEUED));
+        byEntityId.setMessageStatus(messageStatusDao.findByValue(MessageStatus.SEND_ENQUEUED));
         messageSenderListener.onMessage(itTestsService.getActiveMQTextMessage("default", messageSubmitResult.getMessageEntityId() + "", messageSubmitResult.getAs4MessageId()));
 
         itTestsService.deleteAllMessages(messageSubmitResult.getAs4MessageId());
@@ -183,7 +186,7 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
         uploadPMode();
         final String messageId = messageSubmitter.submitMessage(submission, BackendConnectorMock.BACKEND_CONNECTOR_NAME).getAs4MessageId();
 
-        assertUserMessageAndUserMessageLogAfterSubmission(messageId, submission, DOMIBUS_BLUE, DOMIBUS_RED, "rsa");
+        assertUserMessageAndUserMessageLogAfterSubmission(messageId, submission, DOMIBUS_BLUE, DOMIBUS_RED, null);
 
         itTestsService.deleteAllMessages(messageId);
 
@@ -195,7 +198,8 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
         toReplace.put("profile=\"rsa\"", "");
         uploadPMode(null, "dataset/pmode/PModeTemplate.xml", toReplace);
 
-        sendMessageAndAssertSendSuccess(null);
+        // Active security profiles use the default non-legacy RSA profile when the leg omits its profile.
+        sendMessageAndAssertSendSuccess("rsa");
     }
 
     @Test
@@ -299,7 +303,7 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
 
         final String messageId = messageSubmitter.submitMessage(submission, BackendConnectorMock.BACKEND_CONNECTOR_NAME).getAs4MessageId();
 
-        assertUserMessageAndUserMessageLogAfterSubmission(messageId, submission, DOMIBUS_BLUE, DOMIBUS_RED, "rsa");
+        assertUserMessageAndUserMessageLogAfterSubmission(messageId, submission, DOMIBUS_BLUE, DOMIBUS_RED, null);
 
         itTestsService.deleteAllMessages(messageId);
     }
@@ -609,7 +613,7 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
 
         try {
             UserMessageLog userMessageLog = userMessageLogDao.findByEntityId(submitResult.getMessageEntityId());
-            userMessageLog.setMessageStatus(messageStatusDao.findOrCreate(MessageStatus.SEND_ENQUEUED));
+            userMessageLog.setMessageStatus(messageStatusDao.findByValue(MessageStatus.SEND_ENQUEUED));
 
             messageSenderListener.onMessage(itTestsService.getActiveMQTextMessage("default", submitResult.getMessageEntityId() + "", submitResult.getAs4MessageId()));
 

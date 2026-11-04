@@ -15,7 +15,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.util.function.Supplier;
 
 /**
- * Runs work under a Java lock with REQUIRED transaction propagation.
+ * Runs work under a Java lock, starting a transaction if none exists or joining the
+ * caller's transaction (REQUIRED propagation).
  * Obtains the transaction's JDBC connection before acquiring the lock to avoid
  * a deadlock with threads that hold connections while waiting for the same lock.
  * Used, for example, by CachingPModeProvider.updatePModes for PMode upload and
@@ -85,6 +86,7 @@ public class SynchronizedTransactionService {
     /**
      * Variant of {@link #execute} that allows checked exceptions.
      * Requests commit before rethrowing a checked exception, matching Spring's default rollback policy.
+     * If commit fails, propagates that failure with the checked exception suppressed.
      */
     public <T, E extends Exception> T executeChecked(Object lock, TransactionWork<T, E> work, Runnable onFailure) throws E {
         final int lockId = System.identityHashCode(lock);
@@ -101,7 +103,12 @@ public class SynchronizedTransactionService {
                     throw failure;
                 } catch (Exception businessFailure) {
                     LOG.debug("Requesting commit after checked exception; lock [{}], new transaction [{}]", lockId, transaction.isNewTransaction());
-                    transactionManager.commit(transaction);
+                    try {
+                        transactionManager.commit(transaction);
+                    } catch (RuntimeException | Error commitFailure) {
+                        commitFailure.addSuppressed(businessFailure);
+                        throw commitFailure;
+                    }
                     LOG.debug("Commit request returned; lock [{}], caller transaction remains open [{}]", lockId, !transaction.isNewTransaction());
                     throw businessFailure;
                 }

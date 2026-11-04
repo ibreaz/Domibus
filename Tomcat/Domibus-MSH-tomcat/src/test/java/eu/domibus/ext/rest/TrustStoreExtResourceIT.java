@@ -96,7 +96,7 @@ public class TrustStoreExtResourceIT extends StoreExtResourceBaseIT {
 
         //then
         String content = result.getResponse().getContentAsString();
-        MatcherAssert.assertThat(content, StringContains.containsString("Failed to upload the truststoreFile file since its password was empty."));
+        MatcherAssert.assertThat(content, StringContains.containsString("Failed to upload the store file since its password was empty."));
     }
 
     @Test

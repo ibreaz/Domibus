@@ -1565,7 +1565,11 @@
                     <configuration>
                         <!--Always run the tests in the same order for consistency of test results-->
                         <runOrder>alphabetical</runOrder>
-                        <argLine>${maven.test.argLine} @{argLine}</argLine>
+                        <argLine>
+                            --add-opens=java.base/java.lang=ALL-UNNAMED
+                            --add-opens=java.base/java.net=ALL-UNNAMED
+                            ${maven.test.argLine} @{argLine}
+                        </argLine>
                         <includes>
                             <include>**/*IT.java</include>
                         </includes>

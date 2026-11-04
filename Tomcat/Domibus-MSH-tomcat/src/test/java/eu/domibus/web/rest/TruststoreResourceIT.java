@@ -274,7 +274,7 @@ public class TruststoreResourceIT extends BaseResourceIT {
         try {
             truststoreResource.uploadTruststoreFile(multiPartFile, "", false);
         } catch (RequestValidationException ex) {
-            Assertions.assertTrue(ex.getMessage().contains("Failed to upload the truststoreFile file since its password was empty."));
+            Assertions.assertTrue(ex.getMessage().contains("Failed to upload the store file since its password was empty."));
         }
     }
 

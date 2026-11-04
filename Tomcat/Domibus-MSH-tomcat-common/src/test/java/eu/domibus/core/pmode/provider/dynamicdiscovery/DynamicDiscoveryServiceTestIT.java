@@ -82,7 +82,6 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.MessageConstants;
 import eu.domibus.messaging.XmlProcessingException;
-import eu.domibus.messaging.MessageConstants;
 import eu.domibus.test.common.PKIUtil;
 import eu.domibus.web.rest.ResourceTestingHelper;
 import eu.europa.ec.dynamicdiscovery.core.extension.IExtension;

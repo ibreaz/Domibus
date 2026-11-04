@@ -51,6 +51,12 @@ public class TrustContextUserMessageResolver {
      */
     public static final String ANSWERED_USER_MESSAGE = "ANSWERED_USER_MESSAGE";
 
+    /**
+     * Property of a {@link SOAPMessage} sent by this access point holding its ebMS header ({@link Ebms3Messaging}). Set
+     * when the message is built, so the UserMessage that a response answers is known without parsing that header again.
+     */
+    public static final String SENT_EBMS3_MESSAGING = "SENT_EBMS3_MESSAGING";
+
     protected final Ebms3MessagingUserMessageDtoMapper ebms3MessagingUserMessageDtoMapper;
 
     protected final Ebms3Converter ebms3Converter;
@@ -149,10 +155,23 @@ public class TrustContextUserMessageResolver {
             return null;
         }
         try {
-            return ebms3MessagingUserMessageDtoMapper.convertFromEbms3MessagingToUserMessageDto(messageUtil.getMessaging(requestSoapMessage));
+            return ebms3MessagingUserMessageDtoMapper.convertFromEbms3MessagingToUserMessageDto(getEbms3MessagingOfTheRequest(requestSoapMessage));
         } catch (SOAPException | JAXBException | XMLStreamException | TransformerException e) {
             throw new CryptoException("Could not read the ebMS header of the request answered by the received message", e);
         }
+    }
+
+    /**
+     * Returns the ebMS header kept on the request when it was built; parses it from the SOAP header only for a request
+     * built elsewhere.
+     */
+    protected Ebms3Messaging getEbms3MessagingOfTheRequest(SOAPMessage requestSoapMessage) throws SOAPException, JAXBException, XMLStreamException, TransformerException {
+        Ebms3Messaging sentEbms3Messaging = (Ebms3Messaging) requestSoapMessage.getProperty(SENT_EBMS3_MESSAGING);
+        if (sentEbms3Messaging != null) {
+            return sentEbms3Messaging;
+        }
+        LOG.debug("The ebMS header of the request answered by the received message was not kept when it was built, parsing it");
+        return messageUtil.getMessaging(requestSoapMessage);
     }
 
     protected UserMessageDTO getUserMessageAnsweredBySignal(Exchange exchange) {

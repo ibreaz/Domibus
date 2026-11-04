@@ -30,12 +30,15 @@ import eu.domibus.core.crypto.spi.model.UserMessagePmodeData;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.mapper.Ebms3Converter;
 import eu.domibus.core.ebms3.mapper.usermessage.Ebms3UserMessageMapperImpl;
+import eu.domibus.core.ebms3.sender.EbMS3MessageBuilder;
 import eu.domibus.core.message.mapper.Ebms3MessagingUserMessageDtoMapper;
 import eu.domibus.core.security.DomibusAuthorizationError;
 import eu.domibus.core.util.MessageUtil;
 import eu.domibus.core.util.xml.XMLUtilImpl;
 import eu.domibus.ext.domain.SecurityProfileDTO;
 import eu.domibus.ext.domain.UserMessageDTO;
+import eu.domibus.logging.DomibusLogger;
+import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.cxf.message.Exchange;
 import org.apache.cxf.message.ExchangeImpl;
 import org.apache.cxf.message.Message;
@@ -57,6 +60,7 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import javax.xml.bind.JAXBContext;
 import javax.xml.bind.JAXBException;
@@ -404,6 +408,62 @@ public class DomainCryptoServiceImplTest {
     }
 
     /**
+     * When the authorization module says which message it refused, the error sent back refers to that message, not to
+     * the message id of the logging context.
+     */
+    @Test
+    void verifyTrust_authorizationFailureNamingTheRefusedMessage_errorRefersToThatMessage() throws WSSecurityException {
+        Message response = pushedMessageResponseFailingWith(new AuthorizationException(AuthorizationError.AUTHORIZATION_REJECTED, null, "refused-message-id", "authorization failure", null));
+
+        EbMS3Exception sent = assertSentAsEbMS3ExceptionWhileReceiving(response, "received-message-id");
+
+        Assertions.assertEquals("refused-message-id", sent.getRefToMessageId());
+    }
+
+    /**
+     * When the authorization module does not say which message it refused, the error sent back refers to the message
+     * being received.
+     */
+    @Test
+    void verifyTrust_authorizationFailureWithoutMessageId_errorRefersToTheReceivedMessage() throws WSSecurityException {
+        Message response = pushedMessageResponseFailingWith(new AuthorizationException(AuthorizationError.AUTHORIZATION_REJECTED, "authorization failure"));
+
+        EbMS3Exception sent = assertSentAsEbMS3ExceptionWhileReceiving(response, "received-message-id");
+
+        Assertions.assertEquals("received-message-id", sent.getRefToMessageId());
+    }
+
+    /**
+     * The response to a UserMessage that this access point built and pushed: the TrustContext carries the pushed
+     * UserMessage, taken from the ebMS header kept when the request was built, so the request is not parsed again.
+     */
+    @Test
+    void verifyTrust_responseToUserMessageBuiltHere_trustContextCarriesItWithoutParsingTheRequest() throws Exception {
+        final DomainCryptoServiceSpi iamProvider = initWithTrustValidationEnabled(messageUtilFailingWhenParsing());
+        SOAPMessage request = messageBuilder().buildSOAPMessage(storedUserMessage("pushed-message-id", TRADER_PARTY_ID), null, null);
+
+        verifyTrustOfReceivedMessage(receivedAsClient(request, PUSH_PMODE_KEY));
+
+        assertTrustContextCarriesUserMessageSignedByTrader(iamProvider, "pushed-message-id");
+    }
+
+    /**
+     * The response to a PullRequest that this access point built: there is no UserMessage to put in a TrustContext, which
+     * is known from the ebMS header kept when the request was built, so the request is not parsed again.
+     */
+    @Test
+    void verifyTrust_responseToPullRequestBuiltHere_trustContextMethodNotCalledWithoutParsingTheRequest() throws Exception {
+        final DomainCryptoServiceSpi iamProvider = initWithTrustValidationEnabled(messageUtilFailingWhenParsing());
+        Ebms3SignalMessage pullRequest = pullRequest();
+        pullRequest.setMessageInfo(new Ebms3MessageInfo());
+        SOAPMessage request = messageBuilder().buildSOAPMessage(pullRequest, null);
+
+        verifyTrustOfReceivedMessage(receivedAsClient(request, PULL_PMODE_KEY));
+
+        assertOnlyTheOlderVerifyTrustMethodsCalled(iamProvider);
+    }
+
+    /**
      * A receipt or an error sent as its own request: after pulling a UserMessage from this access point, the other
      * access point sends back its receipt, or an error, in a separate request (e.g. a trader acknowledging a message
      * pulled from customs). Domibus is the server: when it resolved the leg of the signal, it found the pulled UserMessage
@@ -436,12 +496,38 @@ public class DomainCryptoServiceImplTest {
     }
 
     private DomainCryptoServiceSpi initWithTrustValidationEnabled() {
+        return initWithTrustValidationEnabled(new MessageUtil(EBMS3_JAXB_CONTEXT, null, null, null, new XMLUtilImpl(domibusPropertyProvider), null, null));
+    }
+
+    private DomainCryptoServiceSpi initWithTrustValidationEnabled(MessageUtil messageUtil) {
         final DomainCryptoServiceSpi iamProvider = initWithKeyStoreReadOnly(false);
         when(domibusPropertyProvider.getBooleanProperty(domain, DOMIBUS_EXTENSION_IAM_TRUST_ENABLED)).thenReturn(true);
-        Ebms3Converter ebms3Converter = new Ebms3Converter(null, new Ebms3UserMessageMapperImpl(null, null, null, null, null, null, null, null, null, null));
-        MessageUtil messageUtil = new MessageUtil(EBMS3_JAXB_CONTEXT, null, null, null, new XMLUtilImpl(domibusPropertyProvider), null, null);
-        domainCryptoService.trustContextUserMessageResolver = new TrustContextUserMessageResolver(new Ebms3MessagingUserMessageDtoMapper(), ebms3Converter, messageUtil);
+        domainCryptoService.trustContextUserMessageResolver = new TrustContextUserMessageResolver(new Ebms3MessagingUserMessageDtoMapper(), ebms3Converter(), messageUtil);
         return iamProvider;
+    }
+
+    private static Ebms3Converter ebms3Converter() {
+        return new Ebms3Converter(null, new Ebms3UserMessageMapperImpl(null, null, null, null, null, null, null, null, null, null));
+    }
+
+    /**
+     * Fails the test when the ebMS header of a request is parsed from its SOAP header.
+     */
+    private static MessageUtil messageUtilFailingWhenParsing() {
+        return Mockito.mock(MessageUtil.class, invocation -> {
+            throw new AssertionError("The ebMS header of the request was parsed again");
+        });
+    }
+
+    /**
+     * The builder Domibus uses for the messages it sends.
+     */
+    private EbMS3MessageBuilder messageBuilder() {
+        EbMS3MessageBuilder messageBuilder = new EbMS3MessageBuilder();
+        ReflectionTestUtils.setField(messageBuilder, "jaxbContext", EBMS3_JAXB_CONTEXT);
+        ReflectionTestUtils.setField(messageBuilder, "xmlUtil", new XMLUtilImpl(domibusPropertyProvider));
+        ReflectionTestUtils.setField(messageBuilder, "ebms3Converter", ebms3Converter());
+        return messageBuilder;
     }
 
     private SecurityProfileDTO withSecurityProfile(Exchange exchange) {
@@ -463,8 +549,12 @@ public class DomainCryptoServiceImplTest {
      * not the ebMS header of the response.
      */
     private static Message receivedAsClient(Ebms3Messaging request, String pModeKey) {
+        return receivedAsClient(soapMessage(request), pModeKey);
+    }
+
+    private static Message receivedAsClient(SOAPMessage request, String pModeKey) {
         Message requestMessage = new MessageImpl();
-        requestMessage.setContent(SOAPMessage.class, soapMessage(request));
+        requestMessage.setContent(SOAPMessage.class, request);
         Exchange exchange = new ExchangeImpl();
         exchange.setOutMessage(requestMessage);
         exchange.put(PModeConstants.PMODE_KEY_CONTEXT_PROPERTY, pModeKey);
@@ -578,6 +668,20 @@ public class DomainCryptoServiceImplTest {
     private EbMS3Exception assertSentAsEbMS3Exception(Message receivedMessage) {
         WebServiceException thrown = Assertions.assertThrows(WebServiceException.class, () -> verifyTrustOfReceivedMessage(receivedMessage));
         return Assertions.assertInstanceOf(EbMS3Exception.class, thrown.getCause());
+    }
+
+    /**
+     * Like {@link #assertSentAsEbMS3Exception(Message)}, with the given message id in the logging context, as when
+     * Domibus receives that message.
+     */
+    private EbMS3Exception assertSentAsEbMS3ExceptionWhileReceiving(Message receivedMessage, String receivedMessageId) {
+        DomibusLogger logger = DomibusLoggerFactory.getLogger(DomainCryptoServiceImplTest.class);
+        logger.putMDC(DomibusLogger.MDC_MESSAGE_ID, receivedMessageId);
+        try {
+            return assertSentAsEbMS3Exception(receivedMessage);
+        } finally {
+            logger.removeMDC(DomibusLogger.MDC_MESSAGE_ID);
+        }
     }
 
     private static TrustContext captureTrustContext(DomainCryptoServiceSpi iamProvider) throws WSSecurityException {

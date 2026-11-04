@@ -209,7 +209,10 @@ public class DomainCryptoServiceImpl implements DomainCryptoService {
             }
         } catch (AuthorizationException e) {
             EbMS3Exception ebMS3Exception = AuthorizationExceptionConverter.toEbMS3Exception(e);
-            ebMS3Exception.setRefToMessageId(LOG.getMDC(DomibusLogger.MDC_MESSAGE_ID));
+            if (StringUtils.isBlank(ebMS3Exception.getRefToMessageId())) {
+                // the authorization module did not say which message it refused: use the message being received
+                ebMS3Exception.setRefToMessageId(LOG.getMDC(DomibusLogger.MDC_MESSAGE_ID));
+            }
             ebMS3Exception.setMshRole(MSHRole.RECEIVING);
             throw new WebServiceException(ebMS3Exception);
         }

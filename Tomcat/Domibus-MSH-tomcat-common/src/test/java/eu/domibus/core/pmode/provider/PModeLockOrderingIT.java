@@ -15,11 +15,13 @@ import eu.domibus.api.party.PartyService;
 import eu.domibus.api.pmode.PModeService;
 import eu.domibus.api.pmode.ValidationIssue;
 import eu.domibus.common.model.configuration.Configuration;
+import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.party.DynamicPartyDao;
 import eu.domibus.core.plugin.handler.MessageSubmitterImpl;
 import eu.domibus.core.pmode.ConfigurationDAO;
 import eu.domibus.core.pmode.multitenancy.MultiDomainPModeProvider;
 import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryDeletePmodePartiesCommandTask;
+import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicPartyNameGenerator;
 import eu.domibus.web.rest.PModeResource;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -95,6 +97,9 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
 
     @Autowired
     private DynamicPartyDao dynamicPartyDao;
+
+    @Autowired
+    private DynamicPartyNameGenerator dynamicPartyNameGenerator;
 
     @Autowired
     private DataSource dataSource;
@@ -927,6 +932,90 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
             assertNotNull(pModeProvider.getPartyByName(parties.get(0).getName()));
         } finally {
             domibusPropertyProvider.setProperty("domibus.security.encryption.enabled", encryptionEnabled);
+            domibusPropertyProvider.setBooleanProperty(domain, DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, discoveryEnabled);
+        }
+    }
+
+    /** A real incoming registration rejection must remain available when transaction completion also fails. */
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void incomingCheckedExceptionPreservedOnCommitFailure(boolean rejectCommit) throws Exception {
+        final Domain domain = domainContextProvider.getCurrentDomain();
+        final boolean discoveryEnabled = domibusPropertyProvider.getBooleanProperty(domain, DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY);
+        final Object lock = ConfigurationLockContainer.getForDomain(domain);
+        final UserMessage message = new MessageTestUtility().createSampleDefaultUserMessage();
+        message.getPartyInfo().getTo().getToPartyId().setValue("domibus-blue");
+        message.getPartyInfo().getFrom().getFromPartyId().setValue("17629-rejected-incoming-party");
+        message.setMessageId(UUID.randomUUID() + "@domibus.eu");
+        final String partyName = dynamicPartyNameGenerator.generatePartyName(
+                message.getPartyInfo().getFrom().getFromPartyId().getValue(),
+                message.getPartyInfo().getFrom().getFromPartyId().getType());
+        final RuntimeException commitFailure = new IllegalStateException("Injected commit failure after incoming registration rejection");
+        final AtomicReference<Integer> completion = new AtomicReference<>();
+        final AtomicBoolean completedUnderMonitor = new AtomicBoolean();
+        final Advised daoProxy = (Advised) dynamicPartyDao;
+        final MethodInterceptor observeOwnerLookup = invocation -> {
+            final Object result = invocation.proceed();
+            if ("findAnyByName".equals(invocation.getMethod().getName()) && partyName.equals(invocation.getArguments()[0])) {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void beforeCommit(boolean readOnly) {
+                        if (rejectCommit) throw commitFailure;
+                    }
+
+                    @Override
+                    public void afterCompletion(int status) {
+                        completion.set(status);
+                        completedUnderMonitor.set(Thread.holdsLock(lock));
+                    }
+                });
+            }
+            return result;
+        };
+        try {
+            domibusPropertyProvider.setBooleanProperty(domain, DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, true);
+            uploadIncomingDynamicPMode();
+            final String xml = new String(pModeService.getPModeFile(pModeProvider.getCurrentPmode().getId()), java.nio.charset.StandardCharsets.UTF_8)
+                    .replace("</parties>", "<party name=\"" + partyName + "\" endpoint=\"http://static.example/msh\">"
+                            + "<identifier partyId=\"existing-static-owner\" partyIdType=\"partyTypeUrn\"/></party></parties>");
+            pModeService.updatePModeFile(xml.getBytes(java.nio.charset.StandardCharsets.UTF_8), "Incoming registration name conflict");
+            final CachingPModeProvider provider = (CachingPModeProvider) ((MultiDomainPModeProvider) pModeProvider).getCurrentPModeProvider();
+            final Configuration configuration = provider.getConfiguration();
+            final eu.domibus.common.model.configuration.Party owner = pModeProvider.getPartyByName(partyName);
+            assertNotNull(owner);
+            // As in incomingGeneratedNameRejectsPersistedStaticOwner: another node can have a stale local party list.
+            configuration.getBusinessProcesses().removeParty(owner);
+            assertNull(pModeProvider.getPartyByName(partyName));
+            assertNotNull(dynamicPartyDao.findAnyByName(partyName));
+            assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
+            final Exception reported;
+            daoProxy.addAdvice(0, observeOwnerLookup);
+            try {
+                reported = assertThrows(Exception.class, () -> pModeProvider.findUserMessageExchangeContext(message, MSHRole.RECEIVING,
+                        eu.domibus.api.model.ProcessingType.PUSH, null, eu.domibus.api.model.DynamicDiscoveryValueSource.PARTY_TO));
+                LOG.info("Expected incoming registration rejection; commit rejected [{}]", rejectCommit, reported);
+            } finally {
+                daoProxy.removeAdvice(observeOwnerLookup);
+            }
+            assertEquals(rejectCommit ? TransactionSynchronization.STATUS_ROLLED_BACK : TransactionSynchronization.STATUS_COMMITTED, completion.get());
+            assertTrue(completedUnderMonitor.get(), "Transaction completion must retain the domain monitor");
+            assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
+            if (rejectCommit) {
+                assertSame(commitFailure, reported);
+                assertConfigurationCachesInvalidated();
+            } else {
+                assertSame(configuration, provider.getConfiguration(), "A checked rejection alone must not invalidate the PMode");
+            }
+            assertNull(dynamicPartyDao.findDynamicParty(partyName));
+            assertEquals(owner.getEntityId(), dynamicPartyDao.findAnyByName(partyName).getEntityId());
+            if (rejectCommit) {
+                assertEquals(1, reported.getSuppressed().length, "Commit failure must retain the checked registration rejection");
+            }
+            final EbMS3Exception businessFailure = assertInstanceOf(EbMS3Exception.class, rejectCommit ? reported.getSuppressed()[0] : reported);
+            assertEquals(eu.domibus.common.ErrorCode.EbMS3ErrorCode.EBMS_0003, businessFailure.getEbMS3ErrorCode());
+            assertEquals(message.getMessageId(), businessFailure.getRefToMessageId());
+            assertTrue(businessFailure.getMessage().contains("Party name [" + partyName + "] is already used in persistence"));
+        } finally {
             domibusPropertyProvider.setBooleanProperty(domain, DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, discoveryEnabled);
         }
     }

@@ -48,6 +48,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import static org.mockito.Mockito.*;
 import org.apache.commons.io.FileUtils;
+import org.apache.cxf.message.Attachment;
+import org.apache.cxf.message.MessageImpl;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -59,6 +61,7 @@ import jakarta.xml.soap.SOAPMessage;
 import java.io.*;
 import java.math.BigInteger;
 import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
@@ -260,6 +263,43 @@ public class SplitAndJoinDefaultServiceTest {
         spyService.rejoinSourceMessage(sourceMessageId, sourceMessageFile);
 
         verify(spyService).getUserMessage(sourceMessageFile, contentType);
+    }
+
+    @Test
+    void getUserMessage_attachmentLargerThanCxfDefaultMaxSize() throws Exception {
+        String boundary = "uuid:6a2e9b1f-0c8e-4d3a-9f57-2b1c3d4e5f60";
+        String contentType = "multipart/related; type=\"application/soap+xml\"; boundary=\"" + boundary + "\"; start=\"<root.message@cxf.apache.org>\"; start-info=\"application/soap+xml\"";
+        File sourceMessageFile = tempDir.resolve("sourceMessage").toFile();
+        // CXF caps cached attachments to 50MB by default (org.apache.cxf.attachment-max-size)
+        long attachmentSize = 50L * 1024 * 1024 + 1024;
+        try (OutputStream out = new BufferedOutputStream(new FileOutputStream(sourceMessageFile))) {
+            out.write(("\r\n--" + boundary + "\r\n"
+                    + "Content-Type: application/soap+xml; charset=UTF-8\r\n"
+                    + "Content-Transfer-Encoding: binary\r\n"
+                    + "Content-ID: <root.message@cxf.apache.org>\r\n\r\n"
+                    + "<env:Envelope xmlns:env=\"http://www.w3.org/2003/05/soap-envelope\"><env:Header/><env:Body/></env:Envelope>"
+                    + "\r\n--" + boundary + "\r\n"
+                    + "Content-Type: application/octet-stream\r\n"
+                    + "Content-Transfer-Encoding: binary\r\n"
+                    + "Content-ID: <message>\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+            byte[] chunk = new byte[1024 * 1024];
+            for (long written = 0; written < attachmentSize; written += chunk.length) {
+                out.write(chunk, 0, (int) Math.min(chunk.length, attachmentSize - written));
+            }
+            out.write(("\r\n--" + boundary + "--").getBytes(StandardCharsets.UTF_8));
+        }
+        when(domibusPropertyProvider.getProperty(DOMIBUS_ATTACHMENT_TEMP_STORAGE_LOCATION)).thenReturn(tempDir.toString());
+        SOAPMessage soapMessage = mock(SOAPMessage.class);
+        // iterating the attachments caches the streamed ones, as SoapUtil.createUserMessage does
+        when(soapUtil.createUserMessage(any(MessageImpl.class))).thenAnswer(invocation -> {
+            MessageImpl messageImpl = invocation.getArgument(0);
+            for (Attachment attachment : messageImpl.getAttachments()) {
+                assertEquals("message", attachment.getId());
+            }
+            return soapMessage;
+        });
+
+        assertSame(soapMessage, splitAndJoinDefaultService.getUserMessage(sourceMessageFile, contentType));
     }
 
     @Test

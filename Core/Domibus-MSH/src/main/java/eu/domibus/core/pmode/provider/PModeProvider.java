@@ -28,6 +28,7 @@ import eu.domibus.core.exception.ConfigurationException;
 import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.message.UserMessageDefaultService;
 import eu.domibus.core.message.pull.MpcService;
+import eu.domibus.core.multitenancy.lock.SynchronizedTransactionService;
 import eu.domibus.core.pmode.ConfigurationDAO;
 import eu.domibus.core.pmode.ConfigurationRawDAO;
 import eu.domibus.core.pmode.validation.PModeValidationHelper;
@@ -79,6 +80,9 @@ public abstract class PModeProvider {
     protected ConfigurationRawDAO configurationRawDAO;
 
     @Autowired
+    protected SynchronizedTransactionService synchronizedTransactionService;
+
+    @Autowired
     protected SignalService signalService;
 
     @Autowired
@@ -116,7 +120,7 @@ public abstract class PModeProvider {
     /**
      * Discards the loaded PMode and derived process caches for the current domain without reloading the database.
      * Used when a party-list save fails inside an open transaction: an immediate refresh could reload its uncommitted
-     * changes. This is an explicit invalidation operation, not a transaction-completion callback or cluster broadcast.
+     * changes. It can also be called on transaction rollback; it does not reload or broadcast to the cluster.
      */
     public abstract void invalidateConfiguration();
 
@@ -213,7 +217,6 @@ public abstract class PModeProvider {
         return unmarshallerResult.getResult();
     }
 
-    @Transactional(propagation = Propagation.REQUIRED)
     @PreAuthorize("hasAnyRole('ROLE_ADMIN','ROLE_AP_ADMIN')")
     public List<ValidationIssue> updatePModes(byte[] bytes, String description) throws XmlProcessingException, PModeException {
         LOG.info("Updating the PMode");
@@ -228,6 +231,9 @@ public abstract class PModeProvider {
         // retrieve preexisting dynamic parties before update
         List<DynamicParty> dynamicParties = onBeforePModeUpdate(configuration);
 
+        // Register after validation so a rejected upload retains the active configuration.
+        // Also invalidate on a later caller rollback, without reloading uncommitted state.
+        synchronizedTransactionService.onCompletionWithoutCommit(this::invalidateConfiguration);
         try {
             configurationDAO.updateConfiguration(configuration);
         } catch (Exception ex) {

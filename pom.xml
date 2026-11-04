@@ -31,7 +31,7 @@
         <activemq.version>5.19.10</activemq.version>
         <aspectj.version>1.9.25.1</aspectj.version>
         <slf4j.version>2.0.17</slf4j.version>
-        <logback.version>1.5.32</logback.version>
+        <logback.version>1.6.5</logback.version>
         <httpclient.version>4.5.14</httpclient.version>
         <httpclient5.version>5.6.4</httpclient5.version>
         <httpcore5.version>5.4.3</httpcore5.version>
@@ -47,7 +47,7 @@
         <jackson.version>2.21.7</jackson.version>
         <jackson-annotations.version>2.21</jackson-annotations.version>
         <!-- see project-check-exclude.xml file -->
-        <jackson-databind.version>2.21.7</jackson-databind.version>
+        <jackson-databind.version>2.21.8</jackson-databind.version>
         <commons-test.version>4.3</commons-test.version>
         <freemarker.version>2.3.35</freemarker.version>
         <mail.version>1.6.2</mail.version>
@@ -72,7 +72,7 @@
         <maven-dependency-plugin.version>3.10.0</maven-dependency-plugin.version>
         <hikaricp.version>7.0.2</hikaricp.version>
         <tomcat-embed.version>9.0.123</tomcat-embed.version>
-        <json-smart.version>2.6.0</json-smart.version>
+        <json-smart.version>2.6.1</json-smart.version>
         <xbean-spring.version>4.30</xbean-spring.version> <!-- see ticket EDELIVERY-10294 -->
 
         <maven-jar-plugin.version>3.5.0</maven-jar-plugin.version>
@@ -1280,6 +1280,18 @@
                 <artifactId>mockito-junit-jupiter</artifactId>
                 <version>${mockito.version}</version>
                 <scope>test</scope>
+            </dependency>
+            <!-- CVE-2026-116486: objenesis < 3.6 (transitive via mockito) -->
+            <dependency>
+                <groupId>org.objenesis</groupId>
+                <artifactId>objenesis</artifactId>
+                <version>3.6</version>
+            </dependency>
+            <!-- CVE-2026-113602: json-smart <= 2.6.0 (transitive via wiremock / json-path) -->
+            <dependency>
+                <groupId>net.minidev</groupId>
+                <artifactId>json-smart</artifactId>
+                <version>${json-smart.version}</version>
             </dependency>
             <dependency>
                 <groupId>net.bytebuddy</groupId>

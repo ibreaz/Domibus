@@ -1,5 +1,6 @@
 package eu.domibus.core.pmode.provider.dynamicdiscovery;
 
+import eu.domibus.api.cache.DomibusLocalCacheService;
 import eu.domibus.api.cluster.SignalService;
 import eu.domibus.api.dynamicdyscovery.DynamicDiscoveryLookupEntity;
 import eu.domibus.api.model.DynamicDiscoveryValueSource;
@@ -14,6 +15,7 @@ import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.time.DateUtils;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
@@ -44,12 +46,14 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
     private final PartyToLookupKeyProvider partyToLookupKeyProvider;
     private final UserMessageServiceHelper userMessageServiceHelper;
     private final DynamicDiscoveryCertificateCleanupService certificateCleanupService;
+    private final DomibusLocalCacheService domibusLocalCacheService;
 
     public DynamicDiscoveryLookupService(DynamicDiscoveryLookupDao dynamicDiscoveryLookupDao,
                                          DynamicDiscoveryLookupHelper dynamicDiscoveryLookupHelper, PModeProvider pModeProvider,
                                          SignalService signalService, PartyToLookupKeyProvider partyToLookupKeyProvider,
                                          UserMessageServiceHelper userMessageServiceHelper,
-                                         DynamicDiscoveryCertificateCleanupService certificateCleanupService) {
+                                         DynamicDiscoveryCertificateCleanupService certificateCleanupService,
+                                         DomibusLocalCacheService domibusLocalCacheService) {
         this.dynamicDiscoveryLookupDao = dynamicDiscoveryLookupDao;
         this.dynamicDiscoveryLookupHelper = dynamicDiscoveryLookupHelper;
         this.pModeProvider = pModeProvider;
@@ -57,6 +61,7 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
         this.partyToLookupKeyProvider = partyToLookupKeyProvider;
         this.userMessageServiceHelper = userMessageServiceHelper;
         this.certificateCleanupService = certificateCleanupService;
+        this.domibusLocalCacheService = domibusLocalCacheService;
     }
 
     @Override
@@ -262,7 +267,29 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
             return;
         }
 
-        final List<String> finalRecipients = dynamicDiscoveryLookupEntities.stream()
+        invalidateFinalRecipients(dynamicDiscoveryLookupEntities);
+    }
+
+    /**
+     * Completes manual dynamic-party removal in the caller's transaction, after certificate validation/cleanup.
+     * Removes both lookup sources and clears endpoint metadata even when no lookup rows remain. Endpoint keys
+     * cannot all be reconstructed from persisted FINAL_RECIPIENT rows, so the whole lookupInfo cache is cleared.
+     * Normal PMode refresh and expiry cleanup retain their existing endpoint-cache behavior.
+     */
+    @Transactional
+    public void deleteDdcLookupsByPartyNames(List<String> partyNames) {
+        if (CollectionUtils.isEmpty(partyNames)) {
+            LOG.debug("No manually removed dynamic parties; discovery caches remain unchanged");
+            return;
+        }
+        final List<DynamicDiscoveryLookupEntity> lookups = dynamicDiscoveryLookupHelper.deleteFromDatabaseDdcLookupsByPartyNames(partyNames);
+        invalidateFinalRecipients(lookups);
+        domibusLocalCacheService.clearCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT);
+        signalService.signalClearDynamicDiscoveryEndpointCache();
+    }
+
+    private void invalidateFinalRecipients(List<DynamicDiscoveryLookupEntity> lookups) {
+        final List<String> finalRecipients = lookups.stream()
                 .map(discoveryLookupEntity -> discoveryLookupEntity.getFinalRecipientValue())
                 .filter(java.util.Objects::nonNull)
                 .collect(Collectors.toList());

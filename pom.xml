@@ -30,7 +30,7 @@
         <hibernate.version>5.6.15.Final</hibernate.version>
         <activemq.version>5.19.10</activemq.version>
         <aspectj.version>1.9.25.1</aspectj.version>
-        <slf4j.version>2.0.19</slf4j.version>
+        <slf4j.version>2.0.17</slf4j.version>
         <logback.version>1.6.5</logback.version>
         <httpclient.version>4.5.14</httpclient.version>
         <httpclient5.version>5.6.4</httpclient5.version>

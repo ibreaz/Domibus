@@ -13,25 +13,25 @@ See the Licence for the specific language governing permissions and limitations 
 This product includes dynamically linked software developed by third parties which is provided under their respective licences:
 
 
-***ch.qos.logback:logback-classic:1.5.32*** 
+***ch.qos.logback:logback-classic:1.6.5*** 
 - License: EPL-2.0
 - Url: https://www.eclipse.org/legal/epl-v20.html
 - File: license/third-party-licenses/EPL-2.0.txt
 - Copyright:
-- License: LGPL-2.1+
+- License: LGPL-2.1-only
 - Url: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
-- File: license/third-party-licenses/LGPL-2.1+.txt
+- File: license/third-party-licenses/LGPL-2.1-only.txt
 - Copyright:
   - Copyright (c) 2005 - 2024 QOS.ch (http://www.qos.ch), Ceki Gulcu, Joern Huxhorn
 
-***ch.qos.logback:logback-core:1.5.32*** 
+***ch.qos.logback:logback-core:1.6.5*** 
 - License: EPL-2.0
 - Url: https://www.eclipse.org/legal/epl-v20.html
 - File: license/third-party-licenses/EPL-2.0.txt
 - Copyright:
-- License: LGPL-2.1+
+- License: LGPL-2.1-only
 - Url: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
-- File: license/third-party-licenses/LGPL-2.1+.txt
+- File: license/third-party-licenses/LGPL-2.1-only.txt
 - Copyright:
   - Copyright (c) 2005 - 2024 QOS.ch (http://www.qos.ch), Ceki Gulcu, Joern Huxhorn
 
@@ -42,7 +42,7 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2008 - 2024 FasterXML (http://fasterxml.com/), Tatu Saloranta
 
-***com.fasterxml.jackson.core:jackson-databind:2.21.7*** 
+***com.fasterxml.jackson.core:jackson-databind:2.21.8*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt

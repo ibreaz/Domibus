@@ -19,6 +19,7 @@ import java.util.List;
  * @since 5.1.1
  */
 @NamedQueries({
+        @NamedQuery(name = "DynamicDiscoveryLookupEntity.findByPartyNames", query = "select lookup from DynamicDiscoveryLookupEntity lookup where lookup.partyName in :PARTY_NAMES"),
         @NamedQuery(name = "DynamicDiscoveryLookupEntity.findCertificateFingerprintsByPartyNames", query = "select distinct lookup.partyName, lookup.fingerprint from DynamicDiscoveryLookupEntity lookup where lookup.partyName in :PARTY_NAMES"),
         @NamedQuery(name = "DynamicDiscoveryLookupEntity.findExpiredCertificateFingerprints", query = "select distinct lookup.partyName, lookup.fingerprint from DynamicDiscoveryLookupEntity lookup where lookup.partyName in :PARTY_NAMES and lookup.dynamicDiscoveryTime < :DDC_TIME"),
         @NamedQuery(name = "DynamicDiscoveryLookupEntity.findByPartyToLookupKey", query = "select lookup from DynamicDiscoveryLookupEntity lookup where lookup.lookupKey=:LOOKUP_KEY and lookup.dynamicDiscoveryValueSource=eu.domibus.api.model.DynamicDiscoveryValueSource.PARTY_TO"),

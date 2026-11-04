@@ -497,6 +497,12 @@ public class DynamicDiscoveryLookupServiceTestIT extends AbstractTomcatTestIT {
         partyNames.add("unknown-party");
         saveFingerprintProjectionPartyToLookup("unrequested", "unrequested-party", secondCertificate, expired);
 
+        final Set<Long> expectedLookupIds = new HashSet<>();
+        for (DynamicDiscoveryLookupEntity lookup : dynamicDiscoveryLookupDao.findAll()) {
+            if (expectedAll.containsKey(lookup.getPartyName())) {
+                expectedLookupIds.add(lookup.getEntityId());
+            }
+        }
         final Logger sqlLogger = (Logger) LoggerFactory.getLogger("org.hibernate.SQL");
         final Level originalLevel = sqlLogger.getLevel();
         final ListAppender<ILoggingEvent> sqlAppender = new ListAppender<>();
@@ -514,13 +520,21 @@ public class DynamicDiscoveryLookupServiceTestIT extends AbstractTomcatTestIT {
         try {
             assertTrue(dynamicDiscoveryLookupDao.findCertificateFingerprintsByPartyNames(List.of()).isEmpty());
             assertTrue(dynamicDiscoveryLookupDao.findExpiredCertificateFingerprints(List.of(), cutoff).isEmpty());
+            assertTrue(dynamicDiscoveryLookupDao.findByPartyNames(List.of()).isEmpty());
             assertTrue(sqlAppender.list.isEmpty(), "Empty selection must not query the database");
             assertEquals(expectedAll, dynamicDiscoveryLookupDao.findCertificateFingerprintsByPartyNames(partyNames));
             assertOracleSizedFingerprintQueries(sqlAppender.list, partyNames.size());
             sqlAppender.list.clear();
             assertEquals(expectedExpired, dynamicDiscoveryLookupDao.findExpiredCertificateFingerprints(partyNames, cutoff));
             assertOracleSizedFingerprintQueries(sqlAppender.list, partyNames.size());
-            LOG.info("Verified complete fingerprint projections for [{}] parties, including multiple fingerprints and strict expiry cutoff", partyCount);
+            sqlAppender.list.clear();
+            final Set<Long> actualLookupIds = new HashSet<>();
+            for (DynamicDiscoveryLookupEntity lookup : dynamicDiscoveryLookupDao.findByPartyNames(partyNames)) {
+                actualLookupIds.add(lookup.getEntityId());
+            }
+            assertEquals(expectedLookupIds, actualLookupIds, "Removal selection must include both sources and undated rows, but exclude other parties");
+            assertOracleSizedFingerprintQueries(sqlAppender.list, partyNames.size());
+            LOG.info("Verified complete fingerprint and removal selection for [{}] parties, including both lookup sources", partyCount);
         } finally {
             sqlLogger.detachAppender(sqlAppender);
             sqlLogger.setLevel(originalLevel);

@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import javax.persistence.TypedQuery;
 import java.util.Date;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -31,6 +32,25 @@ public class DynamicDiscoveryLookupDao extends BasicDao<DynamicDiscoveryLookupEn
 
     public DynamicDiscoveryLookupDao() {
         super(DynamicDiscoveryLookupEntity.class);
+    }
+
+    /**
+     * Selects all discovery sources by internal party name, without an expiry cutoff. As with fingerprint
+     * selection, bounds each IN clause and keeps the EntityManager open while reusing the query across batches.
+     */
+    @Transactional(readOnly = true)
+    public List<DynamicDiscoveryLookupEntity> findByPartyNames(List<String> partyNames) {
+        if (partyNames.isEmpty()) {
+            LOG.debug("No party names supplied for discovery lookup selection");
+            return List.of();
+        }
+        final TypedQuery<DynamicDiscoveryLookupEntity> query = em.createNamedQuery("DynamicDiscoveryLookupEntity.findByPartyNames", DynamicDiscoveryLookupEntity.class);
+        final List<DynamicDiscoveryLookupEntity> lookups = new ArrayList<>();
+        for (int start = 0; start < partyNames.size(); start += IN_CLAUSE_MAX_SIZE) {
+            final List<String> batchNames = partyNames.subList(start, Math.min(start + IN_CLAUSE_MAX_SIZE, partyNames.size()));
+            lookups.addAll(query.setParameter("PARTY_NAMES", batchNames).getResultList());
+        }
+        return lookups;
     }
 
     /**

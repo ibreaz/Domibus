@@ -214,6 +214,12 @@ function handleRest(req, res, parsedUrl) {
   if (pathname === '/rest/internal/user/security/user/domain') {
     return res.end(JSON.stringify({ code: 'default', name: 'Default' }));
   }
+  if (pathname === '/rest/internal/super/security/user/domain') {
+    return res.end(JSON.stringify(''));
+  }
+  if (pathname === '/rest/security/authentication') {
+    return res.end(JSON.stringify(''));
+  }
   if (pathname === '/rest/internal/user/userdomains' || pathname === '/rest/internal/super/domains') {
     return res.end(JSON.stringify([
       { code: 'default', name: 'Default', active: true },
@@ -243,7 +249,7 @@ function handleRest(req, res, parsedUrl) {
   }
   if (pathname === '/rest/internal/admin/configuration/properties') {
     return res.end(JSON.stringify({
-      count: 3,
+      count: 4,
       items: [
         {
           name: 'domibus.ui.title.name',
@@ -293,16 +299,42 @@ function handleRest(req, res, parsedUrl) {
           description: 'Dispatcher connection timeout',
           module: 'MSH',
         },
+        {
+          name: 'domibus.earchive.storage.location',
+          value: '/tmp/earchive',
+          originalValue: '/tmp/earchive',
+          usedValue: '/tmp/earchive',
+          type: 'STRING',
+          usageText: 'Domain',
+          writable: true,
+          encrypted: false,
+          composable: true,
+          withFallback: false,
+          clusterAware: true,
+          section: 'eArchive',
+          description: 'eArchive storage location',
+          module: 'MSH',
+        },
       ],
     }));
   }
+  if (pathname.endsWith('/children') && pathname.startsWith('/rest/internal/admin/configuration/properties/')) {
+    return res.end(JSON.stringify([
+      { name: 'path', type: 'STRING', title: 'Path', description: 'Storage path', encrypted: false, required: true },
+      { name: 'enabled', type: 'BOOLEAN', title: 'Enabled', description: 'Storage enabled', encrypted: false, required: false },
+    ]));
+  }
   if (pathname.startsWith('/rest/internal/admin/configuration/properties/')) {
+    if (req.method === 'PUT') {
+      return res.end(JSON.stringify(''));
+    }
     const propName = pathname.split('/').pop();
     const defaults = {
       'domibus.ui.resend.action.enabled.delay.minutes': '0',
       'domibus.security.profiles.active': 'true',
       'domibus.property.validation.enabled': 'false',
       'domibus.file.upload.maxSize': '10485760',
+      'domibus.userInput.whiteList': '^[a-zA-Z0-9_.-]+$',
     };
     return res.end(JSON.stringify({ name: propName, value: defaults[propName] || 'false' }));
   }
@@ -376,7 +408,7 @@ function handleRest(req, res, parsedUrl) {
       description: 'Initial PMode configuration',
     }));
   }
-  if (pathname === '/rest/internal/admin/pmode/1') {
+  if (pathname === '/rest/internal/admin/pmode/1' || pathname === '/rest/internal/admin/pmode/2') {
     res.setHeader('Content-Type', 'text/xml; charset=utf-8');
     return res.end('<?xml version="1.0" encoding="UTF-8"?>\n<db:configuration xmlns:db="http://domibus.eu/configuration" party="blue_gw">\n  <businessProcesses/>\n</db:configuration>');
   }
@@ -505,6 +537,25 @@ function handleRest(req, res, parsedUrl) {
     return res.end(JSON.stringify(['ROLE_AP_ADMIN', 'ROLE_ADMIN', 'ROLE_USER']));
   }
   if (pathname === '/rest/internal/admin/plugin/users') {
+    if (query.authType === 'CERTIFICATE') {
+      return res.end(JSON.stringify({
+        count: 1,
+        entries: [
+          {
+            entityId: 20,
+            certificateId: 'CN=blue_gw,O=eDelivery,C=BE:123456',
+            authRoles: 'ROLE_ADMIN',
+            originalUser: 'urn:oasis:names:tc:ebcore:partyid-type:unregistered:C1',
+            active: true,
+            suspended: false,
+            domain: 'default',
+            domainName: 'Default',
+            status: 'PERSISTED',
+            authenticationType: 'CERTIFICATE',
+          },
+        ],
+      }));
+    }
     return res.end(JSON.stringify({
       count: 2,
       entries: [
@@ -562,6 +613,24 @@ function handleRest(req, res, parsedUrl) {
   if (pathname === '/rest/internal/admin/testing/parties') {
     return res.end(JSON.stringify(['domibus-blue', 'domibus-red']));
   }
+  if (pathname === '/rest/internal/admin/messagelog/test/outgoing/latest') {
+    return res.end(JSON.stringify({
+      partyId: 'domibus-blue',
+      accessPoint: 'http://localhost:8080/domibus/services/msh',
+      timeReceived: 1705312800000,
+      messageId: 'test-msg-1@domibus.eu',
+      processingType: 'PUSH',
+    }));
+  }
+  if (pathname === '/rest/internal/admin/messagelog/test/incoming/latest') {
+    return res.end(JSON.stringify({
+      partyId: 'domibus-blue',
+      accessPoint: 'http://localhost:8080/domibus/services/msh',
+      timeReceived: 1705312810000,
+      messageId: 'test-msg-2@domibus.eu',
+      processingType: 'PUSH',
+    }));
+  }
   if (pathname === '/rest/internal/admin/testing/connectionmonitor') {
     return res.end(JSON.stringify({
       'domibus-blue': {
@@ -589,6 +658,9 @@ function handleRest(req, res, parsedUrl) {
     }));
   }
   if (pathname === '/rest/internal/admin/logging/loglevel') {
+    if (req.method === 'POST') {
+      return res.end(JSON.stringify('Success'));
+    }
     return res.end(JSON.stringify({
       count: 3,
       loggingEntries: [
@@ -870,6 +942,33 @@ async function run() {
     await closeAnyOpenDialog(cdp);
     report.scenarios.topSandwichMenuAndVersionDialog = { menuItems, versionDialogText };
 
+    // 3b. Domain Selector switch in header (Default -> Red -> Default)
+    recordedRequests.length = 0;
+    await cdp.evalJS(`document.querySelector('domain-selector mat-select')?.click()`);
+    await sleep(300);
+    const domainOptions = await cdp.evalJS(`
+      Array.from(document.querySelectorAll('mat-option')).map(o => o.textContent.trim())
+    `);
+    await cdp.evalJS(`
+      Array.from(document.querySelectorAll('mat-option')).find(o => o.textContent.trim() === 'Red')?.click()
+    `);
+    await sleep(450);
+    const domainAfterRed = await cdp.evalJS(`document.querySelector('domain-selector')?.textContent?.trim()`);
+    const domainPutSubmitted = recordedRequests.some((r) => r.pathname === '/rest/internal/super/security/user/domain' && r.method === 'PUT');
+    await cdp.evalJS(`document.querySelector('domain-selector mat-select')?.click()`);
+    await sleep(300);
+    await cdp.evalJS(`
+      Array.from(document.querySelectorAll('mat-option')).find(o => o.textContent.trim() === 'Default')?.click()
+    `);
+    await sleep(450);
+    const domainAfterRestore = await cdp.evalJS(`document.querySelector('domain-selector')?.textContent?.trim()`);
+    report.scenarios.domainSelectorSwitch = {
+      domainOptions,
+      domainAfterRed,
+      domainPutSubmitted,
+      domainAfterRestore,
+    };
+
     // 4. MessageLog initial state + Grid rendering
     report.scenarios.messageLogInitial = await cdp.evalJS(`
       (() => {
@@ -1088,6 +1187,28 @@ async function run() {
     await closeAnyOpenDialog(cdp);
     report.scenarios.messageFilterPage = { grid: mfGrid, newDialog: mfDialog };
 
+    // 14b. Manage Plugins Dialog (ManageBackendsComponent) on Message Filter page
+    await cdp.evalJS(`document.querySelector('#manage_backends')?.click()`);
+    await sleep(450);
+    report.scenarios.manageBackendsDialog = await cdp.evalJS(`
+      (() => {
+        const dlg = document.querySelector('mat-dialog-container');
+        const headers = Array.from(dlg?.querySelectorAll('ngx-datatable .datatable-header-cell-label') || []).map(h => h.textContent.trim());
+        const rows = Array.from(dlg?.querySelectorAll('ngx-datatable .datatable-body-row') || []);
+        const pluginNames = rows.map(r => r.querySelector('.datatable-body-cell')?.textContent?.trim());
+        const slideToggles = dlg?.querySelectorAll('mat-slide-toggle').length || 0;
+        return {
+          opened: !!dlg,
+          title: dlg?.querySelector('.domibusTextSmall, [mat-dialog-title], h1, h2')?.textContent?.trim(),
+          headers,
+          rowCount: rows.length,
+          pluginNames,
+          slideToggles,
+        };
+      })()
+    `);
+    await closeAnyOpenDialog(cdp);
+
     // 15. ErrorLog, Alerts, Audit, JMS Date-Time Pickers & Grids + Double-Click Dialogs
     for (const page of [
       { btnId: '#errorlog_id', name: 'errorLog', fromSel: '#fromtimestamp_id', toSel: '#totimestamp_id', api: '/rest/internal/user/errorlogs', testDblClick: true },
@@ -1150,6 +1271,23 @@ async function run() {
       }
     }
 
+    // 15b. JMS Move Dialog (MoveDialogComponent) on JMS Monitoring page
+    await cdp.evalJS(`document.querySelector('#jmsMoveButtonRow0_id')?.click()`);
+    await sleep(450);
+    report.scenarios.jmsMoveDialog = await cdp.evalJS(`
+      (() => {
+        const dlg = document.querySelector('mat-dialog-container');
+        return {
+          opened: !!dlg,
+          hasDestinationSelect: !!dlg?.querySelector('#jmsqueuedestination_id'),
+          hasOkBtn: !!dlg?.querySelector('#messageDialogResendButton'),
+          hasCancelBtn: !!dlg?.querySelector('#messageDialogCancelButton'),
+        };
+      })()
+    `);
+    await cdp.evalJS(`document.querySelector('#messageDialogCancelButton')?.click()`);
+    await sleep(350);
+
     // 16. Expand PMode menu & test Current PMode (Ace XML editor), PMode Archive, and PMode Parties (+ PartyDetails dialog with nested grids)
     await cdp.evalJS(`document.querySelector('#pmode_id')?.closest('mat-expansion-panel-header')?.click()`);
     await sleep(400);
@@ -1173,9 +1311,45 @@ async function run() {
       })()
     `);
 
+    // 16b. PMode Upload Dialog (PmodeUploadComponent) on Current PMode page
+    await cdp.evalJS(`document.querySelector('#uploadButtonId')?.click()`);
+    await sleep(450);
+    report.scenarios.pmodeUploadDialog = await cdp.evalJS(`
+      (() => {
+        const dlg = document.querySelector('mat-dialog-container');
+        return {
+          opened: !!dlg,
+          title: dlg?.querySelector('[mat-dialog-title], .mat-mdc-dialog-title, h1, h2')?.textContent?.trim(),
+          hasFileInput: !!dlg?.querySelector('input#pmode[type="file"]'),
+          hasDescriptionTextarea: !!dlg?.querySelector('textarea#description_id'),
+          okDisabledWhenEmpty: dlg?.querySelector('#editbuttonok_id')?.disabled,
+        };
+      })()
+    `);
+    await closeAnyOpenDialog(cdp);
+
     await cdp.evalJS(`document.querySelector('#pmode_archive_id')?.click()`);
     await sleep(700);
     report.scenarios.pmodeArchivePage = await captureGridSnapshot(cdp);
+
+    // 16c. PMode Archive View Dialog (PmodeViewComponent) on double-click
+    await cdp.evalJS(`
+      document.querySelector('ngx-datatable .datatable-body-row .datatable-body-cell')
+        ?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    `);
+    await sleep(500);
+    report.scenarios.pmodeArchiveViewDialog = await cdp.evalJS(`
+      (() => {
+        const dlg = document.querySelector('mat-dialog-container');
+        const textareaVal = dlg?.querySelector('textarea')?.value || '';
+        return {
+          opened: !!dlg,
+          headerText: dlg?.querySelector('#pmodeheader_id')?.textContent?.trim(),
+          textareaContainsXml: textareaVal.includes('<db:configuration'),
+        };
+      })()
+    `);
+    await closeAnyOpenDialog(cdp);
 
     await cdp.evalJS(`document.querySelector('#pmode_party_id')?.click()`);
     await sleep(700);
@@ -1201,6 +1375,31 @@ async function run() {
         };
       })()
     `);
+
+    // 16d. Nested Party Identifier Details Dialog (PartyIdentifierDetailsComponent) inside PartyDetails
+    await cdp.evalJS(`document.querySelector('#partydetails_addbutton_id')?.click()`);
+    await sleep(450);
+    report.scenarios.partyIdentifierDetailsDialog = await cdp.evalJS(`
+      (() => {
+        const dialogs = Array.from(document.querySelectorAll('mat-dialog-container'));
+        const nestedDlg = dialogs[dialogs.length - 1];
+        return {
+          dialogCount: dialogs.length,
+          title: nestedDlg?.querySelector('[mat-dialog-title], .mat-mdc-dialog-title, h1, h2')?.textContent?.trim(),
+          hasPartyIdInput: !!nestedDlg?.querySelector('#partyId_id'),
+          hasPartyIdTypeInput: !!nestedDlg?.querySelector('#partyIdType_id'),
+          hasPartyIdValueInput: !!nestedDlg?.querySelector('#partyIdValue_id'),
+        };
+      })()
+    `);
+    await cdp.evalJS(`
+      (() => {
+        const dialogs = Array.from(document.querySelectorAll('mat-dialog-container'));
+        const nestedDlg = dialogs[dialogs.length - 1];
+        nestedDlg?.querySelector('#editbuttoncancel_id')?.click();
+      })()
+    `);
+    await sleep(350);
     await closeAnyOpenDialog(cdp);
     report.scenarios.pmodePartyPage = { grid: partyGrid, partyDetailsDialog: partyDialog };
 
@@ -1245,9 +1444,49 @@ async function run() {
     await closeAnyOpenDialog(cdp);
     report.scenarios.truststorePage = { grid: truststoreGrid, expiredRowCheck, certDialog };
 
+    // 17b. TrustStore Upload Dialog (TrustStoreUploadComponent)
+    await cdp.evalJS(`document.querySelector('#uploadbutton_id')?.click()`);
+    await sleep(450);
+    report.scenarios.truststoreUploadDialog = await cdp.evalJS(`
+      (() => {
+        const dlg = document.querySelector('mat-dialog-container');
+        return {
+          opened: !!dlg,
+          title: dlg?.querySelector('[mat-dialog-title], .mat-mdc-dialog-title, h1, h2')?.textContent?.trim(),
+          hasFileInput: !!dlg?.querySelector('input#truststore[type="file"]'),
+          hasPasswordInput: !!dlg?.querySelector('input#password_id'),
+          hasAllowChangingDiskStoreCheckbox: !!dlg?.querySelector('mat-checkbox[name="allowChangingDiskStoreProps"]'),
+          okDisabledWhenEmpty: dlg?.querySelector('#okbuttonupload_id')?.disabled,
+        };
+      })()
+    `);
+    await cdp.evalJS(`document.querySelector('#cancelbuttonupload_id')?.click()`);
+    await sleep(350);
+
     await cdp.evalJS(`document.querySelector('#tls_truststore_id')?.click()`);
     await sleep(700);
     report.scenarios.tlsTruststorePage = await captureGridSnapshot(cdp);
+
+    // 17c. Certificate Upload Dialog (CertificateUploadComponent) on TLS MSH TrustStore
+    await cdp.evalJS(`document.querySelector('#addCertificate_id')?.click()`);
+    await sleep(450);
+    report.scenarios.certificateUploadDialog = await cdp.evalJS(`
+      (() => {
+        const dlg = document.querySelector('mat-dialog-container');
+        return {
+          opened: !!dlg,
+          title: dlg?.querySelector('[mat-dialog-title], .mat-mdc-dialog-title, h1, h2')?.textContent?.trim(),
+          hasFileInput: !!dlg?.querySelector('input#truststore[type="file"]'),
+          hasLegacyCheckbox: !!dlg?.querySelector('#legacy_id'),
+          hasPartyNameInput: !!dlg?.querySelector('#partyNameid'),
+          hasSecurityProfileSelect: !!dlg?.querySelector('#securityProfile_id'),
+          hasCertificatePurposeSelect: !!dlg?.querySelector('#certificatePurpose_id'),
+          okDisabledWhenEmpty: dlg?.querySelector('#okbuttonupload_id')?.disabled,
+        };
+      })()
+    `);
+    await cdp.evalJS(`document.querySelector('#cancelbuttonupload_id')?.click()`);
+    await sleep(350);
 
     await cdp.evalJS(`document.querySelector('#tls_generic_truststore_id')?.click()`);
     await sleep(700);
@@ -1291,17 +1530,93 @@ async function run() {
     await closeAnyOpenDialog(cdp);
     report.scenarios.pluginUsersPage = { grid: pluginUserGrid, newPluginUserDialog };
 
-    // 20. Connection Monitoring page (/connections)
+    // 19b. Plugin Users CERTIFICATE mode + New Certificate Plugin User Dialog (EditCertificatePluginUserFormComponent)
+    await cdp.evalJS(`document.querySelector('#authType_id')?.click()`);
+    await sleep(300);
+    await cdp.evalJS(`
+      Array.from(document.querySelectorAll('mat-option')).find(o => o.textContent.trim() === 'CERTIFICATE')?.click()
+    `);
+    await sleep(350);
+    await cdp.evalJS(`document.querySelector('#searchbutton_id')?.click()`);
+    await sleep(500);
+    const certPluginUserGrid = await captureGridSnapshot(cdp);
+    await cdp.evalJS(`document.querySelector('#addButtonId')?.click()`);
+    await sleep(450);
+    const newCertPluginUserDialog = await cdp.evalJS(`
+      (() => {
+        const dlg = document.querySelector('mat-dialog-container');
+        return {
+          opened: !!dlg,
+          title: dlg?.querySelector('.domibusTextSmall, [mat-dialog-title], h1, h2')?.textContent?.trim(),
+          inputs: Array.from(dlg?.querySelectorAll('input') || []).map(i => i.name || i.placeholder || (i.id && !i.id.startsWith('mat-') ? i.id : null)).filter(Boolean),
+          hasRoleSelect: !!dlg?.querySelector('#role_id'),
+        };
+      })()
+    `);
+    await closeAnyOpenDialog(cdp);
+    report.scenarios.pluginUsersCertificateModeAndDialog = { grid: certPluginUserGrid, newCertPluginUserDialog };
+
+    // 20. Connection Monitoring page (/connections) + ConnectionDetails & GlobalMonitoringSettings dialogs
     await cdp.evalJS(`document.querySelector('#connectionmonitoring_id')?.click()`);
     await sleep(800);
     report.scenarios.connectionsPage = await captureGridSnapshot(cdp);
 
-    // 21. Logging page (/logging)
+    await cdp.evalJS(`document.querySelector('ngx-datatable .datatable-body-row button')?.click()`);
+    await sleep(500);
+    report.scenarios.connectionDetailsDialog = await cdp.evalJS(`
+      (() => {
+        const dlg = document.querySelector('mat-dialog-container');
+        return {
+          opened: !!dlg,
+          partyLabel: dlg?.querySelector('.receiver-party')?.textContent?.trim(),
+          sentMessageId: dlg?.querySelector('#toMessageId_id')?.value,
+          receivedMessageId: dlg?.querySelector('#fromMessageId_id')?.value,
+          pushTestDisabled: dlg?.querySelector('#pushTestButton_id')?.disabled,
+          pullTestDisabled: dlg?.querySelector('#pullTestButton_id')?.disabled,
+        };
+      })()
+    `);
+    await cdp.evalJS(`document.querySelector('#messageLogDetailsCloseButton')?.click()`);
+    await sleep(350);
+
+    await cdp.evalJS(`document.querySelector('#globalMonitoringSettingsButtonId')?.click()`);
+    await sleep(450);
+    report.scenarios.globalMonitoringSettingsDialog = await cdp.evalJS(`
+      (() => {
+        const dlg = document.querySelector('mat-dialog-container');
+        return {
+          opened: !!dlg,
+          title: dlg?.querySelector('[mat-dialog-title], .mat-mdc-dialog-title, h1, h2')?.textContent?.trim(),
+          slideToggleCount: dlg?.querySelectorAll('mat-slide-toggle').length || 0,
+        };
+      })()
+    `);
+    await closeAnyOpenDialog(cdp);
+
+    // 21. Logging page (/logging) + Log Level Toggle (MatButtonToggleGroup)
     await cdp.evalJS(`document.querySelector('#logging_id')?.click()`);
     await sleep(700);
     report.scenarios.loggingPage = await captureGridSnapshot(cdp);
 
-    // 22. Properties page (/properties)
+    recordedRequests.length = 0;
+    await cdp.evalJS(`
+      (() => {
+        const firstGroup = document.querySelector('ngx-datatable .datatable-body-row mat-button-toggle-group');
+        const debugToggleBtn = Array.from(firstGroup?.querySelectorAll('mat-button-toggle button') || [])
+          .find(b => b.textContent.trim() === 'DEBUG');
+        debugToggleBtn?.click();
+      })()
+    `);
+    await sleep(450);
+    const logPostSubmitted = recordedRequests.some((r) => r.pathname === '/rest/internal/admin/logging/loglevel' && r.method === 'POST');
+    report.scenarios.loggingLevelChange = {
+      logPostSubmitted,
+      checkedToggleText: await cdp.evalJS(`
+        document.querySelector('ngx-datatable .datatable-body-row mat-button-toggle.mat-button-toggle-checked')?.textContent?.trim()
+      `),
+    };
+
+    // 22. Properties page (/properties) + Inline Property Save & AddChildPropertiesDialogComponent
     await cdp.evalJS(`document.querySelector('#properties_id')?.click()`);
     await sleep(700);
     const propsGrid = await captureGridSnapshot(cdp);
@@ -1313,10 +1628,82 @@ async function run() {
     `);
     report.scenarios.propertiesPage = { grid: propsGrid, propInputValues };
 
-    // 23. Domains page (/domains)
+    recordedRequests.length = 0;
+    const inlineEditResult = await cdp.evalJS(`
+      (() => {
+        const firstInput = document.querySelector('ngx-datatable .datatable-body-row input.property-value');
+        firstInput.focus();
+        firstInput.dispatchEvent(new Event('focus'));
+        firstInput.value = 'DomibusUpdated';
+        firstInput.dispatchEvent(new Event('input', { bubbles: true }));
+        const saveBtn = document.querySelector('ngx-datatable .datatable-body-row .property-edit-buttons button');
+        const saveEnabledAfterEdit = !saveBtn?.disabled;
+        saveBtn?.click();
+        return {
+          updatedValue: firstInput.value,
+          saveEnabledAfterEdit,
+        };
+      })()
+    `);
+    await sleep(450);
+    const propPutSubmitted = recordedRequests.some(
+      (r) => r.pathname === '/rest/internal/admin/configuration/properties/domibus.ui.title.name' && r.method === 'PUT'
+    );
+    await cdp.evalJS(`
+      (() => {
+        const addChildBtn = Array.from(document.querySelectorAll('ngx-datatable .datatable-body-row button'))
+          .find(b => b.textContent.includes('note_add'));
+        addChildBtn?.click();
+      })()
+    `);
+    await sleep(450);
+    const addChildDialog = await cdp.evalJS(`
+      (() => {
+        const dlg = document.querySelector('mat-dialog-container');
+        return {
+          opened: !!dlg,
+          title: dlg?.querySelector('[mat-dialog-title], .mat-mdc-dialog-title, h1, h2')?.textContent?.trim(),
+          hasSuffixInput: !!dlg?.querySelector('#suffix_id'),
+          hasPathField: !!dlg?.querySelector('#field_path'),
+          hasEnabledSelect: !!dlg?.querySelector('#field_enabled'),
+        };
+      })()
+    `);
+    await closeAnyOpenDialog(cdp);
+    report.scenarios.propertiesInlineEditAndChildDialog = {
+      ...inlineEditResult,
+      propPutSubmitted,
+      addChildDialog,
+    };
+
+    // 23. Domains page (/domains) + Domain Active Slide Toggle Confirmation Dialog
     await cdp.evalJS(`document.querySelector('#domains_id')?.click()`);
     await sleep(700);
     report.scenarios.domainsPage = await captureGridSnapshot(cdp);
+
+    await cdp.evalJS(`
+      (() => {
+        const toggles = Array.from(document.querySelectorAll('ngx-datatable .datatable-body-row mat-slide-toggle'));
+        const toggleEl = toggles[1]?.querySelector('button, label, input');
+        toggleEl?.click();
+      })()
+    `);
+    await sleep(450);
+    report.scenarios.domainsToggleConfirmationDialog = await cdp.evalJS(`
+      (() => {
+        const dlg = document.querySelector('mat-dialog-container');
+        const text = dlg?.textContent?.replace(/\\s+/g, ' ').trim() || '';
+        return {
+          opened: !!dlg,
+          containsRedDomain: text.includes('Red (red)'),
+          containsConfirmQuestion: text.includes('Are you sure you want to'),
+          hasOkBtn: !!dlg?.querySelector('#okbuttondialog_id'),
+          hasCancelBtn: !!dlg?.querySelector('#cancelbuttondialog_id'),
+        };
+      })()
+    `);
+    await cdp.evalJS(`document.querySelector('#cancelbuttondialog_id')?.click()`);
+    await sleep(350);
 
     // 24. Cache Management page (/cachemanagement)
     await cdp.evalJS(`document.querySelector('#caches_id')?.click()`);
@@ -1326,6 +1713,90 @@ async function run() {
     await cdp.evalJS(`document.querySelector('mat-option')?.click()`);
     await sleep(500);
     report.scenarios.cacheManagementPage = await captureGridSnapshot(cdp);
+
+    // 25. Change Password page (/changePassword) + UserCrossFieldValidatorsDirective password mismatch & match validation
+    await cdp.evalJS(`document.querySelector('#settingsmenu_id')?.click()`);
+    await sleep(300);
+    await cdp.evalJS(`document.querySelector('#changePassword_id')?.click()`);
+    await sleep(500);
+    await cdp.evalJS(`
+      (() => {
+        const cur = document.querySelector('#currentPassword_id');
+        const nw = document.querySelector('#newPassword_id');
+        const cnf = document.querySelector('#confirmation_id');
+        for (const [el, val] of [[cur, 'OldPass123!'], [nw, 'NewValid123!'], [cnf, 'Mismatch123!']]) {
+          el.value = val;
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+          el.dispatchEvent(new Event('keyup', { bubbles: true }));
+          el.dispatchEvent(new Event('blur', { bubbles: true }));
+        }
+      })()
+    `);
+    await sleep(450);
+    const mismatchState = await cdp.evalJS(`
+      (() => {
+        const errors = Array.from(document.querySelectorAll('form .help-block div')).map(e => e.textContent.trim()).filter(Boolean);
+        return {
+          errors,
+          updateBtnDisabled: document.querySelector('#editbuttonok_id')?.disabled,
+        };
+      })()
+    `);
+    await cdp.evalJS(`
+      (() => {
+        const cnf = document.querySelector('#confirmation_id');
+        cnf.value = 'NewValid123!';
+        cnf.dispatchEvent(new Event('input', { bubbles: true }));
+        cnf.dispatchEvent(new Event('keyup', { bubbles: true }));
+        cnf.dispatchEvent(new Event('blur', { bubbles: true }));
+      })()
+    `);
+    await sleep(450);
+    const matchState = await cdp.evalJS(`
+      (() => {
+        const errors = Array.from(document.querySelectorAll('form .help-block div')).map(e => e.textContent.trim()).filter(Boolean);
+        return {
+          errors,
+          updateBtnDisabled: document.querySelector('#editbuttonok_id')?.disabled,
+        };
+      })()
+    `);
+    report.scenarios.changePasswordPageAndValidation = {
+      mismatchState,
+      matchState,
+    };
+
+    // 26. Logout & Login page (/login) form validation
+    await cdp.evalJS(`document.querySelector('#settingsmenu_id')?.click()`);
+    await sleep(300);
+    await cdp.evalJS(`document.querySelector('#logout_id')?.click()`);
+    await sleep(600);
+    const loginInitial = await cdp.evalJS(`
+      (() => {
+        return {
+          hasLoginPage: !!document.querySelector('.login-page'),
+          hasUsernameInput: !!document.querySelector('#username_id'),
+          hasPasswordInput: !!document.querySelector('#password_id'),
+          loginBtnDisabledWhenEmpty: document.querySelector('#loginbutton_id')?.disabled,
+        };
+      })()
+    `);
+    await cdp.evalJS(`
+      (() => {
+        const u = document.querySelector('#username_id');
+        const p = document.querySelector('#password_id');
+        u.value = 'admin';
+        u.dispatchEvent(new Event('input', { bubbles: true }));
+        p.value = '123456';
+        p.dispatchEvent(new Event('input', { bubbles: true }));
+      })()
+    `);
+    await sleep(300);
+    const loginBtnDisabledWhenFilled = await cdp.evalJS(`document.querySelector('#loginbutton_id')?.disabled`);
+    report.scenarios.loginPage = {
+      ...loginInitial,
+      loginBtnDisabledWhenFilled,
+    };
 
     fs.mkdirSync(path.dirname(outputJsonPath), { recursive: true });
     fs.writeFileSync(outputJsonPath, JSON.stringify(report, null, 2));

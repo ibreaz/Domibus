@@ -3,9 +3,10 @@ import BaseListComponent from '../mixins/base-list.component';
 import {IModifiableList} from '../mixins/imodifiable-list';
 
 @Component({
-  templateUrl: 'page-footer.component.html',
-  selector: 'page-footer',
-  styleUrls: ['./page-footer.component.css']
+    templateUrl: 'page-footer.component.html',
+    selector: 'page-footer',
+    styleUrls: ['./page-footer.component.css'],
+    standalone: false
 })
 
 export class PageFooterComponent implements OnInit {

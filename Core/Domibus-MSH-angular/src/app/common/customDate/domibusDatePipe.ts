@@ -1,7 +1,8 @@
 import {Pipe, PipeTransform} from '@angular/core';
 
 @Pipe({
-  name: 'domibusDate'
+    name: 'domibusDate',
+    standalone: false
 })
 
 /**

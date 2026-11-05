@@ -8,9 +8,10 @@ import {DomibusInfoService} from '../appinfo/domibusinfo.service';
 import {Server} from '../../security/Server';
 
 @Component({
-  selector: 'domain-selector',
-  templateUrl: './domain-selector.component.html',
-  styleUrls: ['./domain-selector.component.css']
+    selector: 'domain-selector',
+    templateUrl: './domain-selector.component.html',
+    styleUrls: ['./domain-selector.component.css'],
+    standalone: false
 })
 export class DomainSelectorComponent implements OnInit {
 

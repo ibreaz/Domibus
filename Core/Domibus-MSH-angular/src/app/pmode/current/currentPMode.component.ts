@@ -1,5 +1,5 @@
 ﻿import {ChangeDetectorRef, Component, OnInit} from '@angular/core';
-import {HttpClient} from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import {AlertService} from 'app/common/alert/alert.service';
 import {MatDialog} from '@angular/material/dialog';
 import {PmodeUploadComponent} from '../upload/pmode-upload.component';
@@ -16,9 +16,10 @@ import 'ace-builds/src-noconflict/theme-chrome';
 import 'ace-builds/src-noconflict/mode-xml';
 
 @Component({
-  templateUrl: 'currentPMode.component.html',
-  providers: [],
-  styleUrls: ['./currentPMode.component.css']
+    templateUrl: 'currentPMode.component.html',
+    providers: [],
+    styleUrls: ['./currentPMode.component.css'],
+    standalone: false
 })
 
 /**

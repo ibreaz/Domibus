@@ -3,7 +3,7 @@ import {RowLimiterBase} from '../row-limiter/row-limiter-base';
 import {IPageableList, PaginationType} from './ipageable-list';
 import {instanceOfFilterableList} from './type.utils';
 import {OnInit} from '@angular/core';
-import {HttpParams} from '@angular/common/http';
+import { HttpParams } from '@angular/common/http';
 import {SecurityService} from '../../security/security.service';
 
 /**

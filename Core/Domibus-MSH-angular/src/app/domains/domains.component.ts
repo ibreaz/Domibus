@@ -27,9 +27,10 @@ import { MatDialog, MatDialogRef } from '@angular/material/dialog';
  * Domains management page
  */
 @Component({
-  templateUrl: 'domains.component.html',
-  styleUrls: ['domains.component.css'],
-  providers: []
+    templateUrl: 'domains.component.html',
+    styleUrls: ['domains.component.css'],
+    providers: [],
+    standalone: false
 })
 @ComponentName('Domains')
 export class DomainsComponent extends mix(BaseListComponent).with(ClientPageableListMixin, ClientSortableListMixin)

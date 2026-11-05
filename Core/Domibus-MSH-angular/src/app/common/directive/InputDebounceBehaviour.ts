@@ -9,12 +9,13 @@ import {ControlValueAccessor, NG_VALUE_ACCESSOR} from '@angular/forms';
  * It displays it on blur and by typing, after 2 seconds. When clear value, it does not display the error message
  */
 @Directive({
-  selector: '[input-debounce]',
-  providers: [{
-    provide: NG_VALUE_ACCESSOR,
-    useExisting: InputDebounceBehaviourDirective,
-    multi: true,
-  }],
+    selector: '[input-debounce]',
+    providers: [{
+            provide: NG_VALUE_ACCESSOR,
+            useExisting: InputDebounceBehaviourDirective,
+            multi: true,
+        }],
+    standalone: false
 })
 export class InputDebounceBehaviourDirective implements ControlValueAccessor, OnInit {
 

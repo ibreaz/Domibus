@@ -12,7 +12,7 @@ import mix from '../common/mixins/mixin.utils';
 import BaseListComponent from '../common/mixins/base-list.component';
 import ModifiableListMixin from '../common/mixins/modifiable-list.mixin';
 import {ApplicationContextService} from '../common/application-context.service';
-import {HttpClient, HttpErrorResponse} from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import {AlertService} from '../common/alert/alert.service';
 import {DialogsService} from '../common/dialogs/dialogs.service';
 import {Cache} from './support/cache';
@@ -24,9 +24,10 @@ import {ClientSortableListMixin} from '../common/mixins/sortable-list.mixin';
 import {Server} from '../security/Server';
 
 @Component({
-  templateUrl: './cachemanagement.component.html',
-  styleUrls: ['./cachemanagement.component.css'],
-  providers: []
+    templateUrl: './cachemanagement.component.html',
+    styleUrls: ['./cachemanagement.component.css'],
+    providers: [],
+    standalone: false
 })
 @ComponentName('Cache Management')
 export class CacheManagementComponent extends mix(BaseListComponent)

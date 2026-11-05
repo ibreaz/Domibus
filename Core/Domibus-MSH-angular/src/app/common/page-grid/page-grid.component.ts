@@ -6,9 +6,10 @@ import {instanceOfPageableList, instanceOfSortableList} from '../mixins/type.uti
 import {DatatableComponent, SelectionType} from '@swimlane/ngx-datatable';
 
 @Component({
-  selector: 'page-grid',
-  templateUrl: './page-grid.component.html',
-  styleUrls: ['./page-grid.component.css']
+    selector: 'page-grid',
+    templateUrl: './page-grid.component.html',
+    styleUrls: ['./page-grid.component.css'],
+    standalone: false
 })
 
 export class PageGridComponent {

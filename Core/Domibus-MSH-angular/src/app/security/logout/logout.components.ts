@@ -4,8 +4,9 @@ import {SessionService} from "../session.service";
 import {SecurityEventService} from "../security.event.service";
 
 @Component({
-  templateUrl: 'logout.component.html',
-  styleUrls: ['./logout.component.css']
+    templateUrl: 'logout.component.html',
+    styleUrls: ['./logout.component.css'],
+    standalone: false
 })
 
 export class LogoutAuthExtProviderComponent {

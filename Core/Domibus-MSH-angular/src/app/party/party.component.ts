@@ -13,7 +13,7 @@ import {AlertService} from '../common/alert/alert.service';
 import {PartyDetailsComponent} from './party-details/party-details.component';
 import {DirtyOperations} from '../common/dirty-operations';
 import {CurrentPModeComponent} from '../pmode/current/currentPMode.component';
-import {HttpClient} from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import mix from '../common/mixins/mixin.utils';
 import BaseListComponent from '../common/mixins/base-list.component';
 import {ClientFilterableListMixin} from '../common/mixins/filterable-list.mixin';
@@ -30,10 +30,11 @@ import {Server} from '../security/Server';
  */
 
 @Component({
-  selector: 'app-party',
-  providers: [PartyService],
-  templateUrl: './party.component.html',
-  styleUrls: ['./party.component.css']
+    selector: 'app-party',
+    providers: [PartyService],
+    templateUrl: './party.component.html',
+    styleUrls: ['./party.component.css'],
+    standalone: false
 })
 @ComponentName('Parties')
 export class PartyComponent extends mix(BaseListComponent)

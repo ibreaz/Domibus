@@ -8,9 +8,10 @@ import {MAT_DIALOG_DATA, MatDialogRef} from '@angular/material/dialog';
  */
 
 @Component({
-  selector: 'app-truststore-dialog',
-  templateUrl: './truststore-dialog.component.html',
-  styleUrls: ['./truststore-dialog.component.css']
+    selector: 'app-truststore-dialog',
+    templateUrl: './truststore-dialog.component.html',
+    styleUrls: ['./truststore-dialog.component.css'],
+    standalone: false
 })
 export class TruststoreDialogComponent {
   title: string;

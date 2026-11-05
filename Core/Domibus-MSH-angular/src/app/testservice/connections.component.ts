@@ -16,7 +16,7 @@ import {ConnectionMonitorEntry, ConnectionsMonitorService} from './support/conne
 import {ConnectionDetailsComponent} from './connection-details/connection-details.component';
 import {ApplicationContextService} from '../common/application-context.service';
 import {ComponentName} from '../common/component-name-decorator';
-import {HttpClient, HttpErrorResponse, HttpParams} from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import {PartyResponseRo} from '../party/support/party';
 import {MatSelectChange} from '@angular/material/select';
 import {DialogsService} from '../common/dialogs/dialogs.service';
@@ -28,10 +28,11 @@ import {DialogsService} from '../common/dialogs/dialogs.service';
  * Connections monitor form.
  */
 @Component({
-  // moduleId: module.id,
-  templateUrl: 'connections.component.html',
-  styleUrls: ['connections.component.css'],
-  providers: [ConnectionsMonitorService]
+    // moduleId: module.id,
+    templateUrl: 'connections.component.html',
+    styleUrls: ['connections.component.css'],
+    providers: [ConnectionsMonitorService],
+    standalone: false
 })
 @ComponentName('Connection Monitoring')
 export class ConnectionsComponent extends mix(BaseListComponent).with(ClientPageableListMixin)

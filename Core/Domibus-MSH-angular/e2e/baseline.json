@@ -1,0 +1,579 @@
+{
+  "scenarios": {
+    "visualAndCssLayout": {
+      "sidenavExpandedClass": true,
+      "sidenavWidth": "250px",
+      "sidenavBtnHeight": "36px",
+      "formFieldWrapperHeight": "56px",
+      "searchBtnHeight": "36px",
+      "searchBtnBgColor": "rgb(33, 150, 243)",
+      "dtHeaderHeight": "50px",
+      "dtRowHeight": "65.5px",
+      "dtFooterHeight": "51px",
+      "dtBodyOverflow": "auto",
+      "domainSelectorText": "Default"
+    },
+    "sidenavCollapseExpand": {
+      "collapsedState": {
+        "hasCollapsedClass": true,
+        "logoTextVisible": false
+      },
+      "expandedState": {
+        "hasExpandedClass": true,
+        "logoTextVisible": true
+      }
+    },
+    "topSandwichMenuAndVersionDialog": {
+      "menuItems": [
+        "personsuper",
+        "editChange Password",
+        "infoVersion Info",
+        "power_settings_newLogout"
+      ],
+      "versionDialogText": "Domibus Version InfoDomibus 5.2.3check_circleOK"
+    },
+    "messageLogInitial": {
+      "header": "Default: Messages",
+      "headerCells": [
+        "Message Id",
+        "From Party Id",
+        "To Party Id",
+        "Message Status",
+        "Received",
+        "AP Role",
+        "Message Type",
+        "Processing Type",
+        "Security Profile",
+        "Actions"
+      ],
+      "rowCount": 10,
+      "pageCountText": "0 selected / 25 total",
+      "pagerPages": [
+        "1",
+        "2",
+        "3"
+      ],
+      "wrapperHeight": "56px",
+      "datatableBodyOverflow": "auto"
+    },
+    "datetimePickerPopup": {
+      "hasContent": true,
+      "hasCalendar": true,
+      "hasTimepicker": true,
+      "hasTimepickerTable": true,
+      "hasActions": true,
+      "hasApplyBtn": true,
+      "timepickerFormFieldMarginTop": "-15px",
+      "actionsMarginTop": "-10px",
+      "calendarHeaderPaddingTop": "0px"
+    },
+    "datetimeValidationSameDayMin": {
+      "fromValue": "15/01/2024 14:30",
+      "toValue": "15/01/2024 10:15",
+      "errText": [
+        "Value should not exceed Received Up To or current date",
+        "Value should be greater than Received From"
+      ],
+      "searchBtnDisabled": true
+    },
+    "messageLogCheckboxes": {
+      "detailedChecked": false,
+      "originalSenderDisabled": true,
+      "testMsgChecked": true
+    },
+    "datetimeValidSearchRequest": {
+      "searchButtonDisabledBeforeClick": false,
+      "receivedFromParam": "2024-01-10T06:30:00.000Z",
+      "receivedToParam": "2024-01-15T21:59:59.999Z",
+      "pageParam": "0",
+      "pageSizeParam": "10"
+    },
+    "activeAdvancedFiltersBanner": "Active filters: conversationId=conv-test-123",
+    "columnPickerAfterUncheck": [
+      "Message Id",
+      "To Party Id",
+      "Message Status",
+      "Received",
+      "AP Role",
+      "Message Type",
+      "Processing Type",
+      "Security Profile",
+      "Actions"
+    ],
+    "columnPickerSelectAll": [
+      "Message Id",
+      "From Party Id",
+      "To Party Id",
+      "Message Status",
+      "Notification Status",
+      "Received",
+      "Downloaded",
+      "AP Role",
+      "Send Attempts",
+      "Send Attempts Max",
+      "Next Attempt",
+      "Conversation Id",
+      "Message Type",
+      "Processing Type",
+      "Deleted",
+      "Security Profile",
+      "Action",
+      "Service Type",
+      "Service Value",
+      "Original Sender",
+      "Final Recipient",
+      "Ref To Message Id",
+      "Acknowledged",
+      "Failed",
+      "Restored",
+      "Exported",
+      "Archived",
+      "Actions"
+    ],
+    "gridSorting": {},
+    "gridPaginationPage2": {
+      "activePageText": "2",
+      "requestedPage": "1",
+      "requestedPageSize": "10"
+    },
+    "gridRowSelectAndDblClick": {
+      "selectedFooterText": "1 selected / 25 total",
+      "detailsDialogOpened": true,
+      "detailsDialogTitle": "Message details"
+    },
+    "messageFilterPage": {
+      "grid": {
+        "header": "Default: Message Filter",
+        "headerCells": [
+          "Plugin",
+          "Enabled",
+          "From",
+          "To",
+          "Action",
+          "Service",
+          "Persisted",
+          "Actions"
+        ],
+        "rowCount": 2,
+        "firstRowCells": [
+          "WS Plugin",
+          "",
+          "domibus-blue:urn:oasis:names:tc:ebcore:partyid-type:unregistered",
+          "",
+          "TC1Leg1",
+          "",
+          "",
+          "arrow_drop_uparrow_drop_downeditdelete"
+        ],
+        "pageCountText": "0 selected / 2 total"
+      },
+      "newDialog": {
+        "opened": true,
+        "title": "New Message Filter",
+        "inputs": [
+          "from",
+          "to",
+          "action",
+          "service"
+        ]
+      }
+    },
+    "errorLog": {
+      "header": "Default: Error Log",
+      "rowCount": 1,
+      "fromVal": "12/01/2024 09:15",
+      "toVal": "16/01/2024 23:59",
+      "searchQuery": {
+        "timestampFrom": "2024-01-12T07:15:00.000Z",
+        "timestampTo": "2024-01-16T21:59:59.999Z",
+        "orderBy": "timestamp",
+        "asc": "false",
+        "page": "0",
+        "pageSize": "10"
+      }
+    },
+    "errorLogDetailsDialog": {
+      "opened": true,
+      "title": "Error log details",
+      "inputValues": [
+        "sig-err-1@domibus.eu",
+        "SENDING",
+        "msg-err-1@domibus.eu",
+        "EBMS_0001",
+        "ValueNotRecognized",
+        "15-01-2024 12:00:00UTC+2",
+        "15-01-2024 12:01:00UTC+2"
+      ]
+    },
+    "alerts": {
+      "header": "Default: Alerts",
+      "rowCount": 1,
+      "fromVal": "12/01/2024 09:15",
+      "toVal": "16/01/2024 23:59",
+      "searchQuery": {
+        "processed": "false",
+        "domainAlerts": "false",
+        "creationTo": "2024-01-16T21:59:59.999Z",
+        "creationFrom": "2024-01-12T07:15:00.000Z",
+        "orderBy": "creationTime",
+        "asc": "false",
+        "page": "0",
+        "pageSize": "10"
+      }
+    },
+    "audit": {
+      "header": "Default: Audit",
+      "rowCount": 1,
+      "fromVal": "12/01/2024 09:15",
+      "toVal": "16/01/2024 23:59",
+      "searchQuery": {
+        "domain": "true",
+        "to": "2024-01-16T21:59:59.999Z",
+        "from": "2024-01-12T07:15:00.000Z",
+        "page": "0",
+        "pageSize": "10",
+        "start": "0",
+        "max": "10"
+      }
+    },
+    "jms": {
+      "header": "Default: JMS Monitoring",
+      "rowCount": 1,
+      "fromVal": "12/01/2024 09:15",
+      "toVal": "16/01/2024 23:59",
+      "searchQuery": {
+        "toDate": "2024-01-16T21:59:59.999Z",
+        "source": "domibus.DLQ",
+        "fromDate": "2024-01-12T07:15:00.000Z"
+      }
+    },
+    "jmsDetailsDialog": {
+      "opened": true,
+      "title": "JMS Message",
+      "inputValues": [
+        "domibus.DLQ",
+        "jms-msg-1",
+        "15-01-2024 12:00:00UTC+2",
+        "TEXT",
+        "domibus.DLQ",
+        "{\"message\":\"sample\"}"
+      ]
+    },
+    "pmodeCurrentPage": {
+      "header": "Default: PMode - Current",
+      "hasAceEditor": true,
+      "aceContainsConfiguration": true
+    },
+    "pmodeArchivePage": {
+      "header": "Default: PMode - Archive",
+      "headerCells": [
+        "Configuration Date",
+        "Username",
+        "Description",
+        "Actions"
+      ],
+      "rowCount": 2,
+      "firstRowCells": [
+        "16-01-2024 12:00:00UTC+2",
+        "super",
+        "[CURRENT]: Updated PMode configuration",
+        "deletefile_downloadsettings_backup_restore"
+      ],
+      "pageCountText": "0 selected / 2 total"
+    },
+    "pmodePartyPage": {
+      "grid": {
+        "header": "Default: PMode - Parties",
+        "headerCells": [
+          "Party Name",
+          "Type",
+          "End Point",
+          "Party Id",
+          "Process (I=Initiator, R=Responder, IR=Both)",
+          "Security Profile",
+          "Actions"
+        ],
+        "rowCount": 2,
+        "firstRowCells": [
+          "blue_gw",
+          "STATIC",
+          "",
+          "domibus-blue",
+          "tc1Process (I, R)",
+          "No security profile",
+          "editdelete"
+        ],
+        "pageCountText": "0 selected / 2 total"
+      },
+      "partyDetailsDialog": {
+        "opened": true,
+        "nestedGridsCount": 2,
+        "nestedGrids": [
+          {
+            "headers": [
+              "Party Id",
+              "Party Id Type",
+              "Party Id Value"
+            ],
+            "rows": 1
+          },
+          {
+            "headers": [
+              "Process"
+            ],
+            "rows": 2
+          }
+        ]
+      }
+    },
+    "keystorePage": {
+      "header": "Default: KeyStore",
+      "headerCells": [
+        "Name",
+        "Subject",
+        "Issuer",
+        "Valid from",
+        "Valid until"
+      ],
+      "rowCount": 2,
+      "firstRowCells": [
+        "blue_gw",
+        "CN=blue_gw,O=eDelivery,C=BE",
+        "CN=eDelivery Root CA,O=eDelivery,C=BE",
+        "01-01-2024 02:00:00UTC+2",
+        "01-01-2030 02:00:00UTC+2"
+      ],
+      "pageCountText": "0 selected / 2 total"
+    },
+    "truststorePage": {
+      "grid": {
+        "header": "Default: TrustStore",
+        "headerCells": [
+          "Name",
+          "Subject",
+          "Issuer",
+          "Valid from",
+          "Valid until"
+        ],
+        "rowCount": 2,
+        "firstRowCells": [
+          "blue_gw",
+          "CN=blue_gw,O=eDelivery,C=BE",
+          "CN=eDelivery Root CA,O=eDelivery,C=BE",
+          "01-01-2024 02:00:00UTC+2",
+          "01-01-2030 02:00:00UTC+2"
+        ],
+        "pageCountText": "0 selected / 2 total"
+      },
+      "expiredRowCheck": {
+        "row1HasHighlighted": false,
+        "row2HasHighlighted": true,
+        "row2Color": "rgba(0, 0, 0, 0.87)"
+      },
+      "certDialog": {
+        "opened": true
+      }
+    },
+    "tlsTruststorePage": {
+      "header": "Default: TLS MSH TrustStore",
+      "headerCells": [
+        "Name",
+        "Subject",
+        "Issuer",
+        "Valid from",
+        "Valid until"
+      ],
+      "rowCount": 2,
+      "firstRowCells": [
+        "blue_gw",
+        "CN=blue_gw,O=eDelivery,C=BE",
+        "CN=eDelivery Root CA,O=eDelivery,C=BE",
+        "01-01-2024 02:00:00UTC+2",
+        "01-01-2030 02:00:00UTC+2"
+      ],
+      "pageCountText": "0 selected / 2 total"
+    },
+    "tlsGenericTruststorePage": {
+      "header": "Default: TLS Generic TrustStore",
+      "headerCells": [
+        "Name",
+        "Subject",
+        "Issuer",
+        "Valid from",
+        "Valid until"
+      ],
+      "rowCount": 2,
+      "firstRowCells": [
+        "blue_gw",
+        "CN=blue_gw,O=eDelivery,C=BE",
+        "CN=eDelivery Root CA,O=eDelivery,C=BE",
+        "01-01-2024 02:00:00UTC+2",
+        "01-01-2030 02:00:00UTC+2"
+      ],
+      "pageCountText": "0 selected / 2 total"
+    },
+    "usersPage": {
+      "grid": {
+        "header": "Default: Users",
+        "headerCells": [
+          "User Name",
+          "Role",
+          "Domain",
+          "Active",
+          "Expiration Date",
+          "Actions"
+        ],
+        "rowCount": 2,
+        "firstRowCells": [
+          "super",
+          "ROLE_AP_ADMIN",
+          "Default",
+          "",
+          "",
+          "editdelete"
+        ],
+        "pageCountText": "0 selected / 2 total"
+      },
+      "newUserDialog": {
+        "opened": true,
+        "inputs": [
+          "username",
+          "password",
+          "userName",
+          "email",
+          "password",
+          "confirmation",
+          "active_id-input"
+        ]
+      }
+    },
+    "pluginUsersPage": {
+      "grid": {
+        "header": "Default: Plugin Users",
+        "headerCells": [
+          "User Name",
+          "Role",
+          "Active",
+          "Original User",
+          "Expiration Date",
+          "Actions"
+        ],
+        "rowCount": 2,
+        "firstRowCells": [
+          "plugin_ws_user",
+          "ROLE_ADMIN",
+          "",
+          "urn:oasis:names:tc:ebcore:partyid-type:unregistered:C1",
+          "",
+          "editdelete"
+        ],
+        "pageCountText": "0 selected / 2 total"
+      },
+      "newPluginUserDialog": {
+        "opened": true,
+        "inputs": [
+          "username",
+          "password",
+          "userName",
+          "originalUser",
+          "password",
+          "confirmation",
+          "active"
+        ]
+      }
+    },
+    "connectionsPage": {
+      "header": "Default: Connection Monitoring",
+      "headerCells": [
+        "Sender Party",
+        "Responder Party",
+        "Monitoring Settings",
+        "Connection Status",
+        "Actions"
+      ],
+      "rowCount": 2,
+      "firstRowCells": [
+        "blue_gw domibus-blue",
+        "blue_gw domibus-blue",
+        "Monitoring on Alerts on Delete history on",
+        "check_circleLast sent: 3 years agoLast acknowledged: 3 years ago",
+        "searchcachedsendschedule_send"
+      ],
+      "pageCountText": "0 selected / 2 total"
+    },
+    "loggingPage": {
+      "header": "Default: Logging",
+      "headerCells": [
+        "Logger Name",
+        "Logger Level"
+      ],
+      "rowCount": 3,
+      "firstRowCells": [
+        "eu.domibus",
+        "TRACE DEBUG INFO WARN ERROR OFF"
+      ],
+      "pageCountText": "0 selected / 3 total"
+    },
+    "propertiesPage": {
+      "grid": {
+        "header": "Default: Properties",
+        "headerCells": [
+          "Property Name",
+          "Type",
+          "Usage",
+          "Property Value"
+        ],
+        "rowCount": 3,
+        "firstRowCells": [
+          "domibus.dispatcher.connectionTimeout",
+          "INTEGER",
+          "Domain",
+          "240000"
+        ],
+        "pageCountText": "0 selected / 3 total"
+      },
+      "propInputValues": [
+        {
+          "value": "false",
+          "disabled": false
+        },
+        {
+          "value": "Domibus",
+          "disabled": false
+        }
+      ]
+    },
+    "domainsPage": {
+      "header": "Default: Domains",
+      "headerCells": [
+        "Domain Code",
+        "Domain Name",
+        "Active"
+      ],
+      "rowCount": 2,
+      "firstRowCells": [
+        "default",
+        "Default",
+        ""
+      ],
+      "pageCountText": "0 selected / 2 total"
+    },
+    "cacheManagementPage": {
+      "header": "Default: Cache Management",
+      "headerCells": [
+        "Cache Entry Key",
+        "Value",
+        "Actions"
+      ],
+      "rowCount": 2,
+      "firstRowCells": [
+        "Message",
+        "Message Audit Target",
+        "delete"
+      ],
+      "pageCountText": "0 selected / 2 total"
+    }
+  },
+  "consoleErrors": [],
+  "pageErrors": []
+}

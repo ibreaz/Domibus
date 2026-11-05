@@ -143,6 +143,7 @@ public class As4SecurityProviderInterceptor extends AbstractSoapInterceptor {
                         + "AS4 cannot use this WSS4J thread-local provider");
             }
             try {
+                LOG.info("Starting registration of the AS4 thread-local security provider [{}]", THREAD_LOCAL_PROVIDER_NAME);
                 bouncyCastleProvider = new BouncyCastleProvider();
                 // install() attempts to register a new TLSP at position N,
                 // where N is the current provider count (just before the old last provider),
@@ -161,6 +162,7 @@ public class As4SecurityProviderInterceptor extends AbstractSoapInterceptor {
                 // TLSP supplies no services and Java continues with the next provider.
                 // Move only TLSP, preserving the relative order of BC and all others.
                 if (Security.getProviders()[0] != proxy) {
+                    LOG.info("Removing the AS4 thread-local security provider [{}] to re-register it at position [1]", THREAD_LOCAL_PROVIDER_NAME);
                     Security.removeProvider(THREAD_LOCAL_PROVIDER_NAME);
                     if (Security.insertProviderAt(proxy, 1) != 1) {
                         throw new ConfigurationException("Could not install the AS4 thread-local security provider first");

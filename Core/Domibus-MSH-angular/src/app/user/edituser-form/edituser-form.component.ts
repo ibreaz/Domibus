@@ -12,10 +12,10 @@ const NEW_MODE = 'New User';
 const EDIT_MODE = 'User Edit';
 
 @Component({
-    selector: 'edituser-form',
-    templateUrl: 'edituser-form.component.html',
-    styleUrls: ['./edit-user.component.css'],
-    standalone: false
+  selector: 'edituser-form',
+  templateUrl: 'edituser-form.component.html',
+  styleUrls: ['./edit-user.component.css'],
+  standalone: false
 })
 
 export class EditUserComponent implements OnInit {

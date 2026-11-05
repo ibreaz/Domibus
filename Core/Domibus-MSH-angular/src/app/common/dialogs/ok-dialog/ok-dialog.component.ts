@@ -3,10 +3,10 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import {OKDialogData} from '../DialogData';
 
 @Component({
-    selector: 'app-ok-dialog',
-    templateUrl: './ok-dialog.component.html',
-    styleUrls: ['./ok-dialog.component.css'],
-    standalone: false
+  selector: 'app-ok-dialog',
+  templateUrl: './ok-dialog.component.html',
+  styleUrls: ['./ok-dialog.component.css'],
+  standalone: false
 })
 export class OkDialogComponent {
 

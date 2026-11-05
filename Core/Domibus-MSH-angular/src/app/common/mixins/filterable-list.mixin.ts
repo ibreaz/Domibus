@@ -2,7 +2,7 @@ import {Constructable} from './base-list.component';
 import {OnInit} from '@angular/core';
 import {instanceOfPageableList} from './type.utils';
 import {IFilterableList} from './ifilterable-list';
-import { HttpParams } from '@angular/common/http';
+import {HttpParams} from '@angular/common/http';
 import {PaginationType} from './ipageable-list';
 import {AbstractControl, NgForm} from '@angular/forms';
 import {SecurityService} from '../../security/security.service';

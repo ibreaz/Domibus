@@ -5,11 +5,11 @@ import {AbstractControl, UntypedFormBuilder, UntypedFormControl, UntypedFormGrou
 import {MAT_DIALOG_DATA} from '@angular/material/dialog';
 
 @Component({
-    selector: 'app-truststore-upload',
-    templateUrl: './truststore-upload.component.html',
-    styleUrls: ['./truststore-upload.component.css'],
-    providers: [TrustStoreService],
-    standalone: false
+  selector: 'app-truststore-upload',
+  templateUrl: './truststore-upload.component.html',
+  styleUrls: ['./truststore-upload.component.css'],
+  providers: [TrustStoreService],
+  standalone: false
 })
 export class TrustStoreUploadComponent {
 

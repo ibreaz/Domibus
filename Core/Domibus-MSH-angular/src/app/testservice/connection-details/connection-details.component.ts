@@ -1,5 +1,5 @@
 import {Component, Inject, Input, OnInit} from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import {HttpClient, HttpParams} from '@angular/common/http';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import {MessageLogEntry} from 'app/messagelog/support/messagelogentry';
 import {AlertService} from 'app/common/alert/alert.service';
@@ -14,11 +14,11 @@ import {PartyResponseRo} from '../../party/support/party';
  */
 
 @Component({
-    // moduleId: module.id,
-    templateUrl: 'connection-details.component.html',
-    styleUrls: ['connection-details.component.css'],
-    providers: [ConnectionsMonitorService],
-    standalone: false
+  // moduleId: module.id,
+  templateUrl: 'connection-details.component.html',
+  styleUrls: ['connection-details.component.css'],
+  providers: [ConnectionsMonitorService],
+  standalone: false
 })
 
 export class ConnectionDetailsComponent implements OnInit {

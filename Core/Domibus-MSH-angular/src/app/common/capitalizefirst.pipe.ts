@@ -7,8 +7,8 @@ import {Pipe, PipeTransform} from '@angular/core';
  *  value | capitalizefirst
 */
 @Pipe({
-    name: 'capitalizeFirst',
-    standalone: false
+  name: 'capitalizeFirst',
+  standalone: false
 })
 export class CapitalizeFirstPipe implements PipeTransform {
   transform(value: string, args: any[]): string {

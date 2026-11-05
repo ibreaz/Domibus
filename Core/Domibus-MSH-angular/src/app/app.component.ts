@@ -14,10 +14,10 @@ import BaseListComponent from './common/mixins/base-list.component';
 import {DomibusInfo} from './common/appinfo/domibusinfo';
 
 @Component({
-    selector: 'app-root',
-    templateUrl: './app.component.html',
-    styleUrls: ['./app.component.css'],
-    standalone: false
+  selector: 'app-root',
+  templateUrl: './app.component.html',
+  styleUrls: ['./app.component.css'],
+  standalone: false
 })
 export class AppComponent implements OnInit {
 

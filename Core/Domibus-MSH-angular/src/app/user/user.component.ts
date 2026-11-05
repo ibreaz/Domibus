@@ -12,7 +12,7 @@ import {UserSearchCriteria, UserService} from './support/user.service';
 import {UserValidatorService} from 'app/user/support/uservalidator.service';
 import {AlertService} from '../common/alert/alert.service';
 import {EditUserComponent} from 'app/user/edituser-form/edituser-form.component';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import {HttpClient, HttpParams} from '@angular/common/http';
 import {SecurityService} from '../security/security.service';
 import {DomainService} from '../security/domain.service';
 import {Domain} from '../security/domain';
@@ -26,11 +26,11 @@ import {ApplicationContextService} from '../common/application-context.service';
 import {ComponentName} from '../common/component-name-decorator';
 
 @Component({
-    // moduleId: module.id,
-    templateUrl: 'user.component.html',
-    styleUrls: ['./user.component.css'],
-    providers: [],
-    standalone: false
+  // moduleId: module.id,
+  templateUrl: 'user.component.html',
+  styleUrls: ['./user.component.css'],
+  providers: [],
+  standalone: false
 })
 @ComponentName('Users')
 export class UserComponent extends mix(BaseListComponent)

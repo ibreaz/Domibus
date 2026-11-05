@@ -2,8 +2,8 @@ import {ChangeDetectionStrategy, Component, EventEmitter, Input, Output} from '@
 import {PageGridComponent} from './page-grid.component';
 
 @Component({
-    selector: 'domibus-datatable-pager',
-    template: `
+  selector: 'domibus-datatable-pager',
+  template: `
     <ul class="pager">
       <li [class.disabled]="!canPrevious()">
         <a role="button" aria-label="go to first page" (click)="selectPage(1)">
@@ -33,11 +33,11 @@ import {PageGridComponent} from './page-grid.component';
       </li>
     </ul>
   `,
-    host: {
-        class: 'datatable-pager'
-    },
-    changeDetection: ChangeDetectionStrategy.OnPush,
-    standalone: false
+  host: {
+    class: 'datatable-pager'
+  },
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  standalone: false
 })
 export class DataTablePagerComponent {
   _count = 0;

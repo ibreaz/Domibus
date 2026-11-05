@@ -8,9 +8,9 @@ import {MAT_DIALOG_DATA} from '@angular/material/dialog';
  * @author Sebastian-Ion TINCU
  */
 @Component({
-    selector: 'app-session-expired-dialog',
-    templateUrl: './session-expired-dialog.component.html',
-    standalone: false
+  selector: 'app-session-expired-dialog',
+  templateUrl: './session-expired-dialog.component.html',
+  standalone: false
 })
 export class SessionExpiredDialogComponent {
 

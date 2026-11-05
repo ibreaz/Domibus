@@ -10,7 +10,7 @@ import {
   TemplateRef,
   ViewChild
 } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import {HttpClient, HttpParams} from '@angular/common/http';
 import {MessageLogResult} from './support/messagelogresult';
 import {AlertService} from '../common/alert/alert.service';
 import {MatSelectChange} from '@angular/material/select';
@@ -39,10 +39,10 @@ import {Subscription} from 'rxjs';
 import {DateService} from '../common/customDate/date.service';
 
 @Component({
-    templateUrl: 'messagelog.component.html',
-    providers: [],
-    styleUrls: ['./messagelog.component.css'],
-    standalone: false
+  templateUrl: 'messagelog.component.html',
+  providers: [],
+  styleUrls: ['./messagelog.component.css'],
+  standalone: false
 })
 @ComponentName('Message Logs')
 export class MessageLogComponent extends mix(BaseListComponent)

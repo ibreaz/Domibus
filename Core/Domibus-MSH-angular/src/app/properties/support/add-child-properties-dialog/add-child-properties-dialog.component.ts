@@ -9,10 +9,10 @@ import {EditPopupBaseComponent} from '../../../common/edit-popup-base.component'
  * @since 5.0
  */
 @Component({
-    selector: 'app-add-child-properties-dialog',
-    templateUrl: './add-child-properties-dialog.component.html',
-    styleUrls: ['./add-child-properties-dialog.component.css'],
-    standalone: false
+  selector: 'app-add-child-properties-dialog',
+  templateUrl: './add-child-properties-dialog.component.html',
+  styleUrls: ['./add-child-properties-dialog.component.css'],
+  standalone: false
 })
 export class AddChildPropertiesDialogComponent extends EditPopupBaseComponent {
   @ViewChild('editForm')

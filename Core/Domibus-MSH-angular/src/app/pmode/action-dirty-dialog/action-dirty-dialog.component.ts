@@ -2,10 +2,10 @@ import {Component, Inject, Input, OnInit} from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 
 @Component({
-    selector: 'app-action-dirty-dialog',
-    templateUrl: './action-dirty-dialog.component.html',
-    styleUrls: ['../support/pmode.component.css'],
-    standalone: false
+  selector: 'app-action-dirty-dialog',
+  templateUrl: './action-dirty-dialog.component.html',
+  styleUrls: ['../support/pmode.component.css'],
+  standalone: false
 })
 export class ActionDirtyDialogComponent implements OnInit {
 

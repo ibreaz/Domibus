@@ -17,8 +17,8 @@ const EDIT_MODE = 'Plugin User Edit';
  *
  */
 @Component({
-    template: '',
-    standalone: false
+  template: '',
+  standalone: false
 })
 
 export class EditPluginUserFormBaseComponent extends EditPopupBaseComponent {

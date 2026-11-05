@@ -1,6 +1,6 @@
 import {UserResponseRO} from './user';
 import {Injectable} from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import {HttpClient} from '@angular/common/http';
 import {AlertService} from '../../common/alert/alert.service';
 import {Observable} from 'rxjs/Observable';
 import {SecurityService} from '../../security/security.service';

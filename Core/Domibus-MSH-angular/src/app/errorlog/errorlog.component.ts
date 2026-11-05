@@ -8,7 +8,7 @@
   TemplateRef,
   ViewChild
 } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import {HttpClient} from '@angular/common/http';
 import {ErrorLogResult} from './support/errorlogresult';
 import {AlertService} from '../common/alert/alert.service';
 import {ErrorlogDetailsComponent} from 'app/errorlog/errorlog-details/errorlog-details.component';
@@ -25,10 +25,10 @@ import {DialogsService} from '../common/dialogs/dialogs.service';
 import {DateService} from '../common/customDate/date.service';
 
 @Component({
-    templateUrl: 'errorlog.component.html',
-    providers: [],
-    styleUrls: ['./errorlog.component.css'],
-    standalone: false
+  templateUrl: 'errorlog.component.html',
+  providers: [],
+  styleUrls: ['./errorlog.component.css'],
+  standalone: false
 })
 @ComponentName('Error Logs')
 export class ErrorLogComponent extends mix(BaseListComponent)

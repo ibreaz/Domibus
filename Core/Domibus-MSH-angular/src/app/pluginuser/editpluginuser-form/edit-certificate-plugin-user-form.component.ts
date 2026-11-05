@@ -5,11 +5,11 @@ import {PluginUserService} from '../support/pluginuser.service';
 import {EditPluginUserFormBaseComponent} from './edit-plugin-user-form-base.component';
 
 @Component({
-    selector: 'editcertificatepluginuser-form',
-    templateUrl: './edit-certificate-plugin-user-form.component.html',
-    providers: [UserValidatorService, PluginUserService],
-    styleUrls: ['./edit-plugin-user.component.css'],
-    standalone: false
+  selector: 'editcertificatepluginuser-form',
+  templateUrl: './edit-certificate-plugin-user-form.component.html',
+  providers: [UserValidatorService, PluginUserService],
+  styleUrls: ['./edit-plugin-user.component.css'],
+  standalone: false
 })
 export class EditCertificatePluginUserFormComponent extends EditPluginUserFormBaseComponent {
 

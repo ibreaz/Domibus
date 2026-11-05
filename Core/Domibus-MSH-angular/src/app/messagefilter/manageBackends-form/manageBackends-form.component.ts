@@ -13,9 +13,10 @@ import {getBackendPluginDisplayName} from '../support/backend-plugin-display-nam
  * In charge of enabling and disabling backend connectors
  */
 @Component({
-  selector: 'manageBackends-form',
-  templateUrl: 'manageBackends-form.component.html',
-  styleUrls: ['manageBackends-form.component.css'],
+    selector: 'manageBackends-form',
+    templateUrl: 'manageBackends-form.component.html',
+    styleUrls: ['manageBackends-form.component.css'],
+    standalone: false
 })
 export class ManageBackendsComponent extends EditPopupBaseComponent {
 

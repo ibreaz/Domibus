@@ -13,7 +13,7 @@ import {TrustStoreService} from './support/trustore.service';
 import {TruststoreDialogComponent} from './truststore-dialog/truststore-dialog.component';
 import {TrustStoreUploadComponent} from './truststore-upload/truststore-upload.component';
 import {AlertService} from '../common/alert/alert.service';
-import {HttpClient} from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import mix from '../common/mixins/mixin.utils';
 import BaseListComponent from '../common/mixins/base-list.component';
 import {ClientPageableListMixin} from '../common/mixins/pageable-list.mixin';
@@ -21,15 +21,16 @@ import {ApplicationContextService} from '../common/application-context.service';
 import {TrustStoreEntry} from './support/trustore.model';
 import {ComponentName} from '../common/component-name-decorator';
 import {FileUploadValidatorService} from '../common/file-upload-validator.service';
-import {ComponentType} from 'angular-md2';
+import {ComponentType} from '@angular/cdk/overlay';
 import {DialogsService} from '../common/dialogs/dialogs.service';
 import {CertificateUploadComponent} from './certificate-upload/certificate-upload.component';
 
 @Component({
-  selector: 'app-base-truststore',
-  templateUrl: './base-truststore.component.html',
-  styleUrls: ['./base-truststore.component.css'],
-  providers: [TrustStoreService]
+    selector: 'app-base-truststore',
+    templateUrl: './base-truststore.component.html',
+    styleUrls: ['./base-truststore.component.css'],
+    providers: [TrustStoreService],
+    standalone: false
 })
 @ComponentName('Key Store')
 export class BaseTruststoreComponent extends mix(BaseListComponent).with(ClientPageableListMixin)

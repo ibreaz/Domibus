@@ -1,4 +1,4 @@
-import {HttpParameterCodec} from '@angular/common/http'
+import { HttpParameterCodec } from '@angular/common/http'
 
 /**
  * Custom encoder to avoid angular issue encoding the '+' character

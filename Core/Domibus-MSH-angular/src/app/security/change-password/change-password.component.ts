@@ -2,14 +2,15 @@ import {Component, OnInit, ViewChild} from '@angular/core';
 import {AbstractControl, NgControl, NgForm} from '@angular/forms';
 import {UserValidatorService} from '../../user/support/uservalidator.service';
 import {SecurityService} from '../../security/security.service';
-import {HttpClient} from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import {AlertService} from '../../common/alert/alert.service';
 import {Router} from '@angular/router';
 import {Location} from '@angular/common'
 
 @Component({
-  templateUrl: './change-password.component.html',
-  providers: [UserValidatorService]
+    templateUrl: './change-password.component.html',
+    providers: [UserValidatorService],
+    standalone: false
 })
 
 export class ChangePasswordComponent implements OnInit {

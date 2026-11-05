@@ -1,7 +1,7 @@
 ﻿import {Injectable} from '@angular/core';
 import {NavigationEnd, NavigationStart, Router, RouterEvent} from '@angular/router';
 import {Subject} from 'rxjs/Subject';
-import {HttpErrorResponse, HttpResponse} from '@angular/common/http';
+import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import {
   instanceOfErrorRO,
   instanceOfvalidationIssuesResponse,

@@ -5,10 +5,11 @@ import {PartyService} from '../support/party.service';
 import {PartyIdTypeValidation} from '../support/partyIdTypeValidation';
 
 @Component({
-  selector: 'app-party-identifier-details',
-  templateUrl: './party-identifier-details.component.html',
-  styleUrls: ['./party-identifier-details.component.css'],
-  providers: [PartyService]
+    selector: 'app-party-identifier-details',
+    templateUrl: './party-identifier-details.component.html',
+    styleUrls: ['./party-identifier-details.component.css'],
+    providers: [PartyService],
+    standalone: false
 })
 export class PartyIdentifierDetailsComponent extends EditPopupBaseComponent implements OnInit {
   public partyIdTypePattern: string; // = 'urn:oasis:names:tc:ebcore:partyid\\-type:[a-zA-Z0-9_:-]+';

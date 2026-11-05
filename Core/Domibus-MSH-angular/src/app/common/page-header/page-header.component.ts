@@ -3,9 +3,10 @@ import {DomainService} from "../../security/domain.service";
 import {Domain} from "../../security/domain";
 
 @Component({
-  selector: 'page-header',
-  templateUrl: './page-header.component.html',
-  styleUrls: ['./page-header.component.css']
+    selector: 'page-header',
+    templateUrl: './page-header.component.html',
+    styleUrls: ['./page-header.component.css'],
+    standalone: false
 })
 export class PageHeaderComponent implements OnInit {
 

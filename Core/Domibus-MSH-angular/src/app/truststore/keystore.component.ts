@@ -3,7 +3,7 @@ import 'rxjs/add/operator/map';
 import 'rxjs/add/operator/catch';
 import {TrustStoreService} from './support/trustore.service';
 import {AlertService} from '../common/alert/alert.service';
-import {HttpClient} from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import {ApplicationContextService} from '../common/application-context.service';
 import {ComponentName} from '../common/component-name-decorator';
 import {BaseTruststoreComponent} from './base-truststore.component';
@@ -11,9 +11,10 @@ import {FileUploadValidatorService} from '../common/file-upload-validator.servic
 import {DialogsService} from '../common/dialogs/dialogs.service';
 
 @Component({
-  selector: 'app-keystore',
-  templateUrl: './base-truststore.component.html',
-  providers: [TrustStoreService]
+    selector: 'app-keystore',
+    templateUrl: './base-truststore.component.html',
+    providers: [TrustStoreService],
+    standalone: false
 })
 @ComponentName('KeyStore')
 export class KeystoreComponent extends BaseTruststoreComponent implements OnInit {

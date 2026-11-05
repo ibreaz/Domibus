@@ -15,9 +15,10 @@ const MAX_LENGTH = 255;
  * In charge of creating and updating message filters
  */
 @Component({
-  selector: 'editmessagefilter-form',
-  templateUrl: 'editmessagefilter-form.component.html',
-  styleUrls: ['editmessagefilter-form.component.css'],
+    selector: 'editmessagefilter-form',
+    templateUrl: 'editmessagefilter-form.component.html',
+    styleUrls: ['editmessagefilter-form.component.css'],
+    standalone: false
 })
 export class EditMessageFilterComponent extends EditPopupBaseComponent implements AfterViewInit {
 

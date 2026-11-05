@@ -5,8 +5,9 @@ import {AlertService} from '../../common/alert/alert.service';
 import {Server} from '../Server';
 
 @Component({
-  templateUrl: 'login.component.html',
-  styleUrls: ['./login.component.css']
+    templateUrl: 'login.component.html',
+    styleUrls: ['./login.component.css'],
+    standalone: false
 })
 
 export class LoginComponent implements OnInit {

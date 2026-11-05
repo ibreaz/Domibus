@@ -8,7 +8,17 @@ import {MatCheckboxModule} from '@angular/material/checkbox';
 import {FormsModule} from '@angular/forms';
 import {MatDialogModule} from '@angular/material/dialog';
 import {MatIconModule} from '@angular/material/icon';
-import {NgxMatDatetimePickerModule} from '@angular-material-components/datetime-picker';
+import {
+  NgxMatCalendar,
+  NgxMatDatepickerActions,
+  NgxMatDatepickerApply,
+  NgxMatDatepickerCancel,
+  NgxMatDatepickerClear,
+  NgxMatDatepickerInput,
+  NgxMatDatepickerToggle,
+  NgxMatDatetimepicker,
+  NgxMatTimepickerComponent
+} from '@ngxmc/datetime-picker';
 
 @NgModule({
   declarations: [
@@ -19,13 +29,30 @@ import {NgxMatDatetimePickerModule} from '@angular-material-components/datetime-
     TriStateCheckboxComponent,
   ],
   imports: [
-    NgxMatDatetimePickerModule,
+    NgxMatDatetimepicker,
+    NgxMatDatepickerInput,
+    NgxMatDatepickerToggle,
+    NgxMatDatepickerActions,
+    NgxMatDatepickerApply,
+    NgxMatDatepickerCancel,
+    NgxMatDatepickerClear,
+    NgxMatTimepickerComponent,
+    NgxMatCalendar,
     MatCheckboxModule,
     FormsModule,
     MatDialogModule,
     MatIconModule
   ],
   exports: [
+    NgxMatDatetimepicker,
+    NgxMatDatepickerInput,
+    NgxMatDatepickerToggle,
+    NgxMatDatepickerActions,
+    NgxMatDatepickerApply,
+    NgxMatDatepickerCancel,
+    NgxMatDatepickerClear,
+    NgxMatTimepickerComponent,
+    NgxMatCalendar,
     ClickStopPropagationDirective,
     ButtonClickBehaviourDirective,
     AdvancedFilterBehaviourDirective,

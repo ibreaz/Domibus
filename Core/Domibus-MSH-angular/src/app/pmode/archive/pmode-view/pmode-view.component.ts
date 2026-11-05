@@ -2,9 +2,10 @@ import {Component, Inject, OnInit, ViewChild} from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 
 @Component({
-  selector: 'app-pmode-upload',
-  templateUrl: './pmode-view.component.html',
-  styleUrls: ['../../support/pmode.component.css']
+    selector: 'app-pmode-upload',
+    templateUrl: './pmode-view.component.html',
+    styleUrls: ['../../support/pmode.component.css'],
+    standalone: false
 })
 export class PmodeViewComponent implements OnInit {
 

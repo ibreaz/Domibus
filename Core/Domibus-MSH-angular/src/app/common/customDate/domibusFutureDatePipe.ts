@@ -2,7 +2,8 @@ import {Pipe, PipeTransform} from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 
 @Pipe({
-  name: 'domibusFutureDate'
+    name: 'domibusFutureDate',
+    standalone: false
 })
 export class DomibusFutureDatePipe implements PipeTransform {
 

@@ -2,7 +2,8 @@ import {Component, OnInit} from '@angular/core';
 import {DomibusInfoService} from '../../common/appinfo/domibusinfo.service';
 
 @Component({
-  templateUrl: 'not-authorized.component.html'
+    templateUrl: 'not-authorized.component.html',
+    standalone: false
 })
 
 /**

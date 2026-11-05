@@ -4,8 +4,9 @@ import {IFilterableList} from '../mixins/ifilterable-list';
 import {NgForm} from '@angular/forms';
 
 @Component({
-  selector: 'filter-area-footer',
-  templateUrl: './filter-area-footer.component.html',
+    selector: 'filter-area-footer',
+    templateUrl: './filter-area-footer.component.html',
+    standalone: false
 })
 export class FilterAreaFooterComponent implements AfterViewInit {
 

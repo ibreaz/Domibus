@@ -1,15 +1,16 @@
 import {Component, Inject, OnInit, ViewChild} from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import {HttpClient} from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import {AlertService} from '../../common/alert/alert.service';
 import {FileUploadValidatorService} from '../../common/file-upload-validator.service';
 import {AbstractControl, NgControl, NgForm} from '@angular/forms';
 import {ValidationResponseRO} from '../../common/alert/support/multiple-items-response';
 
 @Component({
-  selector: 'app-pmode-upload',
-  templateUrl: './pmode-upload.component.html',
-  styleUrls: ['../support/pmode.component.css', './pmode-upload.component.css']
+    selector: 'app-pmode-upload',
+    templateUrl: './pmode-upload.component.html',
+    styleUrls: ['../support/pmode.component.css', './pmode-upload.component.css'],
+    standalone: false
 })
 export class PmodeUploadComponent implements OnInit {
 

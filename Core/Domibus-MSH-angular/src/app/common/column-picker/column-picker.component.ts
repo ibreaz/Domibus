@@ -2,9 +2,10 @@ import {Component, EventEmitter, Input, OnChanges, Output, SimpleChanges} from '
 import {AlertService} from '../alert/alert.service';
 
 @Component({
-  selector: 'app-column-picker',
-  templateUrl: './column-picker.component.html',
-  styleUrls: ['./column-picker.component.css']
+    selector: 'app-column-picker',
+    templateUrl: './column-picker.component.html',
+    styleUrls: ['./column-picker.component.css'],
+    standalone: false
 })
 export class ColumnPickerComponent implements OnChanges {
 

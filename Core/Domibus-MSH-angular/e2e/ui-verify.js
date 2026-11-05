@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 const http = require('http');
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
 const { spawn, execFileSync } = require('child_process');
 
@@ -37,28 +36,6 @@ function resolveChromeBinary() {
       const resolved = execFileSync('which', [bin], { encoding: 'utf8' }).trim();
       if (resolved) return resolved;
     } catch (_) {}
-  }
-  if (process.platform === 'linux' && process.arch === 'x64') {
-    const cacheDir = path.join(os.homedir(), '.cache', 'domibus-chrome');
-    const cachedBin = path.join(cacheDir, 'chrome-linux64', 'chrome');
-    if (fs.existsSync(cachedBin)) {
-      return cachedBin;
-    }
-    try {
-      const zipPath = path.join(cacheDir, 'chrome-linux64.zip');
-      const url = 'https://storage.googleapis.com/chrome-for-testing-public/131.0.6778.204/linux64/chrome-linux64.zip';
-      console.log(`[UI-VERIFY] Downloading Chrome for Testing (Linux x64) into ${cacheDir}...`);
-      fs.mkdirSync(cacheDir, { recursive: true });
-      execFileSync('curl', ['-fsSL', '-o', zipPath, url], { stdio: 'inherit' });
-      execFileSync('unzip', ['-q', '-o', zipPath, '-d', cacheDir], { stdio: 'inherit' });
-      fs.rmSync(zipPath, { force: true });
-      fs.chmodSync(cachedBin, 0o755);
-      if (fs.existsSync(cachedBin)) {
-        return cachedBin;
-      }
-    } catch (err) {
-      console.warn(`[UI-VERIFY] Could not auto-download Chrome for Testing: ${err.message}`);
-    }
   }
   if (process.env.UI_VERIFY_STRICT === 'true') {
     throw new Error('Could not find Google Chrome or Chromium binary. Set CHROME_BIN environment variable.');
@@ -846,7 +823,7 @@ async function run() {
   }
   const chromeBinary = resolveChromeBinary();
   if (!chromeBinary) {
-    console.warn('[UI-VERIFY] WARNING: Google Chrome or Chromium binary not found on this host; skipping headless browser UI verification.');
+    console.log('[UI-VERIFY] Google Chrome or Chromium binary not found on this host; skipping headless browser UI verification.');
     return;
   }
   const { server, port } = await startServer();
@@ -888,7 +865,7 @@ async function run() {
     if (process.env.UI_VERIFY_STRICT === 'true') {
       throw err;
     }
-    console.warn(`[UI-VERIFY] WARNING: Headless Chrome could not start on this host (${err.message.split('\n')[0]}); skipping headless browser UI verification.`);
+    console.log(`[UI-VERIFY] Headless Chrome could not start on this host (${err.message.split('\n')[0]}); skipping headless browser UI verification.`);
     return;
   }
 

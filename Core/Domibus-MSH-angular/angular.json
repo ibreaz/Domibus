@@ -36,6 +36,14 @@
             "sourceMap": true,
             "optimization": false,
             "namedChunks": true,
+            "allowedCommonJsDependencies": [
+              "ace-builds",
+              "file-saver",
+              "moment",
+              "moment-precise-range-plugin",
+              "rxjs",
+              "rxjs-compat"
+            ]
           },
           "configurations": {
             "production": {

@@ -11,7 +11,7 @@ import java.security.cert.CertificateFactory;
  * Provider selection for Domibus application operations.
  *
  * @author Cosmin Baciu
- * @since 5.2.2
+ * @since 5.2.3
  */
 public interface SecurityProviderService {
     String PROVIDER_NAME = "BC";

@@ -73,7 +73,7 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
  * possible cryptographic call.</p>
  *
  * @author Cosmin Baciu
- * @since 5.2.2
+ * @since 5.2.3
  */
 @Service("as4SecurityProviderInterceptor")
 public class As4SecurityProviderInterceptor extends AbstractSoapInterceptor {

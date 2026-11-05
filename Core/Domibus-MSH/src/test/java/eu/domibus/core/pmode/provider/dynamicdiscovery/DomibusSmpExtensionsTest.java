@@ -28,7 +28,7 @@ import static org.mockito.Mockito.*;
  * These tests do not register or reorder JVM security providers.
  *
  * @author Cosmin Baciu
- * @since 5.2.2
+ * @since 5.2.3
  */
 @ExtendWith(MockitoExtension.class)
 class DomibusSmpExtensionsTest {

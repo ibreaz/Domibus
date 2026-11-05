@@ -31,7 +31,7 @@ import static org.mockito.Mockito.mock;
  * Verifies the opt-in default and provider selection wiring on AS4 endpoint chains.
  *
  * @author Cosmin Baciu
- * @since 5.2.2
+ * @since 5.2.3
  */
 public class As4SecurityProviderConfigurationTest {
 

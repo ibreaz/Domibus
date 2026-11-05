@@ -46,7 +46,7 @@ import static org.mockito.Mockito.when;
  * Verifies the actual CXF/WSS4J provider scopes, cleanup and JCA implementations.
  *
  * @author Cosmin Baciu
- * @since 5.2.2
+ * @since 5.2.3
  */
 public class As4SecurityProviderInterceptorTest {
 

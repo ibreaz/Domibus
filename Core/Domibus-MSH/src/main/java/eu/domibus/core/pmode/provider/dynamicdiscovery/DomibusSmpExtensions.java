@@ -29,7 +29,7 @@ import java.util.List;
  * configured lookup services, paths and protocol readers. Custom extensions keep their own behavior.
  *
  * @author Cosmin Baciu
- * @since 5.2.2
+ * @since 5.2.3
  */
 @Component
 public class DomibusSmpExtensions {
@@ -139,7 +139,7 @@ public class DomibusSmpExtensions {
      * Retains discovery configuration and delegates non-metadata parsing to the configured extension.
      *
      * @author Cosmin Baciu
-     * @since 5.2.2
+     * @since 5.2.3
      */
     private static final class CertificateParsingExtension extends AbstractExtension {
 

@@ -16,7 +16,7 @@ import java.security.cert.CertificateFactory;
  * Exposes core provider selection to extensions and translates crypto failures.
  *
  * @author Cosmin Baciu
- * @since 5.2.2
+ * @since 5.2.3
  */
 @Service
 public class SecurityProviderServiceDelegate implements SecurityProviderExtService {

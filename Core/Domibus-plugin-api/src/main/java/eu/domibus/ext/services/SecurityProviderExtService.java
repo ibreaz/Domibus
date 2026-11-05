@@ -11,7 +11,7 @@ import java.security.cert.CertificateFactory;
  * These operations do not register or reorder JVM security providers.
  *
  * @author Cosmin Baciu
- * @since 5.2.2
+ * @since 5.2.3
  */
 public interface SecurityProviderExtService {
     /** Whether BC selection is forced for the covered Domibus operations. */

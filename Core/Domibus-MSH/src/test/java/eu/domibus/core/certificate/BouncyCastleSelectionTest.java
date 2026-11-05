@@ -90,7 +90,7 @@ import static org.mockito.Mockito.when;
  * Isolated execution prevents these temporary JVM-wide changes from overlapping other Jupiter tests.
  *
  * @author Cosmin Baciu
- * @since 5.2.2
+ * @since 5.2.3
  */
 @Isolated
 public class BouncyCastleSelectionTest {
@@ -590,7 +590,7 @@ public class BouncyCastleSelectionTest {
      * Exposes certificate mutation and empty-store fixtures while retaining production upload/loading paths.
      *
      * @author Cosmin Baciu
-     * @since 5.2.2
+     * @since 5.2.3
      */
     private static class CertificateOperations extends CertificateServiceImpl {
 

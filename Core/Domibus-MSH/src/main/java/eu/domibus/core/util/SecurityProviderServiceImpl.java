@@ -25,7 +25,7 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
  * This bean never registers or reorders providers, and cannot redirect lookups
  * made internally by another provider or library. A change requires a restart.
  * @author Cosmin Baciu
- * @since 5.2.2
+ * @since 5.2.3
  */
 @Service("securityProviderService")
 public class SecurityProviderServiceImpl implements SecurityProviderService {

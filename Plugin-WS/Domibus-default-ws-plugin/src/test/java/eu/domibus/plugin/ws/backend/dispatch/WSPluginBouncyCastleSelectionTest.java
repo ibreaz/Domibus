@@ -15,7 +15,7 @@ import static org.mockito.Mockito.*;
  * Checks Spring wiring and exception translation for the security provider extension service.
  *
  * @author Cosmin Baciu
- * @since 5.2.2
+ * @since 5.2.3
  */
 public class WSPluginBouncyCastleSelectionTest {
     /** Preserves Spring interface wiring and maps checked/core failures to extension exceptions with causes. */

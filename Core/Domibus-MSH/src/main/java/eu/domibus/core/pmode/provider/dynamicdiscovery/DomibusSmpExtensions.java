@@ -125,7 +125,7 @@ public class DomibusSmpExtensions {
             return null;
         }
         try {
-            CertificateFactory certificateFactory = CertificateFactory.getInstance("X.509", securityProviderService.getProvider());
+            CertificateFactory certificateFactory = securityProviderService.certificateFactory("X.509");
             ByteArrayInputStream certificateContent = new ByteArrayInputStream(content);
             return (X509Certificate) certificateFactory.generateCertificate(certificateContent);
         } catch (CertificateException e) {

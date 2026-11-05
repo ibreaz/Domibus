@@ -53,11 +53,18 @@ public class SecurityProviderServiceImpl implements SecurityProviderService {
         return provider;
     }
 
+    /** Selects a digest provider while leaving checked algorithm failures to the caller. */
+    @Override
+    public MessageDigest messageDigest(String algorithm) throws NoSuchAlgorithmException {
+        return isBouncyCastleSelectionForced() ? MessageDigest.getInstance(algorithm, getProvider())
+                : MessageDigest.getInstance(algorithm);
+    }
+
+    /** Uses the shared digest factory and maps algorithm failures to Domibus crypto errors. */
     @Override
     public MessageDigest sha256() {
         try {
-            return isBouncyCastleSelectionForced() ? MessageDigest.getInstance("SHA-256", getProvider())
-                    : MessageDigest.getInstance("SHA-256");
+            return messageDigest("SHA-256");
         } catch (NoSuchAlgorithmException e) {
             throw new CryptoException("Could not initialize SHA-256 digest", e);
         }

@@ -2,6 +2,8 @@ package eu.domibus.core.certificate;
 
 import eu.domibus.api.crypto.CryptoException;
 import eu.domibus.api.crypto.SecurityProviderService;
+import eu.domibus.api.earchive.DomibusEArchiveException;
+import eu.domibus.api.pki.DomibusCertificateException;
 import eu.domibus.api.pki.KeyStoreContentInfo;
 import eu.domibus.api.property.encryption.PasswordDecryptionService;
 import eu.domibus.api.util.EncryptionUtil;
@@ -17,6 +19,7 @@ import eu.domibus.core.property.PropertyProviderHelper;
 import eu.domibus.core.property.encryption.PasswordDecryptionServiceImpl;
 import eu.domibus.core.rest.validators.FieldBlacklistValidator;
 import eu.domibus.core.security.configuration.SecurityBaseConfiguration;
+import eu.domibus.core.util.DomibusEncryptionException;
 import eu.domibus.core.util.EncryptionUtilImpl;
 import eu.domibus.core.util.SecurityProviderServiceImpl;
 import eu.domibus.core.util.SecurityUtilImpl;
@@ -51,6 +54,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import javax.crypto.Cipher;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
 import javax.xml.namespace.QName;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -440,7 +444,26 @@ public class BouncyCastleSelectionTest {
         }
     }
 
-    /** Checks unsupported digest/random algorithms retain their JCA causes in Domibus exceptions. */
+    /** Checks both cipher directions retain their domain error messages with either provider selection. */
+    @Test
+    public void cipherInitializationFailuresRetainOperationContext() {
+        for (String value : new String[]{"false", "true"}) {
+            configureOption(value);
+            EncryptionUtilImpl encryption = context.getBean(EncryptionUtilImpl.class);
+            SecretKey invalidKey = new SecretKeySpec(new byte[1], "AES");
+            GCMParameterSpec iv = new GCMParameterSpec(128, new byte[12]);
+            DomibusEncryptionException encryptFailure = assertThrows(DomibusEncryptionException.class,
+                    () -> encryption.getEncryptCipher(invalidKey, iv));
+            DomibusEncryptionException decryptFailure = assertThrows(DomibusEncryptionException.class,
+                    () -> encryption.getDecryptCipher(invalidKey, iv));
+            assertTrue(encryptFailure.getMessage().contains("Error initializing cipher for encrypt mode"));
+            assertTrue(decryptFailure.getMessage().contains("Error initializing cipher for decrypt mode"));
+            assertNotNull(encryptFailure.getCause());
+            assertNotNull(decryptFailure.getCause());
+        }
+    }
+
+    /** Checks unavailable algorithms retain the crypto, certificate and archive failure contracts. */
     @Test
     public void unavailableAlgorithmsRetainTheCauseInDomibusExceptions() {
         Provider bc = Security.getProvider("BC");
@@ -448,6 +471,15 @@ public class BouncyCastleSelectionTest {
         Security.insertProviderAt(new Provider("BC", "1.0", "Test provider without services") {
         }, 8);
         try {
+            assertThrows(NoSuchAlgorithmException.class, () -> securityProviderService.messageDigest("SHA-256"));
+            DomibusCertificateException certificateFailure = assertThrows(DomibusCertificateException.class,
+                    () -> certificates.extractFingerprints(rootCertificate));
+            assertTrue(certificateFailure.getCause() instanceof NoSuchAlgorithmException);
+            FileSystemEArchivePersistence archive = new FileSystemEArchivePersistence(
+                    null, null, null, null, null, null, securityProviderService);
+            DomibusEArchiveException archiveFailure = assertThrows(DomibusEArchiveException.class,
+                    () -> ReflectionTestUtils.invokeMethod(archive, "getMessageDigest"));
+            assertTrue(archiveFailure.getMessage().contains("SHA-256 should be supported"));
             CryptoException digest = assertThrows(CryptoException.class, securityProviderService::sha256);
             assertTrue(digest.getCause() instanceof NoSuchAlgorithmException);
             CryptoException random = assertThrows(CryptoException.class, securityProviderService::newSecureRandom);

@@ -990,9 +990,7 @@ public class CertificateServiceImpl implements CertificateService {
 
         MessageDigest md;
         try {
-            md = securityProviderService.isBouncyCastleSelectionForced()
-                    ? MessageDigest.getInstance("SHA-256", securityProviderService.getProvider())
-                    : MessageDigest.getInstance("SHA-256");
+            md = securityProviderService.messageDigest("SHA-256");
         } catch (NoSuchAlgorithmException e) {
             throw new DomibusCertificateException("Could not initialize MessageDigest", e);
         }

@@ -187,9 +187,7 @@ public class FileSystemEArchivePersistence implements EArchivePersistence {
     /** Creates an archive digest without changing the JVM provider order. */
     private MessageDigest getMessageDigest() {
         try {
-            return securityProviderService.isBouncyCastleSelectionForced()
-                    ? MessageDigest.getInstance("SHA-256", securityProviderService.getProvider())
-                    : MessageDigest.getInstance("SHA-256");
+            return securityProviderService.messageDigest("SHA-256");
         } catch (NoSuchAlgorithmException e) {
             throw new DomibusEArchiveException(DomibusCoreErrorCode.DOM_001, "SHA-256 should be supported");
         }

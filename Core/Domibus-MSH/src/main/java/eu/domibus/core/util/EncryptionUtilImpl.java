@@ -81,48 +81,37 @@ public class EncryptionUtilImpl implements EncryptionUtil {
 
     /** Initializes the GCM encryption cipher with the configured provider and randomness. */
     public Cipher getEncryptCipher(SecretKey key, GCMParameterSpec ivSpec) {
-        //Get Cipher Instance
-        Cipher cipher = getCipher();
-
-        //Create SecretKeySpec
-        SecretKeySpec keySpec = new SecretKeySpec(key.getEncoded(), ALGORITHM);
-
-        //Initialize Cipher for ENCRYPT_MODE
-        try {
-            if (securityProviderService.isBouncyCastleSelectionForced()) {
-                SecureRandom secureRandom = securityProviderService.newSecureRandom();
-                cipher.init(Cipher.ENCRYPT_MODE, keySpec, ivSpec, secureRandom);
-            } else {
-                cipher.init(Cipher.ENCRYPT_MODE, keySpec, ivSpec);
-            }
-        } catch (InvalidKeyException | InvalidAlgorithmParameterException e) {
-            throw new DomibusEncryptionException("Error initializing cipher for encrypt mode", e);
-        }
-
-        return cipher;
+        return getInitializedCipher(Cipher.ENCRYPT_MODE, key, ivSpec);
     }
-
 
     /** Initializes the GCM decryption cipher with the configured provider and randomness. */
     public Cipher getDecryptCipher(SecretKey key, GCMParameterSpec ivSpec) {
-        //Get Cipher Instance
+        return getInitializedCipher(Cipher.DECRYPT_MODE, key, ivSpec);
+    }
+
+    /**
+     * Creates a fresh GCM cipher and applies the same provider/randomness policy in both directions.
+     *
+     * @param operationMode either {@link Cipher#ENCRYPT_MODE} or {@link Cipher#DECRYPT_MODE}
+     * @param key AES key whose encoded bytes initialize the cipher
+     * @param ivSpec GCM parameters, including the initialization vector
+     * @return initialized cipher owned by the caller
+     * @throws DomibusEncryptionException if the cipher, key or parameters cannot be initialized
+     */
+    private Cipher getInitializedCipher(int operationMode, SecretKey key, GCMParameterSpec ivSpec) {
         Cipher cipher = getCipher();
-
-        //Create SecretKeySpec
         SecretKeySpec keySpec = new SecretKeySpec(key.getEncoded(), ALGORITHM);
-
-        //Initialize Cipher for DECRYPT_MODE
         try {
             if (securityProviderService.isBouncyCastleSelectionForced()) {
                 SecureRandom secureRandom = securityProviderService.newSecureRandom();
-                cipher.init(Cipher.DECRYPT_MODE, keySpec, ivSpec, secureRandom);
+                cipher.init(operationMode, keySpec, ivSpec, secureRandom);
             } else {
-                cipher.init(Cipher.DECRYPT_MODE, keySpec, ivSpec);
+                cipher.init(operationMode, keySpec, ivSpec);
             }
         } catch (InvalidKeyException | InvalidAlgorithmParameterException e) {
-            throw new DomibusEncryptionException("Error initializing cipher for decrypt mode", e);
+            String operation = operationMode == Cipher.ENCRYPT_MODE ? "encrypt" : "decrypt";
+            throw new DomibusEncryptionException("Error initializing cipher for " + operation + " mode", e);
         }
-
         return cipher;
     }
 

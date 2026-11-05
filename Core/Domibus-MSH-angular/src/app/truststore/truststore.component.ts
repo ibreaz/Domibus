@@ -3,7 +3,7 @@ import 'rxjs/add/operator/map';
 import 'rxjs/add/operator/catch';
 import {TrustStoreService} from './support/trustore.service';
 import {AlertService} from '../common/alert/alert.service';
-import { HttpClient } from '@angular/common/http';
+import {HttpClient} from '@angular/common/http';
 import {ApplicationContextService} from '../common/application-context.service';
 import {ComponentName} from '../common/component-name-decorator';
 import {BaseTruststoreComponent} from './base-truststore.component';
@@ -12,10 +12,10 @@ import {DialogsService} from '../common/dialogs/dialogs.service';
 import {PropertiesService} from '../properties/support/properties.service';
 
 @Component({
-    selector: 'app-truststore',
-    templateUrl: './base-truststore.component.html',
-    providers: [TrustStoreService],
-    standalone: false
+  selector: 'app-truststore',
+  templateUrl: './base-truststore.component.html',
+  providers: [TrustStoreService],
+  standalone: false
 })
 @ComponentName('TrustStore')
 export class TruststoreComponent extends BaseTruststoreComponent implements OnInit {

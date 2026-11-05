@@ -10,9 +10,9 @@ import {Directive} from '@angular/core';
  *
  */
 @Directive({
-    selector: '[userCrossFieldValidators]',
-    providers: [{ provide: NG_VALIDATORS, useExisting: UserCrossFieldValidatorsDirective, multi: true }],
-    standalone: false
+  selector: '[userCrossFieldValidators]',
+  providers: [{provide: NG_VALIDATORS, useExisting: UserCrossFieldValidatorsDirective, multi: true}],
+  standalone: false
 })
 export class UserCrossFieldValidatorsDirective implements Validator {
   validate(control: AbstractControl): ValidationErrors {

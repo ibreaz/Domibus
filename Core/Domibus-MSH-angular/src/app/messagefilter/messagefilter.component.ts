@@ -1,6 +1,6 @@
 import {Component, OnInit} from '@angular/core';
 import {AlertService} from '../common/alert/alert.service';
-import { HttpClient } from '@angular/common/http';
+import {HttpClient} from '@angular/common/http';
 import {Observable} from 'rxjs/Observable';
 import {MessageFilterResult} from './support/messagefilterresult';
 import {BackendFilterEntry} from './support/backendfilterentry';
@@ -16,11 +16,11 @@ import {DialogsService} from '../common/dialogs/dialogs.service';
 import {SelectionType} from '@swimlane/ngx-datatable';
 
 @Component({
-    // moduleId: module.id,
-    templateUrl: 'messagefilter.component.html',
-    providers: [],
-    styleUrls: ['./messagefilter.component.css'],
-    standalone: false
+  // moduleId: module.id,
+  templateUrl: 'messagefilter.component.html',
+  providers: [],
+  styleUrls: ['./messagefilter.component.css'],
+  standalone: false
 })
 @ComponentName('Message Filters')
 export class MessageFilterComponent extends mix(BaseListComponent).with(ModifiableListMixin)

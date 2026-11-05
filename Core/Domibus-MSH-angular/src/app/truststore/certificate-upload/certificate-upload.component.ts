@@ -4,11 +4,11 @@ import {TrustStoreService} from '../support/trustore.service';
 import {AbstractControl, NgControl, NgForm, UntypedFormBuilder} from '@angular/forms';
 
 @Component({
-    selector: 'app-certificate-upload',
-    templateUrl: './certificate-upload.component.html',
-    styleUrls: ['./certificate-upload.component.css'],
-    providers: [TrustStoreService],
-    standalone: false
+  selector: 'app-certificate-upload',
+  templateUrl: './certificate-upload.component.html',
+  styleUrls: ['./certificate-upload.component.css'],
+  providers: [TrustStoreService],
+  standalone: false
 })
 export class CertificateUploadComponent implements OnInit {
 

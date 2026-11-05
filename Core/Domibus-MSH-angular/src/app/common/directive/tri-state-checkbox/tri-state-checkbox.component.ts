@@ -6,16 +6,16 @@ import {ControlValueAccessor, NG_VALUE_ACCESSOR} from '@angular/forms';
  * @since 5.0
  */
 @Component({
-    selector: 'tri-state-checkbox',
-    templateUrl: './tri-state-checkbox.component.html',
-    providers: [
-        {
-            provide: NG_VALUE_ACCESSOR,
-            useExisting: forwardRef(() => TriStateCheckboxComponent),
-            multi: true,
-        }
-    ],
-    standalone: false
+  selector: 'tri-state-checkbox',
+  templateUrl: './tri-state-checkbox.component.html',
+  providers: [
+    {
+      provide: NG_VALUE_ACCESSOR,
+      useExisting: forwardRef(() => TriStateCheckboxComponent),
+      multi: true,
+    }
+  ],
+  standalone: false
 })
 export class TriStateCheckboxComponent implements ControlValueAccessor {
 

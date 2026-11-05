@@ -15,7 +15,7 @@ import mix from '../common/mixins/mixin.utils';
 import BaseListComponent from '../common/mixins/base-list.component';
 import FilterableListMixin from '../common/mixins/filterable-list.mixin';
 import {ServerPageableListMixin} from '../common/mixins/pageable-list.mixin';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import {HttpClient, HttpParams} from '@angular/common/http';
 import {ApplicationContextService} from '../common/application-context.service';
 import {ComponentName} from '../common/component-name-decorator';
 import {DomibusInfoService} from '../common/appinfo/domibusinfo.service';
@@ -31,11 +31,11 @@ import {DateService} from '../common/customDate/date.service';
  */
 
 @Component({
-    selector: 'app-audit',
-    providers: [AuditService, UserService],
-    templateUrl: './audit.component.html',
-    styleUrls: ['./audit.component.css'],
-    standalone: false
+  selector: 'app-audit',
+  providers: [AuditService, UserService],
+  templateUrl: './audit.component.html',
+  styleUrls: ['./audit.component.css'],
+  standalone: false
 })
 @ComponentName('Audit')
 export class AuditComponent extends mix(BaseListComponent)

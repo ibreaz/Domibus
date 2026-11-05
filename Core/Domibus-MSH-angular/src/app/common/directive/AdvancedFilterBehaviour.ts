@@ -3,8 +3,8 @@ import {NgControl} from '@angular/forms';
 import {IFilterableList} from '../mixins/ifilterable-list';
 
 @Directive({
-    selector: '[advanced-filter-behaviour]',
-    standalone: false
+  selector: '[advanced-filter-behaviour]',
+  standalone: false
 })
 export class AdvancedFilterBehaviourDirective implements OnInit {
   constructor(private control: NgControl) {

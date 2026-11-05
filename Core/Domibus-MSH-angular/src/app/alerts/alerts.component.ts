@@ -8,7 +8,7 @@ import {
   ViewChild
 } from '@angular/core';
 import {AlertsResult} from './support/alertsresult';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import {HttpClient, HttpParams} from '@angular/common/http';
 import {AlertService} from '../common/alert/alert.service';
 import {ErrorStateMatcher, ShowOnDirtyErrorStateMatcher} from '@angular/material/core';
 import {SecurityService} from '../security/security.service';
@@ -27,8 +27,8 @@ import {Moment} from 'moment';
 import {DateService} from '../common/customDate/date.service';
 
 @Component({
-    templateUrl: 'alerts.component.html',
-    standalone: false
+  templateUrl: 'alerts.component.html',
+  standalone: false
 })
 @ComponentName('Alerts')
 export class AlertsComponent extends mix(BaseListComponent)

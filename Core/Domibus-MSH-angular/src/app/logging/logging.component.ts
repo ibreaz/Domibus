@@ -8,7 +8,7 @@ import {
   TemplateRef,
   ViewChild
 } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import {HttpClient} from '@angular/common/http';
 import {LoggingLevelResult} from './support/logginglevelresult';
 import {AlertService} from '../common/alert/alert.service';
 import mix from '../common/mixins/mixin.utils';
@@ -23,9 +23,9 @@ import {ComponentName} from '../common/component-name-decorator';
  * @since 4.1
  */
 @Component({
-    templateUrl: 'logging.component.html',
-    providers: [],
-    standalone: false
+  templateUrl: 'logging.component.html',
+  providers: [],
+  standalone: false
 })
 @ComponentName('Logging')
 export class LoggingComponent extends mix(BaseListComponent)

@@ -2,7 +2,7 @@ import {Constructable} from './base-list.component';
 import {instanceOfFilterableList, instanceOfPageableList} from './type.utils';
 import {OnInit} from '@angular/core';
 import {ISortableList} from './isortable-list';
-import { HttpParams } from '@angular/common/http';
+import {HttpParams} from '@angular/common/http';
 
 /**
  * @author Ion Perpegel

@@ -3,10 +3,10 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import {YesNoDialogData} from '../DialogData';
 
 @Component({
-    selector: 'yes-no-dialog',
-    templateUrl: './yes-no-dialog.component.html',
-    styleUrls: ['./yes-no-dialog.component.css'],
-    standalone: false
+  selector: 'yes-no-dialog',
+  templateUrl: './yes-no-dialog.component.html',
+  styleUrls: ['./yes-no-dialog.component.css'],
+  standalone: false
 })
 export class YesNoDialogComponent {
 

@@ -2,8 +2,8 @@ import {Directive, HostListener} from '@angular/core';
 import {AlertService} from '../alert/alert.service';
 
 @Directive({
-    selector: '[button-click-behaviour]',
-    standalone: false
+  selector: '[button-click-behaviour]',
+  standalone: false
 })
 export class ButtonClickBehaviourDirective {
   constructor(private alertService: AlertService) {

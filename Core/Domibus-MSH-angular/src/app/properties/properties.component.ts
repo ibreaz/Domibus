@@ -19,7 +19,7 @@ import mix from '../common/mixins/mixin.utils';
 import BaseListComponent from '../common/mixins/base-list.component';
 import {ServerPageableListMixin} from '../common/mixins/pageable-list.mixin';
 import FilterableListMixin from '../common/mixins/filterable-list.mixin';
-import { HttpClient } from '@angular/common/http';
+import {HttpClient} from '@angular/common/http';
 import {ApplicationContextService} from '../common/application-context.service';
 import {ComponentName} from '../common/component-name-decorator';
 import {DialogsService} from '../common/dialogs/dialogs.service';
@@ -29,11 +29,11 @@ import {
 import {ServerSortableListMixin} from '../common/mixins/sortable-list.mixin';
 
 @Component({
-    // moduleId: module.id,
-    templateUrl: 'properties.component.html',
-    styleUrls: ['properties.component.css'],
-    providers: [PropertiesService],
-    standalone: false
+  // moduleId: module.id,
+  templateUrl: 'properties.component.html',
+  styleUrls: ['properties.component.css'],
+  providers: [PropertiesService],
+  standalone: false
 })
 @ComponentName('Domibus Properties')
 export class PropertiesComponent extends mix(BaseListComponent)

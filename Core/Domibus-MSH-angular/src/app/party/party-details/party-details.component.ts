@@ -13,11 +13,11 @@ import {TrustStoreService} from '../../truststore/support/trustore.service';
 import {PropertiesService} from '../../properties/support/properties.service';
 
 @Component({
-    selector: 'app-party-details',
-    providers: [PartyService, TrustStoreService],
-    templateUrl: './party-details.component.html',
-    styleUrls: ['./party-details.component.css'],
-    standalone: false
+  selector: 'app-party-details',
+  providers: [PartyService, TrustStoreService],
+  templateUrl: './party-details.component.html',
+  styleUrls: ['./party-details.component.css'],
+  standalone: false
 })
 export class PartyDetailsComponent extends EditPopupBaseComponent implements OnInit, AfterViewInit, OnDestroy {
 

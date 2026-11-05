@@ -4,10 +4,10 @@ import {DomibusInfoService} from '../appinfo/domibusinfo.service';
 import {isNullOrUndefined} from '@swimlane/ngx-datatable';
 
 @Component({
-    selector: 'page-helper',
-    templateUrl: './page-helper.component.html',
-    styleUrls: ['./page-helper.component.css'],
-    standalone: false
+  selector: 'page-helper',
+  templateUrl: './page-helper.component.html',
+  styleUrls: ['./page-helper.component.css'],
+  standalone: false
 })
 export class PageHelperComponent implements OnInit {
 

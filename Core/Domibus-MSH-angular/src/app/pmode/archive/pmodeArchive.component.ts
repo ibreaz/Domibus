@@ -1,5 +1,5 @@
 import {AfterViewChecked, AfterViewInit, ChangeDetectorRef, Component, OnInit, TemplateRef, ViewChild} from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import {HttpClient} from '@angular/common/http';
 import {AlertService} from 'app/common/alert/alert.service';
 import {PmodeUploadComponent} from '../upload/pmode-upload.component';
 import * as FileSaver from 'file-saver';
@@ -19,10 +19,10 @@ import {ApplicationContextService} from '../../common/application-context.servic
 import {ComponentName} from '../../common/component-name-decorator';
 
 @Component({
-    templateUrl: 'pmodeArchive.component.html',
-    providers: [],
-    styleUrls: ['./pmodeArchive.component.css'],
-    standalone: false
+  templateUrl: 'pmodeArchive.component.html',
+  providers: [],
+  styleUrls: ['./pmodeArchive.component.css'],
+  standalone: false
 })
 @ComponentName('PMode Archive')
 export class PModeArchiveComponent extends mix(BaseListComponent)

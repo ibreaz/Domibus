@@ -8,7 +8,7 @@ import {
   TemplateRef,
   ViewChild
 } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import {HttpClient} from '@angular/common/http';
 import {AlertService} from '../common/alert/alert.service';
 import {MessagesRequestRO} from './ro/messages-request-ro';
 import {MatDialogRef} from '@angular/material/dialog';
@@ -29,10 +29,10 @@ import {Moment} from 'moment/moment';
 import {DateService} from '../common/customDate/date.service';
 
 @Component({
-    selector: 'app-jms',
-    templateUrl: './jms.component.html',
-    styleUrls: ['./jms.component.css'],
-    standalone: false
+  selector: 'app-jms',
+  templateUrl: './jms.component.html',
+  styleUrls: ['./jms.component.css'],
+  standalone: false
 })
 @ComponentName('JMS Messages')
 export class JmsComponent extends mix(BaseListComponent)

@@ -23,7 +23,7 @@ import FilterableListMixin from '../common/mixins/filterable-list.mixin';
 import {DialogsService} from '../common/dialogs/dialogs.service';
 import ModifiableListMixin from '../common/mixins/modifiable-list.mixin';
 import {ClientPageableListMixin} from '../common/mixins/pageable-list.mixin';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import {HttpClient, HttpParams} from '@angular/common/http';
 import {ClientSortableListMixin} from '../common/mixins/sortable-list.mixin';
 import {ApplicationContextService} from '../common/application-context.service';
 import {ComponentName} from '../common/component-name-decorator';
@@ -31,10 +31,10 @@ import {PluginUserValidatorService} from './support/pluginuservalidator.service'
 import {SelectionType} from '@swimlane/ngx-datatable';
 
 @Component({
-    templateUrl: './pluginuser.component.html',
-    styleUrls: ['./pluginuser.component.css'],
-    providers: [PluginUserService, UserService],
-    standalone: false
+  templateUrl: './pluginuser.component.html',
+  styleUrls: ['./pluginuser.component.css'],
+  providers: [PluginUserService, UserService],
+  standalone: false
 })
 @ComponentName('Plugin Users')
 export class PluginUserComponent extends mix(BaseListComponent)

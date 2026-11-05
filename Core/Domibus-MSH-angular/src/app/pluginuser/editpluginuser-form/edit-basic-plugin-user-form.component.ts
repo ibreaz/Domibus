@@ -4,10 +4,10 @@ import {SecurityService} from '../../security/security.service';
 import {EditPluginUserFormBaseComponent} from './edit-plugin-user-form-base.component';
 
 @Component({
-    selector: 'editbasicpluginuser-form',
-    templateUrl: './edit-basic-plugin-user-form.component.html',
-    styleUrls: ['./edit-plugin-user.component.css'],
-    standalone: false
+  selector: 'editbasicpluginuser-form',
+  templateUrl: './edit-basic-plugin-user-form.component.html',
+  styleUrls: ['./edit-plugin-user.component.css'],
+  standalone: false
 })
 
 export class EditBasicPluginUserFormComponent extends EditPluginUserFormBaseComponent implements OnInit {

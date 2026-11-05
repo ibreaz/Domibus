@@ -12,8 +12,8 @@ import {UserValidatorService} from '../user/support/uservalidator.service';
  */
 
 @Component({
-    template: '',
-    standalone: false
+  template: '',
+  standalone: false
 })
 
 export class EditPopupBaseComponent {

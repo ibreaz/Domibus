@@ -2,10 +2,10 @@
 import {EditPopupBaseComponent} from '../edit-popup-base.component';
 
 @Component({
-    templateUrl: 'edit-popup-footer.component.html',
-    selector: 'popup-edit-footer',
-    styleUrls: ['./edit-popup-footer.component.css'],
-    standalone: false
+  templateUrl: 'edit-popup-footer.component.html',
+  selector: 'popup-edit-footer',
+  styleUrls: ['./edit-popup-footer.component.css'],
+  standalone: false
 })
 
 export class EditPopupFooterComponent {

@@ -45,7 +45,7 @@
                 <goal>npm</goal>
               </goals>
               <configuration>
-                <arguments>install --force --unsafe-perm</arguments>
+                <arguments>install --legacy-peer-deps --unsafe-perm</arguments>
               </configuration>
             </execution>
           </executions>

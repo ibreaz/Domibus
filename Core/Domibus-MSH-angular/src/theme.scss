@@ -1,3 +1,4 @@
+@use 'sass:map';
 @use '@angular/material' as mat;
 // Plus imports for other components in your app.
 
@@ -26,7 +27,12 @@ $input-app-primary: mat.m2-define-palette(mat.$m2-blue-palette);
 $input-app-accent: mat.m2-define-palette(mat.$m2-light-blue-palette);
 
 // Create the theme object (a Sass map containing all of the palettes).
-$input-app-theme: mat.m2-define-light-theme($input-app-primary, $input-app-accent);
+$input-app-theme: mat.m2-define-light-theme((
+  color: (
+    primary: $input-app-primary,
+    accent: $input-app-accent,
+  )
+));
 
 // Include theme styles for core and each component used in your app.
 // Alternatively, you can import and @include the theme mixins for each component
@@ -34,9 +40,9 @@ $input-app-theme: mat.m2-define-light-theme($input-app-primary, $input-app-accen
 /* TODO(mdc-migration): Remove all-legacy-component-themes once all legacy components are migrated*/
 @include mat.all-component-themes($input-app-theme);
 
-$datatable_background_color_hover: map-get(mat.$m2-grey-palette, 600);
-$datatable_background_color_focus: map-get(mat.$m2-grey-palette, 600);
-$datatable_background_color_active: map-get(mat.$m2-grey-palette, 600);
+$datatable_background_color_hover: map.get(mat.$m2-grey-palette, 600);
+$datatable_background_color_focus: map.get(mat.$m2-grey-palette, 600);
+$datatable_background_color_active: map.get(mat.$m2-grey-palette, 600);
 
 .ngx-datatable.material.cell-selection .datatable-body-cell.active,
 .ngx-datatable.material.cell-selection .datatable-body-cell.active .datatable-row-group {

@@ -1,11 +1,14 @@
 package eu.domibus.core.pmode.provider.dynamicdiscovery;
 
+import eu.domibus.api.crypto.SecurityProviderService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Validate;
 import org.springframework.stereotype.Service;
+
+import java.security.MessageDigest;
 import java.util.PrimitiveIterator;
 
 /**
@@ -18,8 +21,17 @@ import java.util.PrimitiveIterator;
 public class DynamicPartyNameGenerator {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DynamicPartyNameGenerator.class);
+
     private static final int READABLE_PART_LENGTH = 24;
+
     private static final int HASH_LENGTH = 16;
+
+    private final SecurityProviderService securityProviderService;
+
+    /** Uses the application digest provider without changing the dynamic-party naming format. */
+    public DynamicPartyNameGenerator(SecurityProviderService securityProviderService) {
+        this.securityProviderService = securityProviderService;
+    }
 
     /**
      * Generates {@code dyn_disc_<readable-PartyId>_<identity-hash>} for new dynamic parties so
@@ -42,7 +54,9 @@ public class DynamicPartyNameGenerator {
         final String identity = canonicalIdentifier.length() + ":" + canonicalIdentifier
                 + canonicalType.length() + ":" + canonicalType;
         final String readableIdentifier = StringUtils.left(canonicalIdentifier.replaceAll("[^a-z0-9._-]+", "_"), READABLE_PART_LENGTH);
-        final String partyName = "dyn_disc_" + readableIdentifier + "_" + DigestUtils.sha256Hex(identity).substring(0, HASH_LENGTH);
+        MessageDigest messageDigest = securityProviderService.sha256();
+        String identityDigest = new DigestUtils(messageDigest).digestAsHex(identity);
+        final String partyName = "dyn_disc_" + readableIdentifier + "_" + identityDigest.substring(0, HASH_LENGTH);
         LOG.debug("Generated internal name [{}] for dynamic PartyId [{}] and type [{}]", partyName, partyIdentifier, partyType);
         return partyName;
     }

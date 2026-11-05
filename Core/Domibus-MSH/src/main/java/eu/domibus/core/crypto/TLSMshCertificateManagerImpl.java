@@ -240,10 +240,11 @@ public class TLSMshCertificateManagerImpl implements TLSMshCertificateManager {
     }
 
 
+    /** Initializes the key manager from the configured key store and wraps initialization failures. */
     private KeyManager getKeyManager() {
         try {
             KeyManagerFactory keyManagerFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
-            KeyStore keyStore = certificateService.getStore(tlsMshKeystorePersistenceInfo);
+            KeyStore keyStore = getKeyStore();
             String keyPassword = tlsMshKeystorePersistenceInfo.getKeyEntryPassword();
             if (StringUtils.isBlank(keyPassword)) {
                 keyPassword = tlsMshKeystorePersistenceInfo.getPassword();
@@ -256,9 +257,14 @@ public class TLSMshCertificateManagerImpl implements TLSMshCertificateManager {
         }
     }
 
+    /** Loads the configured key store and preserves the missing-content failure contract. */
     @Override
     public KeyStore getKeyStore() {
         LOG.debug("Getting TLS KeyStore");
-        return certificateService.getStore(tlsMshKeystorePersistenceInfo);
+        KeyStoreContentInfo storeContentInfo = certificateService.getStoreContent(tlsMshKeystorePersistenceInfo);
+        if (storeContentInfo == null) {
+            throw new NoKeyStoreContentInformationException("Could not load a null store");
+        }
+        return storeContentInfo.loadKeyStore();
     }
 }

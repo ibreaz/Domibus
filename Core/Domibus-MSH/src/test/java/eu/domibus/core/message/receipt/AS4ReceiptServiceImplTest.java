@@ -1,5 +1,6 @@
 package eu.domibus.core.message.receipt;
 
+import eu.domibus.api.crypto.SecurityProviderService;
 import eu.domibus.api.ebms3.model.Ebms3Messaging;
 import eu.domibus.api.model.*;
 import eu.domibus.api.usermessage.UserMessageService;
@@ -38,6 +39,7 @@ import javax.xml.transform.Templates;
 import javax.xml.transform.Transformer;
 import javax.xml.transform.TransformerException;
 import javax.xml.transform.dom.DOMResult;
+import java.security.MessageDigest;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.fail;
@@ -53,6 +55,9 @@ public class AS4ReceiptServiceImplTest {
     public static final String MESSAGE_ID = "messageId";
     @InjectMocks
     AS4ReceiptServiceImpl as4ReceiptService;
+
+    @Mock
+    private SecurityProviderService securityProviderService;
 
     @Mock
     protected UserMessageHandlerService userMessageHandlerService;
@@ -103,8 +108,12 @@ public class AS4ReceiptServiceImplTest {
     @Mock
     private SOAPMessage soapRequestMessage;
 
+    /** Verifies receipt generation retains its stable SHA-256 messaging ID. */
     @Test
     void testGenerateReceipt_WithReliabilityAndResponseRequired() throws Exception {
+        // Use a real digest so receipt generation retains its normal SHA-256 content.
+        MessageDigest messageDigest = MessageDigest.getInstance("SHA-256");
+        Mockito.when(securityProviderService.sha256()).thenReturn(messageDigest);
         Source messageToReceiptTransform = Mockito.mock(Source.class);
         Transformer transformer = Mockito.mock(Transformer.class);
         DOMResult domResult = Mockito.mock(DOMResult.class);
@@ -127,12 +136,17 @@ public class AS4ReceiptServiceImplTest {
         as4ReceiptService.generateReceipt(soapRequestMessage, userMessage, ReplyPattern.RESPONSE, false, false, false);
 
         Mockito.verify(transformer, Mockito.times(4)).setParameter(Mockito.anyString(), Mockito.any());
+        Mockito.verify(transformer).setParameter("wsuId", "_103ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4");
         Mockito.verify(transformer).transform(Mockito.eq(messageToReceiptTransform), Mockito.any(DOMResult.class));
         Mockito.verify(soapPart).setContent(Mockito.any(Source.class));
     }
 
+    /** Verifies transformation errors remain ebMS errors after digest-provider delegation. */
     @Test
     void testGenerateReceipt_TransformException() throws Exception {
+        // Use a real digest so receipt generation retains its normal SHA-256 content.
+        MessageDigest messageDigest = MessageDigest.getInstance("SHA-256");
+        Mockito.when(securityProviderService.sha256()).thenReturn(messageDigest);
         Source messageToReceiptTransform = Mockito.mock(Source.class);
         Transformer transformer = Mockito.mock(Transformer.class);
         DOMResult domResult = Mockito.mock(DOMResult.class);

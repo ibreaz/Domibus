@@ -4,6 +4,7 @@ import org.apache.commons.lang3.builder.EqualsBuilder;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
 
 import java.security.KeyStore;
+import java.security.Provider;
 
 /**
  * @author G. Maier
@@ -32,6 +33,15 @@ public class HsmKeyStoreContentInfo extends KeyStoreContentInfo {
 
     @Override
     public KeyStore loadKeyStore() {
+        return getKeyStore();
+    }
+
+    /**
+     * Reuses the supplied HSM store regardless of the application provider option.
+     * Its PKCS11 provider owns the keys; there is no serialized content to reload.
+     */
+    @Override
+    public KeyStore loadKeyStore(Provider provider) {
         return getKeyStore();
     }
 

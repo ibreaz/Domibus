@@ -1,5 +1,6 @@
 package eu.domibus.core.property;
 
+import eu.domibus.api.crypto.SecurityProviderService;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.multitenancy.DomibusTaskExecutor;
@@ -27,6 +28,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
+import java.security.MessageDigest;
 import java.util.List;
 
 import static eu.domibus.api.property.DomibusPropertyProvider.DOMIBUS_PROPERTY_FILE;
@@ -58,6 +60,13 @@ public class GatewayConfigurationValidator implements DomainsAware {
 
     @Autowired
     protected DomibusTaskExecutor domibusTaskExecutor;
+
+    private final SecurityProviderService securityProviderService;
+
+    /** Uses the configured provider selection when checking the sample configuration hash. */
+    public GatewayConfigurationValidator(SecurityProviderService securityProviderService) {
+        this.securityProviderService = securityProviderService;
+    }
 
     public void validateConfiguration() {
         LOG.info("Checking Domibus configuration");
@@ -167,13 +176,15 @@ public class GatewayConfigurationValidator implements DomainsAware {
         }
     }
 
+    /** Compares configuration content with the sample hash using the configured digest provider. */
     private void validateFileHash(String filename, String expectedHash) throws IOException {
         final DomibusConfigurationManagerSpi configurationProvider = DomibusConfigurationManagerSpiProvider.getConfigurationProvider();
         try {
             final DomibusResource resource = configurationProvider.getResource(filename, DomibusResourceType.DOMIBUS_PROPERTIES_FILE);
             final byte[] domibusPropertiesByteArray = new DomibusResourceUtil().domibusResourceToByteArray(resource);
 
-            String hash = DigestUtils.sha256Hex(domibusPropertiesByteArray);
+            MessageDigest messageDigest = securityProviderService.sha256();
+            String hash = new DigestUtils(messageDigest).digestAsHex(domibusPropertiesByteArray);
             LOG.debug("Hash for [{}]: [{}]", filename, hash);
             if (hash.compareTo(expectedHash) == 0) {
                 warnOutput("SAMPLE CONFIGURATION FILE IS BEING USED - NOT FOR PRODUCTION USAGE " + filename);

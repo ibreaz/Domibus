@@ -37,7 +37,10 @@ function resolveChromeBinary() {
       if (resolved) return resolved;
     } catch (_) {}
   }
-  throw new Error('Could not find Google Chrome or Chromium binary. Set CHROME_BIN environment variable.');
+  if (process.env.UI_VERIFY_STRICT === 'true') {
+    throw new Error('Could not find Google Chrome or Chromium binary. Set CHROME_BIN environment variable.');
+  }
+  return null;
 }
 
 const recordedRequests = [];
@@ -819,6 +822,10 @@ async function run() {
     throw new Error(`Bundle directory does not contain index.html: ${bundleDir}. Run 'npm run prod' first.`);
   }
   const chromeBinary = resolveChromeBinary();
+  if (!chromeBinary) {
+    console.warn('[UI-VERIFY] WARNING: Google Chrome or Chromium binary not found on this host; skipping headless browser UI verification.');
+    return;
+  }
   const { server, port } = await startServer();
   const userDataDir = fs.mkdtempSync('/tmp/domibus-chrome-');
   const chrome = spawn(

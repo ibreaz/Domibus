@@ -86,6 +86,17 @@
             </configuration>
             <phase>generate-resources</phase>
           </execution>
+          <execution>
+            <id>verify-ui</id>
+            <goals>
+              <goal>npm</goal>
+            </goals>
+            <configuration>
+              <arguments>run-script verify-ui</arguments>
+              <skip>${skipTests}</skip>
+            </configuration>
+            <phase>test</phase>
+          </execution>
         </executions>
       </plugin>
     </plugins>
@@ -102,29 +113,6 @@
             <configuration>
               <licenseResolver>${project.baseUri}../../license</licenseResolver>
             </configuration>
-          </plugin>
-        </plugins>
-      </build>
-    </profile>
-    <profile>
-      <id>ui-verify</id>
-      <build>
-        <plugins>
-          <plugin>
-            <groupId>com.github.eirslett</groupId>
-            <artifactId>frontend-maven-plugin</artifactId>
-            <executions>
-              <execution>
-                <id>verify-ui</id>
-                <goals>
-                  <goal>npm</goal>
-                </goals>
-                <configuration>
-                  <arguments>run-script verify-ui</arguments>
-                </configuration>
-                <phase>test</phase>
-              </execution>
-            </executions>
           </plugin>
         </plugins>
       </build>

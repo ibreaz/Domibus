@@ -1,5 +1,9 @@
 package eu.domibus.core.certificate;
 
+import eu.domibus.api.crypto.SecurityProviderService;
+import eu.domibus.core.util.SecurityProviderServiceImpl;
+import org.mockito.Spy;
+
 import com.google.common.collect.Lists;
 import eu.domibus.api.crypto.CryptoException;
 import eu.domibus.api.crypto.NoKeyStoreContentInformationException;
@@ -74,6 +78,10 @@ public class CertificateServiceImplTest {
         TEST_CERTIFICATE_CONTENT = TEST_CERTIFICATE_CONTENT_PEM.replaceFirst("-----BEGIN CERTIFICATE-----\r?\n", "")
                 .replaceFirst("\r?\n-----END CERTIFICATE-----", "");
     }
+
+    // Existing certificate tests retain default-off provider selection.
+    @Spy
+    SecurityProviderService securityProviderService = new SecurityProviderServiceImpl(Mockito.mock(DomibusPropertyProvider.class));
 
     @InjectMocks
     CertificateServiceImpl certificateService;

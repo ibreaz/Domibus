@@ -1,5 +1,6 @@
 package eu.domibus.core.pmode.provider.dynamicdiscovery;
 
+import eu.domibus.api.crypto.SecurityProviderService;
 import eu.domibus.api.pki.CertificateService;
 import eu.domibus.test.common.PKIUtil;
 import org.apache.commons.lang3.time.DateUtils;
@@ -60,6 +61,9 @@ public class DomibusCertificateValidatorIT {
 
     private static final String RESOURCE_PATH = "/eu/domibus/common/services/cert-validator/";
 
+
+    @Mock
+    private SecurityProviderService securityProviderService;
 
     @Mock
     private CertificateService certificateService;

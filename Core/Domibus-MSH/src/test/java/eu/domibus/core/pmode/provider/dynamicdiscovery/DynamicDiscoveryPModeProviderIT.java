@@ -1,5 +1,8 @@
 package eu.domibus.core.pmode.provider.dynamicdiscovery;
 
+import eu.domibus.core.util.SecurityProviderServiceImpl;
+import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.crypto.SecurityProviderService;
 import eu.domibus.api.model.PartyId;
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.common.model.configuration.BusinessProcesses;
@@ -29,14 +32,19 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class DynamicDiscoveryPModeProviderIT {
 
+    private final DomibusPropertyProvider securityProviderProperties = org.mockito.Mockito.mock(DomibusPropertyProvider.class);
+
+    private final SecurityProviderService securityProviderService = new SecurityProviderServiceImpl(securityProviderProperties);
+
+
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DynamicDiscoveryPModeProviderIT.class);
     public static final String PARTY_IDENTIFIER = "Name";
 
     private final DynamicDiscoveryPModeProvider dynamicDiscoveryPModeProvider = new DynamicDiscoveryPModeProvider(
-            null, new DynamicPartyNameGenerator(), Mockito.mock(DynamicDiscoveryCertificateStoreService.class));
+            null, new DynamicPartyNameGenerator(securityProviderService), Mockito.mock(DynamicDiscoveryCertificateStoreService.class));
 
     private final CachingPModeProvider cachingPModeProvider = new DynamicDiscoveryPModeProvider(
-            DomainService.DEFAULT_DOMAIN, new DynamicPartyNameGenerator(), Mockito.mock(DynamicDiscoveryCertificateStoreService.class));
+            DomainService.DEFAULT_DOMAIN, new DynamicPartyNameGenerator(securityProviderService), Mockito.mock(DynamicDiscoveryCertificateStoreService.class));
 
     @BeforeEach
     public void setUp() {
@@ -84,7 +92,7 @@ public class DynamicDiscoveryPModeProviderIT {
             Party party = modify.get(10, TimeUnit.SECONDS);
 
             //Parties does not have the new party
-            final String expectedPartyName = new DynamicPartyNameGenerator().generatePartyName(PARTY_IDENTIFIER, "type");
+            final String expectedPartyName = new DynamicPartyNameGenerator(securityProviderService).generatePartyName(PARTY_IDENTIFIER, "type");
             assertFalse(parties.stream().anyMatch(p -> expectedPartyName.equalsIgnoreCase(p.getName())));
             assertNotNull(party);
             assertEquals(expectedPartyName, party.getName());
@@ -132,7 +140,7 @@ public class DynamicDiscoveryPModeProviderIT {
         try {
             final List<Future<Party>> results = executorUpdate.invokeAll(tasksList);
             final Party registered = results.getFirst().get(10, TimeUnit.SECONDS);
-            assertEquals(new DynamicPartyNameGenerator().generatePartyName(partyIdentifier, partyType), registered.getName());
+            assertEquals(new DynamicPartyNameGenerator(securityProviderService).generatePartyName(partyIdentifier, partyType), registered.getName());
             for (Future<Party> result : results) {
                 assertSame(registered, result.get(10, TimeUnit.SECONDS),
                         "Concurrent registration within one provider must reuse the same party");

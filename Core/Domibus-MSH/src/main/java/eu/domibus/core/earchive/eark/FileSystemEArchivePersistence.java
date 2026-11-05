@@ -1,5 +1,6 @@
 package eu.domibus.core.earchive.eark;
 
+import eu.domibus.api.crypto.SecurityProviderService;
 import eu.domibus.api.earchive.DomibusEArchiveException;
 import eu.domibus.api.earchive.DomibusEArchiveExportException;
 import eu.domibus.api.earchive.EArchiveBatchUserMessage;
@@ -56,21 +57,26 @@ public class FileSystemEArchivePersistence implements EArchivePersistence {
     private final EARKSIPFileService eArkSipBuilderService;
 
     private final EArchivingEventService eArchivingEventService;
+
     private final FileServiceUtil fileServiceUtil;
 
+    private final SecurityProviderService securityProviderService;
 
+    /** Supplies archive collaborators and the provider policy used for exported-file checksums. */
     public FileSystemEArchivePersistence(EArchiveFileStorageProvider storageProvider,
                                          DomibusVersionService domibusVersionService,
                                          EArchivingFileService eArchivingFileService,
                                          EARKSIPFileService earksipFileService,
                                          EArchivingEventService eArchivingEventService,
-                                         FileServiceUtil fileServiceUtil) {
+                                         FileServiceUtil fileServiceUtil,
+                                         SecurityProviderService securityProviderService) {
         this.storageProvider = storageProvider;
         this.domibusVersionService = domibusVersionService;
         this.eArchivingFileService = eArchivingFileService;
         this.eArkSipBuilderService = earksipFileService;
         this.eArchivingEventService = eArchivingEventService;
         this.fileServiceUtil = fileServiceUtil;
+        this.securityProviderService = securityProviderService;
     }
 
     @Override
@@ -178,9 +184,10 @@ public class FileSystemEArchivePersistence implements EArchivePersistence {
         }
     }
 
-    private static MessageDigest getMessageDigest() {
+    /** Creates an archive digest without changing the JVM provider order. */
+    private MessageDigest getMessageDigest() {
         try {
-            return MessageDigest.getInstance("SHA-256");
+            return securityProviderService.messageDigest("SHA-256");
         } catch (NoSuchAlgorithmException e) {
             throw new DomibusEArchiveException(DomibusCoreErrorCode.DOM_001, "SHA-256 should be supported");
         }

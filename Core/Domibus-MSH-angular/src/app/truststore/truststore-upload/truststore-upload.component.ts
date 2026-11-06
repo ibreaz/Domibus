@@ -1,4 +1,4 @@
-import {Component, Inject, ViewChild} from '@angular/core';
+import {Component, Inject, ViewChild, ChangeDetectionStrategy} from '@angular/core';
 import { MatDialogRef } from '@angular/material/dialog';
 import {TrustStoreService} from '../support/trustore.service';
 import {AbstractControl, UntypedFormBuilder, UntypedFormControl, UntypedFormGroup, NgControl, NgForm, Validators} from '@angular/forms';
@@ -9,6 +9,7 @@ import {MAT_DIALOG_DATA} from '@angular/material/dialog';
   templateUrl: './truststore-upload.component.html',
   styleUrls: ['./truststore-upload.component.css'],
   providers: [TrustStoreService],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false
 })
 export class TrustStoreUploadComponent {

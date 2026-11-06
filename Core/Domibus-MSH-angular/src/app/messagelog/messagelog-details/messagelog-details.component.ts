@@ -1,4 +1,4 @@
-import {Component, Inject, OnInit} from '@angular/core';
+import {Component, Inject, OnInit, ChangeDetectionStrategy} from '@angular/core';
 import {MAT_DIALOG_DATA, MatDialogRef} from '@angular/material/dialog';
 import {HttpClient, HttpParams} from '@angular/common/http';
 import {CustomURLEncoder} from '../../common/custom-url-encoder';
@@ -8,6 +8,7 @@ import {MessageLogResult} from '../support/messagelogresult';
 @Component({
   selector: 'app-messagelog-details',
   templateUrl: './messagelog-details.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false
 })
 export class MessagelogDetailsComponent implements OnInit {

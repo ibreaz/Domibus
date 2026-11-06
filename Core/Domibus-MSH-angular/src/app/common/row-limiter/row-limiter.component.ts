@@ -1,9 +1,10 @@
-import {Component, EventEmitter, Input, OnInit, Output} from '@angular/core';
+import {Component, EventEmitter, Input, OnInit, Output, ChangeDetectionStrategy} from '@angular/core';
 
 @Component({
   selector: 'app-row-limiter',
   templateUrl: './row-limiter.component.html',
   styleUrls: ['./row-limiter.component.css'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false
 })
 export class RowLimiterComponent implements OnInit {

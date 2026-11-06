@@ -1,4 +1,4 @@
-﻿import {ChangeDetectorRef, Component, OnInit} from '@angular/core';
+﻿import {ChangeDetectorRef, Component, OnInit, ChangeDetectionStrategy} from '@angular/core';
 import {HttpClient} from '@angular/common/http';
 import {AlertService} from 'app/common/alert/alert.service';
 import {MatDialog} from '@angular/material/dialog';
@@ -19,6 +19,7 @@ import 'ace-builds/src-noconflict/mode-xml';
   templateUrl: 'currentPMode.component.html',
   providers: [],
   styleUrls: ['./currentPMode.component.css'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false
 })
 

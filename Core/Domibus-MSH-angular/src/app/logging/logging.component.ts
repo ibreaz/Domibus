@@ -6,7 +6,8 @@ import {
   ElementRef,
   OnInit,
   TemplateRef,
-  ViewChild
+  ViewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import {HttpClient} from '@angular/common/http';
 import {LoggingLevelResult} from './support/logginglevelresult';
@@ -25,6 +26,7 @@ import {ComponentName} from '../common/component-name-decorator';
 @Component({
   templateUrl: 'logging.component.html',
   providers: [],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false
 })
 @ComponentName('Logging')

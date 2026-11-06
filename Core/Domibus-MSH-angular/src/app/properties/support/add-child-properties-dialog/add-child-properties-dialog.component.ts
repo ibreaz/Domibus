@@ -1,4 +1,4 @@
-import {Component, Inject, ViewChild} from '@angular/core';
+import {Component, Inject, ViewChild, ChangeDetectionStrategy} from '@angular/core';
 import {MAT_DIALOG_DATA, MatDialogRef} from '@angular/material/dialog';
 import {ChildPropertiesCreateModel, ChildPropertyMetadataModel, PropertyModel} from '../properties.service';
 import {AbstractControl, NgControl, NgForm, UntypedFormGroup} from '@angular/forms';
@@ -12,6 +12,7 @@ import {EditPopupBaseComponent} from '../../../common/edit-popup-base.component'
   selector: 'app-add-child-properties-dialog',
   templateUrl: './add-child-properties-dialog.component.html',
   styleUrls: ['./add-child-properties-dialog.component.css'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false
 })
 export class AddChildPropertiesDialogComponent extends EditPopupBaseComponent {

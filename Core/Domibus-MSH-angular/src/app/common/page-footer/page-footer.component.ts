@@ -1,4 +1,4 @@
-﻿import {Component, Input, OnInit} from '@angular/core';
+﻿import {Component, Input, OnInit, ChangeDetectionStrategy} from '@angular/core';
 import BaseListComponent from '../mixins/base-list.component';
 import {IModifiableList} from '../mixins/imodifiable-list';
 
@@ -6,6 +6,7 @@ import {IModifiableList} from '../mixins/imodifiable-list';
   templateUrl: 'page-footer.component.html',
   selector: 'page-footer',
   styleUrls: ['./page-footer.component.css'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false
 })
 

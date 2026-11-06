@@ -1,4 +1,4 @@
-import {AfterViewInit, ChangeDetectorRef, Component, Inject} from '@angular/core';
+import {AfterViewInit, ChangeDetectorRef, Component, Inject, ChangeDetectionStrategy} from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import {RoutingCriteriaEntry} from '../support/routingcriteriaentry';
 import {BackendFilterEntry} from '../support/backendfilterentry';
@@ -18,6 +18,7 @@ const MAX_LENGTH = 255;
   selector: 'editmessagefilter-form',
   templateUrl: 'editmessagefilter-form.component.html',
   styleUrls: ['editmessagefilter-form.component.css'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false
 })
 export class EditMessageFilterComponent extends EditPopupBaseComponent implements AfterViewInit {

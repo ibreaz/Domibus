@@ -1,5 +1,7 @@
 package eu.domibus.api.crypto;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.Provider;
@@ -35,6 +37,26 @@ public interface SecurityProviderService {
 
     /** Create a SHA-256 digest using BC when forced, otherwise normal JCA selection. */
     MessageDigest sha256();
+
+    /**
+     * Hashes non-null text as UTF-8 and returns lowercase SHA-256 hex using the configured provider.
+     * @throws CryptoException if the selected provider cannot supply SHA-256
+     */
+    String sha256Hex(String content);
+
+    /**
+     * Hashes non-null bytes and returns lowercase SHA-256 hex using the configured provider.
+     * @throws CryptoException if the selected provider cannot supply SHA-256
+     */
+    String sha256Hex(byte[] content);
+
+    /**
+     * Hashes a non-null stream from its current position to EOF and returns lowercase SHA-256 hex.
+     * Uses the configured provider; the caller owns and closes the stream, including on failure.
+     * @throws IOException if reading the stream fails
+     * @throws CryptoException if the selected provider cannot supply SHA-256
+     */
+    String sha256Hex(InputStream content) throws IOException;
 
     /** Create a certificate parser using BC when forced, otherwise normal JCA selection. */
     CertificateFactory certificateFactory(String type) throws CertificateException;

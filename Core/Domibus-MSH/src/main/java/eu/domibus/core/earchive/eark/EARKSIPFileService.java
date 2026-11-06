@@ -9,7 +9,6 @@ import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.roda_project.commons_ip.utils.IPException;
@@ -32,7 +31,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Path;
-import java.security.MessageDigest;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.GregorianCalendar;
@@ -225,8 +223,7 @@ public class EARKSIPFileService {
             return metricRegistry.timer(name("getChecksumSHA256", "openInputStream", "timer")).time(
                     () -> {
                         try (final FileInputStream inputStream = FileUtils.openInputStream(path.toFile())) {
-                            MessageDigest messageDigest = securityProviderService.sha256();
-                            return new DigestUtils(messageDigest).digestAsHex(inputStream);
+                            return securityProviderService.sha256Hex(inputStream);
                         }
                     }
             );

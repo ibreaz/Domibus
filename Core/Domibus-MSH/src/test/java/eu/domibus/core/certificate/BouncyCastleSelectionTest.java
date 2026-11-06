@@ -59,6 +59,7 @@ import javax.xml.namespace.QName;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.io.IOException;
 import java.lang.reflect.Method;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
@@ -79,10 +80,14 @@ import java.util.Date;
 import java.util.List;
 import java.util.Properties;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_PROVIDER_BOUNCY_CASTLE_FORCE;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -428,15 +433,75 @@ public class BouncyCastleSelectionTest {
         assertNull(repository.loadToken(request));
     }
 
+    /** Preserves UTF-8 encoding and lowercase hex for all input types with either provider selection. */
+    @Test
+    public void sha256HexPreservesContentAcrossInputTypes() throws Exception {
+        String text = "Domibus AS4 café";
+        byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+        String expected = "57ad65565378460224e6d226a2553320c915cc8067c3c64dda51bfe5b7df8155";
+        for (String option : new String[]{"false", "true"}) {
+            configureOption(option);
+            assertEquals(expected, securityProviderService.sha256Hex(text));
+            assertEquals(expected, securityProviderService.sha256Hex(bytes));
+            try (InputStream inputStream = new ByteArrayInputStream(bytes)) {
+                assertEquals(expected, securityProviderService.sha256Hex(inputStream));
+            }
+            assertEquals("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", securityProviderService.sha256Hex(""));
+            assertArrayEquals(providersAtEight, Security.getProviders());
+        }
+    }
+
+    /** Leaves stream ownership with the caller on success and propagates the original read failure. */
+    @Test
+    public void sha256HexPreservesStreamOwnershipAndReadErrors() throws Exception {
+        byte[] content = "abc".getBytes(StandardCharsets.UTF_8);
+        for (String option : new String[]{"false", "true"}) {
+            configureOption(option);
+            ByteArrayInputStream inputStream = spy(new ByteArrayInputStream(content));
+            try (inputStream) {
+                assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+                        securityProviderService.sha256Hex(inputStream));
+                verify(inputStream, never()).close();
+            }
+            verify(inputStream).close();
+
+            IOException failure = new IOException("test read failure");
+            AtomicBoolean closed = new AtomicBoolean();
+            try (InputStream failingStream = new InputStream() {
+                /** Simulates an input failure without involving provider selection. */
+                @Override
+                public int read() throws IOException {
+                    throw failure;
+                }
+
+                /** Records whether the digest operation takes ownership of the stream. */
+                @Override
+                public void close() {
+                    closed.set(true);
+                }
+            }) {
+                assertSame(failure, assertThrows(IOException.class,
+                        () -> securityProviderService.sha256Hex(failingStream)));
+                assertFalse(closed.get());
+            }
+            assertTrue(closed.get());
+        }
+    }
+
     /** Verifies enabled forcing reports a missing BC provider through Domibus exceptions. */
     @Test
-    public void missingProviderUsesDomibusExceptions() {
+    public void missingProviderUsesDomibusExceptions() throws Exception {
         Provider bc = Security.getProvider("BC");
         Security.removeProvider("BC");
         try {
             CryptoException exception = assertThrows(CryptoException.class, securityProviderService::getProvider);
             assertTrue(exception.getMessage().contains("BC is not registered"));
             assertThrows(CryptoException.class, securityProviderService::sha256);
+            assertThrows(CryptoException.class, () -> securityProviderService.sha256Hex("test"));
+            assertThrows(CryptoException.class, () -> securityProviderService.sha256Hex(new byte[0]));
+            try (InputStream inputStream = new ByteArrayInputStream(new byte[0])) {
+                assertThrows(CryptoException.class, () -> securityProviderService.sha256Hex(inputStream));
+            }
             assertThrows(CryptoException.class, securityProviderService::newSecureRandom);
             assertThrows(CryptoException.class, () -> certificates.getNewKeystore("PKCS12"));
         } finally {
@@ -532,6 +597,11 @@ public class BouncyCastleSelectionTest {
         Security.removeProvider("BC");
         try {
             assertNotNull(securityProviderService.sha256());
+            assertEquals("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", securityProviderService.sha256Hex(""));
+            assertEquals("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", securityProviderService.sha256Hex(new byte[0]));
+            try (InputStream inputStream = new ByteArrayInputStream(new byte[0])) {
+                assertEquals("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", securityProviderService.sha256Hex(inputStream));
+            }
             assertNotNull(securityProviderService.newSecureRandom());
             assertNotNull(certificates.getNewKeystore("PKCS12"));
             assertNotNull(certificates.loadCertificate(rootCertificate.getEncoded()));

@@ -4,10 +4,8 @@ import eu.domibus.api.crypto.SecurityProviderService;
 import eu.domibus.api.model.DynamicDiscoveryValueSource;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.multitenancy.DomainContextProvider;
-import org.apache.commons.codec.digest.DigestUtils;
 import org.springframework.stereotype.Service;
 
-import java.security.MessageDigest;
 
 /**
  * Shared PARTY_TO key for SMP metadata caching, lookup persistence and PUSH routing.
@@ -46,8 +44,7 @@ public class PartyToLookupKeyProvider {
         appendLookupKeyPart(context, userMessage.getActionValue());
         appendLookupKeyPart(context, userMessage.getService().getValue());
         appendLookupKeyPart(context, userMessage.getService().getType());
-        MessageDigest messageDigest = securityProviderService.sha256();
-        return new DigestUtils(messageDigest).digestAsHex(context.toString());
+        return securityProviderService.sha256Hex(context.toString());
     }
 
     /** Encodes Java string length and value, or {@code -1:} for null, preventing ambiguous field concatenation. */

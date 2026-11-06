@@ -3,9 +3,12 @@ package eu.domibus.core.util;
 import eu.domibus.api.crypto.SecurityProviderService;
 import eu.domibus.api.crypto.CryptoException;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import org.apache.commons.codec.digest.DigestUtils;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.Provider;
@@ -68,6 +71,27 @@ public class SecurityProviderServiceImpl implements SecurityProviderService {
         } catch (NoSuchAlgorithmException e) {
             throw new CryptoException("Could not initialize SHA-256 digest", e);
         }
+    }
+
+    /** Hashes UTF-8 text with a fresh digest selected by the shared provider policy. */
+    @Override
+    public String sha256Hex(String content) {
+        MessageDigest messageDigest = sha256();
+        return new DigestUtils(messageDigest).digestAsHex(content);
+    }
+
+    /** Hashes bytes with a fresh digest selected by the shared provider policy. */
+    @Override
+    public String sha256Hex(byte[] content) {
+        MessageDigest messageDigest = sha256();
+        return new DigestUtils(messageDigest).digestAsHex(content);
+    }
+
+    /** Consumes the stream without closing it and propagates read failures to its owner. */
+    @Override
+    public String sha256Hex(InputStream content) throws IOException {
+        MessageDigest messageDigest = sha256();
+        return new DigestUtils(messageDigest).digestAsHex(content);
     }
 
     @Override

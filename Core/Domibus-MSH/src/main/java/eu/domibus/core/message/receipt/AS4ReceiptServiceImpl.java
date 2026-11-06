@@ -28,7 +28,6 @@ import eu.domibus.core.util.xml.XMLUtilImpl;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
-import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.io.IOUtils;
 import org.springframework.stereotype.Service;
 import org.xml.sax.SAXException;
@@ -45,7 +44,6 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.StringReader;
-import java.security.MessageDigest;
 import java.util.Iterator;
 
 /**
@@ -164,8 +162,7 @@ public class AS4ReceiptServiceImpl implements AS4ReceiptService {
                 transformer.setParameter("messageid", messageId);
                 transformer.setParameter("timestamp", timestamp);
                 transformer.setParameter("nonRepudiation", Boolean.toString(nonRepudiation));
-                MessageDigest messageDigest = securityProviderService.sha256();
-                String messageIdDigest = new DigestUtils(messageDigest).digestAsHex(userMessage.getMessageId());
+                String messageIdDigest = securityProviderService.sha256Hex(userMessage.getMessageId());
                 transformer.setParameter("wsuId", "_1" + messageIdDigest);
 
                 final DOMResult domResult = new DOMResult();
@@ -218,8 +215,7 @@ public class AS4ReceiptServiceImpl implements AS4ReceiptService {
         }
 
         final SOAPElement messagingElement = (SOAPElement) childElements.next();
-        MessageDigest messageDigest = securityProviderService.sha256();
-        String messageIdDigest = new DigestUtils(messageDigest).digestAsHex(userMessage.getMessageId());
+        String messageIdDigest = securityProviderService.sha256Hex(userMessage.getMessageId());
         messagingElement.addAttribute(NonRepudiationConstants.ID_QNAME, "_1" + messageIdDigest);
     }
 

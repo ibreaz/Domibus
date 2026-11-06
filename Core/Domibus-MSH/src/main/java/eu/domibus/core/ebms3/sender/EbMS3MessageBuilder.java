@@ -23,7 +23,6 @@ import eu.domibus.core.message.nonrepudiation.NonRepudiationConstants;
 import eu.domibus.core.util.SoapUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -41,7 +40,6 @@ import javax.xml.soap.*;
 import javax.xml.ws.WebServiceException;
 import java.io.IOException;
 import java.math.BigInteger;
-import java.security.MessageDigest;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -155,8 +153,7 @@ public class EbMS3MessageBuilder {
 
             message.getSOAPBody().setAttributeNS(NonRepudiationConstants.ID_NAMESPACE_URI, NonRepudiationConstants.ID_QUALIFIED_NAME, NonRepudiationConstants.URI_WSU_NS);
 
-            MessageDigest messageDigest = securityProviderService.sha256();
-            String messageIDDigest = new DigestUtils(messageDigest).digestAsHex(userMessage.getMessageId());
+            String messageIDDigest = securityProviderService.sha256Hex(userMessage.getMessageId());
             message.getSOAPBody().addAttribute(NonRepudiationConstants.ID_QNAME, ID_PREFIX_SOAP_BODY + messageIDDigest);
             if (userMessage.getTimestamp() == null) {
                 userMessage.setTimestamp(new Date());

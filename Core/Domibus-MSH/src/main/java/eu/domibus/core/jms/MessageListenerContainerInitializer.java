@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_CONCURENCY;
 
@@ -50,7 +51,8 @@ public class MessageListenerContainerInitializer implements DomainsAware {
 
     public static final String JMS_PRIORITY = "JMSPriority";
 
-    protected List<DomainMessageListenerContainer> instances = new ArrayList<>();
+    // Lifecycle changes are infrequent; snapshot iteration stays safe while plugins or domains are added or removed.
+    protected List<DomainMessageListenerContainer> instances = new CopyOnWriteArrayList<>();
 
     protected final ApplicationContext applicationContext;
 
@@ -82,6 +84,16 @@ public class MessageListenerContainerInitializer implements DomainsAware {
         this.backendConnectorProvider = backendConnectorProvider;
     }
 
+    /**
+     * Collects currently registered containers, including dynamic domain and plugin containers that are not
+     * singleton Spring beans. Configuration changes must finish before shutdown takes this snapshot.
+     *
+     * @return a detached list of the registered JMS containers
+     */
+    public List<MessageListenerContainer> getListenerContainersForShutdown() {
+        return instances.stream().map(DomainMessageListenerContainer::get).collect(Collectors.toList());
+    }
+
     public void initialize() {
         LOG.info("Initializing message listeners");
 
@@ -93,6 +105,7 @@ public class MessageListenerContainerInitializer implements DomainsAware {
 
     @PreDestroy
     public void destroy() {
+        LOG.info("Destroying message listeners");
         stop(instances);
     }
 
@@ -339,6 +352,10 @@ public class MessageListenerContainerInitializer implements DomainsAware {
         instances.add(instance1);
         instances.add(instance2);
         LOG.info("EArchiveListenerContainer initialized for domain [{}]", domain);
+    }
+
+    List<DomainMessageListenerContainer> getDomainListenerContainers() {
+        return new ArrayList<>(instances);
     }
 
     private DomainMessageListenerContainer getInstanceByNameAndDomain(Domain domain, String beanName) {

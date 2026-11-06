@@ -28,7 +28,9 @@ import static eu.domibus.jms.spi.InternalJMSConstants.CLUSTER_COMMAND_TOPIC;
 public class ControllerListenerConfiguration {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(ControllerListenerConfiguration.class);
 
-    @Bean("controllerListener")
+    public static final String CONTROLLER_LISTENER = "controllerListener";
+
+    @Bean(CONTROLLER_LISTENER)
     public DefaultMessageListenerContainer createDefaultMessageListenerContainer(@Qualifier(DomibusJMSConstants.DOMIBUS_JMS_CONNECTION_FACTORY) ConnectionFactory connectionFactory,
                                                                                  @Qualifier(CLUSTER_COMMAND_TOPIC) Topic destination,
                                                                                  ControllerListenerService messageListener,

@@ -17,18 +17,17 @@ import java.util.stream.Collectors;
  */
 public class WeblogicCommonPropertyMetadataManager implements DomibusPropertyMetadataManagerSPI {
 
-    String module;
+    private final Map<String, DomibusPropertyMetadata> knownProperties;
 
     public WeblogicCommonPropertyMetadataManager(String module) {
-        this.module = module;
+        knownProperties = Arrays.asList(
+                DomibusPropertyMetadata.getReadOnlyGlobalProperty(DOMIBUS_JMX_URL, module),
+                DomibusPropertyMetadata.getReadOnlyGlobalProperty(DOMIBUS_JMX_USER, module),
+                DomibusPropertyMetadata.getReadOnlyGlobalProperty(DOMIBUS_JMX_PASSWORD, Type.PASSWORD, module),
+                DomibusPropertyMetadata.getReadOnlyGlobalProperty(WEBLOGIC_MANAGEMENT_SERVER, module),
+                DomibusPropertyMetadata.getReadOnlyGlobalProperty(DOMIBUS_SHUTDOWN_GRACE_PERIOD, Type.NUMERIC, module)
+        ).stream().collect(Collectors.toMap(x -> x.getName(), x -> x));
     }
-
-    private Map<String, DomibusPropertyMetadata> knownProperties = Arrays.asList(
-            DomibusPropertyMetadata.getReadOnlyGlobalProperty(DOMIBUS_JMX_URL, module),
-            DomibusPropertyMetadata.getReadOnlyGlobalProperty(DOMIBUS_JMX_USER, module),
-            DomibusPropertyMetadata.getReadOnlyGlobalProperty(DOMIBUS_JMX_PASSWORD, Type.PASSWORD, module),
-            DomibusPropertyMetadata.getReadOnlyGlobalProperty(WEBLOGIC_MANAGEMENT_SERVER, module)
-    ).stream().collect(Collectors.toMap(x -> x.getName(), x -> x));
 
     @Override
     public Map<String, DomibusPropertyMetadata> getKnownProperties() {

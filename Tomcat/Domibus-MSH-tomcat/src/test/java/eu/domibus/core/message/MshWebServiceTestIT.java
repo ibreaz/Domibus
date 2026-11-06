@@ -308,7 +308,7 @@ public class MshWebServiceTestIT extends AbstractTomcatTestIT {
         soapMessage.setProperty(MessageConstants.HTTP_MESSAGE_PROPERTIES, messageProperties);
 
         final String initialHttpHeaderMetadataActive = domibusPropertyProvider.getProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_HTTP_HEADER_METADATA_ACTIVE);
-    domibusPropertyProvider.setBooleanProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_HTTP_HEADER_METADATA_ACTIVE, true);
+        domibusPropertyProvider.setBooleanProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_HTTP_HEADER_METADATA_ACTIVE, true);
 
         Object savedField = ReflectionTestUtils.getField(mshWebserviceTest, "signalMessageSoapEnvelopeSpiDelegate");
 

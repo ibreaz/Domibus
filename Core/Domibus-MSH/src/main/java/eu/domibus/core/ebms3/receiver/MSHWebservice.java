@@ -100,6 +100,7 @@ public class MSHWebservice implements Provider<SOAPMessage> {
             soapMessage = messageHandler.processMessage(request, ebms3MessagingWithSecurityProfileMetadata);
         } catch (DuplicateIncomingPullReceiptException e) {
             LOG.warn("Duplicate incoming pull receipt for message [{}] is silently accepted", e.getMessageId());
+            LOG.debug("Duplicate incoming pull receipt for message [{}] with message entity id [{}] is silently accepted", e.getMessageId(), e.getUserMessageEntityId(), e);
             soapMessage = null;
         } catch (EbMS3Exception e) {
             LOG.warn("Error processing message!");

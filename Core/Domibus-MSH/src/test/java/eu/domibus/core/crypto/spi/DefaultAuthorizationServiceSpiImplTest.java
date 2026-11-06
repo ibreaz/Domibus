@@ -20,6 +20,7 @@ import eu.domibus.core.crypto.spi.model.UserMessagePmodeData;
 import eu.domibus.core.message.MessageExchangeService;
 import eu.domibus.core.message.pull.PullContext;
 import eu.domibus.core.pmode.provider.PModeProvider;
+import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicPartyNameGenerator;
 import eu.domibus.ext.domain.PullRequestDTO;
 import eu.domibus.ext.domain.SecurityProfileDTO;
 import eu.domibus.test.common.MessageTestUtility;
@@ -65,7 +66,8 @@ public class DefaultAuthorizationServiceSpiImplTest {
 
     @Spy
     @InjectMocks
-    DefaultAuthorizationServiceSpiImpl defaultAuthorizationServiceSpi;
+    DefaultAuthorizationServiceSpiImpl defaultAuthorizationServiceSpi =
+            new DefaultAuthorizationServiceSpiImpl(new DynamicPartyNameGenerator());
 
     @Mock
     SecurityProfileProviderImpl securityProfileProvider;

@@ -2,7 +2,7 @@ package eu.domibus.ext.delegate.services.property;
 
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainService;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.common.NotificationType;
 import eu.domibus.ext.delegate.mapper.DomibusExtMapper;
 import eu.domibus.ext.domain.DomainDTO;
@@ -26,7 +26,7 @@ public class DomibusPropertyServiceDelegate implements DomibusPropertyExtService
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DomibusPropertyServiceDelegate.class);
 
-    final protected DomibusPropertyProvider domibusPropertyProvider;
+    final protected DomibusPropertyManager domibusPropertyProvider;
 
     final protected DomainService domainService;
 
@@ -34,7 +34,7 @@ public class DomibusPropertyServiceDelegate implements DomibusPropertyExtService
 
     final protected DomainContextExtService domainContextService;
 
-    public DomibusPropertyServiceDelegate(DomibusPropertyProvider domibusPropertyProvider,
+    public DomibusPropertyServiceDelegate(DomibusPropertyManager domibusPropertyProvider,
                                           DomainService domainService,
                                           DomibusExtMapper domibusExtMapper,
                                           DomainContextExtService domainContextService) {

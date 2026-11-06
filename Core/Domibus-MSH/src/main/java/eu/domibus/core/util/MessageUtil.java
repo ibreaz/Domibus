@@ -7,7 +7,6 @@ import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.exceptions.DomibusDateTimeException;
 import eu.domibus.api.message.UserMessageException;
 import eu.domibus.api.messaging.MessagingException;
-import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.SecurityProfileMetadata;
 import eu.domibus.api.util.xml.XMLUtil;
 import eu.domibus.common.ErrorCode;
@@ -31,6 +30,7 @@ import javax.xml.bind.JAXBException;
 import javax.xml.bind.Unmarshaller;
 import javax.xml.namespace.QName;
 import javax.xml.soap.SOAPException;
+import javax.xml.soap.SOAPHeader;
 import javax.xml.soap.SOAPMessage;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
@@ -106,8 +106,6 @@ public class MessageUtil {
 
     protected XMLUtil xmlUtil;
 
-    protected DomibusPropertyProvider domibusPropertyProvider;
-
     protected DomibusDomUtil domibusDomUtil;
 
     protected SoapElementsExtractorUtilImpl soapElementsExtractorUtil;
@@ -117,7 +115,6 @@ public class MessageUtil {
                        DomibusDateFormatter domibusDateFormatter,
                        SoapUtil soapUtil,
                        XMLUtil xmlUtil,
-                       DomibusPropertyProvider domibusPropertyProvider,
                        SoapElementsExtractorUtilImpl soapElementsExtractorUtil,
                        DomibusDomUtil domibusDomUtil) {
         this.jaxbContext = jaxbContext;
@@ -125,18 +122,23 @@ public class MessageUtil {
         this.domibusDateFormatter = domibusDateFormatter;
         this.soapUtil = soapUtil;
         this.xmlUtil = xmlUtil;
-        this.domibusPropertyProvider = domibusPropertyProvider;
         this.soapElementsExtractorUtil = soapElementsExtractorUtil;
         this.domibusDomUtil = domibusDomUtil;
     }
 
+    /**
+     * Extract the Messaging object using JAXB
+     */
     @SuppressWarnings("unchecked")
     public Ebms3Messaging getMessaging(final SOAPMessage soapMessage) throws SOAPException, JAXBException, XMLStreamException, TransformerException {
         LOG.debug("Unmarshalling the Messaging instance from the SOAPMessage");
 
-        final Node messagingXml = soapMessage.getSOAPHeader().getChildElements(ObjectFactory._Messaging_QNAME).next();
+        final Node messagingXmlNode = getMessagingNode(soapMessage);
+        if (messagingXmlNode == null) {
+            throw new SOAPException("Could not find Messaging node");
+        }
 
-        XMLStreamReader reader = xmlUtil.getXmlStreamReaderFromNode(messagingXml);
+        XMLStreamReader reader = xmlUtil.getXmlStreamReaderFromNode(messagingXmlNode);
 
         Ebms3Messaging ebms3Messaging;
         try {
@@ -160,8 +162,24 @@ public class MessageUtil {
         return getMessagingWithDom(messagingNode);
     }
 
-    public Node getMessagingNode(SOAPMessage soapMessage) throws SOAPException {
-        return soapMessage.getSOAPHeader().getChildElements(ObjectFactory._Messaging_QNAME).next();
+    protected Node getMessagingNode(SOAPMessage soapMessage) throws SOAPException {
+        if (soapMessage == null) {
+            throw new SOAPException("SOAP message is missing");
+        }
+
+        final SOAPHeader soapHeader = soapMessage.getSOAPHeader();
+        if (soapHeader == null) {
+            LOG.warn("SOAP header is missing");
+            return null;
+        }
+
+        final Iterator<? extends Node> messagingElements = soapHeader.getChildElements(ObjectFactory._Messaging_QNAME);
+        if (!messagingElements.hasNext()) {
+            LOG.warn("Messaging element is missing");
+            return null;
+        }
+
+        return messagingElements.next();
     }
 
     public Ebms3MessagingWithSecurityProfileMetadata getMessagingAndSecurityProfileMetadataWithDom(final Element soapEnvelope,
@@ -698,24 +716,37 @@ public class MessageUtil {
 
     @SuppressWarnings("unchecked")
     public Ebms3MessageFragmentType getMessageFragment(final SOAPMessage request) {
+        XMLStreamReader reader = null;
         try {
             LOG.debug("Unmarshalling the MessageFragmentType instance from the request");
-            final Iterator iterator = request.getSOAPHeader().getChildElements(eu.domibus.api.ebms3.model.mf.ObjectFactory._MessageFragment_QNAME);
+            final SOAPHeader soapHeader = request.getSOAPHeader();
+            if (soapHeader == null) {
+                LOG.warn("SOAPHeader is null");
+                return null;
+            }
+            final Iterator<? extends Node> iterator = soapHeader.getChildElements(eu.domibus.api.ebms3.model.mf.ObjectFactory._MessageFragment_QNAME);
             if (!iterator.hasNext()) {
                 return null;
             }
 
-            final Node messagingXml = (Node) iterator.next();
-            XMLStreamReader reader = xmlUtil.getXmlStreamReaderFromNode(messagingXml);
+            final Node messagingXmlNode = iterator.next();
+            reader = xmlUtil.getXmlStreamReaderFromNode(messagingXmlNode);
 
             final Unmarshaller unmarshaller = jaxbContextMessageFragment.createUnmarshaller(); //Those are not thread-safe, therefore a new one is created each call
             final JAXBElement<Ebms3MessageFragmentType> root = (JAXBElement<Ebms3MessageFragmentType>) unmarshaller.unmarshal(reader);
-            final Ebms3MessageFragmentType ebms3MessageFragmentType = root.getValue();
-            reader.close();
-            return ebms3MessageFragmentType;
+            return root.getValue();
         } catch (SOAPException | JAXBException | XMLStreamException | TransformerException e) {
             throw new MessagingException("Not possible to get the MessageFragmentType", e);
+        } finally {
+            if (reader != null) {
+                try {
+                    reader.close();
+                } catch (XMLStreamException e) {
+                    LOG.warn("Error closing the XMLStreamReader", e);
+                }
+            }
         }
+
     }
 
     public Ebms3Messaging getMessage(SOAPMessage request) {

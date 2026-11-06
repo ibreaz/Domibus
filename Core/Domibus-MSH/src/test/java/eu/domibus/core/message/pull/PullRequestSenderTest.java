@@ -323,7 +323,7 @@ class PullRequestSenderTest {
 
     private SOAPMessage createFragmentResponse() throws Exception {
         JAXBContext fragmentContext = new Ebms3JaxbContextConfiguration().jaxbContextMessageFragment();
-        messageUtil = spy(new MessageUtil(null, fragmentContext, null, null, new XMLUtilImpl(null), null, null, null));
+        messageUtil = spy(new MessageUtil(null, fragmentContext, null, null, new XMLUtilImpl(null), null, null));
         pullRequestSender.messageUtil = messageUtil;
         pullRequestSender.userMessagePayloadService = new UserMessagePayloadServiceImpl(null, null, null, null, null);
         SOAPMessage response = MessageFactory.newInstance(SOAPConstants.SOAP_1_2_PROTOCOL).createMessage();

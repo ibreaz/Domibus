@@ -5,7 +5,7 @@ import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainService;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.core.pmode.ConfigurationDAO;
 import eu.domibus.logging.DomibusLogger;
@@ -51,7 +51,7 @@ public class RetentionWorkerIT extends AbstractTomcatTestIT {
     private DateUtil dateUtil;
 
     @Autowired
-    protected DomibusPropertyProvider domibusPropertyProvider;
+    protected DomibusPropertyManager domibusPropertyProvider;
 
     private RetentionWorker retentionWorker;
 

@@ -48,12 +48,24 @@ public class DynamicPartyDao extends BasicDao<DynamicParty> {
         return parties;
     }
 
+    /** Returns persisted dynamic party names without loading identifiers or process associations. */
+    @Transactional(readOnly = true)
+    public List<String> findDynamicPartyNames() {
+        return em.createNamedQuery("DynamicParty.findNames", String.class).getResultList();
+    }
+
     @Transactional
     public DynamicParty findDynamicParty(String partyName) {
         return getResultsOfQuery("DynamicParty.findByName", partyName);
     }
 
-    private DynamicParty findAnyByName(String partyName) {
+    /**
+     * Finds a persisted party by name, whether static or dynamic. Unlike findDynamicParty, this
+     * also detects names used by static parties before dynamic registration. The caller checks
+     * PartyId/type and restores the dynamic party into PMode when appropriate.
+     */
+    @Transactional(readOnly = true)
+    public DynamicParty findAnyByName(String partyName) {
         return getResultsOfQuery("DynamicParty.findAnyByName", partyName);
     }
 
@@ -150,6 +162,7 @@ public class DynamicPartyDao extends BasicDao<DynamicParty> {
         dynamicParty.setUserName(party.getUserName());
         dynamicParty.setPassword(party.getPassword());
         dynamicParty.setDynamic(party.isDynamic());
+        dynamicParty.setSecurityProfile(party.getSecurityProfile());
         dynamicParty.setBusinessProcess(configuration.getBusinessProcesses().getEntityId());
 
         addIdentifiers(party, dynamicParty);

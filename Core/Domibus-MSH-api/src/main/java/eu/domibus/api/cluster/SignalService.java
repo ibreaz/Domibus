@@ -53,6 +53,16 @@ public interface SignalService {
      */
     void signalDomibusPropertyChange(String domainCode, String propertyName, String propertyValue);
 
+    /**
+     * signals domibus property added to other servers in the cluster
+     */
+    void signalDomibusPropertyAdd(String domainCode, String propertyName, String propertyValue);
+
+    /**
+     * signals domibus property deleted to other servers in the cluster
+     */
+    void signalDomibusPropertyDelete(String domainCode, String propertyName);
+
     void sendMessage(Map<String, String> commandProperties);
 
     /**

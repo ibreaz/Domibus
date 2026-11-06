@@ -273,15 +273,51 @@ public abstract class CachingPModeProvider extends PModeProvider {
     @Override
     public String findPartyName(String partyId, String partyIdType) throws EbMS3Exception {
         validateURI(partyId, partyIdType);
-        for (final Party party : findAllParties()) {
-            if (identifiersMatching(partyId, partyIdType, party.getIdentifiers())) {
-                return party.getName();
-            }
+        final Party party = findPartyByIdentifierAndType(partyId, partyIdType);
+        if (party != null) {
+            LOG.debug("Resolved party [{}] for identifier [{}] and type [{}]", party.getName(), partyId, partyIdType);
+            return party.getName();
         }
         throw EbMS3ExceptionBuilder.getInstance()
                 .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0003)
                 .message("No matching party found for type [" + partyIdType + "] and value [" + partyId + "]")
                 .build();
+    }
+
+    /**
+     * Finds a party in the loaded PMode by PartyId/type, searching static parties before dynamic parties.
+     * Uses the existing identifier/type comparison; does not fall back to matching the party name.
+     * Returns null when absent so callers can decide whether discovery/registration is permitted.
+     */
+    protected Party findPartyByIdentifierAndType(String partyIdentifier, String partyIdentifierType) {
+        return findPartyByIdentifierAndType(findAllParties(), partyIdentifier, partyIdentifierType);
+    }
+
+    /** Applies the same static-first identity matching to a supplied PMode before it becomes active. */
+    protected Party findPartyByIdentifierAndType(List<Party> parties, String partyIdentifier, String partyIdentifierType) {
+        final Party staticParty = findPartyByIdentityAndStatus(parties, partyIdentifier, partyIdentifierType, false);
+        if (staticParty != null) {
+            LOG.debug("Using static party [{}] for identifier [{}] and type [{}]", staticParty.getName(), partyIdentifier, partyIdentifierType);
+            return staticParty;
+        }
+        LOG.debug("No static party matches identifier [{}] and type [{}]; searching dynamic parties", partyIdentifier, partyIdentifierType);
+        return findPartyByIdentityAndStatus(parties, partyIdentifier, partyIdentifierType, true);
+    }
+
+    /** Searches either static or dynamic parties by PartyId/type; the caller specifies which to search. */
+    private Party findPartyByIdentityAndStatus(List<Party> parties, String partyIdentifier, String partyIdentifierType, boolean dynamic) {
+        for (Party party : parties) {
+            if (party.isDynamic() != dynamic) {
+                LOG.trace("Skipping party [{}]: dynamic status [{}] differs from requested [{}]", party.getName(), party.isDynamic(), dynamic);
+                continue;
+            }
+            if (identifiersMatching(partyIdentifier, partyIdentifierType, party.getIdentifiers())) {
+                LOG.debug("Found party [{}] with dynamic status [{}] by identifier [{}] and type [{}]", party.getName(), dynamic, partyIdentifier, partyIdentifierType);
+                return party;
+            }
+        }
+        LOG.debug("No party with dynamic status [{}] matches identifier [{}] and type [{}]", dynamic, partyIdentifier, partyIdentifierType);
+        return null;
     }
 
     protected boolean identifiersMatching(String partyId, String partyIdType, List<Identifier> identifiers) {

@@ -19,8 +19,10 @@ import static eu.domibus.core.certificate.CertificateHelper.StoreType.JKS;
 import static eu.domibus.core.certificate.CertificateHelper.StoreType.PKCS12;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
 
 /**
  * @author Ionut Breaz
@@ -243,5 +245,18 @@ public class KeyStoreContentInfoTest {
 
         CryptoException exception = assertThrows(CryptoException.class, () -> contentInfo.loadKeyStore());
         assertTrue(exception.getMessage().contains("Could not load store having type PKCS12"));
+    }
+
+    /** Checks the provider overload dispatches to the HSM implementation without accessing its content. */
+    @Test
+    public void explicitProviderKeepsExistingHsmStore() {
+        KeyStore keyStore = mock(KeyStore.class);
+        HsmKeyStoreContentInfo hsmStoreInfo = new HsmKeyStoreContentInfo();
+        hsmStoreInfo.setKeyStore(keyStore);
+        KeyStoreContentInfo storeInfo = hsmStoreInfo;
+
+        KeyStore loaded = storeInfo.loadKeyStore(new BouncyCastleProvider());
+
+        assertSame(keyStore, loaded);
     }
 }

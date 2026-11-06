@@ -1,14 +1,17 @@
 package eu.domibus.core.pmode.provider.dynamicdiscovery;
 
+import eu.domibus.api.crypto.SecurityProviderService;
 import eu.domibus.api.pki.CertificateService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.europa.ec.dynamicdiscovery.core.security.ISMPCertificateValidator;
 import eu.europa.ec.dynamicdiscovery.core.security.SignatureValidationContext;
+import javax.annotation.PostConstruct;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.apache.wss4j.common.crypto.Merlin;
 import org.apache.wss4j.common.ext.WSSecurityException;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import java.security.*;
 import java.security.cert.Certificate;
@@ -27,9 +30,14 @@ import java.util.stream.Collectors;
 public class DomibusCertificateValidator extends Merlin implements ISMPCertificateValidator {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DomibusCertificateValidator.class);
+
+    @Autowired
+    protected SecurityProviderService securityProviderService;
+
     protected CertificateService certificateService;
 
     private Pattern subjectRegularExpressionPattern;
+
     private List<String> allowedCertificatePolicyOIDs;
 
     public DomibusCertificateValidator(CertificateService certificateService, KeyStore trustStore, String subjectRegularExpression, List<String> allowedCertificatePolicyOIDs) {
@@ -43,6 +51,17 @@ public class DomibusCertificateValidator extends Merlin implements ISMPCertifica
         this.allowedCertificatePolicyOIDs = allowedCertificatePolicyOIDs;
         // init Merlin just with truststore.
         setTrustStore(trustStore);
+    }
+
+    /**
+     * Pins Merlin's SMP certificate-path validation to BC when the application option is enabled.
+     * The default keeps Merlin's original provider selection and trust validation rules.
+     */
+    @PostConstruct
+    public void initializeCryptoProvider() {
+        if (securityProviderService.isBouncyCastleSelectionForced()) {
+            setCryptoProvider(SecurityProviderService.PROVIDER_NAME);
+        }
     }
 
     /**
@@ -276,18 +295,23 @@ public class DomibusCertificateValidator extends Merlin implements ISMPCertifica
     }
 
     /**
-     * Method checks if certificate "signed" is signed by certificate 'signer'
+     * Checks whether the issuer signed the certificate, selecting BC only when forced.
+     * Signature or algorithm failures retain the existing issuer-search behavior.
      *
-     * @param signed
-     * @param signer
-     * @return
-     * @throws CertificateException
+     * @param signed certificate whose signature is checked
+     * @param signer candidate issuer certificate
+     * @return whether the candidate issuer signed the certificate
+     * @throws CertificateException if the certificate cannot be verified
      */
     protected boolean isSignedBy(X509Certificate signed, X509Certificate signer) throws CertificateException {
         String certificateName = getSubjectDN(signed);
         String signerName = getSubjectDN(signer);
         try {
-            signed.verify(signer.getPublicKey());
+            if (securityProviderService.isBouncyCastleSelectionForced()) {
+                signed.verify(signer.getPublicKey(), securityProviderService.getProvider());
+            } else {
+                signed.verify(signer.getPublicKey());
+            }
             return true;
         } catch (InvalidKeyException | SignatureException exc) {
             LOG.debug("Certificate [{}] is not signed by expected issuer [{}]", certificateName, signerName);

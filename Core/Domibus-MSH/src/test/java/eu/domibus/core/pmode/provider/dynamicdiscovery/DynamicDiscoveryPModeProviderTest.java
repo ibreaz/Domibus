@@ -1,5 +1,9 @@
 package eu.domibus.core.pmode.provider.dynamicdiscovery;
 
+import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.crypto.SecurityProviderService;
+import eu.domibus.core.util.SecurityProviderServiceImpl;
+
 import eu.domibus.api.cache.DomibusLocalCacheService;
 import eu.domibus.api.cluster.SignalService;
 import eu.domibus.api.model.*;
@@ -73,6 +77,11 @@ import static org.mockito.Mockito.*;
 @MockitoSettings(strictness = Strictness.WARN)
 public class DynamicDiscoveryPModeProviderTest {
 
+    private final DomibusPropertyProvider securityProviderProperties = org.mockito.Mockito.mock(DomibusPropertyProvider.class);
+
+    private final SecurityProviderService securityProviderService = new SecurityProviderServiceImpl(securityProviderProperties);
+
+
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DynamicDiscoveryPModeProviderTest.class);
 
     private static final String RESOURCE_PATH = "src/test/resources/eu/domibus/ebms3/common/dao/DynamicDiscoveryPModeProviderTest/";
@@ -120,7 +129,7 @@ public class DynamicDiscoveryPModeProviderTest {
     // would otherwise use constructor injection and skip the @Autowired collaborators entirely
     @InjectMocks
     private DynamicDiscoveryPModeProvider dynamicDiscoveryPModeProvider = new DynamicDiscoveryPModeProvider(
-            DomainService.DEFAULT_DOMAIN, new DynamicPartyNameGenerator(), mock(DynamicDiscoveryCertificateStoreService.class));
+            DomainService.DEFAULT_DOMAIN, new DynamicPartyNameGenerator(securityProviderService), mock(DynamicDiscoveryCertificateStoreService.class));
 
     @Mock
     DynamicDiscoveryService dynamicDiscoveryService;
@@ -186,7 +195,8 @@ public class DynamicDiscoveryPModeProviderTest {
                 Mockito.spy(AlertConfigurationService.class),
                 Mockito.spy(AuditService.class),
                 Mockito.mock(FieldBlacklistValidator.class),
-                Mockito.mock(DomibusStringUtil.class));
+                Mockito.mock(DomibusStringUtil.class),
+                securityProviderService);
     }
 
     private Configuration initializeConfiguration(String resourceXML) throws Exception {
@@ -447,7 +457,7 @@ public class DynamicDiscoveryPModeProviderTest {
         dynamicDiscoveryPModeProvider.init();
 
         Party party = dynamicDiscoveryPModeProvider.createOrUpdateParty("Name", null, null, "rsa");
-        assertEquals(new DynamicPartyNameGenerator().generatePartyName("Name", null), party.getName());
+        assertEquals(new DynamicPartyNameGenerator(securityProviderService).generatePartyName("Name", null), party.getName());
         assertEquals("Name", party.getIdentifiers().getFirst().getPartyId());
         assertEquals("msh_endpoint", party.getEndpoint());
         assertTrue(dynamicDiscoveryPModeProvider.getConfiguration().getBusinessProcesses().getParties().contains(party));
@@ -490,7 +500,7 @@ public class DynamicDiscoveryPModeProviderTest {
         final int partyCount = dynamicDiscoveryPModeProvider.findAllParties().size();
 
         final Party dynamicParty = dynamicDiscoveryPModeProvider.createOrUpdateParty("self", null, "http://discovered.example.test/msh", "rsa");
-        assertEquals(new DynamicPartyNameGenerator().generatePartyName("self", null), dynamicParty.getName());
+        assertEquals(new DynamicPartyNameGenerator(securityProviderService).generatePartyName("self", null), dynamicParty.getName());
         assertEquals("self", dynamicParty.getIdentifiers().getFirst().getPartyId());
         assertTrue(dynamicParty.isDynamic());
         assertSame(staticParty, dynamicDiscoveryPModeProvider.getPartyByName("self"));

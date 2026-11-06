@@ -86,6 +86,9 @@ public abstract class AbstractDynamicDiscoveryService implements DynamicDiscover
     DomibusStringUtil domibusStringUtil;
 
     @Autowired
+    protected DomibusSmpExtensions domibusSmpExtensions;
+
+    @Autowired
     protected DynamicDiscoveryUtil dynamicDiscoveryUtil;
 
     @Autowired
@@ -246,6 +249,7 @@ public abstract class AbstractDynamicDiscoveryService implements DynamicDiscover
         }
     }
 
+    /** Creates a discovery client with the configured certificate provider for built-in SMP readers. */
     protected DynamicDiscovery createDynamicDiscoveryClient() {
         final String regexCertificateSubjectValidationPropertyName = getRegexCertificateSubjectValidationPropertyName();
         final String certRegex = domibusPropertyProvider.getProperty(regexCertificateSubjectValidationPropertyName);
@@ -268,7 +272,10 @@ public abstract class AbstractDynamicDiscoveryService implements DynamicDiscover
             String[] supportedProtocols = tlsGenericSSLContext.getSupportedProtocols();
             final DefaultURLFetcher urlFetcher = urlFetchers.getObject(domibusHttpRoutePlanner, defaultProxy, sslContext, supportedProtocols);
 
-            final List<IExtension> smpDocumentExtensions = getSMPDocumentExtensions();
+            final List<IExtension> smpDocumentExtensions = new ArrayList<>();
+            for (IExtension extension : getSMPDocumentExtensions()) {
+                smpDocumentExtensions.add(domibusSmpExtensions.withSecurityProvider(extension));
+            }
             LOG.debug("Using SMP document extensions [{}]", smpDocumentExtensions);
             final DefaultSignatureValidator defaultSignatureValidator = signatureValidators.getObject(domibusSMPCertificateValidator);
             final DefaultBDXRReader metadataReader = bdxrReaders.getObject(defaultSignatureValidator, smpDocumentExtensions);

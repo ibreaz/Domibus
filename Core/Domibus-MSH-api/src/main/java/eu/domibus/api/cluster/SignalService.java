@@ -35,6 +35,9 @@ public interface SignalService {
      */
     void signalDeleteFinalRecipientCache(List<String> finalRecipients);
 
+    /** Signals clearing of cached discovery endpoint metadata after manual dynamic-party removal. */
+    void signalClearDynamicDiscoveryEndpointCache();
+
     /**
      * signals Logging set level to other servers in the cluster
      *

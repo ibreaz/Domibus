@@ -1,9 +1,16 @@
 package eu.domibus.core.pmode.provider;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import ch.qos.logback.core.filter.Filter;
+import ch.qos.logback.core.spi.FilterReply;
 import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.dynamicdyscovery.DynamicDiscoveryLookupEntity;
 import eu.domibus.api.model.DynamicDiscoveryValueSource;
 import eu.domibus.api.multitenancy.Domain;
+import eu.domibus.api.pki.CertificateService;
 import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryLookupDao;
 import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryLookupHelper;
 import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryLookupService;
@@ -20,6 +27,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.slf4j.LoggerFactory;
 import org.junit.jupiter.api.function.Executable;
 import org.springframework.aop.framework.Advised;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,7 +39,14 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.math.BigInteger;
 import java.io.IOException;
 import java.security.cert.X509Certificate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 import java.util.Arrays;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.Date;
 import java.util.List;
 import java.util.UUID;
@@ -58,6 +74,9 @@ public class DynamicDiscoveryLookupServiceTestIT extends AbstractTomcatTestIT {
 
     @Autowired
     private PlatformTransactionManager lookupTransactionManager;
+
+    @Autowired
+    private CertificateService certificateService;
 
     @BeforeEach
     public void initialize() {
@@ -422,6 +441,131 @@ public class DynamicDiscoveryLookupServiceTestIT extends AbstractTomcatTestIT {
         assertEquals(lookupId, lookups.getFirst().getEntityId());
         assertEquals(rollback ? originalEndpoint : updatedEndpoint, lookups.getFirst().getFinalRecipientUrl(),
                 "Existing lookup updates must still commit/roll back with the caller");
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1000, 1001, 2001})
+    public void fingerprintQueriesPreserveAllResultsAcrossOracleSizedBatches(int partyCount) {
+        final Date cutoff = new Date(1700000000000L);
+        final Date expired = new Date(cutoff.getTime() - 1000);
+        final PKIUtil pkiUtil = new PKIUtil();
+        final X509Certificate firstCertificate = pkiUtil.createCertificateWithSubject(
+                BigInteger.valueOf(1756901), "CN=bulk-sign-first,O=eDelivery,C=EU");
+        final X509Certificate secondCertificate = pkiUtil.createCertificateWithSubject(
+                BigInteger.valueOf(1756902), "CN=bulk-sign-second,O=eDelivery,C=EU");
+        final X509Certificate nonExpiredCertificate = pkiUtil.createCertificateWithSubject(
+                BigInteger.valueOf(1756903), "CN=bulk-sign-second,O=eDelivery,C=EU");
+        final String firstFingerprint = certificateService.extractFingerprints(firstCertificate);
+        final String secondFingerprint = certificateService.extractFingerprints(secondCertificate);
+        final String nonExpiredFingerprint = certificateService.extractFingerprints(nonExpiredCertificate);
+        assertNotEquals(firstFingerprint, secondFingerprint);
+        final List<String> partyNames = new ArrayList<>();
+        final Map<String, Set<String>> expectedAll = new HashMap<>();
+        final Map<String, Set<String>> expectedExpired = new HashMap<>();
+        for (int index = 0; index < partyCount; index++) {
+            final String partyName = "fingerprint-batch-" + index;
+            partyNames.add(partyName);
+            dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime("0208:batch-" + index, "http://example.test/msh",
+                    partyName, "partyType", List.of("process"), "bulk-sign-first", firstCertificate,
+                    DynamicDiscoveryValueSource.FINAL_RECIPIENT, null);
+            expectedAll.put(partyName, new HashSet<>(Set.of(firstFingerprint)));
+            expectedExpired.put(partyName, new HashSet<>(Set.of(firstFingerprint)));
+        }
+        executeInTransaction(() -> {
+            for (DynamicDiscoveryLookupEntity lookup : dynamicDiscoveryLookupDao.findAll()) {
+                lookup.setDynamicDiscoveryTime(expired);
+            }
+        });
+        // A second discovery source and fingerprint must survive at both sides of the batch boundary.
+        for (int index : new int[]{998, 999, partyCount - 1}) {
+            final String partyName = partyNames.get(index);
+            saveFingerprintProjectionPartyToLookup("expired-" + index, partyName, secondCertificate, expired);
+            expectedAll.get(partyName).add(secondFingerprint);
+            expectedExpired.get(partyName).add(secondFingerprint);
+        }
+        final Date[] nonExpiredTimes = {cutoff, new Date(cutoff.getTime() + 1000), null};
+        for (int index = 0; index < nonExpiredTimes.length; index++) {
+            final String partyName = partyNames.get(index);
+            saveFingerprintProjectionPartyToLookup("non-expired-" + index, partyName, nonExpiredCertificate, nonExpiredTimes[index]);
+            expectedAll.get(partyName).add(nonExpiredFingerprint);
+            final String lastPartyName = partyNames.get(partyCount - 1);
+            saveFingerprintProjectionPartyToLookup("last-non-expired-" + index, lastPartyName, nonExpiredCertificate, nonExpiredTimes[index]);
+            expectedAll.get(lastPartyName).add(nonExpiredFingerprint);
+        }
+        // Duplicates across batches must not lose fingerprints; unknown names must not create results.
+        partyNames.add(partyNames.get(999));
+        partyNames.add("unknown-party");
+        saveFingerprintProjectionPartyToLookup("unrequested", "unrequested-party", secondCertificate, expired);
+
+        final Set<Long> expectedLookupIds = new HashSet<>();
+        for (DynamicDiscoveryLookupEntity lookup : dynamicDiscoveryLookupDao.findAll()) {
+            if (expectedAll.containsKey(lookup.getPartyName())) {
+                expectedLookupIds.add(lookup.getEntityId());
+            }
+        }
+        final Logger sqlLogger = (Logger) LoggerFactory.getLogger("org.hibernate.SQL");
+        final Level originalLevel = sqlLogger.getLevel();
+        final ListAppender<ILoggingEvent> sqlAppender = new ListAppender<>();
+        final Thread testThread = Thread.currentThread();
+        // The SQL logger is shared with scheduler threads; capture only this test's database calls.
+        sqlAppender.addFilter(new Filter<ILoggingEvent>() {
+            @Override
+            public FilterReply decide(ILoggingEvent event) {
+                return Thread.currentThread() == testThread ? FilterReply.NEUTRAL : FilterReply.DENY;
+            }
+        });
+        sqlAppender.start();
+        sqlLogger.setLevel(Level.DEBUG);
+        sqlLogger.addAppender(sqlAppender);
+        try {
+            assertTrue(dynamicDiscoveryLookupDao.findCertificateFingerprintsByPartyNames(List.of()).isEmpty());
+            assertTrue(dynamicDiscoveryLookupDao.findExpiredCertificateFingerprints(List.of(), cutoff).isEmpty());
+            assertTrue(dynamicDiscoveryLookupDao.findByPartyNames(List.of()).isEmpty());
+            assertTrue(sqlAppender.list.isEmpty(), "Empty selection must not query the database");
+            assertEquals(expectedAll, dynamicDiscoveryLookupDao.findCertificateFingerprintsByPartyNames(partyNames));
+            assertOracleSizedFingerprintQueries(sqlAppender.list, partyNames.size());
+            sqlAppender.list.clear();
+            assertEquals(expectedExpired, dynamicDiscoveryLookupDao.findExpiredCertificateFingerprints(partyNames, cutoff));
+            assertOracleSizedFingerprintQueries(sqlAppender.list, partyNames.size());
+            sqlAppender.list.clear();
+            final Set<Long> actualLookupIds = new HashSet<>();
+            for (DynamicDiscoveryLookupEntity lookup : dynamicDiscoveryLookupDao.findByPartyNames(partyNames)) {
+                actualLookupIds.add(lookup.getEntityId());
+            }
+            assertEquals(expectedLookupIds, actualLookupIds, "Removal selection must include both sources and undated rows, but exclude other parties");
+            assertOracleSizedFingerprintQueries(sqlAppender.list, partyNames.size());
+            LOG.info("Verified complete fingerprint and removal selection for [{}] parties, including both lookup sources", partyCount);
+        } finally {
+            sqlLogger.detachAppender(sqlAppender);
+            sqlLogger.setLevel(originalLevel);
+            sqlAppender.stop();
+        }
+    }
+
+    private void saveFingerprintProjectionPartyToLookup(String lookupKey, String partyName,
+                                                       X509Certificate certificate, Date discoveryTime) {
+        dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime(null, "http://example.test/msh",
+                partyName, "partyType", List.of("process"), "bulk-sign-second", certificate,
+                DynamicDiscoveryValueSource.PARTY_TO, lookupKey);
+        executeInTransaction(() -> dynamicDiscoveryLookupDao.findByPartyToLookupKey(lookupKey)
+                .setDynamicDiscoveryTime(discoveryTime));
+    }
+
+    private void assertOracleSizedFingerprintQueries(List<ILoggingEvent> sqlEvents, int requestedNames) {
+        final Pattern inPredicate = Pattern.compile("(?i)\\bin\\s*\\(([^)]*)\\)");
+        int totalNames = 0;
+        final List<Long> predicateSizes = new ArrayList<>();
+        for (ILoggingEvent event : sqlEvents) {
+            final Matcher matcher = inPredicate.matcher(event.getFormattedMessage());
+            while (matcher.find()) {
+                final long namesInPredicate = matcher.group(1).chars().filter(character -> character == '?').count();
+                predicateSizes.add(namesInPredicate);
+                totalNames += namesInPredicate;
+                assertTrue(namesInPredicate <= 1000, "Oracle/JEE8 cannot execute an IN predicate with " + namesInPredicate + " names");
+            }
+        }
+        assertEquals(requestedNames, totalNames, "Captured SQL must include every requested name across the batches");
+        LOG.info("Fingerprint projection SQL IN sizes [{}] for [{}] requested names", predicateSizes, requestedNames);
     }
 
     protected DynamicDiscoveryLookupEntity createNewDynamicDiscoveryLookupEntityInstance() {

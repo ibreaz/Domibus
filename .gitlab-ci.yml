@@ -1,5 +1,5 @@
 # .gitlab-ci.yml
-# Domibus GitLab CI Pipeline — bugfix/5.2.2-JEE10
+# Domibus GitLab CI Pipeline — bugfix/5.2.3-JEE10
 # Converted from Bamboo CI configuration
 
 stages:
@@ -58,7 +58,7 @@ variables:
   MAVEN_NON_PUSH_GOAL: "install"
   # Set to any non-empty string to force artefact release on non-main branches
   FORCE_RELEASE_ARTEFACTS: ""
-  MAIN_BRANCH_RELEASE_ARTEFACTS: "bugfix/5.2.2-JEE10"
+  MAIN_BRANCH_RELEASE_ARTEFACTS: "bugfix/5.2.3-JEE10"
 
 
 sast:

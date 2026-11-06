@@ -17,7 +17,6 @@ import eu.domibus.core.spring.DomibusResourceUtil;
 import eu.domibus.core.util.WarningUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.lang3.Strings;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -28,7 +27,6 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
-import java.security.MessageDigest;
 import java.util.List;
 
 import static eu.domibus.api.property.DomibusPropertyProvider.DOMIBUS_PROPERTY_FILE;
@@ -183,8 +181,7 @@ public class GatewayConfigurationValidator implements DomainsAware {
             final DomibusResource resource = configurationProvider.getResource(filename, DomibusResourceType.DOMIBUS_PROPERTIES_FILE);
             final byte[] domibusPropertiesByteArray = new DomibusResourceUtil().domibusResourceToByteArray(resource);
 
-            MessageDigest messageDigest = securityProviderService.sha256();
-            String hash = new DigestUtils(messageDigest).digestAsHex(domibusPropertiesByteArray);
+            String hash = securityProviderService.sha256Hex(domibusPropertiesByteArray);
             LOG.debug("Hash for [{}]: [{}]", filename, hash);
             if (hash.compareTo(expectedHash) == 0) {
                 warnOutput("SAMPLE CONFIGURATION FILE IS BEING USED - NOT FOR PRODUCTION USAGE " + filename);

@@ -8,7 +8,7 @@
     <parent>
         <groupId>eu.domibus</groupId>
         <artifactId>wildfly</artifactId>
-        <version>5.2.2-JEE8-SNAPSHOT</version>
+        <version>5.2.3-JEE8-SNAPSHOT</version>
     </parent>
     <artifactId>domibus-msh-taskexecutor-wildfly</artifactId>
     <packaging>jar</packaging>

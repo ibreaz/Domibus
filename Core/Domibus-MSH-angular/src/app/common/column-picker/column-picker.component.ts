@@ -1,10 +1,11 @@
-import {Component, EventEmitter, Input, OnChanges, Output, SimpleChanges} from '@angular/core';
+import {Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, ChangeDetectionStrategy} from '@angular/core';
 import {AlertService} from '../alert/alert.service';
 
 @Component({
   selector: 'app-column-picker',
   templateUrl: './column-picker.component.html',
   styleUrls: ['./column-picker.component.css'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false
 })
 export class ColumnPickerComponent implements OnChanges {

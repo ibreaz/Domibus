@@ -1,4 +1,4 @@
-import {Component, Inject, OnInit} from '@angular/core';
+import {Component, Inject, OnInit, ChangeDetectionStrategy} from '@angular/core';
 import {MAT_DIALOG_DATA, MatDialogRef} from '@angular/material/dialog';
 import {EditPopupBaseComponent} from '../../common/edit-popup-base.component';
 import {PartyService} from '../support/party.service';
@@ -9,6 +9,7 @@ import {PartyIdTypeValidation} from '../support/partyIdTypeValidation';
   templateUrl: './party-identifier-details.component.html',
   styleUrls: ['./party-identifier-details.component.css'],
   providers: [PartyService],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false
 })
 export class PartyIdentifierDetailsComponent extends EditPopupBaseComponent implements OnInit {

@@ -5,7 +5,8 @@ import {
   Component,
   OnInit,
   TemplateRef,
-  ViewChild
+  ViewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { AlertService } from '../common/alert/alert.service';
 import mix from '../common/mixins/mixin.utils';
@@ -30,6 +31,7 @@ import { MatDialog, MatDialogRef } from '@angular/material/dialog';
   templateUrl: 'domains.component.html',
   styleUrls: ['domains.component.css'],
   providers: [],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false
 })
 @ComponentName('Domains')

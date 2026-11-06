@@ -5,7 +5,8 @@ import {
   Component,
   OnInit,
   TemplateRef,
-  ViewChild
+  ViewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import {UserResponseRO, UserState} from './support/user';
 import {UserSearchCriteria, UserService} from './support/user.service';
@@ -30,6 +31,7 @@ import {ComponentName} from '../common/component-name-decorator';
   templateUrl: 'user.component.html',
   styleUrls: ['./user.component.css'],
   providers: [],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false
 })
 @ComponentName('Users')

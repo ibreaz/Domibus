@@ -5,7 +5,8 @@ import {
   Component,
   OnInit,
   TemplateRef,
-  ViewChild
+  ViewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import {PartyService} from './support/party.service';
 import {PartyFilteredResult, PartyResponseRo, ProcessRo} from './support/party';
@@ -34,6 +35,7 @@ import {Server} from '../security/Server';
   providers: [PartyService],
   templateUrl: './party.component.html',
   styleUrls: ['./party.component.css'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false
 })
 @ComponentName('Parties')

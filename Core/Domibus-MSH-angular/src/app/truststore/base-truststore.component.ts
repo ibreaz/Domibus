@@ -5,7 +5,8 @@ import {
   Component,
   OnInit,
   TemplateRef,
-  ViewChild
+  ViewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import 'rxjs/add/operator/map';
 import 'rxjs/add/operator/catch';
@@ -30,6 +31,7 @@ import {CertificateUploadComponent} from './certificate-upload/certificate-uploa
   templateUrl: './base-truststore.component.html',
   styleUrls: ['./base-truststore.component.css'],
   providers: [TrustStoreService],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false
 })
 @ComponentName('Key Store')

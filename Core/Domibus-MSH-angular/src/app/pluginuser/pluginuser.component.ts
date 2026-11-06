@@ -5,7 +5,8 @@ import {
   Component,
   OnInit,
   TemplateRef,
-  ViewChild
+  ViewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import {ColumnPickerBase} from 'app/common/column-picker/column-picker-base';
 import {AlertService} from '../common/alert/alert.service';
@@ -34,6 +35,7 @@ import {SelectionType} from '@swimlane/ngx-datatable';
   templateUrl: './pluginuser.component.html',
   styleUrls: ['./pluginuser.component.css'],
   providers: [PluginUserService, UserService],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false
 })
 @ComponentName('Plugin Users')

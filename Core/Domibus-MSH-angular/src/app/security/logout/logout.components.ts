@@ -1,4 +1,4 @@
-import {Component} from "@angular/core";
+import {Component, ChangeDetectionStrategy} from "@angular/core";
 import {SecurityService} from "../security.service";
 import {SessionService} from "../session.service";
 import {SecurityEventService} from "../security.event.service";
@@ -6,6 +6,7 @@ import {SecurityEventService} from "../security.event.service";
 @Component({
   templateUrl: 'logout.component.html',
   styleUrls: ['./logout.component.css'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false
 })
 

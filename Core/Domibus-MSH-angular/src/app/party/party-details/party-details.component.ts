@@ -1,4 +1,4 @@
-import {AfterViewInit, ChangeDetectorRef, Component, Inject, OnInit, ViewChild, OnDestroy} from '@angular/core';
+import {AfterViewInit, ChangeDetectorRef, Component, Inject, OnInit, ViewChild, OnDestroy, ChangeDetectionStrategy} from '@angular/core';
 import {MAT_DIALOG_DATA, MatDialogRef} from '@angular/material/dialog';
 import {ColumnPickerBase} from 'app/common/column-picker/column-picker-base';
 import {IdentifierRo, PartyResponseRo, ProcessInfoRo} from '../support/party';
@@ -17,6 +17,7 @@ import {PropertiesService} from '../../properties/support/properties.service';
   providers: [PartyService, TrustStoreService],
   templateUrl: './party-details.component.html',
   styleUrls: ['./party-details.component.css'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false
 })
 export class PartyDetailsComponent extends EditPopupBaseComponent implements OnInit, AfterViewInit, OnDestroy {

@@ -1,4 +1,4 @@
-import {Component, Inject, OnInit, ViewChild} from '@angular/core';
+import {Component, Inject, OnInit, ViewChild, ChangeDetectionStrategy} from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import {HttpClient} from '@angular/common/http';
 import {AlertService} from '../../common/alert/alert.service';
@@ -10,6 +10,7 @@ import {ValidationResponseRO} from '../../common/alert/support/multiple-items-re
   selector: 'app-pmode-upload',
   templateUrl: './pmode-upload.component.html',
   styleUrls: ['../support/pmode.component.css', './pmode-upload.component.css'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false
 })
 export class PmodeUploadComponent implements OnInit {

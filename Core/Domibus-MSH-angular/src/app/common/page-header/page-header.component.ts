@@ -1,4 +1,4 @@
-import {Component, EventEmitter, Input, OnInit} from "@angular/core";
+import {Component, EventEmitter, Input, OnInit, ChangeDetectionStrategy} from "@angular/core";
 import {DomainService} from "../../security/domain.service";
 import {Domain} from "../../security/domain";
 
@@ -6,6 +6,7 @@ import {Domain} from "../../security/domain";
   selector: 'page-header',
   templateUrl: './page-header.component.html',
   styleUrls: ['./page-header.component.css'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false
 })
 export class PageHeaderComponent implements OnInit {

@@ -1,4 +1,4 @@
-import {AfterViewInit, Component, Input} from '@angular/core';
+import {AfterViewInit, Component, Input, ChangeDetectionStrategy} from '@angular/core';
 import BaseListComponent from '../mixins/base-list.component';
 import {IFilterableList} from '../mixins/ifilterable-list';
 import {NgForm} from '@angular/forms';
@@ -6,6 +6,7 @@ import {NgForm} from '@angular/forms';
 @Component({
   selector: 'filter-area-footer',
   templateUrl: './filter-area-footer.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false
 })
 export class FilterAreaFooterComponent implements AfterViewInit {

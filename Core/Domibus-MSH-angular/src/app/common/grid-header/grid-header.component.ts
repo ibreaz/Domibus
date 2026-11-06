@@ -1,4 +1,4 @@
-import {Component,  Input, OnInit} from '@angular/core';
+import {Component, Input, OnInit, ChangeDetectionStrategy} from '@angular/core';
 import {IPageableList} from '../mixins/ipageable-list';
 import BaseListComponent from '../mixins/base-list.component';
 
@@ -6,6 +6,7 @@ import BaseListComponent from '../mixins/base-list.component';
   selector: 'grid-header',
   templateUrl: './grid-header.component.html',
   styleUrls: ['./grid-header.component.css'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false
 })
 export class GridHeaderComponent implements OnInit {

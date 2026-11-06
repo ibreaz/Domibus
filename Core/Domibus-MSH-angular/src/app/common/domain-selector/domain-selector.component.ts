@@ -1,4 +1,4 @@
-import {Component, Input, OnInit} from '@angular/core';
+import {Component, Input, OnInit, ChangeDetectionStrategy} from '@angular/core';
 import {SecurityService} from '../../security/security.service';
 import {DomainService} from '../../security/domain.service';
 import {Domain} from '../../security/domain';
@@ -11,6 +11,7 @@ import {Server} from '../../security/Server';
   selector: 'domain-selector',
   templateUrl: './domain-selector.component.html',
   styleUrls: ['./domain-selector.component.css'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false
 })
 export class DomainSelectorComponent implements OnInit {

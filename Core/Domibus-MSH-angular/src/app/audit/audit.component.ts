@@ -5,7 +5,8 @@ import {
   Component,
   OnInit,
   TemplateRef,
-  ViewChild
+  ViewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import {AuditService} from './support/audit.service';
 import {UserService} from '../user/support/user.service';
@@ -35,6 +36,7 @@ import {DateService} from '../common/customDate/date.service';
   providers: [AuditService, UserService],
   templateUrl: './audit.component.html',
   styleUrls: ['./audit.component.css'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false
 })
 @ComponentName('Audit')

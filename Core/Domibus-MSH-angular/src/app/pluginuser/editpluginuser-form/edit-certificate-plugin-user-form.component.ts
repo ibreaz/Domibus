@@ -1,4 +1,4 @@
-import {Component, ElementRef, Inject, ViewChild} from '@angular/core';
+import {Component, ElementRef, Inject, ViewChild, ChangeDetectionStrategy} from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import {UserValidatorService} from '../../user/support/uservalidator.service';
 import {PluginUserService} from '../support/pluginuser.service';
@@ -9,6 +9,7 @@ import {EditPluginUserFormBaseComponent} from './edit-plugin-user-form-base.comp
   templateUrl: './edit-certificate-plugin-user-form.component.html',
   providers: [UserValidatorService, PluginUserService],
   styleUrls: ['./edit-plugin-user.component.css'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false
 })
 export class EditCertificatePluginUserFormComponent extends EditPluginUserFormBaseComponent {

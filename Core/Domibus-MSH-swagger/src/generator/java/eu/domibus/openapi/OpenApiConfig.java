@@ -2,6 +2,7 @@ package eu.domibus.openapi;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import eu.domibus.api.jms.listener.JmsListenerControlService;
 import eu.domibus.api.message.validation.UserMessageValidatorServiceDelegate;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pki.SecurityProfileProvider;
@@ -261,5 +262,10 @@ public class OpenApiConfig {
     @Bean
     public DomibusScheduler domibusScheduler() {
         return Mockito.mock(DomibusScheduler.class);
+    }
+
+    @Bean
+    public JmsListenerControlService jmsListenerControlService() {
+        return Mockito.mock(JmsListenerControlService.class);
     }
 }

@@ -6,7 +6,8 @@ import {
   EventEmitter,
   OnInit,
   TemplateRef,
-  ViewChild
+  ViewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import {HttpClient} from '@angular/common/http';
 import {AlertService} from '../common/alert/alert.service';
@@ -31,7 +32,9 @@ import {DateService} from '../common/customDate/date.service';
 @Component({
   selector: 'app-jms',
   templateUrl: './jms.component.html',
-  styleUrls: ['./jms.component.css']
+  styleUrls: ['./jms.component.css'],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false
 })
 @ComponentName('JMS Messages')
 export class JmsComponent extends mix(BaseListComponent)

@@ -1,10 +1,12 @@
-﻿import {Component, Input} from '@angular/core';
+﻿import {Component, Input, ChangeDetectionStrategy} from '@angular/core';
 import {EditPopupBaseComponent} from '../edit-popup-base.component';
 
 @Component({
   templateUrl: 'edit-popup-footer.component.html',
   selector: 'popup-edit-footer',
-  styleUrls: ['./edit-popup-footer.component.css']
+  styleUrls: ['./edit-popup-footer.component.css'],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false
 })
 
 export class EditPopupFooterComponent {

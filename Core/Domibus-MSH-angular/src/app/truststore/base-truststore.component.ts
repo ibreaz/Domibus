@@ -5,7 +5,8 @@ import {
   Component,
   OnInit,
   TemplateRef,
-  ViewChild
+  ViewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import 'rxjs/add/operator/map';
 import 'rxjs/add/operator/catch';
@@ -21,7 +22,7 @@ import {ApplicationContextService} from '../common/application-context.service';
 import {TrustStoreEntry} from './support/trustore.model';
 import {ComponentName} from '../common/component-name-decorator';
 import {FileUploadValidatorService} from '../common/file-upload-validator.service';
-import {ComponentType} from 'angular-md2';
+import {ComponentType} from '@angular/cdk/overlay';
 import {DialogsService} from '../common/dialogs/dialogs.service';
 import {CertificateUploadComponent} from './certificate-upload/certificate-upload.component';
 
@@ -29,7 +30,9 @@ import {CertificateUploadComponent} from './certificate-upload/certificate-uploa
   selector: 'app-base-truststore',
   templateUrl: './base-truststore.component.html',
   styleUrls: ['./base-truststore.component.css'],
-  providers: [TrustStoreService]
+  providers: [TrustStoreService],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false
 })
 @ComponentName('Key Store')
 export class BaseTruststoreComponent extends mix(BaseListComponent).with(ClientPageableListMixin)

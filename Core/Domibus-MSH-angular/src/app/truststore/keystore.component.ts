@@ -1,4 +1,4 @@
-import {ChangeDetectorRef, Component, OnInit} from '@angular/core';
+import {ChangeDetectorRef, Component, OnInit, ChangeDetectionStrategy} from '@angular/core';
 import 'rxjs/add/operator/map';
 import 'rxjs/add/operator/catch';
 import {TrustStoreService} from './support/trustore.service';
@@ -13,7 +13,9 @@ import {DialogsService} from '../common/dialogs/dialogs.service';
 @Component({
   selector: 'app-keystore',
   templateUrl: './base-truststore.component.html',
-  providers: [TrustStoreService]
+  providers: [TrustStoreService],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false
 })
 @ComponentName('KeyStore')
 export class KeystoreComponent extends BaseTruststoreComponent implements OnInit {

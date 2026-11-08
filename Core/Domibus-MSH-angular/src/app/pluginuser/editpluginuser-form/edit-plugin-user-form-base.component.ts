@@ -1,4 +1,4 @@
-import {Component, Inject} from '@angular/core';
+import {Component, Inject, ChangeDetectionStrategy} from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import {PluginUserRO} from '../support/pluginuser';
 import {PluginUserService} from '../support/pluginuser.service';
@@ -18,6 +18,8 @@ const EDIT_MODE = 'Plugin User Edit';
  */
 @Component({
   template: '',
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false
 })
 
 export class EditPluginUserFormBaseComponent extends EditPopupBaseComponent {

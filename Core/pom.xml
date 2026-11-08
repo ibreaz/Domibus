@@ -60,6 +60,12 @@
             </modules>
         </profile>
         <profile>
+            <id>ui-verify</id>
+            <modules>
+                <module>Domibus-MSH-angular</module>
+            </modules>
+        </profile>
+        <profile>
             <id>database</id>
             <activation>
                 <property>

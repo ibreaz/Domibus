@@ -8,7 +8,8 @@ import {
   OnDestroy,
   OnInit,
   TemplateRef,
-  ViewChild
+  ViewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import {HttpClient, HttpParams} from '@angular/common/http';
 import {MessageLogResult} from './support/messagelogresult';
@@ -26,7 +27,7 @@ import {DialogsService} from '../common/dialogs/dialogs.service';
 import {ServerPageableListMixin} from '../common/mixins/pageable-list.mixin';
 import {ApplicationContextService} from '../common/application-context.service';
 import {PropertiesService} from '../properties/support/properties.service';
-import * as moment from 'moment';
+import moment from 'moment';
 import {Moment} from 'moment';
 import 'moment-precise-range-plugin';
 import {SecurityService} from '../security/security.service';
@@ -41,7 +42,9 @@ import {DateService} from '../common/customDate/date.service';
 @Component({
   templateUrl: 'messagelog.component.html',
   providers: [],
-  styleUrls: ['./messagelog.component.css']
+  styleUrls: ['./messagelog.component.css'],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false
 })
 @ComponentName('Message Logs')
 export class MessageLogComponent extends mix(BaseListComponent)

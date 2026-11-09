@@ -9,7 +9,8 @@ import static eu.domibus.api.ratelimit.RateLimitValidation.requireText;
 
 /**
  * Immutable configuration for one rate limiter rule.
- * */
+ * The rule's bucket duration also determines the lifetime of each local lease.
+ */
 public class RateLimitConfiguration implements Serializable {
 
     private static final long serialVersionUID = 1L;
@@ -23,7 +24,6 @@ public class RateLimitConfiguration implements Serializable {
     protected final int bucketCount;
     protected final long maxLeaseUnits;
     protected final int maxLeasePercentage;
-    protected final long leaseTtlMillis;
     protected final RateLimitCostType costType;
 
     protected RateLimitConfiguration(Builder builder) {
@@ -35,7 +35,6 @@ public class RateLimitConfiguration implements Serializable {
         this.maxBuckets = builder.maxBuckets;
         this.maxLeaseUnits = requirePositive(builder.maxLeaseUnits, "maxLeaseUnits");
         this.maxLeasePercentage = requirePercentage(builder.maxLeasePercentage, "maxLeasePercentage");
-        this.leaseTtlMillis = requirePositive(builder.leaseTtlMillis, "leaseTtlMillis");
         this.costType = requireNotNull(builder.costType, "costType");
         if (bucketMillis > windowMillis) {
             throw new DomibusRateLimitException("bucketMillis must not be greater than windowMillis");
@@ -80,8 +79,12 @@ public class RateLimitConfiguration implements Serializable {
         return Math.max(requestCost, configuredLease);
     }
 
-    public long calculateLeaseExpiryMillis(long nowMillis) {
-        return nowMillis + Math.min(bucketMillis, leaseTtlMillis);
+    /**
+     * Returns the exclusive expiry of a lease granted at the supplied acquisition timestamp.
+     * A grant remains usable for one full bucket duration even if it spans a bucket boundary.
+     */
+    public long calculateLeaseExpiryMillis(long acquisitionTimeMillis) {
+        return acquisitionTimeMillis + bucketMillis;
     }
 
     /**
@@ -89,7 +92,7 @@ public class RateLimitConfiguration implements Serializable {
      * <p>
      * The accounting horizon is {@code windowMillis + bucketMillis}. The additional bucket duration
      * protects reservations for tokens consumed near the end of a local lease, whose lifetime is
-     * at most one bucket duration. This time allowance is separate from the extra array slot below.
+     * one bucket duration. This time allowance is separate from the extra array slot below.
      * <p>
      * Both the oldest overlapping bucket and the current bucket are counted. Their inclusive epoch
      * range can therefore contain one more bucket than the rounded-up horizon duration alone.
@@ -172,10 +175,6 @@ public class RateLimitConfiguration implements Serializable {
         return maxLeasePercentage;
     }
 
-    public long getLeaseTtlMillis() {
-        return leaseTtlMillis;
-    }
-
     public RateLimitCostType getCostType() {
         return costType;
     }
@@ -189,7 +188,6 @@ public class RateLimitConfiguration implements Serializable {
         protected int maxBuckets;
         protected long maxLeaseUnits;
         protected int maxLeasePercentage;
-        protected long leaseTtlMillis;
         protected RateLimitCostType costType;
 
         public Builder ruleId(String ruleId) {
@@ -227,11 +225,6 @@ public class RateLimitConfiguration implements Serializable {
 
         public Builder maxLeasePercentage(int maxLeasePercentage) {
             this.maxLeasePercentage = maxLeasePercentage;
-            return this;
-        }
-
-        public Builder leaseTtlMillis(long leaseTtlMillis) {
-            this.leaseTtlMillis = leaseTtlMillis;
             return this;
         }
 

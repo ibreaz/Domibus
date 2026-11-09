@@ -61,7 +61,6 @@ import java.util.stream.Stream;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DATABASE_GENERAL_SCHEMA;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_ACQUIRE_TIMEOUT_MILLIS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_BUCKET_MILLIS;
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_LEASE_TTL_MILLIS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_MAX_LEASE_PERCENTAGE;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_MAX_LEASE_UNITS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_PRIORITY;
@@ -145,13 +144,30 @@ class RateLimiterConfigurationIT extends AbstractTomcatTestIT {
         }
     }
 
+    /**
+     * Resolves one rule that inherits the domain's bucket duration and another with its own override.
+     * Both lease expiries are measured from the grant timestamp inside the bucket.
+     */
+    @Test
+    void leaseExpiryUsesTheInheritedOrOverriddenBucketDuration() {
+        overrides.setProperty("blue." + DOMIBUS_RATE_LIMITER_DEFAULT_BUCKET_MILLIS, "2000");
+        defineSpecificRule("specific", 25);
+        overrides.setProperty(RECEIVING_RULE + ".bucket.millis", "1000");
+
+        RateLimitConfiguration inherited = rule(BLUE, "specific").getConfiguration();
+        RateLimitConfiguration overridden = receivingConfiguration(BLUE);
+        long grantedAtMillis = 1234L;
+
+        assertEquals(3234L, inherited.calculateLeaseExpiryMillis(grantedAtMillis));
+        assertEquals(2234L, overridden.calculateLeaseExpiryMillis(grantedAtMillis));
+    }
+
     @Test
     void configuredEvaluationPreservesMatchDimensionsAndRuleWindowOverride() {
         overrides.setProperty(DOMIBUS_RATE_LIMITER_DEFAULT_WINDOW_MILLIS, "60000");
         overrides.setProperty(DOMIBUS_RATE_LIMITER_DEFAULT_BUCKET_MILLIS, "1000");
         overrides.setProperty(DOMIBUS_RATE_LIMITER_DEFAULT_MAX_LEASE_UNITS, "10");
         overrides.setProperty(DOMIBUS_RATE_LIMITER_DEFAULT_MAX_LEASE_PERCENTAGE, "20");
-        overrides.setProperty(DOMIBUS_RATE_LIMITER_DEFAULT_LEASE_TTL_MILLIS, "500");
         String specific = defineSpecificRule("specific", 25);
         overrides.setProperty(specific + ".window.millis", "30000");
         overrides.setProperty(specific + ".match", "[partyFrom=domibus-blue|service=bdx:noprocess|action=TC1Leg1]");
@@ -168,7 +184,6 @@ class RateLimiterConfigurationIT extends AbstractTomcatTestIT {
                 + ";rule=specific;windowMillis=30000;bucketMillis=1000;costType=REQUEST_COUNT", specificDecision.getStorageKey());
         assertEquals(5L, specificDecision.getGrantedUnits());
         assertEquals(4L, specificDecision.getRemainingLocalUnits());
-        assertEquals(500L, rule(BLUE, "specific").getConfiguration().getLeaseTtlMillis());
     }
 
     @Test
@@ -996,7 +1011,6 @@ class RateLimiterConfigurationIT extends AbstractTomcatTestIT {
                 .bucketMillis(5_000)
                 .maxLeaseUnits(10)
                 .maxLeasePercentage(10)
-                .leaseTtlMillis(5_000)
                 .costType(RateLimitCostType.REQUEST_COUNT)
                 .build());
     }
@@ -1031,7 +1045,7 @@ class RateLimiterConfigurationIT extends AbstractTomcatTestIT {
             "limit, 0, limit must be greater than zero",
             "limit, -1, limit must be greater than zero",
             "max.lease.units, 0, maxLeaseUnits must be greater than zero",
-            "lease.ttl.millis, -1, leaseTtlMillis must be greater than zero",
+            "bucket.millis, -1, bucketMillis must be greater than zero",
             "max.lease.percentage, 0, maxLeasePercentage must be between 1 and 100",
             "max.lease.percentage, -1, maxLeasePercentage must be between 1 and 100",
             "max.lease.percentage, 101, maxLeasePercentage must be between 1 and 100",

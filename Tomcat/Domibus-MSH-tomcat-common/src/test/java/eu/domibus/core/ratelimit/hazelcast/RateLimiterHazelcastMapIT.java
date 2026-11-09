@@ -203,7 +203,7 @@ class RateLimiterHazelcastMapIT extends AbstractTomcatTestIT {
 
             RateLimitConfiguration rule = RateLimitConfiguration.builder().ruleId("backup-test").limit(5)
                     .windowMillis(300_000).bucketMillis(5_000).maxBuckets(10000)
-                    .maxLeaseUnits(5).maxLeasePercentage(100).leaseTtlMillis(5000)
+                    .maxLeaseUnits(5).maxLeasePercentage(100)
                     .costType(RateLimitCostType.REQUEST_COUNT).build();
             RateLimitKey key = RateLimitKey.global("blue", RateLimitDirection.RECEIVING);
             boolean firstOwnsKey = first.getCluster().getLocalMember().equals(
@@ -253,7 +253,7 @@ class RateLimiterHazelcastMapIT extends AbstractTomcatTestIT {
 
     private static RateLimitConfiguration rule(long window, long bucket) {
         return RateLimitConfiguration.builder().ruleId("test").limit(5).windowMillis(window).bucketMillis(bucket)
-                .maxBuckets(10_000).maxLeaseUnits(1).maxLeasePercentage(100).leaseTtlMillis(1_000)
+                .maxBuckets(10_000).maxLeaseUnits(1).maxLeasePercentage(100)
                 .costType(RateLimitCostType.REQUEST_COUNT).build();
     }
 

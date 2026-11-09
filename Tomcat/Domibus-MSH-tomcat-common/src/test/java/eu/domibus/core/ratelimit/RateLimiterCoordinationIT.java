@@ -53,7 +53,7 @@ class RateLimiterCoordinationIT extends AbstractTomcatTestIT {
         return RateLimitConfiguration.builder()
                 .ruleId("coordination").limit(limit).windowMillis(60_000).bucketMillis(5_000)
                 .maxBuckets(100).costType(RateLimitCostType.REQUEST_COUNT)
-                .maxLeaseUnits(10).maxLeasePercentage(100).leaseTtlMillis(5_000).build();
+                .maxLeaseUnits(10).maxLeasePercentage(100).build();
     }
 
     @Test

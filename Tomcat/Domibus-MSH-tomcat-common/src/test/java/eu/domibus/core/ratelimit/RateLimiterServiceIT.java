@@ -96,7 +96,7 @@ class RateLimiterServiceIT extends AbstractTomcatTestIT {
     @EnumSource(RateLimiterStorageType.class)
     void invalidCostsAreRejectedBeforeAcquiringQuota(RateLimiterStorageType storageType) {
         TestLimiter limiter = newLimiter(storageType);
-        RateLimitConfiguration configuration = configuration(5, 60_000, 10_000, 2, 5_000);
+        RateLimitConfiguration configuration = configuration(5, 60_000, 10_000, 2);
         RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
 
         for (long invalidCost : new long[]{0, -1, Long.MIN_VALUE}) {
@@ -112,7 +112,7 @@ class RateLimiterServiceIT extends AbstractTomcatTestIT {
     @EnumSource(RateLimiterStorageType.class)
     void acceptedDecisionHasNoRetryDelayAndLocalConsumptionDoesNotAcquireAgain(RateLimiterStorageType storageType) {
         TestLimiter limiter = newLimiter(storageType);
-        RateLimitConfiguration configuration = configuration(5, 60_000, 10_000, 2, 5_000);
+        RateLimitConfiguration configuration = configuration(5, 60_000, 10_000, 2);
         RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
 
         RateLimitDecision acquired = limiter.service.tryConsume(key, configuration);
@@ -136,7 +136,7 @@ class RateLimiterServiceIT extends AbstractTomcatTestIT {
     @ParameterizedTest
     @EnumSource(RateLimiterStorageType.class)
     void concurrentCallersUseTheFullAllowanceWithoutOverAdmission(RateLimiterStorageType storageType) throws Exception {
-        RateLimitConfiguration configuration = configuration(24, 60_000, 5_000, 6, 5_000);
+        RateLimitConfiguration configuration = configuration(24, 60_000, 5_000, 6);
         RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
         List<List<TestLimiter>> scenarios = List.of(List.of(newLimiter(storageType)), sharedLimiters(storageType));
         for (List<TestLimiter> limiters : scenarios) {
@@ -185,7 +185,7 @@ class RateLimiterServiceIT extends AbstractTomcatTestIT {
     @EnumSource(RateLimiterStorageType.class)
     void oversizedRequestDoesNotAcquireOrPreventASmallerRequest(RateLimiterStorageType storageType) {
         TestLimiter limiter = newLimiter(storageType);
-        RateLimitConfiguration configuration = configuration(5, 60_000, 10_000, 1, 5_000);
+        RateLimitConfiguration configuration = configuration(5, 60_000, 10_000, 1);
         RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
 
         RateLimitDecision oversized = limiter.service.tryConsume(key, configuration, 6L);
@@ -208,7 +208,7 @@ class RateLimiterServiceIT extends AbstractTomcatTestIT {
     @EnumSource(RateLimiterStorageType.class)
     void quotaExhaustionHasARetryEstimateAndDoesNotChargeTheRejectedCost(RateLimiterStorageType storageType) {
         TestLimiter limiter = newLimiter(storageType);
-        RateLimitConfiguration configuration = configuration(5, 60_000, 10_000, 1, 5_000);
+        RateLimitConfiguration configuration = configuration(5, 60_000, 10_000, 1);
         RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
 
         assertTrue(limiter.service.tryConsume(key, configuration, 2L).isAccepted());
@@ -231,7 +231,7 @@ class RateLimiterServiceIT extends AbstractTomcatTestIT {
     @EnumSource(RateLimiterStorageType.class)
     void oversizedRejectionLeavesExistingLocalUnitsAvailable(RateLimiterStorageType storageType) {
         TestLimiter limiter = newLimiter(storageType);
-        RateLimitConfiguration configuration = configuration(5, 60_000, 10_000, 5, 5_000);
+        RateLimitConfiguration configuration = configuration(5, 60_000, 10_000, 5);
         RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
 
         assertTrue(limiter.service.tryConsume(key, configuration).isAccepted());
@@ -247,7 +247,7 @@ class RateLimiterServiceIT extends AbstractTomcatTestIT {
     @EnumSource(RateLimiterStorageType.class)
     void decisionsPreserveTheirOutcomeAndOptionalContextWhenSerialized(RateLimiterStorageType storageType) {
         TestLimiter limiter = newLimiter(storageType);
-        RateLimitConfiguration configuration = configuration(3, 60_000, 10_000, 2, 5_000);
+        RateLimitConfiguration configuration = configuration(3, 60_000, 10_000, 2);
         RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
         RateLimitDecision accepted = limiter.service.tryConsume(key, configuration);
         RateLimitDecision exhausted = limiter.service.tryConsume(key, configuration, 3L);
@@ -272,7 +272,7 @@ class RateLimiterServiceIT extends AbstractTomcatTestIT {
     @EnumSource(RateLimiterStorageType.class)
     void consumesLocalLeaseBeforeAskingStorageAgain(RateLimiterStorageType storageType) {
         TestLimiter limiter = newLimiter(storageType);
-        RateLimitConfiguration configuration = configuration(5, 60_000, 10_000, 2, 5_000);
+        RateLimitConfiguration configuration = configuration(5, 60_000, 10_000, 2);
         RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
 
         RateLimitDecision firstBatch = limiter.service.tryConsume(key, configuration);
@@ -295,17 +295,25 @@ class RateLimiterServiceIT extends AbstractTomcatTestIT {
         assertEquals(4, limiter.storage.acquireCount);
     }
 
+    /**
+     * A grant issued partway through a bucket remains usable for one full bucket duration.
+     * At the exclusive expiry the remaining unit must be replaced with a new grant.
+     */
     @ParameterizedTest
     @EnumSource(RateLimiterStorageType.class)
-    void expiredLocalLeaseIsNotConsumed(RateLimiterStorageType storageType) {
+    void localLeaseExpiresOneBucketDurationAfterItsGrant(RateLimiterStorageType storageType) {
         TestLimiter limiter = newLimiter(storageType);
-        RateLimitConfiguration configuration = configuration(5, 60_000, 1_000, 2, 5_000);
+        RateLimitConfiguration configuration = configuration(6, 60_000, 1_000, 3);
         RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
+        limiter.clock.addMillis(250L);
 
         assertTrue(limiter.service.tryConsume(key, configuration).isAccepted());
-        limiter.clock.addMillis(1_001L);
+        limiter.clock.addMillis(999L);
         assertTrue(limiter.service.tryConsume(key, configuration).isAccepted());
+        assertEquals(1, limiter.storage.acquireCount);
 
+        limiter.clock.addMillis(1L);
+        assertTrue(limiter.service.tryConsume(key, configuration).isAccepted());
         assertEquals(2, limiter.storage.acquireCount);
     }
 
@@ -315,11 +323,11 @@ class RateLimiterServiceIT extends AbstractTomcatTestIT {
         TestLimiter limiter = newLimiter(storageType);
         RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
 
-        assertTrue(limiter.service.tryConsume(key, configuration(10, 60_000, 10_000, 6, 5_000), 1).isAccepted());
+        assertTrue(limiter.service.tryConsume(key, configuration(10, 60_000, 10_000, 6), 1).isAccepted());
         assertEquals(1, limiter.storage.acquireCount);
         limiter.clock.addMillis(1_000L);
 
-        assertTrue(limiter.service.tryConsume(key, configuration(3, 60_000, 10_000, 6, 5_000), 4).isAccepted());
+        assertTrue(limiter.service.tryConsume(key, configuration(3, 60_000, 10_000, 6), 4).isAccepted());
         assertEquals(1, limiter.storage.acquireCount);
     }
 
@@ -329,12 +337,12 @@ class RateLimiterServiceIT extends AbstractTomcatTestIT {
         TestLimiter limiter = newLimiter(storageType);
         RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
 
-        assertTrue(limiter.service.tryConsume(key, configuration(10, 60_000, 10_000, 6, 5_000), 1).isAccepted());
+        assertTrue(limiter.service.tryConsume(key, configuration(10, 60_000, 10_000, 6), 1).isAccepted());
         assertEquals(1, limiter.storage.acquireCount);
-        limiter.clock.addMillis(5_001L);
+        limiter.clock.addMillis(10_001L);
 
         // All six reserved units still count, including the five unused units in the expired lease.
-        RateLimitDecision rejected = limiter.service.tryConsume(key, configuration(5, 60_000, 10_000, 6, 5_000), 1);
+        RateLimitDecision rejected = limiter.service.tryConsume(key, configuration(5, 60_000, 10_000, 6), 1);
         assertEquals(RateLimitOutcome.QUOTA_EXHAUSTED, rejected.getOutcome());
         assertEquals(2, limiter.storage.acquireCount);
     }
@@ -345,10 +353,10 @@ class RateLimiterServiceIT extends AbstractTomcatTestIT {
         TestLimiter limiter = newLimiter(storageType);
         RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
 
-        assertTrue(limiter.service.tryConsume(key, configuration(5, 60_000, 10_000, 1, 5_000), 4).isAccepted());
+        assertTrue(limiter.service.tryConsume(key, configuration(5, 60_000, 10_000, 1), 4).isAccepted());
         assertEquals(1, limiter.storage.acquireCount);
         limiter.clock.addMillis(1_000L);
-        RateLimitConfiguration increased = configuration(7, 60_000, 10_000, 1, 5_000);
+        RateLimitConfiguration increased = configuration(7, 60_000, 10_000, 1);
 
         assertTrue(limiter.service.tryConsume(key, increased, 3).isAccepted());
         assertEquals(RateLimitOutcome.QUOTA_EXHAUSTED, limiter.service.tryConsume(key, increased, 1).getOutcome());
@@ -359,7 +367,7 @@ class RateLimiterServiceIT extends AbstractTomcatTestIT {
     @EnumSource(RateLimiterStorageType.class)
     void retainsReservationsThroughLeaseExpiryPlusWindow(RateLimiterStorageType storageType) {
         TestLimiter limiter = newLimiter(storageType);
-        RateLimitConfiguration configuration = configuration(2, 60_000, 5_000, 2, 5_000);
+        RateLimitConfiguration configuration = configuration(2, 60_000, 5_000, 2);
         RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
         limiter.clock.addMillis(4_000L);
 
@@ -385,14 +393,14 @@ class RateLimiterServiceIT extends AbstractTomcatTestIT {
     void retryWaitsForEnoughReleasedUnitsRatherThanTheFirstBucketOrPreferredBatch(RateLimiterStorageType storageType) {
         TestLimiter limiter = newLimiter(storageType);
         RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
-        RateLimitConfiguration configuration = configuration(10, 10_000, 2_000, 1, 2_000);
+        RateLimitConfiguration configuration = configuration(10, 10_000, 2_000, 1);
         assertTrue(limiter.service.tryConsume(key, configuration, 2).isAccepted());
         limiter.clock.addMillis(2_000L);
         assertTrue(limiter.service.tryConsume(key, configuration, 2).isAccepted());
         limiter.clock.addMillis(2_000L);
         assertTrue(limiter.service.tryConsume(key, configuration, 5).isAccepted());
         limiter.clock.addMillis(8_000L);
-        RateLimitConfiguration largerBatch = configuration(10, 10_000, 2_000, 10, 2_000);
+        RateLimitConfiguration largerBatch = configuration(10, 10_000, 2_000, 10);
 
         // At 112s only one unit is free. Two units release at 114s, two more at 116s.
         RateLimitDecision denied = limiter.service.tryConsume(key, largerBatch, 5);
@@ -412,14 +420,14 @@ class RateLimiterServiceIT extends AbstractTomcatTestIT {
     void retryIncludesReservationsAboveAReducedAllowance(RateLimiterStorageType storageType) {
         TestLimiter limiter = newLimiter(storageType);
         RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
-        RateLimitConfiguration original = configuration(10, 10_000, 2_000, 1, 2_000);
+        RateLimitConfiguration original = configuration(10, 10_000, 2_000, 1);
         assertTrue(limiter.service.tryConsume(key, original, 2).isAccepted());
         limiter.clock.addMillis(2_000L);
         assertTrue(limiter.service.tryConsume(key, original, 2).isAccepted());
         limiter.clock.addMillis(2_000L);
         assertTrue(limiter.service.tryConsume(key, original, 5).isAccepted());
         limiter.clock.addMillis(8_000L);
-        RateLimitConfiguration reduced = configuration(3, 10_000, 2_000, 1, 2_000);
+        RateLimitConfiguration reduced = configuration(3, 10_000, 2_000, 1);
 
         // The releases at 114s and 116s still leave five units reserved against an allowance of three.
         assertEquals(6_000L, limiter.service.tryConsume(key, reduced).getRetryAfterMillis());
@@ -434,7 +442,7 @@ class RateLimiterServiceIT extends AbstractTomcatTestIT {
     void nonDivisibleWindowRetainsBoundaryBucketUntilExactRelease(RateLimiterStorageType storageType) {
         TestLimiter limiter = newLimiter(storageType);
         RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
-        RateLimitConfiguration configuration = configuration(3, 5_500, 2_000, 1, 1_000);
+        RateLimitConfiguration configuration = configuration(3, 5_500, 2_000, 1);
         limiter.clock.addMillis(1L);
         assertTrue(limiter.service.tryConsume(key, configuration).isAccepted());
         limiter.clock.addMillis(7_999L);
@@ -452,7 +460,7 @@ class RateLimiterServiceIT extends AbstractTomcatTestIT {
     void reusedRingSlotsDoNotCarryExpiredReservationsAfterAnIdleGap(RateLimiterStorageType storageType) {
         TestLimiter limiter = newLimiter(storageType);
         RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
-        RateLimitConfiguration configuration = configuration(3, 5_000, 1_000, 1, 1_000);
+        RateLimitConfiguration configuration = configuration(3, 5_000, 1_000, 1);
         assertTrue(limiter.service.tryConsume(key, configuration, 3).isAccepted());
 
         limiter.clock.addMillis(21_000L); // Three complete rotations of the seven-slot ring.
@@ -466,7 +474,7 @@ class RateLimiterServiceIT extends AbstractTomcatTestIT {
     void negativeTimestampsUseFloorEpochsAndNonNegativeRingSlots(RateLimiterStorageType storageType) {
         TestLimiter limiter = newLimiter(storageType);
         RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
-        RateLimitConfiguration configuration = configuration(1, 10, 5, 1, 1);
+        RateLimitConfiguration configuration = configuration(1, 10, 5, 1);
         limiter.clock.instant = Instant.ofEpochMilli(-1L);
         assertTrue(limiter.service.tryConsume(key, configuration).isAccepted());
 
@@ -480,31 +488,16 @@ class RateLimiterServiceIT extends AbstractTomcatTestIT {
 
     @ParameterizedTest
     @EnumSource(RateLimiterStorageType.class)
-    void shorterLeaseTtlDoesNotReleaseEarlierReservationsSooner(RateLimiterStorageType storageType) {
-        TestLimiter limiter = newLimiter(storageType);
-        RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
-        limiter.clock.addMillis(4_000L);
-        assertTrue(limiter.service.tryConsume(key, configuration(2, 60_000, 5_000, 2, 5_000)).isAccepted());
-
-        limiter.clock.addMillis(65_000L);
-        RateLimitConfiguration shorterTtl = configuration(2, 60_000, 5_000, 2, 1);
-        assertEquals(1_000L, limiter.service.tryConsume(key, shorterTtl).getRetryAfterMillis());
-        limiter.clock.addMillis(1_000L);
-        assertTrue(limiter.service.tryConsume(key, shorterTtl).isAccepted());
-    }
-
-    @ParameterizedTest
-    @EnumSource(RateLimiterStorageType.class)
     void largeReservationTotalsAndLimitReductionsDoNotOverflowRetryArithmetic(RateLimiterStorageType storageType) {
         TestLimiter limiter = newLimiter(storageType);
         RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
-        RateLimitConfiguration original = configuration(Long.MAX_VALUE, 10_000, 2_000, 1, 2_000);
+        RateLimitConfiguration original = configuration(Long.MAX_VALUE, 10_000, 2_000, 1);
         assertTrue(limiter.service.tryConsume(key, original, Long.MAX_VALUE - 1).isAccepted());
         limiter.clock.addMillis(2_000L);
         assertTrue(limiter.service.tryConsume(key, original).isAccepted());
 
         limiter.clock.addMillis(10_000L);
-        RateLimitConfiguration reduced = configuration(3, 10_000, 2_000, 1, 2_000);
+        RateLimitConfiguration reduced = configuration(3, 10_000, 2_000, 1);
         assertEquals(4_000L, limiter.service.tryConsume(key, reduced, 3).getRetryAfterMillis());
         limiter.clock.addMillis(4_000L);
         assertTrue(limiter.service.tryConsume(key, reduced, 3).isAccepted());
@@ -515,7 +508,7 @@ class RateLimiterServiceIT extends AbstractTomcatTestIT {
     void representableRetryDelayDoesNotOverflowWhenBucketAgeIsLargerThanLongMax(RateLimiterStorageType storageType) {
         TestLimiter limiter = newLimiter(storageType);
         long bucketMillis = Long.MAX_VALUE / 2;
-        RateLimitConfiguration configuration = configuration(1, bucketMillis, bucketMillis, 1, 1);
+        RateLimitConfiguration configuration = configuration(1, bucketMillis, bucketMillis, 1);
         RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
         limiter.clock.instant = Instant.ofEpochMilli(-1L);
         assertTrue(limiter.service.tryConsume(key, configuration).isAccepted());
@@ -526,8 +519,9 @@ class RateLimiterServiceIT extends AbstractTomcatTestIT {
         assertEquals(RateLimitOutcome.QUOTA_EXHAUSTED, denied.getOutcome());
         assertEquals(bucketMillis - 2, denied.getRetryAfterMillis());
 
-        limiter.clock.instant = Instant.ofEpochMilli(Long.MAX_VALUE - 1);
-        assertTrue(limiter.service.tryConsume(key, configuration).isAccepted());
+        // Check the last millisecond before release without requesting an unrepresentable new lease expiry.
+        limiter.clock.instant = Instant.ofEpochMilli(Long.MAX_VALUE - 2);
+        assertEquals(1L, limiter.service.tryConsume(key, configuration).getRetryAfterMillis());
     }
 
     @Test
@@ -535,7 +529,7 @@ class RateLimiterServiceIT extends AbstractTomcatTestIT {
         String mapName = "rate-limiter-it-" + UUID.randomUUID();
         TestLimiter first = new TestLimiter(hazelcastStorage(firstMember, mapName));
         TestLimiter second = new TestLimiter(hazelcastStorage(secondMember, mapName));
-        RateLimitConfiguration configuration = configuration(5, 60_000, 10_000, 2, 5_000);
+        RateLimitConfiguration configuration = configuration(5, 60_000, 10_000, 2);
         RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
 
         assertTrue(first.service.tryConsume(key, configuration).isAccepted());
@@ -557,7 +551,7 @@ class RateLimiterServiceIT extends AbstractTomcatTestIT {
         List<TestLimiter> limiters = sharedLimiters(storageType);
         TestLimiter first = limiters.get(0);
         TestLimiter second = limiters.get(1);
-        RateLimitConfiguration configuration = configuration(1, 60_000, 5_000, 1, 5_000);
+        RateLimitConfiguration configuration = configuration(1, 60_000, 5_000, 1);
         RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
         first.clock.instant = Instant.ofEpochMilli(5_000);
         second.clock.instant = Instant.ofEpochMilli(4_999);
@@ -579,7 +573,7 @@ class RateLimiterServiceIT extends AbstractTomcatTestIT {
         List<TestLimiter> limiters = sharedLimiters(storageType);
         TestLimiter first = limiters.get(0);
         TestLimiter second = limiters.get(1);
-        RateLimitConfiguration configuration = configuration(5, 60_000, 5_000, 4, 5_000);
+        RateLimitConfiguration configuration = configuration(5, 60_000, 5_000, 4);
         RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
         first.clock.instant = Instant.ofEpochMilli(75_000);
         second.clock.instant = Instant.ofEpochMilli(5_000); // Epochs 15 and 1 alias in the 14-slot ring.
@@ -606,7 +600,7 @@ class RateLimiterServiceIT extends AbstractTomcatTestIT {
         List<TestLimiter> limiters = sharedLimiters(storageType);
         TestLimiter first = limiters.get(0);
         TestLimiter second = limiters.get(1);
-        RateLimitConfiguration configuration = configuration(6, 60_000, 5_000, 2, 5_000);
+        RateLimitConfiguration configuration = configuration(6, 60_000, 5_000, 2);
         RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
         first.clock.instant = Instant.ofEpochMilli(5_000);
         second.clock.instant = Instant.ofEpochMilli(4_999);
@@ -618,7 +612,7 @@ class RateLimiterServiceIT extends AbstractTomcatTestIT {
         second.clock.instant = Instant.ofEpochMilli(9_999); // Original expiry, exclusive.
         RateLimitDecision newGrant = second.service.tryConsume(key, configuration);
         assertEquals(RateLimitOutcome.ACCEPTED, newGrant.getOutcome());
-        assertEquals(2, newGrant.getGrantedUnits(), "The older local lease must expire before accounting time + TTL");
+        assertEquals(2, newGrant.getGrantedUnits(), "The older local lease must expire one bucket duration after its original grant");
         assertEquals(1, newGrant.getRemainingLocalUnits());
     }
 
@@ -628,7 +622,7 @@ class RateLimiterServiceIT extends AbstractTomcatTestIT {
         List<TestLimiter> limiters = sharedLimiters(storageType);
         TestLimiter first = limiters.get(0);
         TestLimiter second = limiters.get(1);
-        RateLimitConfiguration configuration = configuration(1, 1, 1, 1, 1);
+        RateLimitConfiguration configuration = configuration(1, 1, 1, 1);
         RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
         first.clock.instant = Instant.ofEpochMilli(Long.MAX_VALUE - 1);
         second.clock.instant = Instant.ofEpochMilli(-1);
@@ -645,7 +639,7 @@ class RateLimiterServiceIT extends AbstractTomcatTestIT {
     void localStorageInstancesKeepIndependentQuotas() {
         TestLimiter first = newLimiter(RateLimiterStorageType.LOCAL);
         TestLimiter second = newLimiter(RateLimiterStorageType.LOCAL);
-        RateLimitConfiguration configuration = configuration(1, 60_000, 10_000, 1, 5_000);
+        RateLimitConfiguration configuration = configuration(1, 60_000, 10_000, 1);
         RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
 
         assertTrue(first.service.tryConsume(key, configuration).isAccepted());
@@ -696,7 +690,10 @@ class RateLimiterServiceIT extends AbstractTomcatTestIT {
         return config;
     }
 
-    private RateLimitConfiguration configuration(long limit, long windowMillis, long bucketMillis, long maxLeaseUnits, long leaseTtlMillis) {
+    /**
+     * Builds a rule whose bucket duration sets both the reservation interval and the local lease lifetime.
+     */
+    private RateLimitConfiguration configuration(long limit, long windowMillis, long bucketMillis, long maxLeaseUnits) {
         return RateLimitConfiguration.builder()
                 .maxBuckets(10_000)
                 .ruleId("test")
@@ -705,7 +702,6 @@ class RateLimiterServiceIT extends AbstractTomcatTestIT {
                 .bucketMillis(bucketMillis)
                 .maxLeaseUnits(maxLeaseUnits)
                 .maxLeasePercentage(100)
-                .leaseTtlMillis(leaseTtlMillis)
                 .costType(RateLimitCostType.REQUEST_COUNT)
                 .build();
     }

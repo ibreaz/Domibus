@@ -32,7 +32,6 @@ class RateLimitKeyTest {
                 .bucketMillis(5_000)
                 .maxLeaseUnits(10)
                 .maxLeasePercentage(100)
-                .leaseTtlMillis(5_000)
                 .costType(RateLimitCostType.REQUEST_COUNT)
                 .build();
         RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);

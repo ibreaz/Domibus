@@ -279,7 +279,6 @@ public class CorePropertyMetadataManagerImpl implements DomibusPropertyMetadataM
                 new DomibusPropertyMetadata(DOMIBUS_RATE_LIMITER_DEFAULT_BUCKET_MILLIS, Type.NUMERIC, Usage.DOMAIN, true),
                 new DomibusPropertyMetadata(DOMIBUS_RATE_LIMITER_DEFAULT_MAX_LEASE_UNITS, Type.NUMERIC, Usage.DOMAIN, true),
                 new DomibusPropertyMetadata(DOMIBUS_RATE_LIMITER_DEFAULT_MAX_LEASE_PERCENTAGE, Type.NUMERIC, Usage.DOMAIN, true),
-                new DomibusPropertyMetadata(DOMIBUS_RATE_LIMITER_DEFAULT_LEASE_TTL_MILLIS, Type.NUMERIC, Usage.DOMAIN, true),
                 rateLimiterRulePropertyMetadata,
                 new DomibusPropertyMetadata(DOMIBUS_RATE_LIMITER_RULE_PROPERTY_PLACEHOLDER, Type.STRING, rateLimiterRulePropertyMetadata),
                 // Match syntax contains delimiters rejected by generic STRING property validation.

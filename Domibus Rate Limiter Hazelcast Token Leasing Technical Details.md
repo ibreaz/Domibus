@@ -93,7 +93,7 @@ Domibus should keep both RateLimiterRule and RateLimitConfiguration. They descri
 | **Object** | **Responsibility** | **Used By** |
 | --- | --- | --- |
 | RateLimiterRule | Property-level, domain-scoped rule. It contains the rule name, description, enabled flag, direction, match expression, priority, and the limiter configuration. It answers whether a configured rule applies to the current request and controls evaluation order. | Configuration provider and rule resolution before rate limiting is executed. |
-| RateLimitConfiguration | Algorithm-level configuration. It contains ruleId, limit, windowMillis, bucketMillis, maxBuckets, maxLeaseUnits, maxLeasePercentage, leaseTtlMillis, and costType, plus the derived accounting horizon and bucket count. It answers how token-leasing accounting behaves once a rule applies. | DefaultRateLimiterService, Hazelcast EntryProcessor, and storage implementations. |
+| RateLimitConfiguration | Algorithm-level configuration. It contains ruleId, limit, windowMillis, bucketMillis, maxBuckets, maxLeaseUnits, maxLeasePercentage, and costType, plus the derived accounting horizon and bucket count. It answers how token-leasing accounting behaves once a rule applies. | DefaultRateLimiterService, Hazelcast EntryProcessor, and storage implementations. |
 | ResolvedRateLimitRule | Runtime boundary object created only after matching. It pairs the generated RateLimitKey with the RateLimitConfiguration that must be enforced. | ConfiguredRateLimiterService when evaluating all matching rules for a request. |
 
 This split keeps the core limiter generic. The token-leasing service and Hazelcast storage do not need to know about Domibus property syntax, enabled flags, descriptions, directions, match expressions, or priority. They receive only RateLimitKey, RateLimitConfiguration, and the request cost. Priority belongs only to RateLimiterRule: do not add it to RateLimitConfiguration, storage keys, or reservation state.
@@ -365,7 +365,7 @@ A node may continue consuming tokens granted before a numeric limit reduction un
 
 For example, node A holds five unused tokens in a lease that expires in three seconds. An administrator lowers the rule's limit, and the existing reservations exceed the new allowance. Node A may still use its five tokens during those remaining three seconds. It cannot obtain a new lease under the reduced limit until sufficient capacity becomes available in the sliding window.
 
-This accepts a short transition during which requests can still be admitted using tokens granted under the old limit. The transition for each existing lease is bounded by its original expiry. The effective lease lifetime is min(bucketMillis, leaseTtlMillis), which is five seconds with the current defaults; rules with different settings can have different lifetimes. This bound concerns already granted leases, not the time needed to propagate the configuration change across the cluster.
+This accepts a short transition during which requests can still be admitted using tokens granted under the old limit. The transition for each existing lease is bounded by its original expiry. Each lease expires one bucket duration after its acquisition timestamp. The default bucket duration is 5000 milliseconds (5 seconds). This bound concerns already granted leases, not the time needed to propagate the configuration change across the cluster.
 
 After a node refreshes its configuration, its new lease acquisitions must apply the updated limit to the preserved reservation history. Nodes that have not refreshed may continue using the old limit as described in section 4.3.4. The same existing-lease policy applies when using local storage.
 
@@ -839,18 +839,17 @@ Under this policy, the original 20 units must count until at least second 69, ca
 
 This deliberately retains some quota longer than necessary when tokens were consumed early or not consumed at all. That utilization cost is accepted in exchange for avoiding this timing overshoot without storing per-request timestamps, updating Hazelcast per request, or returning unused leases. Preserve aggregate bucket accounting using the fixed extra-bucket allowance specified in section 4.6.2.
 
-Apply the longer horizon consistently to counting active reservations, ring-buffer sizing and slot reuse, retry-after calculations, rejection-cache deadlines, and entry cleanup. Merely keeping the map entry alive longer is insufficient if its bucket counters stop contributing too soon. Every counted bucket must remain representable until its obligations expire. Lowering the configured lease TTL must not shorten the retention owed to leases already granted with a longer original lifetime.
+Apply the longer horizon consistently to counting active reservations, ring-buffer sizing and slot reuse, retry-after calculations, rejection-cache deadlines, and entry cleanup. Merely keeping the map entry alive longer is insufficient if its bucket counters stop contributing too soon. Every counted bucket must remain representable until its obligations expire. Changing the bucket duration creates a new accounting configuration. Old reservation entries retain their original retention requirements until safe cleanup.
 
 The existing policies for complete cluster restarts, structural configuration changes, mixed configurations, numeric limit reductions, and admission under storage.failure.action=ALLOW remain unchanged. Earlier rule consumption retained after a later rejection remains charged as required in section 4.1.3.
 
-Reservation accounting and retry calculations must use the same lease-aware horizon, and storage expiration must be validated against it. Chapters 7 and 9 describe this accounting model. Verification criteria: cover late consumption, boundary buckets, ring wraparound, partial leases, unused grants, and TTL reductions.
+Reservation accounting and retry calculations must use the same lease-aware horizon, and storage expiration must be validated against it. Chapters 7 and 9 describe this accounting model. Verification criteria: cover late consumption, boundary buckets, ring wraparound, partial leases, unused grants, and retention of old reservations after a bucket duration change.
 
 #### 4.6.2 Use a Fixed Extra Bucket for the Accounting Horizon
 
-Implement the lease-aware retention in section 4.6.1 by extending the accounting horizon by one bucket duration. The effective lifetime of every lease is already capped at bucketMillis, so one extra bucket provides a fixed allowance for delayed consumption. Do not add shared per-lease IDs or per-bucket lease-expiry metadata for this purpose.
+Implement the lease-aware retention in section 4.6.1 by extending the accounting horizon by one bucket duration. The lifetime of every lease equals bucketMillis, so one extra bucket provides a fixed allowance for delayed consumption. Do not add shared per-lease IDs or per-bucket lease-expiry metadata for this purpose.
 
 ```text
-effectiveLeaseMillis = min(bucketMillis, leaseTtlMillis)
 accountingHorizonMillis = windowMillis + bucketMillis
 bucketCount = ceil(accountingHorizonMillis / bucketMillis) + 1
 accountingMillis = max(nowMillis, lastUpdatedMillis)
@@ -871,15 +870,15 @@ bucketEndMillis = (bucketEpoch + 1) * bucketMillis
 reservationReleaseMillis = bucketEndMillis + accountingHorizonMillis
 ```
 
-For a 60-second window and five-second buckets, the horizon is 65 seconds and the ring contains 14 slots instead of 13. A lease reserved at second 4 can expire at second 9. Its bucket ends at second 5 and stops counting at second 70: 5 + 65. This safely covers the required retention through second 69: lease expiry 9 + window 60. The extra second in this example comes from retaining the bucket as a whole.
+For a 60-second window and five-second buckets, the horizon is 65 seconds and the ring contains 14 slots instead of 13. A lease reserved at second 4 expires at second 9. Its bucket ends at second 5 and stops counting at second 70: 5 + 65. This safely covers the required retention through second 69: lease expiry 9 + window 60. The extra second in this example comes from retaining the bucket as a whole.
 
-The safety argument is that a reservation is made before its bucket ends and its lease lasts no longer than one bucket. Consequently, lease expiry plus the window cannot exceed bucket end plus bucket duration plus window. Retaining the full bucket to that latter boundary covers all of its grants without knowing their individual consumption times.
+The safety argument is that a reservation is made before its bucket ends and its lease lasts one bucket duration. Consequently, lease expiry plus the window cannot exceed bucket end plus bucket duration plus window. Retaining the full bucket to that latter boundary covers all of its grants without knowing their individual consumption times.
 
-This can keep capacity reserved longer than necessary, particularly for leases shorter than bucketMillis or tokens consumed immediately. That conservative utilization cost is accepted. Continue using bucketMillis for the allowance when leaseTtlMillis is reduced, so older leases retain their original protection. A bucket-duration or window change remains a structural change under section 4.3.3; do not reinterpret old slots using new dimensions.
+This can keep capacity reserved longer than necessary when tokens are consumed immediately or not consumed at all. That conservative utilization cost is accepted. Changing the bucket or window duration is a structural change under section 4.3.3. Retain old reservation entries using their original dimensions until safe cleanup; do not reinterpret old slots using the new values.
 
 Use this horizon in reservation sums, slot cleanup, and retry calculations, and make map TTL and max-idle expiration cover the full rounded retention. Releasing a bucket may make some capacity available, not necessarily enough for a particular request or still available after another node acquires it. This decision introduces no per-request shared writes and applies equally to local storage.
 
-RateLimiterClusterState and acquisition/retry logic apply the same horizon, using overflow-safe boundary arithmetic with Domibus-specific validation errors. Chapters 7 and 9 use this horizon for their formulas and command description. Verification criteria: cover exact and non-divisible windows, the second-4/second-70 example, ring wraparound, early and late consumption, short leases, and TTL reductions.
+RateLimiterClusterState and acquisition/retry logic apply the same horizon, using overflow-safe boundary arithmetic with Domibus-specific validation errors. Chapters 7 and 9 use this horizon for their formulas and command description. Verification criteria: cover exact and non-divisible windows, the second-4/second-70 example, ring wraparound, early and late consumption, and retention of old reservations after bucket or window duration changes.
 
 #### 4.6.3 Bound the Number of Buckets per Accounting State
 
@@ -983,7 +982,7 @@ The parts have distinct responsibilities:
 | rule | Separates named rules, even when their dimensions are identical. |
 | windowMillis, bucketMillis, costType | Separate incompatible time layouts and accounting units. |
 
-The numeric limit and priority are deliberately absent. Changing only the limit or priority must continue using the same reservation history; priority-only changes must also preserve valid leases. Lease sizing, lease TTL, description, and enabled state are also excluded; changing these settings must not create fresh shared quota.
+The numeric limit and priority are deliberately absent. Changing only the limit or priority must continue using the same reservation history; priority-only changes must also preserve valid leases. Lease sizing, description, and enabled state are also excluded; changing these settings must not create fresh shared quota.
 
 The no-argument `toStorageKey()` produces only the base key. Storage must use the overload with the configuration so the rule and accounting fields are present. No `configHash` is needed in the key or state.
 
@@ -1008,7 +1007,7 @@ class RateLimiterClusterState implements Serializable {
 | Field | Meaning |
 | --- | --- |
 | windowMillis | Configured rate-limit window, for example 300000 for five minutes. |
-| bucketMillis | Aggregation duration, for example 5000. It also bounds the effective local lease lifetime. |
+| bucketMillis | Duration of one aggregation bucket and lifetime of each local lease, for example 5000 milliseconds (5 seconds). |
 | bucketEpochs | Time labels for reusable ring-buffer slots. Initially each slot has the unused marker Long.MIN_VALUE. |
 | reservedUnits | Parallel array of reserved request units or bytes. Includes every granted unit, whether consumed locally or left unused. |
 | lastUpdatedMillis | Nondecreasing accounting timestamp of the latest reservation. Bounds accounting from below when a caller timestamp is older and prevents backwards ring-slot reuse. It is not a per-request activity log. |
@@ -1230,23 +1229,13 @@ The command itself does not provide synchronization. Local storage runs it insid
 
 ## 10. Lease Expiry
 
-The configurable expiry calculation is:
+A grant expires one effective bucket duration after the acquisition command's timestamp.
 
 ```java
-long expiresAtMillis = nowMillis
-        + Math.min(configuration.getBucketMillis(),
-                   configuration.getLeaseTtlMillis());
+long expiresAtMillis = nowMillis + configuration.getBucketMillis();
 ```
 
-`leaseTtlMillis` is the administrator's maximum local lease lifetime. A lease is also capped at one bucket duration so its possible late consumption fits the accounting horizon. The expiry is exclusive: at `nowMillis >= expiresAtMillis`, leftover units cannot be consumed.
-
-| Bucket duration | Configured lease TTL | Effective lifetime |
-| --- | --- | --- |
-| 5 seconds | 5 seconds | 5 seconds |
-| 5 seconds | 1 minute | 5 seconds |
-| 5 seconds | 1 second | 1 second |
-
-The lifetime starts from the acquisition command's timestamp, not from the response's arrival. A delayed result does not receive a renewed lease; discard it if already expired.
+A rule inherits the domain's bucket duration unless it supplies its own `.bucket.millis`. With the default of 5000 milliseconds (5 seconds), a grant acquired at 12:00:03 expires at 12:00:08. Under a rule with a 1000-millisecond bucket, a grant acquired at 12:00:03 expires at 12:00:04. At the expiry timestamp, any remaining local units are unusable. A late response retains the acquisition's original expiry and is discarded if it has already expired.
 
 If a node leases five units and uses only two before expiry, the remaining three are lost locally. All five remain reserved until their bucket's release boundary, which safely covers original lease expiry plus the window. This can temporarily under-use quota but avoids admitting another request against capacity that could have been consumed late.
 
@@ -1266,16 +1255,15 @@ Configuration is per Domibus domain and is read through DomibusPropertyProvider.
 | domibus.rateLimiter.default.priority | 100 | Java signed-int evaluation priority inherited by rules without an override; lower first, including negative values and zero. Equal priorities use specific-before-global, then alphabetical ruleName order. |
 | domibus.rateLimiter.default.costType | REQUEST_COUNT | One unit per request. `PAYLOAD_SIZE` uses bytes to limit data volume. |
 | domibus.rateLimiter.default.window.millis | 300000 | Window inherited by a rule without an explicit window. |
-| domibus.rateLimiter.default.bucket.millis | 5000 | Bucket duration inherited by a rule without an explicit duration. |
+| domibus.rateLimiter.default.bucket.millis | 5000 (5 seconds) | Duration of one aggregation bucket and lifetime of a local lease. A rule can override this duration with its own `.bucket.millis`. |
 | domibus.rateLimiter.default.max.lease.units | 20 | Normal prefetch batch cap in the rule's units; one request needing more units can require a larger grant. |
 | domibus.rateLimiter.default.max.lease.percentage | 10 | Normal prefetch batch cap as a percentage of the allowance. |
-| domibus.rateLimiter.default.lease.ttl.millis | 5000 | Maximum local lease lifetime, additionally capped at the bucket duration. |
 | domibus.rateLimiter.hazelcast.map.name | domibus.rateLimiter.state | Dedicated shared reservation map. |
 | domibus.rateLimiter.hazelcast.map.ttlSeconds | 3600 | Entry TTL; zero disables it. Must satisfy section 14.8 for every rule sharing the map. |
 | domibus.rateLimiter.hazelcast.map.maxIdleSeconds | 3600 | Idle expiration; zero disables it. Must independently satisfy section 14.8. |
 | domibus.rateLimiter.hazelcast.map.backupCount | 1 | Required number of synchronous backups; not an optional durability switch. |
 
-The rule-level overrides for the seven `default.*` properties are `domibus.rateLimiter.rule.<name>.priority`, `.costType`, `.window.millis`, `.bucket.millis`, `.max.lease.units`, `.max.lease.percentage`, and `.lease.ttl.millis`. Omitted rule-level values inherit the effective domain defaults. Priority overrides are optional and commented in shipped files, so the shared property-backed priority of 100 applies unless an administrator overrides it; do not supply a Java fallback. The supplied global rules already contain explicit window, bucket, and lease settings in the defaults file, so changing a shared default alone does not replace those explicit values. Override the corresponding global rule properties when changing them.
+The rule-level overrides for the six `default.*` properties are `domibus.rateLimiter.rule.<name>.priority`, `.costType`, `.window.millis`, `.bucket.millis`, `.max.lease.units`, and `.max.lease.percentage`. Omitted rule-level values inherit the effective domain defaults. Priority overrides are optional and commented in shipped files, so the shared property-backed priority of 100 applies unless an administrator overrides it; do not supply a Java fallback. The supplied global rules already contain explicit window, bucket, and lease-size settings in the defaults file, so changing a shared default alone does not replace those explicit values. Override the corresponding global rule properties when changing them.
 
 Each enabled rule also needs its named base property, `.enabled`, `.direction`, and positive numeric `.limit`. A specific rule requires `.match`; the three built-in global rules must omit it. There is no comma-separated rule registry or separate scope property.
 
@@ -1330,7 +1318,7 @@ With fully consumed five-unit grants, 100 one-unit requests for the same key nee
 - Named rules select direction, matching conditions, priority, allowance, cost type, window, buckets, and lease controls.
 - Hazelcast map settings govern shared reservation storage, expiration, and backups. All domains sharing one map must agree on those settings.
 
-Lease sizing and lease TTL belong to rule configuration and work with both storage strategies. A specific rule adds a constraint alongside matching global rules; it does not override or replace them.
+Both storage strategies use the rule's lease size and bucket duration. A specific rule adds a constraint alongside matching global rules; it does not override or replace them.
 
 The examples use property names understood by the configuration provider. They do not imply that submission, sending, or receiving admission hooks have already been integrated. Choose values for the expected traffic rather than treating the sample allowances as production recommendations.
 
@@ -1455,15 +1443,17 @@ Receiving integration must supply the complete attachment byte count at the poin
 
 ### 14.5 Token Leasing Properties
 
-These shared defaults can be overridden individually on a named rule:
+Each named rule can override these shared defaults.
 
 ```properties
 #Normal prefetch cap, expressed in the rule's units.
 domibus.rateLimiter.default.max.lease.units=20
+
 #Normal prefetch cap as a percentage of the rule's allowance.
 domibus.rateLimiter.default.max.lease.percentage=10
-#Maximum local lease lifetime; also capped by bucket duration.
-domibus.rateLimiter.default.lease.ttl.millis=5000
+
+#Aggregation bucket duration and local lease lifetime in milliseconds (5 seconds).
+domibus.rateLimiter.default.bucket.millis=5000
 ```
 
 For a positive additional requirement, the sizing calculation is:
@@ -1536,7 +1526,7 @@ All domains sharing the map must agree on its map settings, and retention must c
 
 ### 14.8 TTL Guidance
 
-Set the Hazelcast map TTL to cover the longest lease-aware reservation retention among all rules using the map. Under section 4.6.2, this includes the accounting horizon of windowMillis + bucketMillis and the conservative rounding to the reservation bucket's end. Do not size expiration using only the window or a currently shortened lease TTL. For example, with a 10-minute window and five-second buckets, retention can extend to 10 minutes and 10 seconds from the start of a reservation bucket. A 15-minute map TTL provides sufficient retention for those settings; it is not a universal default for every rule.
+Set the Hazelcast map TTL to cover the longest lease-aware reservation retention among all rules using the map. Under section 4.6.2, this includes the accounting horizon of windowMillis + bucketMillis and the conservative rounding to the reservation bucket's end. For example, with a 10-minute window and five-second buckets, retention can extend to 10 minutes and 10 seconds from the start of a reservation bucket. A 15-minute map TTL provides sufficient retention for those settings; it is not a universal default for every rule.
 
 Apply the same retention requirement to any enabled max-idle timeout. Validate expiration settings against all rules and domains sharing the map, including bucket-boundary retention and local lease lifetime. The 3600-second values in the example are illustrative and must not be used for rules whose reservations need to be retained longer. An entry may be removed only when none of its reservations still counts toward a quota.
 
@@ -1544,12 +1534,10 @@ The implementation requires each finite setting to be at least ceil((windowMilli
 
 #### Why Two Bucket Durations?
 
-The two allowances serve different purposes; they do not give an individual token two lease periods:
+- **Leasing** allows a reserved token to be consumed until its grant expires one bucket duration after acquisition. The accounting horizon is therefore `H = windowMillis + bucketMillis`.
+- **Aggregation** keeps all reservations in a bucket counted until `bucketEnd + H`. For a reservation at the bucket's start, reaching that end adds another full bucket duration.
 
-- **One bucket for leasing:** a reserved token may be consumed later, up to `min(bucketMillis, leaseTtlMillis)` after reservation. The accounting horizon is therefore `H = windowMillis + bucketMillis`.
-- **One bucket for aggregation:** individual reservation timestamps are not stored, so all reservations in a bucket remain counted until `bucketEnd + H`. For a reservation at the bucket's start, reaching that end adds another full bucket duration.
-
-For a 300-second window and 5-second buckets, with time zero at a bucket boundary and a lease TTL allowing 5 seconds:
+With a 300-second window and 5-second buckets, the bucket that starts at second zero releases its reservations at second 310.
 
 | Time | Meaning |
 | --- | --- |
@@ -1558,7 +1546,7 @@ For a 300-second window and 5-second buckets, with time zero at a bucket boundar
 | Just before 310s | The 300-second window after that late consumption is still covered. |
 | 310s | The whole bucket stops counting, including reservations made at 0s. |
 
-The longest retention from a reservation timestamp is consequently `5 + 5 + 300 = 310` seconds, or `windowMillis + 2 * bucketMillis`. Converting to whole seconds with ceiling division and adding the Hazelcast precision margin gives 311 seconds. Shorter leases do not reduce this conservative bound.
+The longest retention from a reservation timestamp is consequently `5 + 5 + 300 = 310` seconds, or `windowMillis + 2 * bucketMillis`. Converting to whole seconds with ceiling division and adding the Hazelcast precision margin gives 311 seconds. Changing the bucket duration requires recalculating this bound for new reservations. Existing reservations retain their original retention requirements.
 
 Deleting the map entry earlier could erase reservations still counted by the limiter and give a fresh quota prematurely. Conversely, a longer map TTL does not make expired buckets count longer: quota accounting and map-entry cleanup are separate. Both TTL and max-idle must independently satisfy the minimum or be disabled, because either policy can expire the entry.
 
@@ -1587,14 +1575,12 @@ domibus.rateLimiter.rule.receivingPartyServiceAction.limit=25
 domibus.rateLimiter.rule.receivingPartyServiceAction.costType=REQUEST_COUNT
 #Optional rule override: use a five-minute window.
 domibus.rateLimiter.rule.receivingPartyServiceAction.window.millis=300000
-#Optional rule override: aggregate reservations in five-second buckets.
+#Use five-second buckets and expire local leases five seconds after acquisition.
 domibus.rateLimiter.rule.receivingPartyServiceAction.bucket.millis=5000
 #Optional rule override: normal prefetch cap of 20 units.
 domibus.rateLimiter.rule.receivingPartyServiceAction.max.lease.units=20
 #Optional rule override: also cap normal prefetch at 10 percent of the allowance.
 domibus.rateLimiter.rule.receivingPartyServiceAction.max.lease.percentage=10
-#Optional rule override: permit local consumption for at most five seconds.
-domibus.rateLimiter.rule.receivingPartyServiceAction.lease.ttl.millis=5000
 ```
 
 Omitting any optional override uses the corresponding effective domain default. The priority override is commented, so this rule inherits 100 unless explicitly overridden; section 15.6 enables the priority-10 override for its worked example. For this 25-unit allowance, the percentage cap makes the normal request-count batch two units, not 20. The rule does not replace the global receiving rule.
@@ -1612,7 +1598,6 @@ The provider creates a RateLimiterRule with the description, enabled flag, RECEI
 | costType | REQUEST_COUNT |
 | maxLeaseUnits | 20 |
 | maxLeasePercentage | 10 |
-| leaseTtlMillis | 5000 |
 | maxBuckets | Effective domain ceiling, 10000 by default |
 | Derived accounting horizon and slot count | 305000 milliseconds and 62 slots |
 
@@ -1688,7 +1673,7 @@ These labels stand for the full readable keys, not literal map keys. For example
 
 When the core evaluates a receiving message with those three matching attributes, it checks the specific rule at priority 10 first and the global rule at priority 100 second. If the optional specific override remains commented, both inherit 100 and the specific rule still runs first by the tie-breaker; this is not an unconditional specific-first policy. Acceptance normally consumes one token from each rule. This is still one message: it counts toward two independent limits, which are not added together.
 
-For this example, both rules use max.lease.units=20, max.lease.percentage=10, and lease.ttl.millis=5000. With a request cost of one, their ordinary lease sizes are:
+For this example, both rules use max.lease.units=20, max.lease.percentage=10, and bucket.millis=5000. With a request cost of one, their ordinary lease sizes are:
 
 - Specific rule: min(20, floor(25 * 10 / 100)) = 2 tokens.
 - Global rule: min(20, floor(1000 * 10 / 100)) = 20 tokens.

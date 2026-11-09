@@ -44,7 +44,7 @@ class RateLimiterCoordinationFailureIT extends AbstractRateLimiterIT {
     private final RateLimitConfiguration configuration = RateLimitConfiguration.builder()
             .ruleId("coordination-failure").limit(20).windowMillis(60_000).bucketMillis(5_000)
             .maxBuckets(100).costType(RateLimitCostType.REQUEST_COUNT)
-            .maxLeaseUnits(10).maxLeasePercentage(100).leaseTtlMillis(5_000).build();
+            .maxLeaseUnits(10).maxLeasePercentage(100).build();
 
     /**
      * Two callers need units at the same time: the first asks the storage, the second waits for that same request

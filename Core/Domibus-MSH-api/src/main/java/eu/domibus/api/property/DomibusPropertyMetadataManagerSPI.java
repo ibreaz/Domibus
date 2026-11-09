@@ -92,7 +92,6 @@ public interface DomibusPropertyMetadataManagerSPI {
     String DOMIBUS_RATE_LIMITER_DEFAULT_BUCKET_MILLIS = DOMIBUS_RATE_LIMITER + ".default.bucket.millis";
     String DOMIBUS_RATE_LIMITER_DEFAULT_MAX_LEASE_UNITS = DOMIBUS_RATE_LIMITER + ".default.max.lease.units";
     String DOMIBUS_RATE_LIMITER_DEFAULT_MAX_LEASE_PERCENTAGE = DOMIBUS_RATE_LIMITER + ".default.max.lease.percentage";
-    String DOMIBUS_RATE_LIMITER_DEFAULT_LEASE_TTL_MILLIS = DOMIBUS_RATE_LIMITER + ".default.lease.ttl.millis";
     String DOMIBUS_RATE_LIMITER_RULE = DOMIBUS_RATE_LIMITER + ".rule";
     String DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_NAME = DOMIBUS_RATE_LIMITER + ".hazelcast.map.name";
     String DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_TTL_SECONDS = DOMIBUS_RATE_LIMITER + ".hazelcast.map.ttlSeconds";

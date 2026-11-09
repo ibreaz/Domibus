@@ -43,8 +43,7 @@ public class RateLimiterHazelcastMapConfiguration {
      * <p>
      * The two bucket allowances cover different delays:
      * <ul>
-     * <li>Leasing: tokens may be consumed after reservation, for up to
-     * {@code min(bucketMillis, leaseTtlMillis)}. The accounting horizon is therefore
+     * <li>Each lease can delay consumption by one bucket duration, giving an accounting horizon of
      * {@code H = windowMillis + bucketMillis}.</li>
      * <li>Aggregation: individual reservation timestamps are not stored. The entire bucket remains
      * counted until {@code bucketEnd + H}, adding up to another bucket duration for a reservation
@@ -54,18 +53,17 @@ public class RateLimiterHazelcastMapConfiguration {
      * {@code bucketMillis + H = windowMillis + 2 * bucketMillis}; a token does not receive two leases.
      * <p>
      * Example, using seconds relative to a bucket boundary: with a 300-second window and 5-second
-     * buckets, reservations in {@code [0, 5)} can include tokens consumed just before second 10
-     * when the lease TTL permits a full bucket duration. Their 300-second windows can extend to
+     * buckets and five-second leases, reservations in {@code [0, 5)} can include tokens consumed
+     * just before second 10. Their 300-second windows can extend to
      * just before second 310. Keep the whole bucket until second 310, including reservations made
      * at second 0. Rounding to seconds and adding the timestamp-precision margin gives 311 seconds.
-     * Shorter leases do not reduce this conservative bound.
      * <p>
      * Expiring the map entry earlier would erase reservations still counted by the limiter and
      * allow a fresh quota prematurely. Keeping the entry longer does not extend bucket accounting:
      * expired buckets stop counting independently of map-entry cleanup.
      * <p>
      * Validate every rule sharing the map, including newly supplied configurations before acquiring
-     * a lease. Lease TTL is deliberately excluded, so reducing it cannot shorten earlier retention.
+     * a lease. Recalculate the retention bound when the bucket duration changes.
      *
      * @param configuration rule whose reservation history must be retained
      * @throws DomibusRateLimitException if the configuration is null or either enabled expiration

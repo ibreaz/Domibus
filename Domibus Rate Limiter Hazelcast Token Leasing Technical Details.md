@@ -14,13 +14,13 @@ Reading guide: [public API](#31-public-api-and-responsibilities), [design decisi
 
 ### 1.1 Scope
 
-The core covers reusable admission logic, domain property resolution, both storage strategies, local lease coordination, result/error contracts, aggregate operational visibility, and verification through the public service. These are delivery requirements, not a claim of complete implementation.
+The core covers reusable admission logic, domain property resolution, both storage strategies, local lease coordination, result/error contracts, in-memory metrics and threshold alerts (section 4.7), and verification through the public service. These are delivery requirements, not a claim of complete implementation.
 
 Outside the core scope:
 
 - Inserting checks into submission, sending, or receiving pipelines; extracting transport metadata; measuring payload streams; choosing plugin/HTTP/AS4 responses; and scheduling retries. Chapter 16 retains the essential integration considerations, while section 4.5 defines the future receiving-byte input contract.
 - Inline SOAP payload measurement, split-and-join accounting, and submission/sending payload-size measurement contracts.
-- Configuring proxies/WAFs, concurrency limits, or payload-expansion safeguards; new dashboards, monitoring endpoints, threshold alerts, email workflows, or durable metrics history.
+- Configuring proxies/WAFs, concurrency limits, or payload-expansion safeguards; building new dashboards or monitoring endpoints, deploying external monitoring platforms, or storing metrics history in the Domibus database.
 - Shared unused-token returns, cross-rule rollback, individual request timestamp histories, durable reservation recovery, shared lease IDs or an acquisition deduplication ledger, guaranteed node shares, and a shared active-configuration revision authority.
 - Live quota-history migration between storage strategies, an aggregate cache-capacity coordinator, and unrelated refactoring.
 
@@ -933,21 +933,25 @@ RateLimiterClusterState.calculateRetryAfterMillis must use the configured limit 
 
 ### 4.7 Operational Visibility
 
-#### 4.7.1 Use Aggregate Metrics and Controlled Diagnostic Logging
+#### 4.7.1 Metrics per server and rolling windows
 
-Count rate limiter outcomes by domain, rule, and direction. Distinguish a normal quota-verified pass, a quota rejection, and a check bypassed because the storage-failure action is ALLOW. Retain useful distinctions for operational failures and timeouts so admitted traffic without verified quota is visible instead of being indistinguishable from ordinary successful checks. Exact metric names and error categories remain implementation details.
+Use the existing Dropwizard registry to collect metrics in memory on each Domibus server. For each domain and direction (`submission`, `sending`, `receiving`), always record overall metrics and register metrics for each observed combination of configured tracking fields, such as party, service and action. Expose them through the existing authenticated monitoring interface with appropriate access controls. An external monitoring platform can retain the samples it collects. Metric updates do not require a Hazelcast write.
 
-Rule-evaluation counts are not the same as final message-admission counts. One message can pass and consume quota under rule A, then be rejected by B. Another can bypass A after an eligible failure and pass B. Do not add per-rule counters together and present that sum as a count of admitted messages. Earlier consumption and per-rule ALLOW behavior remain as defined in sections 4.1.3 and 4.1.4.
+Record request and rejection totals since server startup, counts over the configured rolling window, current usage, remaining quota and the time spent checking limits. A window such as `15min` always covers the preceding 15 minutes; it does not reset on quarter-hour boundaries. Support minutes, hours and days (for example, `15min`, `3h`, `1d`), with a default per direction and overrides per composite key.
 
-Keep metric labels bounded to configuration-level identifiers and finite outcome categories. Do not use the full readable storage key, message IDs, payload contents, or request-specific party/service/action values as metric labels. Full readable limiter keys remain available in debug-level diagnostic logging when needed to identify the affected rule and traffic combination. Rate limiter accounting itself remains aggregate reservation data rather than a request history.
+Count overall message outcomes independently of individual rule checks: a message may pass rule A and be rejected by B. Distinguish verified admission, quota rejection, admission without verified quota under `ALLOW`, storage failures and timeouts. Use only configured dimensions and finite outcome categories for metric names; exclude message IDs and payload contents.
 
-Treat expected quota rejection as normal throttling: count it in metrics and keep any per-request rejection log at debug level, not warning level. Use rate-limited warnings for storage failures and admissions without verified quota. A sustained outage or burst of rejected requests must not generate an unrestricted warning and stack trace for every message. Warning suppression must not suppress the aggregate outcome counts or alter admission behavior.
+**Restart behavior:** Domibus does not checkpoint metrics to the database or restore them on startup. A restarted server counts only new observations, including for threshold alerts based on those counts. Identify the rolling window as incomplete until a full window has elapsed. For example, two minutes after restart, a 15-minute count covers only those two minutes. Other servers retain their own observations.
 
-For example, 10,000 requests rejected by a quota should remain visible in rejection metrics without requiring 10,000 warning lines. Requests whose checks were bypassed under ALLOW contribute to a distinct outcome count, with controlled warnings explaining the storage failure. Under section 4.1.4, an earlier bypass can still be followed by a later quota rejection; diagnostics must preserve that distinction.
+Resetting metrics neither resets quota nor restores tokens. With Hazelcast, surviving members can still hold reservations made before a server restarted, including unused prefetched tokens. Subtracting that server's observed requests from the configured limit does not give the remaining cluster quota. The scope and units of the remaining-quota gauge and of cluster threshold evaluation still need to be defined.
 
-Keep metric updates local to each node and expose them through the monitoring integration; do not introduce a Hazelcast update for every request solely to maintain diagnostic counters. Monitoring can aggregate node-level observations separately from the authoritative reservation mechanism.
+#### 4.7.2 Threshold alerts and diagnostic logging
 
-Operational instrumentation must provide outcome counters and logging controls while preserving readable debugging context. Verification criteria: cover outcome classification, early termination of multi-rule evaluation, bypass followed by rejection, warning suppression under repeated failures, counters continuing while warnings are suppressed, and exclusion of request-specific values from metric labels.
+Support a default alert threshold per direction (0–100%) and an override per composite key. For a single-server rule allowing 20 requests in five minutes, a 70% threshold is reached at 14 requests in that quota window. Use the existing Domibus alert system for log or email delivery. When an alert becomes eligible again and whether several servers may alert for the same key remain open decisions.
+
+Keep routine quota rejections at debug level. Rate-limit warnings for storage failures and unverified admissions while continuing to count each outcome. Diagnostic warning suppression is separate from the configured quota threshold.
+
+Verification criteria: check overall and per-key counts, mixed rule outcomes, rolling-window expiry, and that a restart leaves a partial observation window without changing enforcement on surviving cluster members. Check threshold overrides, log/email delivery, protected metric access and that repeated warnings do not suppress counts.
 
 ## 5. Hazelcast Storage Key
 
@@ -1726,7 +1730,7 @@ These proposals remain outside the core implementation. Enabling limiter configu
 | Direction | Proposed boundary and integration responsibility |
 | --- | --- |
 | SUBMISSION | Common C1-to-C2 backend submission boundary, shared by default and custom plugins. Supply authenticated backend identity and destination/collaboration context. Define plugin-specific rejection handling, including JMS reply/error and redelivery behavior. Submission is distinct from outgoing AS4 sending. |
-| SENDING | Before each C2-to-C3 outgoing AS4 attempt, including retries. Supply destination/collaboration context and avoid the network attempt when admission is rejected. Define whether rejection transitions to WAITING_FOR_RETRY, how it affects transport retry counts, and when dispatch resumes. Core retry estimates are advisory, not a scheduling policy. Later transport failure does not refund completed quota debits. |
+| SENDING | Check the destination and collaboration details before each outgoing AS4 attempt, including retries. If quota is temporarily exhausted, throw an exception before contacting C3. The existing send failure handler counts the attempt and sets the message to `WAITING_FOR_RETRY` if eligible, or `SEND_FAILURE` otherwise. The retry worker picks up eligible messages according to the configured P-Mode retry schedule. Once the limiter grants admission, a later transport failure leaves the quota debit in place. |
 | RECEIVING | At C3 once metadata needed by applicable rules is available and trusted, potentially through a CXF interceptor. Select and test the exact phase and response mapping. Earlier rejection can avoid subsequent processing, but verified security identity and complete payload measurements require prior work; not every check can precede significant resource consumption. |
 
 ### 16.2 Attribute Sources and Trust
@@ -1750,4 +1754,4 @@ Neither partyTo nor finalRecipient inherently identifies a physical access point
 
 Adapters must translate the outcomes and errors in section 4.1.5 without silently dropping messages or implying a predefined HTTP, JMS, or AS4 response. Where disclosure is appropriate, explain the limiting rule, units, and window while preserving the distinction between temporary exhaustion, oversized cost, and unverified admission.
 
-Richer dashboards, authenticated monitoring endpoints, processing-time views, durable history, threshold alerts, and email delivery are separate extensions to the existing Dropwizard monitoring integration, not substitutes for section 4.7. Usage views and alerts must distinguish reservations, consumption, and final admissions; define node-local versus cluster-wide scope and repeated-alert suppression.
+All three directions use the shared metrics and threshold alerts described in section 4.7. Historical views, if needed, use data collected by an external monitoring platform.

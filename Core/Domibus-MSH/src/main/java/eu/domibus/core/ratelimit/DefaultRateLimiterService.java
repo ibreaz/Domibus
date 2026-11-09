@@ -272,7 +272,8 @@ public class DefaultRateLimiterService implements RateLimiterService {
         }
     }
 
-    private static void checkInterrupted() {
+    /** Stops rule evaluation or acquisition when the caller is interrupted, preserving its interrupt flag. */
+    static void checkInterrupted() {
         if (Thread.currentThread().isInterrupted()) {
             throw new DomibusRateLimitCancellationException("Rate limiter evaluation was interrupted",
                     new InterruptedException("Caller interrupted"));

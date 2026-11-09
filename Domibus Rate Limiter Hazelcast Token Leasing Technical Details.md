@@ -72,11 +72,11 @@ The call remains synchronous for Domibus callers, with asynchronous Hazelcast ac
 | Component | Responsibility |
 | --- | --- |
 | RateLimiterService | Public admission contract for one resolved rule; primary interface for core behavior tests. |
-| ConfiguredRateLimiterService | Separate orchestration class that resolves domain rules and delegates to RateLimiterService. It shares one acquisition budget, applies ordering and classified per-rule failure policy, and retains ordered outcomes plus the overall admission decision. Per-rule cost selection remains pending. It is not an implementation of RateLimiterService. |
+| ConfiguredRateLimiterService | Resolves domain rules and selects each rule's cost. It evaluates them in order with one acquisition deadline, applies the storage-failure policy per rule, and returns the ordered outcomes and overall admission decision. |
 | DefaultRateLimiterService | Implements the core contract, local lease consumption, one pending acquisition per complete key, bounded waiting, and once-only grant publication. Lease pooling and holds remain pending. |
 | RateLimiterStorage | Returns CompletionStage<RateLimitLeaseResult> from acquireLeaseAsync after submitting an atomic reservation for one complete storage key. Local storage completes its mutation directly; Hazelcast uses submitToKey. It does not interpret property syntax or message metadata. |
 
-Selecting RateLimiterService as the main interface does not add message-context matching or multi-rule aggregation to its existing methods. Configuration orchestration has its own supporting tests. Known zero-byte checks must be handled before the positive-cost leasing path; do not pass zero to that path or substitute one unit. Section 4.1.5 defines required outcomes and retry semantics, and section 4.5 defines cost selection.
+The configured service handles a known zero-byte payload before invoking the positive-cost leasing API. Section 4.1.5 defines outcomes and retry semantics. Section 4.5 defines the size input and per-rule costs.
 
 Use Domibus-specific validation and operational errors, preserve their underlying causes, and reuse common validation helpers. Do not turn arbitrary runtime errors into storage-availability failures. Callers and core contract tests should depend on the interface rather than implementation internals.
 
@@ -757,15 +757,15 @@ For example, a message with a 2,000-byte payload matches two rules:
 | REQUEST_COUNT | 1 | One message/request. |
 | PAYLOAD_SIZE | 2000 | One byte of payload. |
 
-When quota verification is available, both rules must pass for the message to be admitted. An eligible storage failure under ALLOW bypasses only the affected check, as described in section 4.1.4. Their budgets are independent and must not be added together or treated as interchangeable units. Normal evaluation order and the no-rollback policy in section 4.1.3 still apply: a rule that passes consumes its own calculated cost even if a later rule rejects.
+Both rules share one acquisition deadline and keep separate quotas. An eligible storage failure under ALLOW bypasses only the affected check, as described in section 4.1.4. If a later rule rejects, earlier debits remain charged under section 4.1.3.
 
-ConfiguredRateLimiterService should select the cost before invoking RateLimiterService for each ResolvedRateLimitRule. The core limiter and its local or Hazelcast storage continue to receive a numeric unit cost; they do not inspect message payloads or perform transport-specific size measurement. Submission, sending, and receiving integration points will supply the required size information when those integrations are implemented. The exact request-context API remains an implementation detail.
+`ConfiguredRateLimiterService.tryConsume` accepts the direction and match attributes for the current domain or an explicitly supplied domain. Call the overload with `payloadSizeBytes` when the complete measurement is available, including a known zero. A supplied size must be nonnegative. Call the overload without a size when the measurement is unavailable. The service needs that measurement only if evaluation reaches a `PAYLOAD_SIZE` rule. For example, if a count rule rejects first, the caller receives that rejection even when the payload size is unknown.
 
 For PAYLOAD_SIZE rules, the configured limit, lease sizes in units, local remaining units, and shared reservations are all expressed in bytes. For REQUEST_COUNT rules, they are expressed in request counts. Byte-based rules therefore need suitable lease-size settings: a maxLeaseUnits value of 20 means 20 bytes, not 20 messages, for a PAYLOAD_SIZE rule. Per-rule lease sizing must be reviewed for the expected payload sizes so that leasing remains effective. The single-request exception to normal batch limits is defined in section 4.4.4.
 
 Variable byte costs use the cost-aware rejection cache in section 4.4.3 rather than an unconditional per-key denial: a rejection for a large payload does not establish that a smaller payload cannot fit. The receiving metric for AS4 attachment payloads is defined in section 4.5.2, absence of attachments versus unavailable size is covered in section 4.5.3, and requests exceeding the entire allowance are covered in section 4.5.4. Measurement for other integration points remains a separate decision.
 
-ConfiguredRateLimiterService must select request cost per rule, not apply one shared numeric cost to all matching rules. Verification criteria: cover a message matching both cost types, request-count rules always costing one, exact byte charging for payload-size rules, and consistent behavior with both storage strategies.
+The acceptance cases for local and Hazelcast storage exercise messages matching both cost types, with enough quota under one rule to isolate exhaustion of the other. Execution of the updated cases is pending.
 
 #### 4.5.2 Count Received Attachment Bytes Before AS4 Decompression
 
@@ -797,11 +797,11 @@ A PAYLOAD_SIZE rule must not reject an AS4 message solely because the message ha
 
 Receiving metadata must explicitly distinguish confirmed absence, known sizes, and unavailable sizes. Missing metadata or a failed measurement must not be interpreted as an empty attachment list or a zero-byte message. Do not charge only the known subset of attachments when another attachment's size is unavailable. Normal AS4 validation still applies; this policy does not make a malformed message or a missing required attachment valid.
 
-Treat a known zero-byte cost as a no-consumption outcome for the PAYLOAD_SIZE rule, without acquiring a lease or consulting storage for that rule. Exhausted byte quota or unavailable rate-limiter storage must not turn this zero-cost evaluation into a rejection. Other applicable rules still run in their normal order: in particular, REQUEST_COUNT still charges one unit and may reject the same message. This is not unconditional admission of payload-free messages.
+For a known zero-byte total, the configured service records `ACCEPTED` for the byte rule without consulting storage, acquiring a lease, or debiting quota. This also applies when the byte quota is exhausted or storage is unavailable. Evaluation continues in rule order, so a matching count rule can still charge one or reject the message.
 
-Unavailable size for an attached payload is missing required input, not temporary quota exhaustion or a storage failure. Report it distinctly and do not cache it as a quota rejection. The storage-failure action in section 4.2.4 must not bypass this error.
+When a byte rule is reached with an unavailable size, the configured service raises a Domibus input error under either storage-failure action. Any earlier successful debits remain charged.
 
-The receiving request context must represent attachment presence and size availability separately. Handle zero-cost payload-rule evaluations before the positive-cost leasing path in DefaultRateLimiterService; do not pass zero to a path requiring requestCost > 0 or substitute one token. Verification criteria: cover absent attachments, known sizes, a known zero total, a mix of known and unknown attachment sizes, missing metadata, concurrent request-count rules, exhausted byte quota, and unavailable storage.
+Receiving integration must distinguish confirmed absence of attachments from an incomplete measurement. Its verification should cover multiple attachments with a mix of known and unknown sizes as well as confirmed absence and known zero-length contents.
 
 #### 4.5.4 Reject Requests Exceeding the Full Allowance When a New Lease Is Needed
 
@@ -1439,7 +1439,7 @@ domibus.rateLimiter.rule.receivingPartyPayload.window.millis=300000
 domibus.rateLimiter.rule.receivingPartyPayload.max.lease.units=10000000
 ```
 
-Receiving integration must supply the complete attachment byte count at the point defined in section 4.5.2, before AS4 decompression. Confirmed absence of attachments costs zero; attached payloads with unavailable size cause an input error. These measurement and zero-cost integration behaviors remain pending. A separate REQUEST_COUNT rule still charges one unit for the same message.
+The receiving adapter still needs to measure attachment bytes before AS4 decompression as specified in section 4.5.2. It will pass zero for confirmed absence of attachments and omit the size for an incomplete measurement. Section 4.5.3 describes how the configured limiter handles both inputs.
 
 ### 14.5 Token Leasing Properties
 

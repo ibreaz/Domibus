@@ -713,12 +713,17 @@ class RateLimiterConfigurationIT extends AbstractTomcatTestIT {
         assertFalse(outstanding.isDone());
     }
 
+    /**
+     * The specific count rule times out first. A two-byte payload still exceeds the global
+     * one-byte allowance and can be rejected without a second acquisition.
+     */
     @Test
     @Timeout(5)
     void allowAfterTimeoutDoesNotBypassALaterConfirmedOversizedCostRejection() {
         overrides.setProperty(DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION, "ALLOW");
         overrides.setProperty("blue." + DOMIBUS_RATE_LIMITER_ACQUIRE_TIMEOUT_MILLIS, "40");
         defineSpecificRule("specific", 10);
+        overrides.setProperty(RECEIVING_RULE + ".costType", "PAYLOAD_SIZE");
         overrides.setProperty(RECEIVING_RULE + ".limit", "1");
         AtomicInteger acquisitions = new AtomicInteger();
         CompletableFuture<RateLimitLeaseResult> outstanding = new CompletableFuture<>();
@@ -776,11 +781,16 @@ class RateLimiterConfigurationIT extends AbstractTomcatTestIT {
         assertEquals(RateLimitOutcome.QUOTA_EXHAUSTED, later.getRejectedDecision().getOutcome());
     }
 
+    /**
+     * An unavailable count rule permits evaluation to continue. The byte rule can still reject a
+     * one-byte payload after its quota is consumed, or a two-byte payload against its full one-byte allowance.
+     */
     @ParameterizedTest
-    @EnumSource(value = RateLimitOutcome.class, names = {"QUOTA_EXHAUSTED", "COST_EXCEEDS_LIMIT"})
-    void laterConfirmedRejectionOverridesEarlierUnverifiedAdmission(RateLimitOutcome rejection) {
+    @CsvSource({"QUOTA_EXHAUSTED, 1", "COST_EXCEEDS_LIMIT, 2"})
+    void laterConfirmedRejectionOverridesEarlierUnverifiedAdmission(RateLimitOutcome rejection, long payloadSizeBytes) {
         overrides.setProperty(DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION, "ALLOW");
         defineSpecificRule("specific", 10);
+        overrides.setProperty(RECEIVING_RULE + ".costType", "PAYLOAD_SIZE");
         overrides.setProperty(RECEIVING_RULE + ".limit", "1");
         ConfiguredRateLimiterService service = configuredService(failingStorage(Map.of("specific", unavailable())));
         if (rejection == RateLimitOutcome.QUOTA_EXHAUSTED) {
@@ -788,7 +798,7 @@ class RateLimiterConfigurationIT extends AbstractTomcatTestIT {
         }
 
         RateLimiterEvaluationResult result = service.tryConsume(BLUE, RateLimitDirection.RECEIVING,
-                Map.of("partyFrom", "domibus-blue"), rejection == RateLimitOutcome.COST_EXCEEDS_LIMIT ? 2 : 1);
+                Map.of("partyFrom", "domibus-blue"), payloadSizeBytes);
 
         assertFalse(result.isAccepted());
         assertEquals(List.of(RateLimitOutcome.ALLOWED_UNVERIFIED, rejection),
@@ -870,6 +880,9 @@ class RateLimiterConfigurationIT extends AbstractTomcatTestIT {
                 "The later global rule must still have its unit");
     }
 
+    /**
+     * Invalid request metadata and malformed configuration raise input errors under either storage failure action.
+     */
     @ParameterizedTest
     @EnumSource(RateLimiterStorageFailureAction.class)
     void invalidInputAndConfigurationAreNotStorageFailures(RateLimiterStorageFailureAction action) {
@@ -879,12 +892,10 @@ class RateLimiterConfigurationIT extends AbstractTomcatTestIT {
                 () -> service.tryConsume(null, RateLimitDirection.RECEIVING, Map.of(), 1));
         assertThrows(DomibusRateLimitException.class,
                 () -> service.tryConsume(BLUE, null, Map.of(), 1));
-        for (long cost : new long[]{0, -1}) {
-            DomibusRateLimitException failure = assertThrows(DomibusRateLimitException.class,
-                    () -> service.tryConsume(BLUE, RateLimitDirection.RECEIVING, Map.of(), cost));
-            assertTrue(failure.getMessage().contains("requestCost"));
-            assertFalse(failure instanceof DomibusRateLimitStorageException);
-        }
+        DomibusRateLimitException invalidSize = assertThrows(DomibusRateLimitException.class,
+                () -> service.tryConsume(BLUE, RateLimitDirection.RECEIVING, Map.of(), -1L));
+        assertTrue(invalidSize.getMessage().contains("payloadSizeBytes"));
+        assertFalse(invalidSize instanceof DomibusRateLimitStorageException);
 
         overrides.setProperty(RECEIVING_RULE + ".priority", "invalid");
         ConfiguredRateLimiterService invalid = configuredService(new InMemoryRateLimiterStorage());

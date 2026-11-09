@@ -79,6 +79,10 @@ public class RateLimitDecision implements Serializable {
         return grantedUnits;
     }
 
+    /**
+     * Returns the balance observed after a debit, or zero for a decision that did not inspect a
+     * local lease. A zero-byte acceptance therefore provides no measurement of available quota.
+     */
     public long getRemainingLocalUnits() {
         return remainingLocalUnits;
     }

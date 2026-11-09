@@ -1,5 +1,6 @@
 package eu.domibus.core.ratelimit;
 
+import com.hazelcast.config.Config;
 import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainService;
@@ -25,7 +26,7 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
  * The changed properties are restored after each test, because the context is shared with all other ITs.
  * <p>
  * The limiter service itself is not a Spring bean yet, so it is built around the context's configuration
- * with local storage and a fixed clock.
+ * with a fixed clock and the storage selected by the test.
  *
  * @author Ionut Breaz
  */
@@ -95,9 +96,37 @@ abstract class AbstractRateLimiterIT extends AbstractTomcatTestIT {
         return configuredService(new DefaultRateLimiterService(new InMemoryRateLimiterStorage(), FIXED_CLOCK, 1000L));
     }
 
+    /** Builds a configured service using the supplied limiter for local storage. */
     protected ConfiguredRateLimiterService configuredService(RateLimiterService limiter) {
-        return new ConfiguredRateLimiterService(rateLimiterConfigurationProvider,
-                new RateLimiterServiceProvider(Map.of(RateLimiterStorageType.LOCAL, limiter)), domainContextProvider);
+        return configuredService(RateLimiterStorageType.LOCAL, limiter);
+    }
+
+    /** Registers the test limiter under the storage strategy selected by the domain properties. */
+    protected ConfiguredRateLimiterService configuredService(RateLimiterStorageType storageType, RateLimiterService limiter) {
+        RateLimiterServiceProvider provider = new RateLimiterServiceProvider(Map.of(storageType, limiter));
+        return new ConfiguredRateLimiterService(rateLimiterConfigurationProvider, provider, domainContextProvider);
+    }
+
+    /**
+     * Configures a loopback-only Hazelcast test member on an ephemeral port. Callers use a unique cluster name
+     * for isolation and may supply an explicit TCP seed when a scenario needs a second member.
+     */
+    static Config memberConfiguration(String clusterName) {
+        Config config = new Config().setClusterName(clusterName);
+        config.setProperty("hazelcast.phone.home.enabled", "false");
+        config.setProperty("hazelcast.shutdownhook.enabled", "false");
+        config.setProperty("hazelcast.wait.seconds.before.join", "0");
+        config.setProperty("hazelcast.operation.thread.count", "2");
+        config.setProperty("hazelcast.operation.generic.thread.count", "2");
+        config.setProperty("hazelcast.io.input.thread.count", "1");
+        config.setProperty("hazelcast.io.output.thread.count", "1");
+        config.setProperty("hazelcast.partition.count", "17");
+        config.getNetworkConfig().setPort(0).setPortAutoIncrement(false);
+        config.getNetworkConfig().getInterfaces().setEnabled(true).addInterface("127.0.0.1");
+        config.getNetworkConfig().getJoin().getAutoDetectionConfig().setEnabled(false);
+        config.getNetworkConfig().getJoin().getMulticastConfig().setEnabled(false);
+        config.getNetworkConfig().getJoin().getTcpIpConfig().setEnabled(true);
+        return config;
     }
 
     private void restore(DomainProperty property, String originalValue) {

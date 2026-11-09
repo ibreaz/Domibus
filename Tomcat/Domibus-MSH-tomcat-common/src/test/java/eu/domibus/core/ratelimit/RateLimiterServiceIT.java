@@ -37,6 +37,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+import static eu.domibus.core.ratelimit.AbstractRateLimiterIT.memberConfiguration;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -670,24 +671,6 @@ class RateLimiterServiceIT extends AbstractTomcatTestIT {
         // configuration with expiration disabled so elapsed wall time cannot interfere with them.
         return new HazelcastRateLimiterStorage(member, RateLimiterHazelcastMapConfiguration.builder()
                 .mapName(mapName).backupCount(1).timeToLiveSeconds(0).maxIdleSeconds(0).build());
-    }
-
-    private static Config memberConfiguration(String clusterName) {
-        Config config = new Config().setClusterName(clusterName);
-        config.setProperty("hazelcast.phone.home.enabled", "false");
-        config.setProperty("hazelcast.shutdownhook.enabled", "false");
-        config.setProperty("hazelcast.wait.seconds.before.join", "0");
-        config.setProperty("hazelcast.operation.thread.count", "2");
-        config.setProperty("hazelcast.operation.generic.thread.count", "2");
-        config.setProperty("hazelcast.io.input.thread.count", "1");
-        config.setProperty("hazelcast.io.output.thread.count", "1");
-        config.setProperty("hazelcast.partition.count", "17");
-        config.getNetworkConfig().setPort(0).setPortAutoIncrement(false);
-        config.getNetworkConfig().getInterfaces().setEnabled(true).addInterface("127.0.0.1");
-        config.getNetworkConfig().getJoin().getAutoDetectionConfig().setEnabled(false);
-        config.getNetworkConfig().getJoin().getMulticastConfig().setEnabled(false);
-        config.getNetworkConfig().getJoin().getTcpIpConfig().setEnabled(true);
-        return config;
     }
 
     /**

@@ -1,6 +1,7 @@
 package eu.domibus.core.certificate;
 
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -55,8 +56,13 @@ class Pkcs12KeyPasswordTest {
 
     private static final Map<String, byte[]> STORES = new HashMap<>();
 
+    private static Provider initialBouncyCastle;
+
+    private static int initialBouncyCastlePosition;
+
     @BeforeAll
     static void createStoreVariants() throws Exception {
+        rememberInitialBouncyCastle();
         removeBouncyCastle();
         KeyStore original = loadWithProvider(readOriginalStore(), "PKCS12", "SUN");
 
@@ -65,12 +71,19 @@ class Pkcs12KeyPasswordTest {
         STORES.put(LEGACY_DIFFERENT_PASSWORDS, copyStore(original, "PKCS12", true, true));
         STORES.put(LEGACY_SAME_PASSWORD, copyStore(original, "PKCS12", true, false));
         STORES.put(JKS_DIFFERENT_PASSWORDS, copyStore(original, "JKS", false, true));
-        System.out.printf("done");
     }
 
     @AfterEach
     void cleanProviders() {
         removeBouncyCastle();
+    }
+
+    @AfterAll
+    static void restoreInitialBouncyCastle() {
+        removeBouncyCastle();
+        if (initialBouncyCastle != null) {
+            Security.insertProviderAt(initialBouncyCastle, initialBouncyCastlePosition);
+        }
     }
 
     @Test
@@ -397,6 +410,16 @@ class Pkcs12KeyPasswordTest {
         BouncyCastleProvider provider = new BouncyCastleProvider();
         provider.remove("Alg.Alias.SecretKeyFactory.PBE");
         Security.insertProviderAt(provider, position);
+    }
+
+    /**
+     * Keeps the BouncyCastle provider registered before this test, if any, so it can be put back at the same position.
+     */
+    private static void rememberInitialBouncyCastle() {
+        initialBouncyCastle = Security.getProvider(BouncyCastleProvider.PROVIDER_NAME);
+        if (initialBouncyCastle != null) {
+            initialBouncyCastlePosition = positionOf(BouncyCastleProvider.PROVIDER_NAME);
+        }
     }
 
     private static void removeBouncyCastle() {

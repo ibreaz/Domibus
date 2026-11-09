@@ -647,7 +647,7 @@ public class CertificateServiceImpl implements CertificateService {
         try {
             return Optional.of(srcStore.getEntry(alias, protection));
         } catch (UnrecoverableEntryException e) {
-            LOG.trace("Could not read the key entry [{}] with the provided password", alias, e);
+            LOG.warn("Could not read the key entry [{}] with the provided password", alias, e);
             return Optional.empty();
         }
     }

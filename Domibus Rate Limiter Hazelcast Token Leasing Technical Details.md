@@ -765,7 +765,7 @@ For PAYLOAD_SIZE rules, the configured limit, lease sizes in units, local remain
 
 Variable byte costs use the cost-aware rejection cache in section 4.4.3 rather than an unconditional per-key denial: a rejection for a large payload does not establish that a smaller payload cannot fit. The receiving metric for AS4 attachment payloads is defined in section 4.5.2, absence of attachments versus unavailable size is covered in section 4.5.3, and requests exceeding the entire allowance are covered in section 4.5.4. Measurement for other integration points remains a separate decision.
 
-The acceptance cases for local and Hazelcast storage exercise messages matching both cost types, with enough quota under one rule to isolate exhaustion of the other. Execution of the updated cases is pending.
+The Tomcat integration tests in `RateLimiterRequestCostIT` passed with local and Hazelcast storage. They verify that count and byte limits can exhaust independently, that zero and missing sizes preserve prefetched bytes, and that switching a live count rule to bytes starts a fresh byte quota.
 
 #### 4.5.2 Count Received Attachment Bytes Before AS4 Decompression
 

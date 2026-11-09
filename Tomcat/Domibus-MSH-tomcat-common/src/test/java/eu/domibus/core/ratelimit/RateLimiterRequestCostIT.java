@@ -126,6 +126,61 @@ class RateLimiterRequestCostIT extends AbstractRateLimiterIT {
     }
 
     /**
+     * An empty payload and a failed measurement each leave an existing byte lease available to the next
+     * measured request. Both current-domain overloads use the same quota as the explicit-domain call.
+     */
+    @ParameterizedTest
+    @EnumSource(RateLimiterStorageType.class)
+    void emptyAndUnmeasuredPayloadsPreservePrefetchedBytes(RateLimiterStorageType storageType) {
+        changeProperty(RECEIVING_RULE + ".costType", "PAYLOAD_SIZE");
+        configureReceivingQuotaAsOneLease(6);
+        ConfiguredRateLimiterService service = configuredService(storageType);
+
+        RateLimiterEvaluationResult first = service.tryConsume(RECEIVING, Map.of(), 2);
+        assertTrue(first.isAccepted());
+        assertEquals(4L, first.getDecisions().get(0).getRemainingLocalUnits());
+
+        RateLimiterEvaluationResult empty = service.tryConsume(RECEIVING, Map.of(), 0);
+        assertTrue(empty.isAccepted());
+        DomibusRateLimitException missing = assertThrows(DomibusRateLimitException.class,
+                () -> service.tryConsume(RECEIVING, Map.of()));
+        assertTrue(missing.getMessage().contains("receivingGlobal"));
+
+        RateLimiterEvaluationResult lastFourBytes = service.tryConsume(DEFAULT_DOMAIN, RECEIVING, Map.of(), 4);
+        assertTrue(lastFourBytes.isAccepted());
+        assertEquals(0L, lastFourBytes.getDecisions().get(0).getGrantedUnits());
+        RateLimiterEvaluationResult exhausted = service.tryConsume(RECEIVING, Map.of(), 1);
+        assertFalse(exhausted.isAccepted());
+        assertEquals(RateLimitOutcome.QUOTA_EXHAUSTED, exhausted.getRejectedDecision().getOutcome());
+    }
+
+    /**
+     * Switching a live receiving rule from message counts to bytes starts fresh byte quota. The earlier
+     * count lease and its reservation still exist when the same service evaluates the changed rule.
+     */
+    @ParameterizedTest
+    @EnumSource(RateLimiterStorageType.class)
+    void changingCountRuleToBytesStartsASeparateByteQuota(RateLimiterStorageType storageType) {
+        configureReceivingQuotaAsOneLease(3);
+        ConfiguredRateLimiterService service = configuredService(storageType);
+
+        RateLimiterEvaluationResult counted = service.tryConsume(DEFAULT_DOMAIN, RECEIVING, Map.of(), 4);
+        assertTrue(counted.isAccepted());
+        assertEquals(2L, counted.getDecisions().get(0).getRemainingLocalUnits());
+
+        changeProperty(RECEIVING_RULE + ".costType", "PAYLOAD_SIZE");
+        RateLimiterEvaluationResult twoBytes = service.tryConsume(DEFAULT_DOMAIN, RECEIVING, Map.of(), 2);
+        assertTrue(twoBytes.isAccepted());
+        assertEquals(3L, twoBytes.getDecisions().get(0).getGrantedUnits());
+        assertEquals(1L, twoBytes.getDecisions().get(0).getRemainingLocalUnits());
+        RateLimiterEvaluationResult lastByte = service.tryConsume(DEFAULT_DOMAIN, RECEIVING, Map.of(), 1);
+        assertTrue(lastByte.isAccepted());
+        RateLimiterEvaluationResult exhausted = service.tryConsume(DEFAULT_DOMAIN, RECEIVING, Map.of(), 1);
+        assertFalse(exhausted.isAccepted());
+        assertEquals(RateLimitOutcome.QUOTA_EXHAUSTED, exhausted.getRejectedDecision().getOutcome());
+    }
+
+    /**
      * Omitted size matters only when the matching byte rule is reached. Earlier count debits are retained
      * on an input error, so an exhausted count rule can reject before a later byte rule needs a measurement.
      */
@@ -203,6 +258,14 @@ class RateLimiterRequestCostIT extends AbstractRateLimiterIT {
         HazelcastRateLimiterStorage storage = new HazelcastRateLimiterStorage(member, settings);
         DefaultRateLimiterService limiter = new DefaultRateLimiterService(storage, FIXED_CLOCK, 10000L);
         return configuredService(storageType, limiter);
+    }
+
+    /** The first acquisition reserves the full allowance so a later call can use only its unspent units. */
+    private void configureReceivingQuotaAsOneLease(long limit) {
+        String units = Long.toString(limit);
+        changeProperty(RECEIVING_RULE + ".limit", units);
+        changeProperty(RECEIVING_RULE + ".max.lease.units", units);
+        changeProperty(RECEIVING_RULE + ".max.lease.percentage", "100");
     }
 
     /** Uses one-byte batches so each positive message reserves exactly its measured size. */

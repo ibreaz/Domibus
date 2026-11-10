@@ -11,9 +11,14 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabase;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseBuilder;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseType;
+import org.springframework.session.config.SessionRepositoryCustomizer;
+import org.springframework.session.jdbc.JdbcIndexedSessionRepository;
 import org.springframework.session.jdbc.config.annotation.SpringSessionDataSource;
+import org.springframework.session.jdbc.config.annotation.web.http.EnableJdbcHttpSession;
 import org.springframework.session.web.http.CookieSerializer;
 import org.springframework.session.web.http.DefaultCookieSerializer;
+
+import java.time.Duration;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 
@@ -24,6 +29,7 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
  * @since 5.0
  */
 @Configuration
+@EnableJdbcHttpSession
 public class DomibusSessionConfiguration {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DomibusSessionConfiguration.class);
@@ -47,12 +53,25 @@ public class DomibusSessionConfiguration {
     }
 
     @Bean
+    public SessionRepositoryCustomizer<JdbcIndexedSessionRepository> sessionRepositoryCustomizer() {
+        return sessionRepository -> {
+            int timeout = domibusPropertyProvider.getIntegerProperty(DOMIBUS_UI_SESSION_TIMEOUT);
+            if (timeout <= 0) {
+                LOG.info("Session timeout should be positive, not [{}].", timeout);
+                return;
+            }
+
+            sessionRepository.setDefaultMaxInactiveInterval(Duration.ofMinutes(timeout));
+            LOG.info("Session timeout set to [{}] minutes.", timeout);
+        };
+    }
+
+    @Bean
     public CookieSerializer cookieSerializer() {
         DefaultCookieSerializer serializer = new DefaultCookieSerializer();
 
         setName(serializer);
         setSecure(serializer);
-        setTimeout(serializer);
         setSameSite(serializer);
         setJvmRoute(serializer);
 
@@ -67,17 +86,6 @@ public class DomibusSessionConfiguration {
     private void setName(DefaultCookieSerializer serializer) {
         serializer.setCookieName(SESSION_COOKIE_NAME);
         LOG.info("Session cookie name set to [{}].", SESSION_COOKIE_NAME);
-    }
-
-    private void setTimeout(DefaultCookieSerializer serializer) {
-        int timeout = domibusPropertyProvider.getIntegerProperty(DOMIBUS_UI_SESSION_TIMEOUT);
-        if (timeout <= 0) {
-            LOG.info("Session timeout should be positive, not [{}].", timeout);
-            return;
-        }
-
-        serializer.setCookieMaxAge(timeout * 60);
-        LOG.info("Session timeout set to [{}].", timeout);
     }
 
     private void setSecure(DefaultCookieSerializer serializer) {

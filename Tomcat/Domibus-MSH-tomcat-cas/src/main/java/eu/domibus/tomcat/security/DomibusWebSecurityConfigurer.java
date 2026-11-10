@@ -17,7 +17,6 @@ import org.springframework.security.config.annotation.web.builders.WebSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.web.access.ExceptionTranslationFilter;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
-import org.springframework.session.jdbc.config.annotation.web.http.EnableJdbcHttpSession;
 import org.springframework.web.servlet.handler.HandlerMappingIntrospector;
 
 import static eu.domibus.tomcat.security.DomibusCasConfigurer.*;
@@ -26,7 +25,6 @@ import static org.springframework.http.HttpMethod.GET;
 @Conditional(SecurityExternalAuthProviderCondition.class)
 @EnableWebSecurity
 @EnableMethodSecurity
-@EnableJdbcHttpSession
 @Configuration
 public class DomibusWebSecurityConfigurer extends AbstractWebSecurityConfigurerAdapter {
 

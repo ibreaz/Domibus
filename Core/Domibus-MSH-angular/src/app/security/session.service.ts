@@ -20,8 +20,17 @@ import {Subscription, timer} from 'rxjs';
  * */
 @Injectable()
 export class SessionService implements OnDestroy {
+  public static readonly DEFAULT_ACTIVITY_KEEP_ALIVE_INTERVAL_MS = 60000;
+
   extAuthProviderEnabled = false;
+  activityKeepAliveIntervalMs = SessionService.DEFAULT_ACTIVITY_KEEP_ALIVE_INTERVAL_MS;
   private timerSubscription: Subscription;
+  private lastActivityPingTime = 0;
+  private keepAliveInFlight = false;
+  private keepAliveCallback: () => Promise<boolean>;
+  private activityListenersRegistered = false;
+  private readonly activityEvents = ['keydown', 'mousedown', 'click'];
+  private readonly boundOnUserActivity = () => this.onUserActivity();
 
   constructor(private router: Router, private dialogsService: DialogsService,
               private domibusInfoService: DomibusInfoService) {
@@ -112,7 +121,7 @@ export class SessionService implements OnDestroy {
     });
   }
 
-  private isExtAuthProviderEnabled(): boolean {
+  isExtAuthProviderEnabled(): boolean {
     return this.extAuthProviderEnabled;
   }
 
@@ -120,7 +129,12 @@ export class SessionService implements OnDestroy {
     this.clearSessionStorage();
   }
 
-  checkSessionState() {
+  checkSessionState(keepAliveCallback?: () => Promise<boolean>) {
+    if (keepAliveCallback) {
+      this.keepAliveCallback = keepAliveCallback;
+    }
+    this.lastActivityPingTime = Date.now();
+    this.registerActivityListeners();
     if (this.timerSubscription) {
       this.timerSubscription.unsubscribe();
     }
@@ -128,7 +142,50 @@ export class SessionService implements OnDestroy {
       .subscribe(everyThreeSeconds => this.refreshUsingSessionState());
   }
 
+  private registerActivityListeners() {
+    if (this.activityListenersRegistered || typeof document === 'undefined') {
+      return;
+    }
+    this.activityEvents.forEach(eventName =>
+      document.addEventListener(eventName, this.boundOnUserActivity, true)
+    );
+    this.activityListenersRegistered = true;
+  }
+
+  private unregisterActivityListeners() {
+    if (!this.activityListenersRegistered || typeof document === 'undefined') {
+      return;
+    }
+    this.activityEvents.forEach(eventName =>
+      document.removeEventListener(eventName, this.boundOnUserActivity, true)
+    );
+    this.activityListenersRegistered = false;
+  }
+
+  private onUserActivity() {
+    if (this.getCurrentSession() !== SessionState.ACTIVE || !this.keepAliveCallback || this.keepAliveInFlight) {
+      return;
+    }
+    if (this.router.url.match(/\/(login|logout)(\?.*)?$/)) {
+      return;
+    }
+    const now = Date.now();
+    if (now - this.lastActivityPingTime < this.activityKeepAliveIntervalMs) {
+      return;
+    }
+    this.lastActivityPingTime = now;
+    this.keepAliveInFlight = true;
+    this.keepAliveCallback()
+      .catch(() => false)
+      .then(() => {
+        this.keepAliveInFlight = false;
+      });
+  }
+
   ngOnDestroy() {
-    this.timerSubscription.unsubscribe();
+    this.unregisterActivityListeners();
+    if (this.timerSubscription) {
+      this.timerSubscription.unsubscribe();
+    }
   }
 }

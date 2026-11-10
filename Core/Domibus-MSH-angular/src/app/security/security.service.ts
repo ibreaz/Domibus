@@ -1,4 +1,4 @@
-﻿import {Injectable, Injector} from '@angular/core';
+import {Injectable, Injector} from '@angular/core';
 import {HttpClient} from '@angular/common/http';
 import 'rxjs/add/operator/map';
 import {User} from './user';
@@ -79,7 +79,7 @@ export class SecurityService {
       this.router.navigate([changePassword.redirectUrl]);
     } else {
       this.router.navigate([returnUrl]);
-      this.sessionService.checkSessionState();
+      this.sessionService.checkSessionState(() => this.keepAliveSession());
     }
   }
 
@@ -166,12 +166,21 @@ export class SecurityService {
   async isAuthenticated(): Promise<boolean> {
     // we 'ping' the server to check whether we are connected
     try {
-      await this.isUserConnected();
-      return true;
+      const res: any = await this.isUserConnected();
+      return res === true || res === 'true';
     } catch (err) {
       console.log('Error while calling isUserConnected: ', err);
       return false;
     }
+  }
+
+  private async keepAliveSession(): Promise<boolean> {
+    const connected = await this.isAuthenticated();
+    if (!connected && this.sessionService.getCurrentSession() === SessionState.ACTIVE) {
+      this.clearAppData(SessionState.EXPIRED_INACTIVITY_OR_ERROR);
+      this.router.navigate([this.sessionService.isExtAuthProviderEnabled() ? '/logout' : '/login']);
+    }
+    return connected;
   }
 
   isCurrentUserSuperAdmin(): boolean {
@@ -254,7 +263,7 @@ export class SecurityService {
     currentUser.defaultPasswordUsed = false;
     this.updateCurrentUser(currentUser);
 
-    this.sessionService.checkSessionState();
+    this.sessionService.checkSessionState(() => this.keepAliveSession());
 
     return res;
   }
@@ -331,6 +340,9 @@ export class SecurityService {
           this.updateCurrentUser(user);
           this.domainService.setAppTitle();
           this.sessionService.updateCurrentSession(SessionState.ACTIVE);
+          if (!this.shouldChangePassword().response) {
+            this.sessionService.checkSessionState(() => this.keepAliveSession());
+          }
         } else {
           console.warn(getUserFn + ' method returned an empty user.');
         }

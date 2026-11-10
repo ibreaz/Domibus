@@ -15,7 +15,6 @@ import org.springframework.security.config.annotation.web.builders.WebSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.session.jdbc.config.annotation.web.http.EnableJdbcHttpSession;
 import org.springframework.web.servlet.handler.HandlerMappingIntrospector;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_HTTP_SECURITY_STRICT_TRANSPORT_SECURITY;
@@ -29,7 +28,6 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
 @Conditional(SecurityInternalAuthProviderCondition.class)
 @Configuration
 @EnableWebSecurity
-@EnableJdbcHttpSession
 @EnableMethodSecurity
 public class SecurityAdminConsoleConfiguration extends AbstractWebSecurityConfigurerAdapter {
 

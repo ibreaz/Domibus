@@ -30,8 +30,8 @@ export class ExtendedHttpInterceptor implements HttpInterceptor {
 
     return next.handle(request).pipe(
       catchError((error: HttpErrorResponse) => {
-        if (error.status === Server.HTTP_FORBIDDEN) {
-          console.log(`ExtendedHttpClient: received ${Server.HTTP_FORBIDDEN}`);
+        if (error.status === Server.HTTP_UNAUTHORIZED || error.status === Server.HTTP_FORBIDDEN) {
+          console.log(`ExtendedHttpClient: received ${error.status}`);
           this.httpEventService.requestForbiddenEvent(error);
         }
         return throwError(error);

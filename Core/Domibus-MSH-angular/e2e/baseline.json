@@ -714,6 +714,13 @@
       "hasPasswordInput": true,
       "loginBtnDisabledWhenEmpty": true,
       "loginBtnDisabledWhenFilled": false
+    },
+    "sessionKeepAliveAndExpiration": {
+      "keepAlivePingCountBeforeInterval": 0,
+      "keepAlivePingCountAfterInterval": 1,
+      "expiredDialogOpened": true,
+      "sessionStateInStorage": "You have been logged out because of inactivity or missing access permissions.",
+      "redirectedToLogin": true
     }
   },
   "consoleErrors": [],

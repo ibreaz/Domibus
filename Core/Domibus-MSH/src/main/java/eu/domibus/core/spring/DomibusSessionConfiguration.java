@@ -24,14 +24,14 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_UI_SESSION_DATABASE_UNIQUE_NAME;
 
 /**
- * Beans and configuration needed by Spring Session
+ * Configures Spring Session JDBC storage, sliding session inactivity timeout, and session cookie attributes
+ * for the Admin Console HTTP session.
  *
  * @author Ion Perpegel
  * @since 5.0
  */
 @Configuration
 @Conditional(SecurityInternalAuthProviderCondition.class)
-@EnableJdbcHttpSession
 public class DomibusSessionConfiguration {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DomibusSessionConfiguration.class);
@@ -54,6 +54,14 @@ public class DomibusSessionConfiguration {
                 .build();
     }
 
+    /**
+     * Applies the {@code domibus.ui.session.timeout} property (in minutes) as the server-side
+     * sliding inactivity timeout on {@link JdbcIndexedSessionRepository}.
+     * <p>
+     * {@link EnableJdbcHttpSession#maxInactiveIntervalInSeconds()} only accepts a compile-time constant,
+     * so this customizer configures the repository at runtime from Domibus properties. Each authenticated
+     * request updates the session's last accessed time and extends its expiration window.
+     */
     @Bean
     public SessionRepositoryCustomizer<JdbcIndexedSessionRepository> sessionRepositoryCustomizer() {
         return sessionRepository -> {
@@ -68,6 +76,14 @@ public class DomibusSessionConfiguration {
         };
     }
 
+    /**
+     * Configures the {@code JSESSIONID} cookie serializer.
+     * <p>
+     * {@code cookieMaxAge} is intentionally left at its default ({@code -1}, browser session cookie)
+     * because Spring Session writes the session cookie only when a session is created, not on subsequent
+     * requests; setting a positive {@code Max-Age} would expire the cookie at a fixed time after login
+     * even while the user is active.
+     */
     @Bean
     public CookieSerializer cookieSerializer() {
         DefaultCookieSerializer serializer = new DefaultCookieSerializer();

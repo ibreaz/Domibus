@@ -167,6 +167,7 @@ export class SecurityService {
     // we 'ping' the server to check whether we are connected
     try {
       const res: any = await this.isUserConnected();
+      // Compare explicitly against boolean/string 'true' so a string 'false' response is not treated as truthy
       return res === true || res === 'true';
     } catch (err) {
       console.log('Error while calling isUserConnected: ', err);
@@ -174,6 +175,10 @@ export class SecurityService {
     }
   }
 
+  /**
+   * Pings the backend connection endpoint so Spring Session updates the session's last accessed time;
+   * if the server session has already expired, marks the UI session as expired and redirects to login/logout.
+   */
   private async keepAliveSession(): Promise<boolean> {
     const connected = await this.isAuthenticated();
     if (!connected && this.sessionService.getCurrentSession() === SessionState.ACTIVE) {
@@ -340,6 +345,7 @@ export class SecurityService {
           this.updateCurrentUser(user);
           this.domainService.setAppTitle();
           this.sessionService.updateCurrentSession(SessionState.ACTIVE);
+          // Start session monitoring on app reload as well; when a password change is required, changePassword() starts it afterwards
           if (!this.shouldChangePassword().response) {
             this.sessionService.checkSessionState(() => this.keepAliveSession());
           }

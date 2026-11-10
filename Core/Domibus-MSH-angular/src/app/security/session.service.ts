@@ -129,10 +129,15 @@ export class SessionService implements OnDestroy {
     this.clearSessionStorage();
   }
 
+  /**
+   * Starts periodic cross-tab session state synchronization and registers throttled DOM activity
+   * listeners that invoke {@code keepAliveCallback} to extend the server-side session while active.
+   */
   checkSessionState(keepAliveCallback?: () => Promise<boolean>) {
     if (keepAliveCallback) {
       this.keepAliveCallback = keepAliveCallback;
     }
+    // Login or app initialization just touched the server session; wait a full interval before the first ping
     this.lastActivityPingTime = Date.now();
     this.registerActivityListeners();
     if (this.timerSubscription) {
@@ -146,6 +151,7 @@ export class SessionService implements OnDestroy {
     if (this.activityListenersRegistered || typeof document === 'undefined') {
       return;
     }
+    // Use capture phase (true) so events are observed even when child components call stopPropagation()
     this.activityEvents.forEach(eventName =>
       document.addEventListener(eventName, this.boundOnUserActivity, true)
     );
@@ -162,10 +168,16 @@ export class SessionService implements OnDestroy {
     this.activityListenersRegistered = false;
   }
 
+  /**
+   * Throttles UI activity notifications to at most once per {@link activityKeepAliveIntervalMs}
+   * so client-side navigation and interaction extend the server-side sliding session timeout
+   * without flooding the backend on every input event.
+   */
   private onUserActivity() {
     if (this.getCurrentSession() !== SessionState.ACTIVE || !this.keepAliveCallback || this.keepAliveInFlight) {
       return;
     }
+    // Ignore input on the login/logout screens
     if (this.router.url.match(/\/(login|logout)(\?.*)?$/)) {
       return;
     }

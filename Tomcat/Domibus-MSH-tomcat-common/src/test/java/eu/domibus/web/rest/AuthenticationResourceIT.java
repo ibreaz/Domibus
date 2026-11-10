@@ -80,6 +80,7 @@ class AuthenticationResourceIT extends BaseResourceIT {
 
     @Test
     void sessionTimeoutConfigurationAndSlidingExpiration() throws Exception {
+        // Include springSessionRepositoryFilter before springSecurity() so MockMvc persists and updates sessions via JdbcIndexedSessionRepository
         this.mockMvc = MockMvcBuilders.webAppContextSetup(context)
                 .addFilters(springSessionRepositoryFilter)
                 .apply(springSecurity())

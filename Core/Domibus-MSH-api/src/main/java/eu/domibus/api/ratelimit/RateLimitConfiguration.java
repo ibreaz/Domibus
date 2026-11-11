@@ -22,7 +22,7 @@ public class RateLimitConfiguration implements Serializable {
     protected final int maxBuckets;
     protected final long accountingHorizonMillis;
     protected final int bucketCount;
-    protected final long maxLeaseUnits;
+    protected final long leaseBatchUnits;
     protected final int maxLeasePercentage;
     protected final RateLimitCostType costType;
 
@@ -33,7 +33,7 @@ public class RateLimitConfiguration implements Serializable {
         this.bucketMillis = requirePositive(builder.bucketMillis, "bucketMillis");
         requirePositive(builder.maxBuckets, "maxBuckets");
         this.maxBuckets = builder.maxBuckets;
-        this.maxLeaseUnits = requirePositive(builder.maxLeaseUnits, "maxLeaseUnits");
+        this.leaseBatchUnits = requirePositive(builder.leaseBatchUnits, "leaseBatchUnits");
         this.maxLeasePercentage = requirePercentage(builder.maxLeasePercentage, "maxLeasePercentage");
         this.costType = requireNotNull(builder.costType, "costType");
         if (bucketMillis > windowMillis) {
@@ -53,30 +53,24 @@ public class RateLimitConfiguration implements Serializable {
     /**
      * Calculates the preferred number of units to request when acquiring a new local lease.
      * <p>
-     * The prefetch batch is limited by both {@code maxLeaseUnits} and
-     * {@code floor(limit * maxLeasePercentage / 100)}, with a minimum of one unit.
-     * The result is then raised to {@code requestCost} if needed: batch caps must not prevent a
-     * single request from acquiring enough units. For example, with a limit of 1,000, a 10-percent
-     * cap and {@code maxLeaseUnits = 20}, a cost of 1 requests 20 units, while a cost of 30 requests 30.
-     * <p>
-     * This is a preferred batch size, not a grant or an admission decision. Storage may grant fewer
-     * units if it can still cover the current request. The service separately handles costs above
-     * the rule limit; this method does not clamp such costs to the limit or reject them.
+     * The normal batch starts at {@code leaseBatchUnits}. The percentage setting can reduce it
+     * to {@code floor(limit * maxLeasePercentage / 100)}, with a minimum of one unit.
+     * A request that needs more units than the normal batch asks for its full shortfall.
+     * With a normal batch of ten, a six-unit request holding four asks for ten units and can
+     * proceed with a grant of two while its four held units remain valid.
      *
-     * @param requestCost positive cost of the current request, in the rule's configured unit
-     * @return preferred lease size, always at least {@code requestCost}
-     * @throws DomibusRateLimitException if {@code requestCost} is not positive
+     * @param additionalUnits positive number of units still needed after accounting for valid local leases
+     * @return preferred lease size, always at least {@code additionalUnits}
+     * @throws DomibusRateLimitException if {@code additionalUnits} is not positive
      */
-    public long calculateRequestedUnits(long requestCost) {
-        requirePositive(requestCost, "requestCost");
+    public long calculateRequestedUnits(long additionalUnits) {
+        requirePositive(additionalUnits, "additionalUnits");
         // Split the multiplication to avoid limit * percentage overflowing before division by 100.
         // Integer division rounds down; keep one unit when the percentage-derived allowance is below one.
         final long percentageLease = Math.max(1L,
                 (limit / 100L) * maxLeasePercentage + (limit % 100L) * maxLeasePercentage / 100L);
-        // The smaller cap controls prefetching for subsequent requests.
-        final long configuredLease = Math.max(1L, Math.min(maxLeaseUnits, percentageLease));
-        // A single request can exceed the prefetch caps and must still be covered in full.
-        return Math.max(requestCost, configuredLease);
+        final long normalBatchUnits = Math.max(1L, Math.min(leaseBatchUnits, percentageLease));
+        return Math.max(additionalUnits, normalBatchUnits);
     }
 
     /**
@@ -167,8 +161,8 @@ public class RateLimitConfiguration implements Serializable {
         return bucketCount;
     }
 
-    public long getMaxLeaseUnits() {
-        return maxLeaseUnits;
+    public long getLeaseBatchUnits() {
+        return leaseBatchUnits;
     }
 
     public int getMaxLeasePercentage() {
@@ -186,7 +180,7 @@ public class RateLimitConfiguration implements Serializable {
         protected long windowMillis;
         protected long bucketMillis;
         protected int maxBuckets;
-        protected long maxLeaseUnits;
+        protected long leaseBatchUnits;
         protected int maxLeasePercentage;
         protected RateLimitCostType costType;
 
@@ -218,8 +212,8 @@ public class RateLimitConfiguration implements Serializable {
             return this;
         }
 
-        public Builder maxLeaseUnits(long maxLeaseUnits) {
-            this.maxLeaseUnits = maxLeaseUnits;
+        public Builder leaseBatchUnits(long leaseBatchUnits) {
+            this.leaseBatchUnits = leaseBatchUnits;
             return this;
         }
 

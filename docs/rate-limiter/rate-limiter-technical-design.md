@@ -8,7 +8,7 @@ High-volume traffic can consume a disproportionate share of Domibus CPU, memory,
 
 The goal is to enforce those limits without writing to shared storage on every request. With `hazelcast` storage, nodes reserve small batches of units from shared cluster quota and consume them locally. With `local` storage, each node maintains independent in-memory quota, including when Domibus is deployed in a cluster. Rate limiting complements reverse-proxy/WAF protection; it does not directly bound concurrent connections, worker threads, total memory, or decompressed payload expansion.
 
-This document specifies required behavior, not a claim of complete implementation. Native asynchronous acquisition, one pending acquisition per local key, bounded waiting, cancellation, and expiry-aware late-grant publication are implemented. Lease pooling and holds, rejection caching, availability cooldown, idle-state cleanup, and the full configuration activation/invalidation lifecycle remain pending. Examples involving those capabilities describe target behavior.
+This document specifies required behavior, not a claim of complete implementation. Both storage strategies support pooled local leases, holds during refill, one pending acquisition per local key, bounded waiting, cancellation, and publication of unexpired late grants. Hazelcast submits acquisitions asynchronously. Rejection caching, availability cooldown, idle-state cleanup, and the full configuration activation/invalidation lifecycle remain pending. Examples involving those capabilities describe target behavior.
 
 Reading guide: [public API](#31-public-api-and-responsibilities), [design decisions](#4-design-decisions), [configuration](#11-configuration-guidance), and [future integrations](#16-future-transport-integrations).
 
@@ -49,7 +49,7 @@ Outside the core scope:
 | ResolvedRateLimitRule | Rule-evaluation boundary | Pairs a matched RateLimitKey with its RateLimitConfiguration. |
 | RateLimitConfiguration | Domibus node and EntryProcessor payload | Defines the rule ID, numeric limit, cost type, window, buckets, bucket ceiling, and lease controls. It has no configHash. |
 | RateLimiterClusterState | Hazelcast IMap value, or an entry in local storage | Stores aggregate reservations per time bucket for one complete storage key. Despite its name, both storage strategies use it. |
-| LocalRateLimitLease | Domibus node memory | Holds granted units and their local expiry. Pooling several grants requires the coordination described in section 4.4. |
+| LocalRateLimitLeasePool | Domibus node memory | Groups unspent units by their original expiry in the shared pool or in a waiting caller's hold. |
 | RateLimitLeaseResult | Storage acquisition result | Reports a confirmed grant with its expiry and remaining unreserved capacity, or a quota rejection with a retry delay. |
 | RateLimitAcquisitionBudget | One caller's evaluation | Carries one monotonic deadline shared across coordination, storage waiting, and matching rules. It does not own or cancel an acquisition. |
 
@@ -73,7 +73,7 @@ The call remains synchronous for Domibus callers, with asynchronous Hazelcast ac
 | --- | --- |
 | RateLimiterService | Public admission contract for one resolved rule; primary interface for core behavior tests. |
 | ConfiguredRateLimiterService | Resolves domain rules and selects each rule's cost. It evaluates them in order with one acquisition deadline, applies the storage-failure policy per rule, and returns the ordered outcomes and overall admission decision. |
-| DefaultRateLimiterService | Implements the core contract, local lease consumption, one pending acquisition per complete key, bounded waiting, and once-only grant publication. Lease pooling and holds remain pending. |
+| DefaultRateLimiterService | Pools valid units by expiry, holds a request’s local contribution during refill, coordinates one pending acquisition per complete key and enforces the caller’s waiting budget. |
 | RateLimiterStorage | Returns CompletionStage<RateLimitLeaseResult> from acquireLeaseAsync after submitting an atomic reservation for one complete storage key. Local storage completes its mutation directly; Hazelcast uses submitToKey. It does not interpret property syntax or message metadata. |
 
 The configured service handles a known zero-byte payload before invoking the positive-cost leasing API. Section 4.1.5 defines outcomes and retry semantics. Section 4.5 defines the size input and per-rule costs.
@@ -93,7 +93,7 @@ Domibus should keep both RateLimiterRule and RateLimitConfiguration. They descri
 | **Object** | **Responsibility** | **Used By** |
 | --- | --- | --- |
 | RateLimiterRule | Property-level, domain-scoped rule. It contains the rule name, description, enabled flag, direction, match expression, priority, and the limiter configuration. It answers whether a configured rule applies to the current request and controls evaluation order. | Configuration provider and rule resolution before rate limiting is executed. |
-| RateLimitConfiguration | Algorithm-level configuration. It contains ruleId, limit, windowMillis, bucketMillis, maxBuckets, maxLeaseUnits, maxLeasePercentage, and costType, plus the derived accounting horizon and bucket count. It answers how token-leasing accounting behaves once a rule applies. | DefaultRateLimiterService, Hazelcast EntryProcessor, and storage implementations. |
+| RateLimitConfiguration | Algorithm-level configuration. It contains ruleId, limit, windowMillis, bucketMillis, maxBuckets, leaseBatchUnits, maxLeasePercentage, and costType, plus the derived accounting horizon and bucket count. It answers how token-leasing accounting behaves once a rule applies. | DefaultRateLimiterService, Hazelcast EntryProcessor, and storage implementations. |
 | ResolvedRateLimitRule | Runtime boundary object created only after matching. It pairs the generated RateLimitKey with the RateLimitConfiguration that must be enforced. | ConfiguredRateLimiterService when evaluating all matching rules for a request. |
 
 This split keeps the core limiter generic. The token-leasing service and Hazelcast storage do not need to know about Domibus property syntax, enabled flags, descriptions, directions, match expressions, or priority. They receive only RateLimitKey, RateLimitConfiguration, and the request cost. Priority belongs only to RateLimiterRule: do not add it to RateLimitConfiguration, storage keys, or reservation state.
@@ -499,7 +499,7 @@ When Hazelcast grants 20 tokens, the coordinator adds them once to node A's loca
 
 Each thread has its own remaining waiting budget. If thread 2 times out first, only its wait ends; threads 1 and 3 can keep waiting within their budgets, and the acquisition remains tracked. A different key on node A does not wait for this operation. Node B can independently acquire tokens for the same shared limiter key. These waits concern the acquisition result, not the lifetime of thread 1; they do not mean calling Thread.join().
 
-Waiting does not itself grant admission. After waking, each thread must recheck the current lease's expiry and remaining units and consume its own request cost atomically. If a lease is too small to serve every waiting request, a subsequent acquisition may be needed, still with only one acquisition in progress for that key. Threads must not reuse a stale lease reference or assume that another thread's successful acquisition accepted their request too.
+Waiting does not itself grant admission. After waking, each thread rechecks the expiry and balance of its held units and the available leases before consuming its full cost atomically. If a lease is too small to serve every waiting request, a subsequent acquisition may be needed, still with only one acquisition in progress for that key. Threads must not reuse a stale lease reference or assume that another thread's successful acquisition accepted their request too.
 
 The per-key coordinator owns completion and installs each grant in the local pool at most once before notifying waiting callers. Do not let every waiter independently cache the same returned grant: sharing an acquisition shares one balance, not one copy of the balance per request. A caller's timeout ends only its wait, not the coordinator's ownership of the pending acquisition.
 
@@ -507,9 +507,7 @@ If acquisition is rejected or fails, the waiting threads must be released; quota
 
 DefaultRateLimiterService must coordinate acquisition and publication of local leases, with a second lease check after entering the per-key coordination mechanism. Ensure coordination state can be cleaned up without creating competing acquisitions for the same key. Verification criteria: cover a shared successful refill, insufficient grants, expiry while waiting, rejection, storage failure, and independence of different keys.
 
-Current implementation: DefaultRateLimiterService owns one coordinator per complete storage key. It atomically checks the local lease and registers a pending acquisition; concurrent callers join that operation. Completion publishes its unexpired grant once before releasing waiters, and each waiter rechecks and consumes its own cost under the coordinator. A shared denial is reused only when the caller's cost and numeric allowance match the acquisition's values; other callers may acquire again after it completes, using their remaining budget. Different keys and service instances remain independent. Periodic coordinator cleanup is still pending.
-
-The coordinator currently retains one local lease rather than the multiple-lease pool required by section 4.4.5. A balance too small for a larger request can still be discarded when that request starts a refill; this includes mixed-cost concurrent traffic. Pooling and attempt-owned holds remain separate pending work. The implemented coordination prevents overlapping acquisitions and duplicate publication but does not yet solve partial-balance reuse.
+DefaultRateLimiterService checks the available leases and registers each refill under the monitor for the complete storage key. A caller that needs six units and has four valid units locally holds those four and requests a minimum grant of two. Other callers can use available units or join the pending acquisition. On completion, the coordinator sets aside the needed part of a valid grant for the still-waiting caller with a partial contribution and makes excess units available to other callers. Each caller rechecks expiry before debiting its full cost. A shared denial applies only when its minimum grant and numeric allowance match the caller's current requirements. Periodic coordinator cleanup remains pending.
 
 #### 4.4.2 Cache Quota Rejections Locally for One-Token Requests
 
@@ -545,14 +543,14 @@ The planned local rejection entry must be cost-aware, with publication and inval
 
 #### 4.4.4 Allow a Single Request to Exceed the Normal Lease Batch Size
 
-maxLeaseUnits and maxLeasePercentage control normal lease batching, not an additional maximum request or payload size. When one eligible request needs more units than the normal batch, request enough units to cover that request. This exception must not increase the rule's total allowance or bypass the atomic available-quota check in storage.
+`leaseBatchUnits` sets the normal lease batch size in the rule's units. `maxLeasePercentage` can reduce this batch to a percentage of the rule's limit. When one eligible request needs more units than the normal batch, request enough units to cover that request. This exception must not increase the rule's total allowance or bypass the atomic available-quota check in storage.
 
 For example, a PAYLOAD_SIZE rule allows 100 MB per five minutes, and the configured normal lease batch is 10 MB. With no usable local units, a message costing 15 MB may obtain a 15 MB lease if sufficient unreserved quota remains. It must not be rejected solely because it exceeds the 10 MB batch size. If only 12 MB is currently available in storage, the 15 MB acquisition is temporarily rejected because it cannot cover the request. If the request exceeds the entire 100 MB allowance, the distinct rejection in section 4.5.4 applies when a new lease is needed.
 
-The normal batch is bounded by both maxLeaseUnits and the configured percentage of the rule limit, with a minimum of one unit. Account for usable local balances under section 4.4.5 before calculating the additional storage requirement. Only acquire a lease when additionalNeeded is positive:
+The normal batch is bounded by both leaseBatchUnits and the configured percentage of the rule limit, with a minimum of one unit. Account for usable local balances under section 4.4.5 before calculating the additional storage requirement. Only acquire a lease when additionalNeeded is positive:
 
 ```text
-normalBatch = min(maxLeaseUnits, max(1, floor(limit * maxLeasePercentage / 100)))
+normalBatch = min(leaseBatchUnits, max(1, floor(limit * maxLeasePercentage / 100)))
 additionalNeeded = max(0, requestCost - usableLocalUnits)
 requestedUnits = max(additionalNeeded, normalBatch)  // only when additionalNeeded > 0
 minimumUnits = additionalNeeded
@@ -577,6 +575,8 @@ Atomically check and consume the complete request cost across the eligible local
 Use the shortfall for both the minimum grant and the batch-size calculation in section 4.4.4. Keep the rejection cache aware of the denied additional-storage requirement as described in section 4.4.3. Normal rule ordering, no rollback of earlier rules, numeric-limit-change handling, and the distinct full-allowance rejection remain unchanged. Apply the same local pooling behavior with both storage strategies.
 
 The per-key local pool must support multiple valid lease balances and atomic earliest-expiry consumption. Coordinate refills under section 4.4.1. Verification criteria: cover partial balances, grants smaller than the normal batch but sufficient for the shortfall, expiry during acquisition, separate lease expiries, failed refills without partial consumption, concurrent consumers, and cache reuse after the local shortfall changes. Protect units during refill as defined in section 4.4.6 and apply the wait bound in section 4.4.7.
+
+The Tomcat `RateLimiterServiceIT` cases exercise admission, denied refills and batch sizing with local storage and embedded Hazelcast. `RateLimiterCoordinationIT` delays delivery of storage replies to check competing callers, expiry during refill and release of held units on timeout.
 
 #### 4.4.6 Hold Local Units for a Request Awaiting Refill
 
@@ -611,7 +611,7 @@ This property controls waiting for tokens, not the AS4 processing duration or th
 
 Acquisition waiting must propagate one budget through local coordination and storage waiting, use a Domibus-specific timeout outcome, and apply the configured failure policy. Verification criteria: cover queueing plus storage time sharing the budget, no budget reset on wakeups, release of holds, both storage-failure actions, expiry during waiting, and an outstanding operation completing after its caller timed out.
 
-Current implementation: domibus.rateLimiter.acquire.timeout.millis is shipped with default 1000, registered as cluster-aware domain metadata, and strictly read into DomainRateLimiterConfiguration. Values must be positive and representable as nanoseconds, at most 9223372036854 milliseconds; missing or invalid effective values are configuration errors. ConfiguredRateLimiterService creates one RateLimitAcquisitionBudget for the evaluation and passes it through every rule. A later rule gets no new wait after that deadline expires, but can still consume valid local tokens or reject an oversized cost. Hold release remains pending with lease pooling.
+Current implementation: domibus.rateLimiter.acquire.timeout.millis is shipped with default 1000, registered as cluster-aware domain metadata, and strictly read into DomainRateLimiterConfiguration. Values must be positive and representable as nanoseconds, at most 9223372036854 milliseconds; missing or invalid effective values are configuration errors. ConfiguredRateLimiterService creates one RateLimitAcquisitionBudget for the evaluation and passes it through every rule. A later rule gets no new wait after that deadline expires, but can still consume valid local tokens or reject an oversized cost. A caller that stops waiting releases its still-valid held units at their original expiries.
 
 #### 4.4.8 Retain Valid Grants That Arrive After a Caller Times Out
 
@@ -742,7 +742,7 @@ Assume rule A needs a lease, rule B has valid local units, and a grant for A has
 
 If the result instead arrives at 10:00:02, its still-valid units can serve later requests until 10:00:05, as in section 4.4.8. Even if all original waiters have finished, keep the acquisition tracked until actual completion so subsequent requests cannot start overlapping refills. Hazelcast execution is not cancelled by a caller's waiting timeout; changing the waiting policy does not introduce a rollback guarantee.
 
-HazelcastRateLimiterStorage now uses native submitToKey through RateLimiterStorage.acquireLeaseAsync. DefaultRateLimiterService keeps the public call synchronous with bounded waiting and one pending operation per complete key. ConfiguredRateLimiterService continues evaluating remaining rules under ALLOW after a classified failure or timeout, sharing the same deadline. Publication and consumption recheck original lease expiry. Pooling, holds, cached denials, availability cooldown, and full configuration invalidation remain pending as identified above. Verification must cover a result delayed beyond the waiting budget, both failure actions, continuation to a later accepting or rejecting rule, once-only publication with multiple waiters, and no new acquisition while the earlier one is pending.
+HazelcastRateLimiterStorage now uses native submitToKey through RateLimiterStorage.acquireLeaseAsync. DefaultRateLimiterService keeps the public call synchronous with bounded waiting and one pending operation per complete key. ConfiguredRateLimiterService continues evaluating remaining rules under ALLOW after a classified failure or timeout, sharing the same deadline. Publication and consumption recheck original lease expiry. Cached denials, availability cooldown, and full configuration invalidation remain pending. Verification must cover a result delayed beyond the waiting budget, both failure actions, continuation to a later accepting or rejecting rule, once-only publication with multiple waiters, and no new acquisition while the earlier one is pending.
 
 ### 4.5 Request Cost and Payload Size
 
@@ -761,7 +761,7 @@ Both rules share one acquisition deadline and keep separate quotas. An eligible 
 
 `ConfiguredRateLimiterService.tryConsume` accepts the direction and match attributes for the current domain or an explicitly supplied domain. Call the overload with `payloadSizeBytes` when the complete measurement is available, including a known zero. A supplied size must be nonnegative. Call the overload without a size when the measurement is unavailable. The service needs that measurement only if evaluation reaches a `PAYLOAD_SIZE` rule. For example, if a count rule rejects first, the caller receives that rejection even when the payload size is unknown.
 
-For PAYLOAD_SIZE rules, the configured limit, lease sizes in units, local remaining units, and shared reservations are all expressed in bytes. For REQUEST_COUNT rules, they are expressed in request counts. Byte-based rules therefore need suitable lease-size settings: a maxLeaseUnits value of 20 means 20 bytes, not 20 messages, for a PAYLOAD_SIZE rule. Per-rule lease sizing must be reviewed for the expected payload sizes so that leasing remains effective. The single-request exception to normal batch limits is defined in section 4.4.4.
+For PAYLOAD_SIZE rules, the configured limit, lease sizes in units, local remaining units, and shared reservations are all expressed in bytes. For REQUEST_COUNT rules, they are expressed in request counts. Byte-based rules therefore need suitable lease-size settings: a leaseBatchUnits value of 20 means 20 bytes, not 20 messages, for a PAYLOAD_SIZE rule. Per-rule lease sizing must be reviewed for the expected payload sizes so that leasing remains effective. The single-request exception to normal batch limits is defined in section 4.4.4.
 
 Variable byte costs use the cost-aware rejection cache in section 4.4.3 rather than an unconditional per-key denial: a rejection for a large payload does not establish that a smaller payload cannot fit. The receiving metric for AS4 attachment payloads is defined in section 4.5.2, absence of attachments versus unavailable size is covered in section 4.5.3, and requests exceeding the entire allowance are covered in section 4.5.4. Measurement for other integration points remains a separate decision.
 
@@ -1128,7 +1128,7 @@ Local storage uses the same accounting command with independent quota per node.
 
 ## 9. Pseudo-Code
 
-The request flow describes the complete target synchronous API with asynchronous Hazelcast acquisition from section 4.4.13. Per-key coordination, bounded waiting, cancellation, and expiry-aware publication are implemented, as are the shared storage command and lease-aware bucket accounting. Pooling, holds, cached outcomes, availability cooldown, idle cleanup, and full active-configuration invalidation in this flow remain pending. The current service uses one local lease and the full request cost as the acquisition minimum.
+The request flow describes the complete target synchronous API with asynchronous Hazelcast acquisition from section 4.4.13. The implemented path pools units by original expiry and holds the caller’s local contribution while obtaining the shortfall. Cached outcomes, availability cooldown, idle cleanup, and full active-configuration invalidation in this flow remain pending.
 
 ### Request Hot Path
 
@@ -1142,7 +1142,7 @@ Synchronous tryConsume for one resolved rule:
     If this node is already acquiring tokens for this key:
         Use that existing operation; do not send another request to Hazelcast.
     Otherwise:
-        Register and start one acquisition under per-key coordination.
+        Register one acquisition with the missing units as its minimum grant.
     Wait for coordinated completion using only the remaining budget.
     On wait timeout:
         Release this attempt's still-valid holds once.
@@ -1163,7 +1163,8 @@ Configured rule evaluation:
     Never refund a completed debit from an earlier rule.
 
 Acquisition completion handler, independent of any one caller:
-    Publish a confirmed, usable grant to the local pool at most once.
+    Keep the needed part of a usable grant for an active caller with a partial contribution.
+    Publish the rest to the local pool once, with its original expiry.
     Discard expired or incompatible grants without refunds or fabricated quota denials.
     For a confirmed denial, publish only a still-compatible quota-denial outcome.
     For an exceptional completion, classify and report the failure.
@@ -1196,7 +1197,7 @@ This helper submits the owner-side reservation command and returns its completio
 - Observe completion once and publish a still-valid and compatible grant into the node's shared local balance. Clear only that acquisition's pending ownership and notify waiters atomically. Handle submission failures and exceptional completions through the classified error policy; late completion must not resume or charge a completed request.
 - Bound each caller's wait by the remaining evaluation budget. A caller timeout must not cancel or exceptionally complete the shared stage, forget the pending acquisition, or permit an overlapping refill. Recheck the grant's original expiry at publication and consumption.
 
-`RateLimiterStorage.acquireLeaseAsync` returns CompletionStage<RateLimitLeaseResult>. Hazelcast submits through `map.submitToKey`; local storage runs its atomic map mutation directly and returns a completed stage. DefaultRateLimiterService owns pending acquisition state and completion publication, while each caller owns its bounded wait. The complete target flow above still includes pending pooling, cache, and configuration-lifecycle work; the asynchronous storage contract does not supply those capabilities on its own.
+`RateLimiterStorage.acquireLeaseAsync` returns CompletionStage<RateLimitLeaseResult>. Hazelcast submits through `map.submitToKey`; local storage runs its atomic map mutation directly and returns a completed stage. DefaultRateLimiterService owns pending acquisition state and completion publication, while each caller owns its bounded wait. The cache and configuration lifecycle steps in the target flow remain pending.
 
 ### EntryProcessor and Atomic Reservation
 
@@ -1223,7 +1224,7 @@ public RateLimitLeaseResult process(
 5. Otherwise grant `min(requestedUnits, available)`, reserve the entire grant in the accounting bucket, and record the nondecreasing accounting timestamp.
 6. Return the granted units, remaining unreserved capacity, and `configuration.calculateLeaseExpiryMillis(nowMillis)`, retaining the original command timestamp for lease expiry.
 
-`requestedUnits` is the preferred batch; `minimumUnits` is the smallest useful grant. With 12 available, a preferred batch of 20, and a minimum of 5, storage grants 12. With only 4 available, it rejects and reserves nothing. Once local pooling is implemented, the minimum is the additional shortfall after protecting usable local units, not necessarily the full request cost.
+`requestedUnits` is the preferred batch; `minimumUnits` is the smallest useful grant. With 12 available, a preferred batch of 20, and a minimum of 5, storage grants 12. With only 4 available, it rejects and reserves nothing. The minimum is the number of units still needed after holding the local contribution.
 
 The command itself does not provide synchronization. Local storage runs it inside `ConcurrentHashMap.compute`; Hazelcast runs it inside the entry processor. No read-then-write pair outside that atomic operation may replace it.
 
@@ -1256,14 +1257,14 @@ Configuration is per Domibus domain and is read through DomibusPropertyProvider.
 | domibus.rateLimiter.default.costType | REQUEST_COUNT | One unit per request. `PAYLOAD_SIZE` uses bytes to limit data volume. |
 | domibus.rateLimiter.default.window.millis | 300000 | Window inherited by a rule without an explicit window. |
 | domibus.rateLimiter.default.bucket.millis | 5000 (5 seconds) | Duration of one aggregation bucket and lifetime of a local lease. A rule can override this duration with its own `.bucket.millis`. |
-| domibus.rateLimiter.default.max.lease.units | 20 | Normal prefetch batch cap in the rule's units; one request needing more units can require a larger grant. |
+| domibus.rateLimiter.default.lease.batch.units | 20 | Normal number of requests or payload bytes a node requests in one lease. The percentage setting can lower this amount. For a 30-byte payload with 4 bytes of local quota, a node that normally reserves 20 bytes asks for 26. |
 | domibus.rateLimiter.default.max.lease.percentage | 10 | Normal prefetch batch cap as a percentage of the allowance. |
 | domibus.rateLimiter.hazelcast.map.name | domibus.rateLimiter.state | Dedicated shared reservation map. |
 | domibus.rateLimiter.hazelcast.map.ttlSeconds | 3600 | Entry TTL; zero disables it. Must satisfy section 14.8 for every rule sharing the map. |
 | domibus.rateLimiter.hazelcast.map.maxIdleSeconds | 3600 | Idle expiration; zero disables it. Must independently satisfy section 14.8. |
 | domibus.rateLimiter.hazelcast.map.backupCount | 1 | Required number of synchronous backups; not an optional durability switch. |
 
-The rule-level overrides for the six `default.*` properties are `domibus.rateLimiter.rule.<name>.priority`, `.costType`, `.window.millis`, `.bucket.millis`, `.max.lease.units`, and `.max.lease.percentage`. Omitted rule-level values inherit the effective domain defaults. Priority overrides are optional and commented in shipped files, so the shared property-backed priority of 100 applies unless an administrator overrides it; do not supply a Java fallback. The supplied global rules already contain explicit window, bucket, and lease-size settings in the defaults file, so changing a shared default alone does not replace those explicit values. Override the corresponding global rule properties when changing them.
+The rule-level overrides for the six `default.*` properties are `domibus.rateLimiter.rule.<name>.priority`, `.costType`, `.window.millis`, `.bucket.millis`, `.lease.batch.units`, and `.max.lease.percentage`. Omitted rule-level values inherit the effective domain defaults. Priority overrides are optional and commented in shipped files, so the shared property-backed priority of 100 applies unless an administrator overrides it; do not supply a Java fallback. The supplied global rules already contain explicit window, bucket, and lease-size settings in the defaults file, so changing a shared default alone does not replace those explicit values. Override the corresponding global rule properties when changing them.
 
 Each enabled rule also needs its named base property, `.enabled`, `.direction`, and positive numeric `.limit`. A specific rule requires `.match`; the three built-in global rules must omit it. There is no comma-separated rule registry or separate scope property.
 
@@ -1435,8 +1436,8 @@ domibus.rateLimiter.rule.receivingPartyPayload.costType=PAYLOAD_SIZE
 domibus.rateLimiter.rule.receivingPartyPayload.limit=250000000
 #Apply the byte allowance over five minutes.
 domibus.rateLimiter.rule.receivingPartyPayload.window.millis=300000
-#Prefetch at most 10000000 bytes normally; a larger request can need a larger grant.
-domibus.rateLimiter.rule.receivingPartyPayload.max.lease.units=10000000
+#Use a normal lease batch of 10000000 payload bytes before applying max.lease.percentage.
+domibus.rateLimiter.rule.receivingPartyPayload.lease.batch.units=10000000
 ```
 
 The receiving adapter still needs to measure attachment bytes before AS4 decompression as specified in section 4.5.2. It will pass zero for confirmed absence of attachments and omit the size for an incomplete measurement. Section 4.5.3 describes how the configured limiter handles both inputs.
@@ -1446,8 +1447,8 @@ The receiving adapter still needs to measure attachment bytes before AS4 decompr
 Each named rule can override these shared defaults.
 
 ```properties
-#Normal prefetch cap, expressed in the rule's units.
-domibus.rateLimiter.default.max.lease.units=20
+#Normal lease batch size, in requests or payload bytes.
+domibus.rateLimiter.default.lease.batch.units=20
 
 #Normal prefetch cap as a percentage of the rule's allowance.
 domibus.rateLimiter.default.max.lease.percentage=10
@@ -1460,13 +1461,13 @@ For a positive additional requirement, the sizing calculation is:
 
 ```text
 percentageUnits = max(1, floor(limit * maxLeasePercentage / 100))
-normalBatch = min(maxLeaseUnits, percentageUnits)
+normalBatch = min(leaseBatchUnits, percentageUnits)
 requestedUnits = max(additionalUnitsNeeded, normalBatch)
 ```
 
 The implementation uses overflow-safe percentage arithmetic. The normal batch limits are prefetch controls, not a maximum request size: a large single request may require more. Storage must grant at least the minimum useful amount, but may grant less than the preferred batch when available capacity is smaller.
 
-| Allowance | maxLeaseUnits | maxLeasePercentage | Additional units needed | Preferred batch |
+| Allowance | leaseBatchUnits | maxLeasePercentage | Additional units needed | Preferred batch |
 | --- | --- | --- | --- | --- |
 | 50 | 20 | 10 | 1 | 5 |
 | 1000 | 20 | 10 | 1 | 20 |
@@ -1474,7 +1475,7 @@ The implementation uses overflow-safe percentage arithmetic. The normal batch li
 | 25 | 20 | 10 | 1 | 2 |
 | 1000 | 20 | 10 | 80 | 80 |
 
-The current service passes the full request cost because it does not yet pool an insufficient local balance with a new grant. The required pooling design instead passes the protected balance's additional shortfall, as defined in section 4.4.
+With a normal batch of five, four local units and a cost of six, the preferred batch is five and the minimum grant is two. A grant of two admits the request if the four held units are still valid.
 
 ### 14.6 Hazelcast Map Strategy
 
@@ -1577,8 +1578,8 @@ domibus.rateLimiter.rule.receivingPartyServiceAction.costType=REQUEST_COUNT
 domibus.rateLimiter.rule.receivingPartyServiceAction.window.millis=300000
 #Use five-second buckets and expire local leases five seconds after acquisition.
 domibus.rateLimiter.rule.receivingPartyServiceAction.bucket.millis=5000
-#Optional rule override: normal prefetch cap of 20 units.
-domibus.rateLimiter.rule.receivingPartyServiceAction.max.lease.units=20
+#Use a normal lease batch size of 20 units for this rule.
+domibus.rateLimiter.rule.receivingPartyServiceAction.lease.batch.units=20
 #Optional rule override: also cap normal prefetch at 10 percent of the allowance.
 domibus.rateLimiter.rule.receivingPartyServiceAction.max.lease.percentage=10
 ```
@@ -1596,7 +1597,7 @@ The provider creates a RateLimiterRule with the description, enabled flag, RECEI
 | windowMillis | 300000 |
 | bucketMillis | 5000 |
 | costType | REQUEST_COUNT |
-| maxLeaseUnits | 20 |
+| leaseBatchUnits | 20 |
 | maxLeasePercentage | 10 |
 | maxBuckets | Effective domain ceiling, 10000 by default |
 | Derived accounting horizon and slot count | 305000 milliseconds and 62 slots |
@@ -1673,7 +1674,7 @@ These labels stand for the full readable keys, not literal map keys. For example
 
 When the core evaluates a receiving message with those three matching attributes, it checks the specific rule at priority 10 first and the global rule at priority 100 second. If the optional specific override remains commented, both inherit 100 and the specific rule still runs first by the tie-breaker; this is not an unconditional specific-first policy. Acceptance normally consumes one token from each rule. This is still one message: it counts toward two independent limits, which are not added together.
 
-For this example, both rules use max.lease.units=20, max.lease.percentage=10, and bucket.millis=5000. With a request cost of one, their ordinary lease sizes are:
+For this example, both rules use lease.batch.units=20, max.lease.percentage=10, and bucket.millis=5000. With a request cost of one, their ordinary lease sizes are:
 
 - Specific rule: min(20, floor(25 * 10 / 100)) = 2 tokens.
 - Global rule: min(20, floor(1000 * 10 / 100)) = 20 tokens.

@@ -70,7 +70,7 @@ class RateLimiterStorageFailureIT extends AbstractTomcatTestIT {
     private final RateLimitConfiguration configuration = RateLimitConfiguration.builder()
             .ruleId("storage-failure").limit(5).windowMillis(60_000).bucketMillis(5_000)
             .maxBuckets(100).costType(RateLimitCostType.REQUEST_COUNT)
-            .maxLeaseUnits(2).maxLeasePercentage(100).build();
+            .leaseBatchUnits(2).maxLeasePercentage(100).build();
 
     @Test
     void memberShutdownPreservesLocalTokensAndClassifiesFailureWhenTheyRunOut() {

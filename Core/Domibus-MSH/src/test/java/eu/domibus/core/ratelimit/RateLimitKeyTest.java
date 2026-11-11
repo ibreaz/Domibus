@@ -30,7 +30,7 @@ class RateLimitKeyTest {
                 .limit(50)
                 .windowMillis(300_000)
                 .bucketMillis(5_000)
-                .maxLeaseUnits(10)
+                .leaseBatchUnits(10)
                 .maxLeasePercentage(100)
                 .costType(RateLimitCostType.REQUEST_COUNT)
                 .build();

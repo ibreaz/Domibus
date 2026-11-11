@@ -20,6 +20,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_ACQUIRE_TIMEOUT_MILLIS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_ENABLED;
@@ -44,7 +45,7 @@ class RateLimiterCoordinationFailureIT extends AbstractRateLimiterIT {
     private final RateLimitConfiguration configuration = RateLimitConfiguration.builder()
             .ruleId("coordination-failure").limit(20).windowMillis(60_000).bucketMillis(5_000)
             .maxBuckets(100).costType(RateLimitCostType.REQUEST_COUNT)
-            .maxLeaseUnits(10).maxLeasePercentage(100).build();
+            .leaseBatchUnits(10).maxLeasePercentage(100).build();
 
     /**
      * Two callers need units at the same time: the first asks the storage, the second waits for that same request
@@ -132,6 +133,38 @@ class RateLimiterCoordinationFailureIT extends AbstractRateLimiterIT {
             first.close();
             second.close();
         }
+    }
+
+    /**
+     * A six-unit request holds four local units while acquiring the missing two. If storage fails,
+     * a later request can spend those four exactly once while storage is still unavailable.
+     */
+    @Test
+    void failedPartialRefillReleasesHeldUnitsForOneLaterDebit() {
+        InMemoryRateLimiterStorage availableStorage = new InMemoryRateLimiterStorage();
+        AtomicBoolean storageAvailable = new AtomicBoolean(true);
+        DomibusRateLimitStorageException backendFailure = new DomibusRateLimitStorageException("Storage unavailable",
+                new IOException("Connection lost"));
+        RateLimiterStorage storage = (storageKey, rule, requested, minimum, now) -> {
+            if (storageAvailable.get()) {
+                return availableStorage.acquireLeaseAsync(storageKey, rule, requested, minimum, now);
+            }
+            return CompletableFuture.failedFuture(backendFailure);
+        };
+        RateLimiterService service = service(storage);
+
+        RateLimitDecision initial = service.tryConsume(key, configuration, 6);
+        assertEquals(4L, initial.getRemainingLocalUnits());
+        storageAvailable.set(false);
+        DomibusRateLimitStorageException failedRefill = assertThrows(DomibusRateLimitStorageException.class,
+                () -> service.tryConsume(key, configuration, 6));
+        assertSame(backendFailure, failedRefill);
+
+        RateLimitDecision remainingFour = service.tryConsume(key, configuration, 4);
+        assertEquals(RateLimitOutcome.ACCEPTED, remainingFour.getOutcome());
+        assertEquals(0L, remainingFour.getGrantedUnits());
+        assertEquals(0L, remainingFour.getRemainingLocalUnits());
+        assertThrows(DomibusRateLimitStorageException.class, () -> service.tryConsume(key, configuration));
     }
 
     /**

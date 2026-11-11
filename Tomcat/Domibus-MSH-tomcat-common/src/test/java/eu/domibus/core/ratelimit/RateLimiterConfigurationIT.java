@@ -61,8 +61,8 @@ import java.util.stream.Stream;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DATABASE_GENERAL_SCHEMA;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_ACQUIRE_TIMEOUT_MILLIS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_BUCKET_MILLIS;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_LEASE_BATCH_UNITS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_MAX_LEASE_PERCENTAGE;
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_MAX_LEASE_UNITS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_PRIORITY;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_WINDOW_MILLIS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_ENABLED;
@@ -162,11 +162,13 @@ class RateLimiterConfigurationIT extends AbstractTomcatTestIT {
         assertEquals(2234L, overridden.calculateLeaseExpiryMillis(grantedAtMillis));
     }
 
+    /** Checks the matched rule's dimensions, window override, and inherited lease batch in its first decision. */
     @Test
     void configuredEvaluationPreservesMatchDimensionsAndRuleWindowOverride() {
         overrides.setProperty(DOMIBUS_RATE_LIMITER_DEFAULT_WINDOW_MILLIS, "60000");
         overrides.setProperty(DOMIBUS_RATE_LIMITER_DEFAULT_BUCKET_MILLIS, "1000");
-        overrides.setProperty(DOMIBUS_RATE_LIMITER_DEFAULT_MAX_LEASE_UNITS, "10");
+        // Twenty percent of the 25-unit limit is five. A grant of three proves the batch setting took effect.
+        overrides.setProperty(DOMIBUS_RATE_LIMITER_DEFAULT_LEASE_BATCH_UNITS, "3");
         overrides.setProperty(DOMIBUS_RATE_LIMITER_DEFAULT_MAX_LEASE_PERCENTAGE, "20");
         String specific = defineSpecificRule("specific", 25);
         overrides.setProperty(specific + ".window.millis", "30000");
@@ -182,8 +184,8 @@ class RateLimiterConfigurationIT extends AbstractTomcatTestIT {
         RateLimitDecision specificDecision = result.getDecisions().get(0);
         assertEquals("tenant=blue;type=rateLimiter;direction=receiving;partyFrom=domibus-blue;service=bdx:noprocess;action=TC1Leg1"
                 + ";rule=specific;windowMillis=30000;bucketMillis=1000;costType=REQUEST_COUNT", specificDecision.getStorageKey());
-        assertEquals(5L, specificDecision.getGrantedUnits());
-        assertEquals(4L, specificDecision.getRemainingLocalUnits());
+        assertEquals(3L, specificDecision.getGrantedUnits());
+        assertEquals(2L, specificDecision.getRemainingLocalUnits());
     }
 
     @Test
@@ -533,7 +535,7 @@ class RateLimiterConfigurationIT extends AbstractTomcatTestIT {
     @ValueSource(strings = {"domibus.rateLimiter.default.priority", "domibus.rateLimiter.rule.receivingGlobal.priority"})
     void priorityOnlyReloadPreservesLocalLeaseAndStoredReservations(String propertyName) {
         overrides.setProperty(RECEIVING_RULE + ".limit", "2");
-        overrides.setProperty(RECEIVING_RULE + ".max.lease.units", "2");
+        overrides.setProperty(RECEIVING_RULE + ".lease.batch.units", "2");
         overrides.setProperty(RECEIVING_RULE + ".max.lease.percentage", "100");
         DomainContextProviderImpl context = new DomainContextProviderImpl();
         RateLimiterConfigurationProviderImpl provider = new RateLimiterConfigurationProviderImpl(
@@ -686,7 +688,7 @@ class RateLimiterConfigurationIT extends AbstractTomcatTestIT {
         overrides.setProperty("blue." + DOMIBUS_RATE_LIMITER_ACQUIRE_TIMEOUT_MILLIS, "40");
         defineSpecificRule("specific", 10);
         overrides.setProperty(RECEIVING_RULE + ".limit", "3");
-        overrides.setProperty(RECEIVING_RULE + ".max.lease.units", "3");
+        overrides.setProperty(RECEIVING_RULE + ".lease.batch.units", "3");
         overrides.setProperty(RECEIVING_RULE + ".max.lease.percentage", "100");
         InMemoryRateLimiterStorage storage = new InMemoryRateLimiterStorage();
         CompletableFuture<RateLimitLeaseResult> outstanding = new CompletableFuture<>();
@@ -1020,7 +1022,7 @@ class RateLimiterConfigurationIT extends AbstractTomcatTestIT {
                 .limit(100)
                 .windowMillis(60_000)
                 .bucketMillis(5_000)
-                .maxLeaseUnits(10)
+                .leaseBatchUnits(10)
                 .maxLeasePercentage(10)
                 .costType(RateLimitCostType.REQUEST_COUNT)
                 .build());
@@ -1045,7 +1047,7 @@ class RateLimiterConfigurationIT extends AbstractTomcatTestIT {
     })
     void calculatesPercentageLeaseWithoutOverflowForLargestAllowance(int percentage, long expectedUnits) {
         overrides.setProperty(RECEIVING_RULE + ".limit", Long.toString(Long.MAX_VALUE));
-        overrides.setProperty(RECEIVING_RULE + ".max.lease.units", Long.toString(Long.MAX_VALUE));
+        overrides.setProperty(RECEIVING_RULE + ".lease.batch.units", Long.toString(Long.MAX_VALUE));
         overrides.setProperty(RECEIVING_RULE + ".max.lease.percentage", Integer.toString(percentage));
 
         assertEquals(expectedUnits, receivingConfiguration(BLUE).calculateRequestedUnits(1));
@@ -1055,7 +1057,7 @@ class RateLimiterConfigurationIT extends AbstractTomcatTestIT {
     @CsvSource({
             "limit, 0, limit must be greater than zero",
             "limit, -1, limit must be greater than zero",
-            "max.lease.units, 0, maxLeaseUnits must be greater than zero",
+            "lease.batch.units, 0, leaseBatchUnits must be greater than zero",
             "bucket.millis, -1, bucketMillis must be greater than zero",
             "max.lease.percentage, 0, maxLeasePercentage must be between 1 and 100",
             "max.lease.percentage, -1, maxLeasePercentage must be between 1 and 100",
@@ -1080,10 +1082,10 @@ class RateLimiterConfigurationIT extends AbstractTomcatTestIT {
             "5, 20, 1, 1, 1",
             "5, 20, 100, 6, 6"
     })
-    void preferredLeaseRespectsBatchCapsButCoversTheCurrentRequest(long limit, long maxLeaseUnits,
+    void preferredLeaseRespectsBatchCapsButCoversTheCurrentRequest(long limit, long leaseBatchUnits,
                                                                  int percentage, long requestCost, long expectedUnits) {
         overrides.setProperty(RECEIVING_RULE + ".limit", Long.toString(limit));
-        overrides.setProperty(RECEIVING_RULE + ".max.lease.units", Long.toString(maxLeaseUnits));
+        overrides.setProperty(RECEIVING_RULE + ".lease.batch.units", Long.toString(leaseBatchUnits));
         overrides.setProperty(RECEIVING_RULE + ".max.lease.percentage", Integer.toString(percentage));
 
         assertEquals(expectedUnits, receivingConfiguration(BLUE).calculateRequestedUnits(requestCost));

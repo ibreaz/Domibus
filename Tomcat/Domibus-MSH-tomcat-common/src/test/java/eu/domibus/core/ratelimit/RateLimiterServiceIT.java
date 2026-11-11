@@ -297,6 +297,78 @@ class RateLimiterServiceIT extends AbstractTomcatTestIT {
     }
 
     /**
+     * Reserving five of seven units and spending one leaves four locally and two in storage.
+     * A single six-unit request can consume the entire remainder before either grant expires.
+     */
+    @ParameterizedTest
+    @EnumSource(RateLimiterStorageType.class)
+    void partialLocalLeaseCombinesWithTheMissingSharedUnits(RateLimiterStorageType storageType) {
+        TestLimiter limiter = newLimiter(storageType);
+        RateLimitConfiguration configuration = configuration(7, 60_000, 5_000, 5);
+        RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
+
+        RateLimitDecision first = limiter.service.tryConsume(key, configuration, 1);
+        assertEquals(5L, first.getGrantedUnits());
+        assertEquals(4L, first.getRemainingLocalUnits());
+
+        RateLimitDecision combined = limiter.service.tryConsume(key, configuration, 6);
+        assertEquals(RateLimitOutcome.ACCEPTED, combined.getOutcome());
+        assertEquals(2L, combined.getGrantedUnits());
+        assertEquals(0L, combined.getRemainingLocalUnits());
+
+        RateLimitDecision exhausted = limiter.service.tryConsume(key, configuration, 1);
+        assertEquals(RateLimitOutcome.QUOTA_EXHAUSTED, exhausted.getOutcome());
+    }
+
+    /**
+     * Storage has room for every refill. Four local units leave a shortfall of two, so the normal
+     * batch of five suffices. When the next shortfall exceeds five, storage grants exactly that shortfall.
+     */
+    @ParameterizedTest
+    @EnumSource(RateLimiterStorageType.class)
+    void partialRefillsSizeThePreferredBatchFromTheShortfall(RateLimiterStorageType storageType) {
+        TestLimiter limiter = newLimiter(storageType);
+        RateLimitConfiguration configuration = configuration(30, 60_000, 5_000, 5);
+        RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
+
+        RateLimitDecision first = limiter.service.tryConsume(key, configuration, 1);
+        assertEquals(4L, first.getRemainingLocalUnits());
+        RateLimitDecision normalBatch = limiter.service.tryConsume(key, configuration, 6);
+        assertEquals(RateLimitOutcome.ACCEPTED, normalBatch.getOutcome());
+        assertEquals(5L, normalBatch.getGrantedUnits());
+        assertEquals(3L, normalBatch.getRemainingLocalUnits());
+
+        RateLimitDecision largerShortfall = limiter.service.tryConsume(key, configuration, 10);
+        assertEquals(RateLimitOutcome.ACCEPTED, largerShortfall.getOutcome());
+        assertEquals(7L, largerShortfall.getGrantedUnits());
+        assertEquals(0L, largerShortfall.getRemainingLocalUnits());
+    }
+
+    /**
+     * Only one unit is available to refill a two-unit shortfall. The denial leaves all four
+     * local units available to a smaller request and the unreserved unit available afterwards.
+     */
+    @ParameterizedTest
+    @EnumSource(RateLimiterStorageType.class)
+    void rejectedRefillPreservesThePartialLocalLease(RateLimiterStorageType storageType) {
+        TestLimiter limiter = newLimiter(storageType);
+        RateLimitConfiguration configuration = configuration(6, 60_000, 5_000, 5);
+        RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
+
+        RateLimitDecision first = limiter.service.tryConsume(key, configuration, 1);
+        assertEquals(4L, first.getRemainingLocalUnits());
+        RateLimitDecision denied = limiter.service.tryConsume(key, configuration, 6);
+        assertEquals(RateLimitOutcome.QUOTA_EXHAUSTED, denied.getOutcome());
+
+        RateLimitDecision local = limiter.service.tryConsume(key, configuration, 4);
+        assertEquals(RateLimitOutcome.ACCEPTED, local.getOutcome());
+        assertEquals(0L, local.getGrantedUnits());
+        RateLimitDecision lastUnit = limiter.service.tryConsume(key, configuration, 1);
+        assertEquals(RateLimitOutcome.ACCEPTED, lastUnit.getOutcome());
+        assertEquals(1L, lastUnit.getGrantedUnits());
+    }
+
+    /**
      * A grant issued partway through a bucket remains usable for one full bucket duration.
      * At the exclusive expiry the remaining unit must be replaced with a new grant.
      */
@@ -676,14 +748,14 @@ class RateLimiterServiceIT extends AbstractTomcatTestIT {
     /**
      * Builds a rule whose bucket duration sets both the reservation interval and the local lease lifetime.
      */
-    private RateLimitConfiguration configuration(long limit, long windowMillis, long bucketMillis, long maxLeaseUnits) {
+    private RateLimitConfiguration configuration(long limit, long windowMillis, long bucketMillis, long leaseBatchUnits) {
         return RateLimitConfiguration.builder()
                 .maxBuckets(10_000)
                 .ruleId("test")
                 .limit(limit)
                 .windowMillis(windowMillis)
                 .bucketMillis(bucketMillis)
-                .maxLeaseUnits(maxLeaseUnits)
+                .leaseBatchUnits(leaseBatchUnits)
                 .maxLeasePercentage(100)
                 .costType(RateLimitCostType.REQUEST_COUNT)
                 .build();

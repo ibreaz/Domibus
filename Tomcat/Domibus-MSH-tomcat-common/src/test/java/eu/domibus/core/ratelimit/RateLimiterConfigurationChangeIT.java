@@ -49,7 +49,7 @@ class RateLimiterConfigurationChangeIT extends AbstractRateLimiterIT {
     void setUp() {
         changeProperty(DOMIBUS_RATE_LIMITER_ENABLED, "true");
         // One unit per acquisition: every accepted message is reserved in storage, none is left locally.
-        changeProperty(RECEIVING_RULE + ".max.lease.units", "1");
+        changeProperty(RECEIVING_RULE + ".lease.batch.units", "1");
         service = configuredService();
     }
 
@@ -270,7 +270,7 @@ class RateLimiterConfigurationChangeIT extends AbstractRateLimiterIT {
 
     private void useLeasesOfFiveUnitsUnderALimitOfTen() {
         changeProperty(RECEIVING_RULE + ".limit", "10");
-        changeProperty(RECEIVING_RULE + ".max.lease.units", "5");
+        changeProperty(RECEIVING_RULE + ".lease.batch.units", "5");
         changeProperty(RECEIVING_RULE + ".max.lease.percentage", "50");
     }
 

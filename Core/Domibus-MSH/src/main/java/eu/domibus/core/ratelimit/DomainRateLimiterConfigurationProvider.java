@@ -25,8 +25,8 @@ import java.util.Set;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_ACQUIRE_TIMEOUT_MILLIS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_BUCKET_MILLIS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_COST_TYPE;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_LEASE_BATCH_UNITS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_MAX_LEASE_PERCENTAGE;
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_MAX_LEASE_UNITS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_PRIORITY;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_WINDOW_MILLIS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_ENABLED;
@@ -98,7 +98,7 @@ public class DomainRateLimiterConfigurationProvider {
                 getRequiredLongProperty(DOMIBUS_RATE_LIMITER_DEFAULT_WINDOW_MILLIS),
                 getRequiredLongProperty(DOMIBUS_RATE_LIMITER_DEFAULT_BUCKET_MILLIS),
                 getRequiredIntegerProperty(DOMIBUS_RATE_LIMITER_MAX_BUCKETS),
-                getRequiredLongProperty(DOMIBUS_RATE_LIMITER_DEFAULT_MAX_LEASE_UNITS),
+                getRequiredLongProperty(DOMIBUS_RATE_LIMITER_DEFAULT_LEASE_BATCH_UNITS),
                 getRequiredIntegerProperty(DOMIBUS_RATE_LIMITER_DEFAULT_MAX_LEASE_PERCENTAGE)
         );
     }
@@ -149,7 +149,7 @@ public class DomainRateLimiterConfigurationProvider {
                 .windowMillis(getLongProperty(rulePrefix + ".window.millis", defaults.windowMillis))
                 .bucketMillis(getLongProperty(rulePrefix + ".bucket.millis", defaults.bucketMillis))
                 .maxBuckets(defaults.maxBuckets)
-                .maxLeaseUnits(getLongProperty(rulePrefix + ".max.lease.units", defaults.maxLeaseUnits))
+                .leaseBatchUnits(getLongProperty(rulePrefix + ".lease.batch.units", defaults.leaseBatchUnits))
                 .maxLeasePercentage(getIntegerProperty(rulePrefix + ".max.lease.percentage", defaults.maxLeasePercentage))
                 .costType(getCostTypeProperty(rulePrefix + ".costType", defaults.costType))
                 .build();
@@ -259,7 +259,7 @@ public class DomainRateLimiterConfigurationProvider {
         protected final long windowMillis;
         protected final long bucketMillis;
         protected final int maxBuckets;
-        protected final long maxLeaseUnits;
+        protected final long leaseBatchUnits;
         protected final int maxLeasePercentage;
 
         protected RateLimiterDefaults(int priority,
@@ -267,14 +267,14 @@ public class DomainRateLimiterConfigurationProvider {
                                       long windowMillis,
                                       long bucketMillis,
                                       int maxBuckets,
-                                      long maxLeaseUnits,
+                                      long leaseBatchUnits,
                                       int maxLeasePercentage) {
             this.priority = priority;
             this.costType = costType;
             this.windowMillis = windowMillis;
             this.bucketMillis = bucketMillis;
             this.maxBuckets = maxBuckets;
-            this.maxLeaseUnits = maxLeaseUnits;
+            this.leaseBatchUnits = leaseBatchUnits;
             this.maxLeasePercentage = maxLeasePercentage;
         }
     }

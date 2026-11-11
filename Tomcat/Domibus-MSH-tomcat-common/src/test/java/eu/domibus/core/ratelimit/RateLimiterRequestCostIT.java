@@ -75,7 +75,7 @@ class RateLimiterRequestCostIT extends AbstractRateLimiterIT {
     @BeforeEach
     void setUp() {
         changeProperty(DOMIBUS_RATE_LIMITER_ENABLED, "true");
-        changeProperty(RECEIVING_RULE + ".max.lease.units", "1");
+        changeProperty(RECEIVING_RULE + ".lease.batch.units", "1");
     }
 
     /** Three 2,000-byte messages exhaust a three-message limit while the byte rule still has capacity. */
@@ -264,7 +264,7 @@ class RateLimiterRequestCostIT extends AbstractRateLimiterIT {
     private void configureReceivingQuotaAsOneLease(long limit) {
         String units = Long.toString(limit);
         changeProperty(RECEIVING_RULE + ".limit", units);
-        changeProperty(RECEIVING_RULE + ".max.lease.units", units);
+        changeProperty(RECEIVING_RULE + ".lease.batch.units", units);
         changeProperty(RECEIVING_RULE + ".max.lease.percentage", "100");
     }
 
@@ -275,7 +275,7 @@ class RateLimiterRequestCostIT extends AbstractRateLimiterIT {
         changeProperty(PAYLOAD_RULE + ".match", "[partyFrom=domibus-blue]");
         changeProperty(PAYLOAD_RULE + ".costType", "PAYLOAD_SIZE");
         changeProperty(PAYLOAD_RULE + ".limit", Long.toString(limitBytes));
-        changeProperty(PAYLOAD_RULE + ".max.lease.units", "1");
+        changeProperty(PAYLOAD_RULE + ".lease.batch.units", "1");
         changeProperty(PAYLOAD_RULE + ".enabled", "true");
     }
 }

@@ -8,6 +8,7 @@ import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.ratelimit.RateLimitConfiguration;
 import eu.domibus.api.ratelimit.DomibusRateLimitAcquisitionTimeoutException;
 import eu.domibus.api.ratelimit.DomibusRateLimitCancellationException;
+import eu.domibus.api.ratelimit.RateLimitAcquisitionBudget;
 import eu.domibus.api.ratelimit.RateLimitCostType;
 import eu.domibus.api.ratelimit.RateLimitDecision;
 import eu.domibus.api.ratelimit.RateLimitDirection;
@@ -49,11 +50,13 @@ class RateLimiterCoordinationIT extends AbstractTomcatTestIT {
     private final RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
     private final RateLimitConfiguration configuration = configuration(20);
 
+    private final RateLimitConfiguration partialRefillConfiguration = configuration(12);
+
     private RateLimitConfiguration configuration(long limit) {
         return RateLimitConfiguration.builder()
                 .ruleId("coordination").limit(limit).windowMillis(60_000).bucketMillis(5_000)
                 .maxBuckets(100).costType(RateLimitCostType.REQUEST_COUNT)
-                .maxLeaseUnits(10).maxLeasePercentage(100).build();
+                .leaseBatchUnits(10).maxLeasePercentage(100).build();
     }
 
     @Test
@@ -98,6 +101,34 @@ class RateLimiterCoordinationIT extends AbstractTomcatTestIT {
             replies.release();
             first.close();
             raised.close();
+        }
+    }
+
+    /**
+     * Storage has two units left under the same rule limit. A caller needing two joins an outstanding
+     * six-unit refill and must be able to acquire its two units after the larger refill is denied.
+     */
+    @Test
+    void smallerRequestCanRefillAfterJoiningADeniedLargerRequest() throws Exception {
+        ControlledReplies replies = new ControlledReplies();
+        RateLimiterService service = replies.service();
+        replies.release();
+        assertTrue(service.tryConsume(key, partialRefillConfiguration, 10).isAccepted());
+        replies.delay();
+
+        try (Attempt larger = new Attempt(() -> service.tryConsume(key, partialRefillConfiguration, 6))) {
+            larger.awaitWaiting();
+            try (Attempt smaller = new Attempt(() -> service.tryConsume(key, partialRefillConfiguration, 2))) {
+                smaller.awaitWaiting();
+                replies.release();
+                RateLimitDecision denied = larger.result.get(5, TimeUnit.SECONDS);
+                assertEquals(RateLimitOutcome.QUOTA_EXHAUSTED, denied.getOutcome());
+                RateLimitDecision admitted = smaller.result.get(5, TimeUnit.SECONDS);
+                assertEquals(RateLimitOutcome.ACCEPTED, admitted.getOutcome());
+                assertEquals(2L, admitted.getGrantedUnits());
+            }
+        } finally {
+            replies.release();
         }
     }
 
@@ -175,6 +206,133 @@ class RateLimiterCoordinationIT extends AbstractTomcatTestIT {
             cancelled.close();
             survivor.close();
         }
+    }
+
+    /**
+     * Storage has reserved the missing two units before delivering the reply. A competing caller
+     * cannot spend the four units held by the original attempt. A caller still waiting at publication
+     * cannot take the two units needed to complete that attempt either.
+     */
+    @Test
+    void competingRequestCannotSpendLocalUnitsHeldForPartialRefill() throws Exception {
+        ControlledReplies replies = new ControlledReplies();
+        RateLimiterService service = serviceWithFourLocalUnitsAndDelayedRefills(replies);
+        try (Attempt owner = new Attempt(() -> service.tryConsume(key, partialRefillConfiguration, 6))) {
+            owner.awaitWaiting();
+            RateLimitAcquisitionBudget competingBudget = new RateLimitAcquisitionBudget(100);
+            assertThrows(DomibusRateLimitAcquisitionTimeoutException.class,
+                    () -> service.tryConsume(key, partialRefillConfiguration, 4, competingBudget));
+
+            try (Attempt joiner = new Attempt(() -> service.tryConsume(key, partialRefillConfiguration, 2))) {
+                joiner.awaitWaiting();
+                replies.release();
+                RateLimitDecision admitted = owner.result.get(5, TimeUnit.SECONDS);
+                assertEquals(RateLimitOutcome.ACCEPTED, admitted.getOutcome());
+                assertEquals(2L, admitted.getGrantedUnits());
+                RateLimitDecision denied = joiner.result.get(5, TimeUnit.SECONDS);
+                assertEquals(RateLimitOutcome.QUOTA_EXHAUSTED, denied.getOutcome());
+            }
+            assertEquals(RateLimitOutcome.QUOTA_EXHAUSTED, service.tryConsume(key, partialRefillConfiguration).getOutcome());
+        } finally {
+            replies.release();
+        }
+    }
+
+    /**
+     * Interrupts the owner after storage reserves the two missing units but before it delivers the grant.
+     * Another caller can spend the original four immediately and the delayed two exactly once.
+     */
+    @Test
+    void interruptingPartialRefillOwnerRestoresItsHoldBeforeTheLateGrant() throws Exception {
+        ControlledReplies replies = new ControlledReplies();
+        RateLimiterService service = serviceWithFourLocalUnitsAndDelayedRefills(replies);
+        try (Attempt owner = new Attempt(() -> service.tryConsume(key, partialRefillConfiguration, 6))) {
+            owner.awaitWaiting();
+            owner.thread.interrupt();
+            ExecutionException failure = assertThrows(ExecutionException.class, () -> owner.result.get(5, TimeUnit.SECONDS));
+            assertInstanceOf(DomibusRateLimitCancellationException.class, failure.getCause());
+            assertTrue(owner.interruptedOnFailure);
+
+            RateLimitDecision restored = service.tryConsume(key, partialRefillConfiguration, 4);
+            assertEquals(RateLimitOutcome.ACCEPTED, restored.getOutcome());
+            assertEquals(0L, restored.getGrantedUnits());
+        } finally {
+            replies.release();
+        }
+
+        RateLimitDecision lateGrant = service.tryConsume(key, partialRefillConfiguration, 2);
+        assertEquals(RateLimitOutcome.ACCEPTED, lateGrant.getOutcome());
+        assertEquals(0L, lateGrant.getGrantedUnits());
+        assertEquals(RateLimitOutcome.QUOTA_EXHAUSTED, service.tryConsume(key, partialRefillConfiguration).getOutcome());
+    }
+
+    /**
+     * The original four units expire exactly when the two-unit refill arrives. They cannot
+     * complete the six-unit request, and its rejected attempt leaves the two new units usable.
+     */
+    @Test
+    void expiredContributionCannotCompletePartialRefill() throws Exception {
+        ControlledReplies replies = new ControlledReplies();
+        RateLimiterService service = serviceWithFourLocalUnitsAndDelayedRefills(replies);
+        replies.clock.millis += 4_000;
+        try (Attempt owner = new Attempt(() -> service.tryConsume(key, partialRefillConfiguration, 6))) {
+            owner.awaitWaiting();
+            replies.clock.millis += 1_000;
+            replies.release();
+
+            RateLimitDecision rejected = owner.result.get(5, TimeUnit.SECONDS);
+            assertEquals(RateLimitOutcome.QUOTA_EXHAUSTED, rejected.getOutcome());
+            RateLimitDecision remaining = service.tryConsume(key, partialRefillConfiguration, 2);
+            assertEquals(RateLimitOutcome.ACCEPTED, remaining.getOutcome());
+            assertEquals(0L, remaining.getGrantedUnits(), "The two units from the refill were already reserved");
+        } finally {
+            replies.release();
+        }
+    }
+
+    /**
+     * A timeout releases the four held units before the delayed grant arrives. Subsequent requests
+     * spend the older units first, leaving exactly the two newer units at the original lease's expiry.
+     */
+    @Test
+    void timedOutPartialRefillReleasesItsContributionAndKeepsEachExpiry() {
+        ControlledReplies replies = new ControlledReplies();
+        RateLimiterService service = serviceWithFourLocalUnitsAndDelayedRefills(replies);
+        replies.clock.millis += 1_000;
+        RateLimitAcquisitionBudget budget = new RateLimitAcquisitionBudget(100);
+        try {
+            assertThrows(DomibusRateLimitAcquisitionTimeoutException.class,
+                    () -> service.tryConsume(key, partialRefillConfiguration, 6, budget));
+            // The original grant is available as soon as its owner stops waiting.
+            RateLimitDecision beforeReply = service.tryConsume(key, partialRefillConfiguration);
+            assertEquals(RateLimitOutcome.ACCEPTED, beforeReply.getOutcome());
+            assertEquals(3L, beforeReply.getRemainingLocalUnits());
+        } finally {
+            replies.release();
+        }
+
+        RateLimitDecision afterReply = service.tryConsume(key, partialRefillConfiguration, 2);
+        assertEquals(RateLimitOutcome.ACCEPTED, afterReply.getOutcome());
+        assertEquals(3L, afterReply.getRemainingLocalUnits());
+        replies.clock.millis += 4_000;
+        RateLimitDecision beforeNewExpiry = service.tryConsume(key, partialRefillConfiguration, 2);
+        assertEquals(RateLimitOutcome.ACCEPTED, beforeNewExpiry.getOutcome());
+        assertEquals(0L, beforeNewExpiry.getRemainingLocalUnits());
+        assertEquals(RateLimitOutcome.QUOTA_EXHAUSTED, service.tryConsume(key, partialRefillConfiguration).getOutcome());
+    }
+
+    /**
+     * Consuming six of the initial ten leaves four local units and two unreserved units in storage.
+     * The clock stays fixed until the test advances it. Only subsequent storage replies are delayed.
+     */
+    private RateLimiterService serviceWithFourLocalUnitsAndDelayedRefills(ControlledReplies replies) {
+        replies.release();
+        RateLimiterService service = replies.service();
+        RateLimitDecision initial = service.tryConsume(key, partialRefillConfiguration, 6);
+        assertEquals(RateLimitOutcome.ACCEPTED, initial.getOutcome());
+        assertEquals(4L, initial.getRemainingLocalUnits());
+        replies.delay();
+        return service;
     }
 
     @Test

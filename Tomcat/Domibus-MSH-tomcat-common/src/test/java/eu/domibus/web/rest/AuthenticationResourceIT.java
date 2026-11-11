@@ -1,19 +1,41 @@
 package eu.domibus.web.rest;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import eu.domibus.core.spring.DomibusSessionConfiguration;
 import eu.domibus.web.rest.ro.UserRO;
 import jakarta.servlet.http.Cookie;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.session.Session;
+import org.springframework.session.jdbc.JdbcIndexedSessionRepository;
+import org.springframework.session.web.http.CookieSerializer;
+import org.springframework.session.web.http.SessionRepositoryFilter;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class AuthenticationResourceIT extends BaseResourceIT {
+
+    @Autowired
+    private SessionRepositoryFilter<? extends Session> springSessionRepositoryFilter;
+
+    @Autowired
+    private JdbcIndexedSessionRepository sessionRepository;
+
+    @Autowired
+    private CookieSerializer cookieSerializer;
 
     @BeforeEach
     public void setUp() {
@@ -54,5 +76,46 @@ class AuthenticationResourceIT extends BaseResourceIT {
         UserRO user2 = objectMapper.readValue(content3, new TypeReference<UserRO>() {});
 
         Assertions.assertEquals(user1.getUsername(), user2.getUsername());
+    }
+
+    @Test
+    void sessionTimeoutConfigurationAndSlidingExpiration() throws Exception {
+        // Include springSessionRepositoryFilter before springSecurity() so MockMvc persists and updates sessions via JdbcIndexedSessionRepository
+        this.mockMvc = MockMvcBuilders.webAppContextSetup(context)
+                .addFilters(springSessionRepositoryFilter)
+                .apply(springSecurity())
+                .build();
+
+        MvcResult loginResult = loginWithAdmin();
+        Cookie sessionCookie = loginResult.getResponse().getCookie(DomibusSessionConfiguration.SESSION_COOKIE_NAME);
+        Assertions.assertNotNull(sessionCookie);
+
+        MockHttpServletRequest cookieRequest = new MockHttpServletRequest();
+        cookieRequest.setCookies(sessionCookie);
+        List<String> sessionIds = cookieSerializer.readCookieValues(cookieRequest);
+        Assertions.assertEquals(1, sessionIds.size());
+
+        String sessionId = sessionIds.get(0);
+        Session session = sessionRepository.findById(sessionId);
+        Assertions.assertNotNull(session);
+
+        Assertions.assertAll(
+                () -> Assertions.assertEquals(-1, sessionCookie.getMaxAge(),
+                        "JSESSIONID cookie must be a session cookie without a fixed Max-Age at login"),
+                () -> Assertions.assertEquals(Duration.ofMinutes(60), session.getMaxInactiveInterval(),
+                        "JdbcIndexedSessionRepository must apply domibus.ui.session.timeout")
+        );
+
+        Instant initialLastAccessedTime = session.getLastAccessedTime();
+        Thread.sleep(50);
+
+        mockMvc.perform(get("/rest/internal/user/security/user/connected")
+                        .cookie(sessionCookie))
+                .andExpect(status().is2xxSuccessful());
+
+        Session updatedSession = sessionRepository.findById(sessionId);
+        Assertions.assertNotNull(updatedSession);
+        Assertions.assertTrue(updatedSession.getLastAccessedTime().isAfter(initialLastAccessedTime),
+                "Authenticated activity must slide the session lastAccessedTime forward");
     }
 }

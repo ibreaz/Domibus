@@ -11,14 +11,20 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabase;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseBuilder;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseType;
+import org.springframework.session.config.SessionRepositoryCustomizer;
+import org.springframework.session.jdbc.JdbcIndexedSessionRepository;
 import org.springframework.session.jdbc.config.annotation.SpringSessionDataSource;
+import org.springframework.session.jdbc.config.annotation.web.http.EnableJdbcHttpSession;
 import org.springframework.session.web.http.CookieSerializer;
 import org.springframework.session.web.http.DefaultCookieSerializer;
+
+import java.time.Duration;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 
 /**
- * Beans and configuration needed by Spring Session
+ * Configures Spring Session JDBC storage, sliding session inactivity timeout, and session cookie attributes
+ * for the Admin Console HTTP session.
  *
  * @author Ion Perpegel
  * @since 5.0
@@ -46,13 +52,42 @@ public class DomibusSessionConfiguration {
                 .build();
     }
 
+    /**
+     * Applies the {@code domibus.ui.session.timeout} property (in minutes) as the server-side
+     * sliding inactivity timeout on {@link JdbcIndexedSessionRepository}.
+     * <p>
+     * {@link EnableJdbcHttpSession#maxInactiveIntervalInSeconds()} only accepts a compile-time constant,
+     * so this customizer configures the repository at runtime from Domibus properties. Each authenticated
+     * request updates the session's last accessed time and extends its expiration window.
+     */
+    @Bean
+    public SessionRepositoryCustomizer<JdbcIndexedSessionRepository> sessionRepositoryCustomizer() {
+        return sessionRepository -> {
+            int timeout = domibusPropertyProvider.getIntegerProperty(DOMIBUS_UI_SESSION_TIMEOUT);
+            if (timeout <= 0) {
+                LOG.info("Session timeout should be positive, not [{}].", timeout);
+                return;
+            }
+
+            sessionRepository.setDefaultMaxInactiveInterval(Duration.ofMinutes(timeout));
+            LOG.info("Session timeout set to [{}] minutes.", timeout);
+        };
+    }
+
+    /**
+     * Configures the {@code JSESSIONID} cookie serializer.
+     * <p>
+     * {@code cookieMaxAge} is intentionally left at its default ({@code -1}, browser session cookie)
+     * because Spring Session writes the session cookie only when a session is created, not on subsequent
+     * requests; setting a positive {@code Max-Age} would expire the cookie at a fixed time after login
+     * even while the user is active.
+     */
     @Bean
     public CookieSerializer cookieSerializer() {
         DefaultCookieSerializer serializer = new DefaultCookieSerializer();
 
         setName(serializer);
         setSecure(serializer);
-        setTimeout(serializer);
         setSameSite(serializer);
         setJvmRoute(serializer);
 
@@ -67,17 +102,6 @@ public class DomibusSessionConfiguration {
     private void setName(DefaultCookieSerializer serializer) {
         serializer.setCookieName(SESSION_COOKIE_NAME);
         LOG.info("Session cookie name set to [{}].", SESSION_COOKIE_NAME);
-    }
-
-    private void setTimeout(DefaultCookieSerializer serializer) {
-        int timeout = domibusPropertyProvider.getIntegerProperty(DOMIBUS_UI_SESSION_TIMEOUT);
-        if (timeout <= 0) {
-            LOG.info("Session timeout should be positive, not [{}].", timeout);
-            return;
-        }
-
-        serializer.setCookieMaxAge(timeout * 60);
-        LOG.info("Session timeout set to [{}].", timeout);
     }
 
     private void setSecure(DefaultCookieSerializer serializer) {

@@ -30,8 +30,9 @@ export class ExtendedHttpInterceptor implements HttpInterceptor {
 
     return next.handle(request).pipe(
       catchError((error: HttpErrorResponse) => {
-        if (error.status === Server.HTTP_FORBIDDEN) {
-          console.log(`ExtendedHttpClient: received ${Server.HTTP_FORBIDDEN}`);
+        // Spring Security returns 401 when the HTTP session has expired on GET requests, and 403 when CSRF fails first on mutations
+        if (error.status === Server.HTTP_UNAUTHORIZED || error.status === Server.HTTP_FORBIDDEN) {
+          console.log(`ExtendedHttpClient: received ${error.status}`);
           this.httpEventService.requestForbiddenEvent(error);
         }
         return throwError(error);

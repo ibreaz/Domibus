@@ -20,8 +20,17 @@ import {Subscription, timer} from 'rxjs';
  * */
 @Injectable()
 export class SessionService implements OnDestroy {
+  public static readonly DEFAULT_ACTIVITY_KEEP_ALIVE_INTERVAL_MS = 60000;
+
   extAuthProviderEnabled = false;
+  activityKeepAliveIntervalMs = SessionService.DEFAULT_ACTIVITY_KEEP_ALIVE_INTERVAL_MS;
   private timerSubscription: Subscription;
+  private lastActivityPingTime = 0;
+  private keepAliveInFlight = false;
+  private keepAliveCallback: () => Promise<boolean>;
+  private activityListenersRegistered = false;
+  private readonly activityEvents = ['keydown', 'mousedown', 'click'];
+  private readonly boundOnUserActivity = () => this.onUserActivity();
 
   constructor(private router: Router, private dialogsService: DialogsService,
               private domibusInfoService: DomibusInfoService) {
@@ -112,7 +121,7 @@ export class SessionService implements OnDestroy {
     });
   }
 
-  private isExtAuthProviderEnabled(): boolean {
+  isExtAuthProviderEnabled(): boolean {
     return this.extAuthProviderEnabled;
   }
 
@@ -120,7 +129,17 @@ export class SessionService implements OnDestroy {
     this.clearSessionStorage();
   }
 
-  checkSessionState() {
+  /**
+   * Starts periodic cross-tab session state synchronization and registers throttled DOM activity
+   * listeners that invoke {@code keepAliveCallback} to extend the server-side session while active.
+   */
+  checkSessionState(keepAliveCallback?: () => Promise<boolean>) {
+    if (keepAliveCallback) {
+      this.keepAliveCallback = keepAliveCallback;
+    }
+    // Login or app initialization just touched the server session; wait a full interval before the first ping
+    this.lastActivityPingTime = Date.now();
+    this.registerActivityListeners();
     if (this.timerSubscription) {
       this.timerSubscription.unsubscribe();
     }
@@ -128,7 +147,57 @@ export class SessionService implements OnDestroy {
       .subscribe(everyThreeSeconds => this.refreshUsingSessionState());
   }
 
+  private registerActivityListeners() {
+    if (this.activityListenersRegistered || typeof document === 'undefined') {
+      return;
+    }
+    // Use capture phase (true) so events are observed even when child components call stopPropagation()
+    this.activityEvents.forEach(eventName =>
+      document.addEventListener(eventName, this.boundOnUserActivity, true)
+    );
+    this.activityListenersRegistered = true;
+  }
+
+  private unregisterActivityListeners() {
+    if (!this.activityListenersRegistered || typeof document === 'undefined') {
+      return;
+    }
+    this.activityEvents.forEach(eventName =>
+      document.removeEventListener(eventName, this.boundOnUserActivity, true)
+    );
+    this.activityListenersRegistered = false;
+  }
+
+  /**
+   * Throttles UI activity notifications to at most once per {@link activityKeepAliveIntervalMs}
+   * so client-side navigation and interaction extend the server-side sliding session timeout
+   * without flooding the backend on every input event.
+   */
+  private onUserActivity() {
+    if (this.getCurrentSession() !== SessionState.ACTIVE || !this.keepAliveCallback || this.keepAliveInFlight) {
+      return;
+    }
+    // Ignore input on the login/logout screens
+    if (this.router.url.match(/\/(login|logout)(\?.*)?$/)) {
+      return;
+    }
+    const now = Date.now();
+    if (now - this.lastActivityPingTime < this.activityKeepAliveIntervalMs) {
+      return;
+    }
+    this.lastActivityPingTime = now;
+    this.keepAliveInFlight = true;
+    this.keepAliveCallback()
+      .catch(() => false)
+      .then(() => {
+        this.keepAliveInFlight = false;
+      });
+  }
+
   ngOnDestroy() {
-    this.timerSubscription.unsubscribe();
+    this.unregisterActivityListeners();
+    if (this.timerSubscription) {
+      this.timerSubscription.unsubscribe();
+    }
   }
 }

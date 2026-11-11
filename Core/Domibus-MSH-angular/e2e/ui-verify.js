@@ -44,6 +44,7 @@ function resolveChromeBinary() {
 }
 
 const recordedRequests = [];
+let simulateSessionExpired401 = false;
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -203,9 +204,14 @@ function handleRest(req, res, parsedUrl) {
     }));
   }
   if (pathname === '/rest/internal/user/security/user/connected') {
+    if (simulateSessionExpired401) {
+      res.statusCode = 401;
+      return res.end(JSON.stringify({ message: 'The session has expired' }));
+    }
     return res.end(JSON.stringify('true'));
   }
-  if (pathname === '/rest/internal/user/security/user') {
+  if (pathname === '/rest/public/security/authentication' ||
+      pathname === '/rest/internal/user/security/user') {
     return res.end(JSON.stringify({
       username: 'super',
       authorities: ['ROLE_AP_ADMIN', 'ROLE_ADMIN', 'ROLE_USER'],
@@ -1786,7 +1792,44 @@ async function run() {
       matchState,
     };
 
-    // 26. Logout & Login page (/login) form validation
+    // 26. Session activity keep-alive throttling (while session is ACTIVE)
+    recordedRequests.length = 0;
+    await cdp.evalJS(`
+      (() => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+        document.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      })()
+    `);
+    await sleep(150);
+    const keepAlivePingCountBeforeInterval = recordedRequests.filter(
+      (r) => r.pathname === '/rest/internal/user/security/user/connected'
+    ).length;
+
+    recordedRequests.length = 0;
+    await cdp.evalJS(`
+      (() => {
+        const origNow = Date.now.bind(Date);
+        window.__origDateNow = origNow;
+        Date.now = () => origNow() + 61000;
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+        document.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        document.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      })()
+    `);
+    await sleep(200);
+    await cdp.evalJS(`
+      (() => {
+        if (window.__origDateNow) {
+          Date.now = window.__origDateNow;
+          delete window.__origDateNow;
+        }
+      })()
+    `);
+    const keepAlivePingCountAfterInterval = recordedRequests.filter(
+      (r) => r.pathname === '/rest/internal/user/security/user/connected'
+    ).length;
+
+    // 27. Logout & Login page (/login) form validation
     await cdp.evalJS(`document.querySelector('#settingsmenu_id')?.click()`);
     await sleep(300);
     await cdp.evalJS(`document.querySelector('#logout_id')?.click()`);
@@ -1816,6 +1859,45 @@ async function run() {
     report.scenarios.loginPage = {
       ...loginInitial,
       loginBtnDisabledWhenFilled,
+    };
+
+    // 28. Login & 401 Unauthorized session expiration handling on user activity
+    await cdp.evalJS(`document.querySelector('#loginbutton_id')?.click()`);
+    await sleep(600);
+    simulateSessionExpired401 = true;
+    await cdp.evalJS(`
+      (() => {
+        const origNow = Date.now.bind(Date);
+        window.__origDateNow = origNow;
+        Date.now = () => origNow() + 61000;
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'x', bubbles: true }));
+      })()
+    `);
+    await sleep(450);
+    await cdp.evalJS(`
+      (() => {
+        if (window.__origDateNow) {
+          Date.now = window.__origDateNow;
+          delete window.__origDateNow;
+        }
+      })()
+    `);
+    simulateSessionExpired401 = false;
+    const expiredSessionState = await cdp.evalJS(`
+      (() => {
+        const dlg = document.querySelector('mat-dialog-container');
+        return {
+          expiredDialogOpened: !!dlg,
+          sessionStateInStorage: JSON.parse(localStorage.getItem('currentSession')),
+          redirectedToLogin: !!document.querySelector('.login-page'),
+        };
+      })()
+    `);
+    await closeAnyOpenDialog(cdp);
+    report.scenarios.sessionKeepAliveAndExpiration = {
+      keepAlivePingCountBeforeInterval,
+      keepAlivePingCountAfterInterval,
+      ...expiredSessionState,
     };
 
     fs.mkdirSync(path.dirname(outputJsonPath), { recursive: true });

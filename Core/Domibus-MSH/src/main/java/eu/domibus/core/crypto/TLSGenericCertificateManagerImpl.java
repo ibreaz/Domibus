@@ -54,6 +54,7 @@ public class TLSGenericCertificateManagerImpl implements TLSGenericCertificateMa
         this.tlsGenericCertificateManagerHelper = tlsGenericCertificateManagerHelper;
     }
 
+    /** Loads and caches the configured truststore, returning null when absent or unreadable. */
     @Cacheable(cacheManager = DomibusCacheConstants.CACHE_MANAGER, value = TLS_GENERIC_CACHE, keyGenerator = CURRENT_DOMAIN_CACHE_KEY_GENERATOR)
     @Override
     public KeyStore getTLSGenericTruststore() {
@@ -64,7 +65,11 @@ public class TLSGenericCertificateManagerImpl implements TLSGenericCertificateMa
                 return null;
             }
             LOG.info("Getting the TLS Generic Truststore from location [{}] for domain [{}].", tlsTruststoreFileLocation, getCurrentDomainCode());
-            return certificateService.getStore(tlsGenericTrustStorePersistenceInfoImpl);
+            KeyStoreContentInfo storeContentInfo = certificateService.getStoreContent(tlsGenericTrustStorePersistenceInfoImpl);
+            if (storeContentInfo == null) {
+                throw new NoKeyStoreContentInformationException("Could not load a null store");
+            }
+            return storeContentInfo.loadKeyStore();
         } catch (Exception ex) {
             LOG.info("Could not load TLS Generic Truststore found for domain [{}]", getCurrentDomainCode(), ex);
             return null;

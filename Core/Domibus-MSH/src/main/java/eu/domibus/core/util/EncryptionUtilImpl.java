@@ -1,5 +1,6 @@
 package eu.domibus.core.util;
 
+import eu.domibus.api.crypto.SecurityProviderService;
 import eu.domibus.api.util.EncryptionUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -27,6 +28,13 @@ public class EncryptionUtilImpl implements EncryptionUtil {
     public static final int INIT_VECTOR_LENGTH = 12;
     public static final int GCM_TLEN = 128;
 
+    private final SecurityProviderService securityProviderService;
+
+    /** Uses the configured provider selection for property and payload encryption. */
+    public EncryptionUtilImpl(SecurityProviderService securityProviderService) {
+        this.securityProviderService = securityProviderService;
+    }
+
     public SecretKey getSecretKey(byte[] secretKey) {
         return new SecretKeySpec(secretKey, ALGORITHM);
     }
@@ -35,65 +43,75 @@ public class EncryptionUtilImpl implements EncryptionUtil {
         return new GCMParameterSpec(GCM_TLEN, IV);
     }
 
+    /** Generates an AES key, selecting BC and its randomness only when forcing is enabled. */
     public SecretKey generateSecretKey() {
         LOG.debug("Generating secret key");
 
         KeyGenerator keyGenerator = null;
         try {
-            keyGenerator = KeyGenerator.getInstance(ALGORITHM);
+            keyGenerator = securityProviderService.isBouncyCastleSelectionForced()
+                    ? KeyGenerator.getInstance(ALGORITHM, securityProviderService.getProvider())
+                    : KeyGenerator.getInstance(ALGORITHM);
         } catch (NoSuchAlgorithmException e) {
             throw new DomibusEncryptionException(String.format("No algorithm found for [%s]", ALGORITHM), e);
         }
-        keyGenerator.init(256);
+        if (securityProviderService.isBouncyCastleSelectionForced()) {
+            SecureRandom secureRandom = securityProviderService.newSecureRandom();
+            keyGenerator.init(256, secureRandom);
+        } else {
+            keyGenerator.init(256);
+        }
         final SecretKey secretKey = keyGenerator.generateKey();
 
         LOG.debug("Finished Generating secret key");
         return secretKey;
     }
 
+    /** Generates a fresh GCM initialization vector using the configured random provider. */
     public byte[] generateIV() {
         LOG.debug("Generating initialization vector");
 
         byte[] IV = new byte[INIT_VECTOR_LENGTH];
-        SecureRandom random = new SecureRandom();
+        SecureRandom random = securityProviderService.newSecureRandom();
         random.nextBytes(IV);
 
         LOG.debug("Finished generating initialization vector");
         return IV;
     }
 
+    /** Initializes the GCM encryption cipher with the configured provider and randomness. */
     public Cipher getEncryptCipher(SecretKey key, GCMParameterSpec ivSpec) {
-        //Get Cipher Instance
-        Cipher cipher = getCipher();
-
-        //Create SecretKeySpec
-        SecretKeySpec keySpec = new SecretKeySpec(key.getEncoded(), ALGORITHM);
-
-        //Initialize Cipher for ENCRYPT_MODE
-        try {
-            cipher.init(Cipher.ENCRYPT_MODE, keySpec, ivSpec);
-        } catch (InvalidKeyException | InvalidAlgorithmParameterException e) {
-            throw new DomibusEncryptionException("Error initializing cipher for encrypt mode", e);
-        }
-
-        return cipher;
+        return getInitializedCipher(Cipher.ENCRYPT_MODE, key, ivSpec);
     }
 
-
+    /** Initializes the GCM decryption cipher with the configured provider and randomness. */
     public Cipher getDecryptCipher(SecretKey key, GCMParameterSpec ivSpec) {
-        //Get Cipher Instance
+        return getInitializedCipher(Cipher.DECRYPT_MODE, key, ivSpec);
+    }
+
+    /**
+     * Creates a fresh GCM cipher and applies the same provider/randomness policy in both directions.
+     *
+     * @param operationMode either {@link Cipher#ENCRYPT_MODE} or {@link Cipher#DECRYPT_MODE}
+     * @param key AES key whose encoded bytes initialize the cipher
+     * @param ivSpec GCM parameters, including the initialization vector
+     * @return initialized cipher owned by the caller
+     * @throws DomibusEncryptionException if the cipher, key or parameters cannot be initialized
+     */
+    private Cipher getInitializedCipher(int operationMode, SecretKey key, GCMParameterSpec ivSpec) {
         Cipher cipher = getCipher();
-
-        //Create SecretKeySpec
         SecretKeySpec keySpec = new SecretKeySpec(key.getEncoded(), ALGORITHM);
-
-        //Initialize Cipher for DECRYPT_MODE
         try {
-            cipher.init(Cipher.DECRYPT_MODE, keySpec, ivSpec);
+            if (securityProviderService.isBouncyCastleSelectionForced()) {
+                SecureRandom secureRandom = securityProviderService.newSecureRandom();
+                cipher.init(operationMode, keySpec, ivSpec, secureRandom);
+            } else {
+                cipher.init(operationMode, keySpec, ivSpec);
+            }
         } catch (InvalidKeyException | InvalidAlgorithmParameterException e) {
-            throw new DomibusEncryptionException("Error initializing cipher for decrypt mode", e);
+            String operation = operationMode == Cipher.ENCRYPT_MODE ? "encrypt" : "decrypt";
+            throw new DomibusEncryptionException("Error initializing cipher for " + operation + " mode", e);
         }
-
         return cipher;
     }
 
@@ -127,9 +145,12 @@ public class EncryptionUtilImpl implements EncryptionUtil {
         return new String(decryptedText);
     }
 
+    /** Creates a GCM cipher; disabled forcing preserves normal JCA provider selection. */
     protected Cipher getCipher() {
         try {
-            return Cipher.getInstance(CIPHER);
+            return securityProviderService.isBouncyCastleSelectionForced()
+                    ? Cipher.getInstance(CIPHER, securityProviderService.getProvider())
+                    : Cipher.getInstance(CIPHER);
         } catch (NoSuchAlgorithmException | NoSuchPaddingException e) {
             throw new DomibusEncryptionException(String.format("Error getting cipher [%s]", CIPHER), e);
         }

@@ -1,4 +1,4 @@
-import {Component, Inject, Input, OnInit} from '@angular/core';
+import {Component, Inject, Input, OnInit, ChangeDetectionStrategy} from '@angular/core';
 import {HttpClient, HttpParams} from '@angular/common/http';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import {MessageLogEntry} from 'app/messagelog/support/messagelogentry';
@@ -17,7 +17,9 @@ import {PartyResponseRo} from '../../party/support/party';
   // moduleId: module.id,
   templateUrl: 'connection-details.component.html',
   styleUrls: ['connection-details.component.css'],
-  providers: [ConnectionsMonitorService]
+  providers: [ConnectionsMonitorService],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false
 })
 
 export class ConnectionDetailsComponent implements OnInit {

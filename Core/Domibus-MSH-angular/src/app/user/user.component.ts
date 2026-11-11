@@ -5,7 +5,8 @@ import {
   Component,
   OnInit,
   TemplateRef,
-  ViewChild
+  ViewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import {UserResponseRO, UserState} from './support/user';
 import {UserSearchCriteria, UserService} from './support/user.service';
@@ -29,7 +30,9 @@ import {ComponentName} from '../common/component-name-decorator';
   // moduleId: module.id,
   templateUrl: 'user.component.html',
   styleUrls: ['./user.component.css'],
-  providers: []
+  providers: [],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false
 })
 @ComponentName('Users')
 export class UserComponent extends mix(BaseListComponent)

@@ -1,4 +1,4 @@
-import {Component, OnInit} from '@angular/core';
+import {Component, OnInit, ChangeDetectionStrategy} from '@angular/core';
 import {AlertService} from '../common/alert/alert.service';
 import {HttpClient} from '@angular/common/http';
 import {Observable} from 'rxjs/Observable';
@@ -19,7 +19,9 @@ import {SelectionType} from '@swimlane/ngx-datatable';
   // moduleId: module.id,
   templateUrl: 'messagefilter.component.html',
   providers: [],
-  styleUrls: ['./messagefilter.component.css']
+  styleUrls: ['./messagefilter.component.css'],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false
 })
 @ComponentName('Message Filters')
 export class MessageFilterComponent extends mix(BaseListComponent).with(ModifiableListMixin)

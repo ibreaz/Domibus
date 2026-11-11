@@ -1,7 +1,7 @@
 import {BrowserModule} from '@angular/platform-browser';
-import {ErrorHandler, NgModule} from '@angular/core';
+import {ErrorHandler, NgModule, provideZoneChangeDetection} from '@angular/core';
 import {FormsModule, ReactiveFormsModule} from '@angular/forms';
-import {HTTP_INTERCEPTORS, HttpClientModule} from '@angular/common/http';
+import {HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromDi, withXhr} from '@angular/common/http';
 import {MatButtonModule} from '@angular/material/button';
 import {MatButtonToggleModule} from '@angular/material/button-toggle';
 import {MatCardModule} from '@angular/material/card';
@@ -122,9 +122,16 @@ import {OkDialogComponent} from './common/dialogs/ok-dialog/ok-dialog.component'
 import {
   NGX_MAT_DATE_FORMATS,
   NgxMatDateFormats,
-  NgxMatDatetimePickerModule
-} from '@angular-material-components/datetime-picker';
-import {NgxMatMomentModule} from '@angular-material-components/moment-adapter';
+  NgxMatDatepickerActions,
+  NgxMatDatepickerApply,
+  NgxMatDatepickerCancel,
+  NgxMatDatepickerClear,
+  NgxMatDatepickerInput,
+  NgxMatDatepickerToggle,
+  NgxMatDatetimepicker,
+  NgxMatTimepickerComponent
+} from '@ngxmc/datetime-picker';
+import {provideNgxMatMomentDate} from '@ngxmc/moment-adapter';
 import {MatDatepickerModule} from '@angular/material/datepicker';
 import {DateService} from './common/customDate/date.service';
 import { CacheManagementComponent } from './cachemanagement/cachemanagement.component';
@@ -213,7 +220,14 @@ const CUSTOM_MOMENT_FORMATS: NgxMatDateFormats = {
     CacheManagementComponent
   ],
   imports: [
-    NgxMatDatetimePickerModule,
+    NgxMatDatetimepicker,
+    NgxMatDatepickerInput,
+    NgxMatDatepickerToggle,
+    NgxMatDatepickerActions,
+    NgxMatDatepickerApply,
+    NgxMatDatepickerCancel,
+    NgxMatDatepickerClear,
+    NgxMatTimepickerComponent,
     MatDialogModule,
     BrowserModule,
     BrowserAnimationsModule,
@@ -234,20 +248,16 @@ const CUSTOM_MOMENT_FORMATS: NgxMatDateFormats = {
     MatExpansionModule,
     MatCheckboxModule,
     MatButtonToggleModule,
-    HttpClientModule,
     MatCardModule,
     CommonModule,
     MatSlideToggleModule,
     MatProgressSpinnerModule,
     MatSnackBarModule,
     MatDatepickerModule,
-    NgxMatDatetimePickerModule,
-    NgxMatMomentModule,
   ],
   providers: [
     MatDatepickerModule,
-    NgxMatMomentModule,
-    NgxMatDatetimePickerModule,
+    provideNgxMatMomentDate(),
     AuthenticatedAuthorizedGuard,
     DirtyGuard,
     DefaultPasswordGuard,
@@ -278,6 +288,8 @@ const CUSTOM_MOMENT_FORMATS: NgxMatDateFormats = {
     DecimalPipe,
     DateService,
     {provide: NGX_MAT_DATE_FORMATS, useValue: CUSTOM_MOMENT_FORMATS},
+    provideZoneChangeDetection(),
+    provideHttpClient(withXhr(), withInterceptorsFromDi()),
   ],
   bootstrap: [AppComponent]
 })

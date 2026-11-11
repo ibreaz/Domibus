@@ -1,4 +1,4 @@
-import {Component, ElementRef, Inject, OnInit, ViewChild} from '@angular/core';
+import {Component, ElementRef, Inject, OnInit, ViewChild, ChangeDetectionStrategy} from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import {SecurityService} from '../../security/security.service';
 import {EditPluginUserFormBaseComponent} from './edit-plugin-user-form-base.component';
@@ -6,7 +6,9 @@ import {EditPluginUserFormBaseComponent} from './edit-plugin-user-form-base.comp
 @Component({
   selector: 'editbasicpluginuser-form',
   templateUrl: './edit-basic-plugin-user-form.component.html',
-  styleUrls: ['./edit-plugin-user.component.css']
+  styleUrls: ['./edit-plugin-user.component.css'],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false
 })
 
 export class EditBasicPluginUserFormComponent extends EditPluginUserFormBaseComponent implements OnInit {

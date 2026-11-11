@@ -19,18 +19,21 @@ import eu.domibus.api.process.Process;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.common.model.configuration.*;
 import eu.domibus.core.converter.PartyCoreMapper;
+import eu.domibus.core.multitenancy.lock.SynchronizedTransactionService;
 import eu.domibus.core.pmode.ConfigurationDAO;
 import eu.domibus.core.pmode.provider.PModeProvider;
+import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryCertificateCleanupService;
+import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryLookupService;
 import eu.domibus.core.pmode.validation.PModeValidationHelper;
 import eu.domibus.messaging.XmlProcessingException;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
-import org.mockito.Spy;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -110,8 +113,19 @@ public class PartyServiceImplTest {
     @Mock
     DynamicPartyDao dynamicPartyDao;
 
+    @Mock
+    DynamicDiscoveryCertificateCleanupService dynamicDiscoveryCertificateCleanupService;
+
+    @Mock
+    DynamicDiscoveryLookupService dynamicDiscoveryLookupService;
+
+    @Mock
+    private SynchronizedTransactionService synchronizedTransactionService;
+
     @BeforeEach
     public void setUp() {
+        org.mockito.Mockito.lenient().when(synchronizedTransactionService.execute(any(), any(), any()))
+                .thenAnswer(invocation -> ((java.util.function.Supplier<?>) invocation.getArgument(1)).get());
         org.mockito.Mockito.when(gatewayParty.getName()).thenReturn("gatewayParty");
         org.mockito.Mockito.when(pModeProvider.getGatewayParty()).thenReturn(gatewayParty);
         org.mockito.Mockito.when(configuration.getBusinessProcesses()).thenReturn(configurationBusinessProcesses);
@@ -858,17 +872,14 @@ public class PartyServiceImplTest {
         when(domainProvider.getCurrentDomain()).thenReturn(currentDomain);
         doReturn(aliases).when(partyService).getRemovedParties(replacementResult);
         when(certificateService.loadCertificate("certificate_1")).thenReturn(x509Certificate);
-        // the stores feed saveCertificateAndLogRevocation, which the assertion below matches on
-        when(multiDomainCertificateProvider.getTrustStore(currentDomain)).thenReturn(mock(KeyStore.class));
-        when(multiDomainCertificateProvider.getKeyStore(currentDomain)).thenReturn(mock(KeyStore.class));
 
         // When
-        partyService.updatePartyCertificate(partyToCertificateMap, replacementResult);
+        partyService.updatePartyCertificate(partyToCertificateMap, replacementResult, Collections.emptyMap());
 
         // Then
         verify(multiDomainCertificateProvider, times(1)).removeCertificatesFromTrustStore(eq(currentDomain), eq(aliases));
         verify(multiDomainCertificateProvider, times(1)).addCertificatesToTrustStore(eq(currentDomain), anyList(), eq(true));
-        verify(certificateService, times(1)).saveCertificateAndLogRevocation(any(KeyStore.class), any(KeyStore.class), any(BooleanSupplier.class));
+        verify(certificateService, never()).saveCertificateAndLogRevocation(any(KeyStore.class), any(KeyStore.class), any(BooleanSupplier.class));
     }
 
     @Test

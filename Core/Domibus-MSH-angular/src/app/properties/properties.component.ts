@@ -5,7 +5,8 @@ import {
   Component,
   OnInit,
   TemplateRef,
-  ViewChild
+  ViewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import {AlertService} from '../common/alert/alert.service';
 import {
@@ -32,7 +33,9 @@ import {ServerSortableListMixin} from '../common/mixins/sortable-list.mixin';
   // moduleId: module.id,
   templateUrl: 'properties.component.html',
   styleUrls: ['properties.component.css'],
-  providers: [PropertiesService]
+  providers: [PropertiesService],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false
 })
 @ComponentName('Domibus Properties')
 export class PropertiesComponent extends mix(BaseListComponent)

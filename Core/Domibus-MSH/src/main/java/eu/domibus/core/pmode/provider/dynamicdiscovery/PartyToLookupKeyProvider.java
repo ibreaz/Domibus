@@ -1,10 +1,11 @@
 package eu.domibus.core.pmode.provider.dynamicdiscovery;
 
+import eu.domibus.api.crypto.SecurityProviderService;
 import eu.domibus.api.model.DynamicDiscoveryValueSource;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.multitenancy.DomainContextProvider;
-import org.apache.commons.codec.digest.DigestUtils;
 import org.springframework.stereotype.Service;
+
 
 /**
  * Shared PARTY_TO key for SMP metadata caching, lookup persistence and PUSH routing.
@@ -17,9 +18,12 @@ public class PartyToLookupKeyProvider {
 
     private final DomainContextProvider domainProvider;
 
-    /** Obtains the active domain at key-generation time rather than retaining a tenant-specific key. */
-    public PartyToLookupKeyProvider(DomainContextProvider domainProvider) {
+    private final SecurityProviderService securityProviderService;
+
+    /** Uses the active domain and configured digest provider when generating each lookup key. */
+    public PartyToLookupKeyProvider(DomainContextProvider domainProvider, SecurityProviderService securityProviderService) {
         this.domainProvider = domainProvider;
+        this.securityProviderService = securityProviderService;
     }
 
     /**
@@ -40,7 +44,7 @@ public class PartyToLookupKeyProvider {
         appendLookupKeyPart(context, userMessage.getActionValue());
         appendLookupKeyPart(context, userMessage.getService().getValue());
         appendLookupKeyPart(context, userMessage.getService().getType());
-        return DigestUtils.sha256Hex(context.toString());
+        return securityProviderService.sha256Hex(context.toString());
     }
 
     /** Encodes Java string length and value, or {@code -1:} for null, preventing ambiguous field concatenation. */

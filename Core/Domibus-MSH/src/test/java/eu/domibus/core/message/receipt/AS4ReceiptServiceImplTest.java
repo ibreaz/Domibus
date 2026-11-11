@@ -1,5 +1,8 @@
 package eu.domibus.core.message.receipt;
 
+import eu.domibus.api.crypto.SecurityProviderService;
+import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.core.util.SecurityProviderServiceImpl;
 import eu.domibus.api.ebms3.model.Ebms3Messaging;
 import eu.domibus.api.model.*;
 import eu.domibus.api.usermessage.UserMessageService;
@@ -27,6 +30,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import javax.xml.soap.MessageFactory;
@@ -53,6 +57,10 @@ public class AS4ReceiptServiceImplTest {
     public static final String MESSAGE_ID = "messageId";
     @InjectMocks
     AS4ReceiptServiceImpl as4ReceiptService;
+
+    @Spy
+    private SecurityProviderService securityProviderService =
+            new SecurityProviderServiceImpl(Mockito.mock(DomibusPropertyProvider.class));
 
     @Mock
     protected UserMessageHandlerService userMessageHandlerService;
@@ -103,6 +111,7 @@ public class AS4ReceiptServiceImplTest {
     @Mock
     private SOAPMessage soapRequestMessage;
 
+    /** Verifies receipt generation retains its stable SHA-256 messaging ID. */
     @Test
     void testGenerateReceipt_WithReliabilityAndResponseRequired() throws Exception {
         Source messageToReceiptTransform = Mockito.mock(Source.class);
@@ -127,10 +136,12 @@ public class AS4ReceiptServiceImplTest {
         as4ReceiptService.generateReceipt(soapRequestMessage, userMessage, ReplyPattern.RESPONSE, false, false, false);
 
         Mockito.verify(transformer, Mockito.times(4)).setParameter(Mockito.anyString(), Mockito.any());
+        Mockito.verify(transformer).setParameter("wsuId", "_103ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4");
         Mockito.verify(transformer).transform(Mockito.eq(messageToReceiptTransform), Mockito.any(DOMResult.class));
         Mockito.verify(soapPart).setContent(Mockito.any(Source.class));
     }
 
+    /** Verifies transformation errors remain ebMS errors after digest-provider delegation. */
     @Test
     void testGenerateReceipt_TransformException() throws Exception {
         Source messageToReceiptTransform = Mockito.mock(Source.class);

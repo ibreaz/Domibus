@@ -73,7 +73,8 @@ The call remains synchronous for Domibus callers, with asynchronous Hazelcast ac
 | --- | --- |
 | RateLimiterService | Public admission contract for one resolved rule; primary interface for core behavior tests. |
 | ConfiguredRateLimiterService | Resolves domain rules and selects each rule's cost. It evaluates them in order with one acquisition deadline, applies the storage-failure policy per rule, and returns the ordered outcomes and overall admission decision. |
-| DefaultRateLimiterService | Pools valid units by expiry, holds a request’s local contribution during refill, coordinates one pending acquisition per complete key and enforces the caller’s waiting budget. |
+| DefaultRateLimiterService | Validates the request and delegates to the node’s coordinator for the complete storage key. |
+| LeaseCoordinator | Holds valid local units for waiting callers, shares one pending refill for its key, and enforces each caller’s waiting budget. |
 | RateLimiterStorage | Returns CompletionStage<RateLimitLeaseResult> from acquireLeaseAsync after submitting an atomic reservation for one complete storage key. Local storage completes its mutation directly; Hazelcast uses submitToKey. It does not interpret property syntax or message metadata. |
 
 The configured service handles a known zero-byte payload before invoking the positive-cost leasing API. Section 4.1.5 defines outcomes and retry semantics. Section 4.5 defines the size input and per-rule costs.
@@ -507,7 +508,7 @@ If acquisition is rejected or fails, the waiting threads must be released; quota
 
 DefaultRateLimiterService must coordinate acquisition and publication of local leases, with a second lease check after entering the per-key coordination mechanism. Ensure coordination state can be cleaned up without creating competing acquisitions for the same key. Verification criteria: cover a shared successful refill, insufficient grants, expiry while waiting, rejection, storage failure, and independence of different keys.
 
-DefaultRateLimiterService checks the available leases and registers each refill under the monitor for the complete storage key. A caller that needs six units and has four valid units locally holds those four and requests a minimum grant of two. Other callers can use available units or join the pending acquisition. On completion, the coordinator sets aside the needed part of a valid grant for the still-waiting caller with a partial contribution and makes excess units available to other callers. Each caller rechecks expiry before debiting its full cost. A shared denial applies only when its minimum grant and numeric allowance match the caller's current requirements. Periodic coordinator cleanup remains pending.
+`LeaseCoordinator` checks the available leases and registers each refill under its own monitor. The caller that starts the refill submits it to storage after releasing the monitor. Each caller waits outside the monitor using its own deadline. A caller that needs six units and has four valid units locally holds those four and requests a minimum grant of two. Other callers can use available units or join the pending acquisition. On completion, the coordinator sets aside the needed part of a valid grant for the still-waiting caller with a partial contribution and makes excess units available to other callers. Each caller rechecks expiry before debiting its full cost. A shared denial applies only when its minimum grant and numeric allowance match the caller's current requirements. Periodic coordinator cleanup remains pending.
 
 #### 4.4.2 Cache Quota Rejections Locally for One-Token Requests
 
@@ -1197,7 +1198,7 @@ This helper submits the owner-side reservation command and returns its completio
 - Observe completion once and publish a still-valid and compatible grant into the node's shared local balance. Clear only that acquisition's pending ownership and notify waiters atomically. Handle submission failures and exceptional completions through the classified error policy; late completion must not resume or charge a completed request.
 - Bound each caller's wait by the remaining evaluation budget. A caller timeout must not cancel or exceptionally complete the shared stage, forget the pending acquisition, or permit an overlapping refill. Recheck the grant's original expiry at publication and consumption.
 
-`RateLimiterStorage.acquireLeaseAsync` returns CompletionStage<RateLimitLeaseResult>. Hazelcast submits through `map.submitToKey`; local storage runs its atomic map mutation directly and returns a completed stage. DefaultRateLimiterService owns pending acquisition state and completion publication, while each caller owns its bounded wait. The cache and configuration lifecycle steps in the target flow remain pending.
+`RateLimiterStorage.acquireLeaseAsync` returns CompletionStage<RateLimitLeaseResult>. Hazelcast submits through `map.submitToKey`; local storage runs its atomic map mutation directly and returns a completed stage. `LeaseCoordinator` tracks the pending acquisition and publishes its grant, while each caller owns its bounded wait. The cache and configuration lifecycle steps in the target flow remain pending.
 
 ### EntryProcessor and Atomic Reservation
 

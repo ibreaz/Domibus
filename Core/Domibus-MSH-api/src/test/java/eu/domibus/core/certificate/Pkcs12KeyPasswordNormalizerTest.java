@@ -3,8 +3,14 @@ package eu.domibus.core.certificate;
 import org.bouncycastle.asn1.DERBMPString;
 import org.bouncycastle.asn1.oiw.OIWObjectIdentifiers;
 import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers;
+import org.bouncycastle.asn1.x500.X500Name;
+import org.bouncycastle.cert.X509v3CertificateBuilder;
+import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
 import org.bouncycastle.cert.jcajce.JcaX509ExtensionUtils;
+import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
+import org.bouncycastle.operator.ContentSigner;
+import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
 import org.bouncycastle.pkcs.PKCS12PfxPduBuilder;
 import org.bouncycastle.pkcs.PKCS12SafeBag;
 import org.bouncycastle.pkcs.PKCS12SafeBagBuilder;
@@ -15,17 +21,26 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.math.BigInteger;
 import java.security.Key;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
 import java.security.KeyStore;
 import java.security.PrivateKey;
 import java.security.Provider;
 import java.security.UnrecoverableKeyException;
+import java.security.cert.Certificate;
 import java.security.cert.X509Certificate;
 import java.security.interfaces.RSAPrivateCrtKey;
 import java.security.interfaces.RSAPublicKey;
+import java.security.spec.ECGenParameterSpec;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Collections;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -33,6 +48,7 @@ import java.util.Set;
 import java.util.TreeSet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -47,6 +63,8 @@ class Pkcs12KeyPasswordNormalizerTest {
     private static final String STORE_PASSWORD = "test123";
 
     private static final String DECRYPT_KEY_PASSWORD = "123456";
+
+    private static final String EC_ALIAS = "ec_decrypt";
 
     private static final Map<String, String> KEY_PASSWORDS = Map.of(
             "blue_gw", STORE_PASSWORD,
@@ -125,6 +143,114 @@ class Pkcs12KeyPasswordNormalizerTest {
 
         // then
         assertTrue(exception.getMessage().contains("[blue_gw_rsa_decrypt]"), exception.getMessage());
+    }
+
+    @Test
+    void restoreOwnPasswords_storeWrittenByBouncyCastle_encryptsAgainTheKeyHavingItsOwnPassword() throws Exception {
+        // given
+        byte[] writtenByBouncyCastle = storeWithBouncyCastle(loadNormalizedModernStore());
+
+        // when
+        Optional<byte[]> restoredStore = normalizer.restoreOwnPasswords(writtenByBouncyCastle, modernStore, STORE_PASSWORD, List.of(DECRYPT_KEY_PASSWORD));
+
+        // then
+        KeyStore keyStore = loadWithSun(restoredStore.orElseThrow());
+        assertEquals(new TreeSet<>(KEY_PASSWORDS.keySet()), aliases(keyStore));
+        for (Map.Entry<String, String> keyPassword : KEY_PASSWORDS.entrySet()) {
+            assertNotNull(keyStore.getKey(keyPassword.getKey(), keyPassword.getValue().toCharArray()), keyPassword.getKey());
+        }
+        assertThrows(UnrecoverableKeyException.class, () -> keyStore.getKey("blue_gw_rsa_decrypt", STORE_PASSWORD.toCharArray()));
+    }
+
+    @Test
+    void restoreOwnPasswords_keyReplacedUnderTheSameAlias_returnsEmpty() throws Exception {
+        // given
+        KeyStore keyStore = loadNormalizedModernStore();
+        keyStore.setKeyEntry("blue_gw_rsa_decrypt", keyStore.getKey("blue_gw", STORE_PASSWORD.toCharArray()), STORE_PASSWORD.toCharArray(),
+                keyStore.getCertificateChain("blue_gw"));
+        byte[] writtenByBouncyCastle = storeWithBouncyCastle(keyStore);
+
+        // when
+        Optional<byte[]> restoredStore = normalizer.restoreOwnPasswords(writtenByBouncyCastle, modernStore, STORE_PASSWORD, List.of(DECRYPT_KEY_PASSWORD));
+
+        // then
+        assertTrue(restoredStore.isEmpty());
+    }
+
+    @Test
+    void restoreOwnPasswords_previousStoreWithKeysUsingTheStorePassword_returnsEmpty() throws Exception {
+        // given
+        byte[] previousStore = normalizer.normalize(modernStore, STORE_PASSWORD, List.of(DECRYPT_KEY_PASSWORD)).orElseThrow();
+        byte[] writtenByBouncyCastle = storeWithBouncyCastle(loadWithBouncyCastle(previousStore));
+
+        // when
+        Optional<byte[]> restoredStore = normalizer.restoreOwnPasswords(writtenByBouncyCastle, previousStore, STORE_PASSWORD, List.of(DECRYPT_KEY_PASSWORD));
+
+        // then
+        assertTrue(restoredStore.isEmpty());
+    }
+
+    @Test
+    void restoreOwnPasswords_ecKeyWrittenBySun_encryptsAgainTheKeyHavingItsOwnPassword() throws Exception {
+        // given
+        byte[] previousStore = createSunStoreWithEcKeyHavingItsOwnPassword();
+        byte[] normalizedStore = normalizer.normalize(previousStore, STORE_PASSWORD, List.of(DECRYPT_KEY_PASSWORD)).orElseThrow();
+        byte[] writtenByBouncyCastle = storeWithBouncyCastle(loadWithBouncyCastle(normalizedStore));
+
+        // when
+        Optional<byte[]> restoredStore = normalizer.restoreOwnPasswords(writtenByBouncyCastle, previousStore, STORE_PASSWORD, List.of(DECRYPT_KEY_PASSWORD));
+
+        // then
+        KeyStore keyStore = loadWithSun(restoredStore.orElseThrow());
+        assertNotNull(keyStore.getKey(EC_ALIAS, DECRYPT_KEY_PASSWORD.toCharArray()));
+    }
+
+    /**
+     * Same as a store created with keytool: an EC key having its own password, written by SUN.
+     */
+    private static byte[] createSunStoreWithEcKeyHavingItsOwnPassword() throws Exception {
+        KeyPairGenerator generator = KeyPairGenerator.getInstance("EC", "SunEC");
+        generator.initialize(new ECGenParameterSpec("secp256r1"));
+        KeyPair keyPair = generator.generateKeyPair();
+        KeyStore keyStore = KeyStore.getInstance("PKCS12", "SUN");
+        keyStore.load(null, STORE_PASSWORD.toCharArray());
+        keyStore.setKeyEntry(EC_ALIAS, keyPair.getPrivate(), DECRYPT_KEY_PASSWORD.toCharArray(), new Certificate[]{createSelfSignedCertificate(keyPair)});
+        ByteArrayOutputStream stream = new ByteArrayOutputStream();
+        keyStore.store(stream, STORE_PASSWORD.toCharArray());
+        return stream.toByteArray();
+    }
+
+    private static X509Certificate createSelfSignedCertificate(KeyPair keyPair) throws Exception {
+        X500Name name = new X500Name("CN=" + EC_ALIAS);
+        Instant now = Instant.now();
+        X509v3CertificateBuilder builder = new JcaX509v3CertificateBuilder(name, BigInteger.ONE, Date.from(now), Date.from(now.plus(Duration.ofDays(1))),
+                name, keyPair.getPublic());
+        ContentSigner signer = new JcaContentSignerBuilder("SHA256withECDSA").setProvider(BOUNCY_CASTLE).build(keyPair.getPrivate());
+        return new JcaX509CertificateConverter().setProvider(BOUNCY_CASTLE).getCertificate(builder.build(signer));
+    }
+
+    private KeyStore loadNormalizedModernStore() throws Exception {
+        return loadWithBouncyCastle(normalizer.normalize(modernStore, STORE_PASSWORD, List.of(DECRYPT_KEY_PASSWORD)).orElseThrow());
+    }
+
+    /**
+     * BouncyCastle writes all the private keys with the store password.
+     */
+    private static byte[] storeWithBouncyCastle(KeyStore keyStore) throws Exception {
+        ByteArrayOutputStream stream = new ByteArrayOutputStream();
+        keyStore.store(stream, STORE_PASSWORD.toCharArray());
+        return stream.toByteArray();
+    }
+
+    /**
+     * SUN checks the password of each private key, like keytool does.
+     */
+    private static KeyStore loadWithSun(byte[] content) throws Exception {
+        KeyStore keyStore = KeyStore.getInstance("PKCS12", "SUN");
+        try (InputStream stream = new ByteArrayInputStream(content)) {
+            keyStore.load(stream, STORE_PASSWORD.toCharArray());
+        }
+        return keyStore;
     }
 
     private static void assertEachKeyMatchesItsCertificate(KeyStore keyStore) throws Exception {

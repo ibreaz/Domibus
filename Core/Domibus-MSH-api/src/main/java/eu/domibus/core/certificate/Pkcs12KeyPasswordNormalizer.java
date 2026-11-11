@@ -29,11 +29,18 @@ import org.bouncycastle.pkcs.jcajce.JcePKCSPBEInputDecryptorProviderBuilder;
 import org.bouncycastle.pkcs.jcajce.JcePKCSPBEOutputEncryptorBuilder;
 
 import java.io.IOException;
+import java.security.PrivateKey;
 import java.security.Provider;
 import java.security.UnrecoverableKeyException;
+import java.security.interfaces.ECPrivateKey;
+import java.security.interfaces.RSAPrivateKey;
+import java.security.spec.ECParameterSpec;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -42,6 +49,7 @@ import java.util.Optional;
  * the SUN provider supports them, but fails when BouncyCastle is registered before SunJCE.
  * What: rebuilds the store in memory with these keys decrypted using the configured private key passwords and
  * re-encrypted with the store password; aliases and certificates are kept. The result is loaded with BouncyCastle.
+ * When the store is saved, these keys are encrypted again with their own password, because BouncyCastle writes them with the store password.
  *
  * @author maierga
  * @since 6.0.0
@@ -91,6 +99,138 @@ public class Pkcs12KeyPasswordNormalizer {
         return Optional.of(normalizedPfx.getEncoded());
     }
 
+    /**
+     * Returns the store content with the private keys that had their own password in the previous content encrypted again with it.
+     * Only a key having the same alias and the same value in both contents is changed. Returns empty when no key is changed.
+     */
+    public Optional<byte[]> restoreOwnPasswords(byte[] content, byte[] previousContent, String storePassword, List<String> privateKeyPasswords)
+            throws IOException, PKCSException, OperatorCreationException {
+        char[] storePasswordChars = toChars(storePassword);
+        Map<String, OwnPasswordKey> ownPasswordKeys = readKeysHavingTheirOwnPassword(previousContent, storePasswordChars, privateKeyPasswords);
+        if (ownPasswordKeys.isEmpty()) {
+            LOG.debug("The previous PKCS12 store has no private keys with their own password, so none is encrypted again with it");
+            return Optional.empty();
+        }
+
+        PKCS12PfxPdu pfx = new PKCS12PfxPdu(content);
+        PKCS12PfxPduBuilder builder = new PKCS12PfxPduBuilder();
+        int restoredKeys = 0;
+        for (ContentInfo contentInfo : pfx.getContentInfos()) {
+            PKCS12SafeBag[] safeBags = readSafeBags(contentInfo, storePasswordChars);
+            PKCS12SafeBag[] restoredSafeBags = restoreOwnPasswords(safeBags, storePasswordChars, ownPasswordKeys);
+            restoredKeys += countReplaced(safeBags, restoredSafeBags);
+            addSafeBags(builder, contentInfo, restoredSafeBags, storePasswordChars);
+        }
+
+        if (restoredKeys == 0) {
+            LOG.debug("The private keys of the PKCS12 store already have their own password, so none was encrypted again");
+            return Optional.empty();
+        }
+        LOG.info("Encrypted again with their own password [{}] private keys of the PKCS12 store", restoredKeys);
+        PKCS12PfxPdu restoredPfx = builder.build(createMacCalculatorBuilder(), storePasswordChars);
+        return Optional.of(restoredPfx.getEncoded());
+    }
+
+    private record OwnPasswordKey(PrivateKeyInfo privateKey, String password) {
+    }
+
+    private Map<String, OwnPasswordKey> readKeysHavingTheirOwnPassword(byte[] content, char[] storePassword, List<String> privateKeyPasswords)
+            throws IOException, PKCSException {
+        PKCS12PfxPdu pfx = new PKCS12PfxPdu(content);
+        if (!isMacValid(pfx, storePassword)) {
+            LOG.debug("The integrity check of the previous PKCS12 store failed with the store password, so its private keys are not read");
+            return Collections.emptyMap();
+        }
+        Map<String, OwnPasswordKey> keys = new HashMap<>();
+        for (ContentInfo contentInfo : pfx.getContentInfos()) {
+            for (PKCS12SafeBag safeBag : readSafeBags(contentInfo, storePassword)) {
+                String alias = getAlias(safeBag);
+                readKeyHavingItsOwnPassword(safeBag, storePassword, privateKeyPasswords)
+                        .filter(key -> !UNKNOWN_ALIAS.equals(alias))
+                        .ifPresent(key -> keys.put(alias, key));
+            }
+        }
+        return keys;
+    }
+
+    private Optional<OwnPasswordKey> readKeyHavingItsOwnPassword(PKCS12SafeBag safeBag, char[] storePassword, List<String> privateKeyPasswords) {
+        if (!isShroudedKeyBag(safeBag)) {
+            return Optional.empty();
+        }
+        PKCS8EncryptedPrivateKeyInfo encryptedKey = (PKCS8EncryptedPrivateKeyInfo) safeBag.getBagValue();
+        if (decrypt(encryptedKey, storePassword).isPresent()) {
+            return Optional.empty();
+        }
+        for (String password : privateKeyPasswords) {
+            Optional<PrivateKeyInfo> privateKey = decrypt(encryptedKey, toChars(password));
+            if (privateKey.isPresent()) {
+                return Optional.of(new OwnPasswordKey(privateKey.get(), password));
+            }
+        }
+        return Optional.empty();
+    }
+
+    private PKCS12SafeBag[] restoreOwnPasswords(PKCS12SafeBag[] safeBags, char[] storePassword, Map<String, OwnPasswordKey> ownPasswordKeys)
+            throws OperatorCreationException {
+        List<PKCS12SafeBag> result = new ArrayList<>();
+        for (PKCS12SafeBag safeBag : safeBags) {
+            result.add(restoreOwnPassword(safeBag, storePassword, ownPasswordKeys));
+        }
+        return result.toArray(new PKCS12SafeBag[0]);
+    }
+
+    private PKCS12SafeBag restoreOwnPassword(PKCS12SafeBag safeBag, char[] storePassword, Map<String, OwnPasswordKey> ownPasswordKeys)
+            throws OperatorCreationException {
+        String alias = getAlias(safeBag);
+        OwnPasswordKey ownPasswordKey = ownPasswordKeys.get(alias);
+        if (ownPasswordKey == null || !isShroudedKeyBag(safeBag)) {
+            return safeBag;
+        }
+        Optional<PrivateKeyInfo> privateKey = decrypt((PKCS8EncryptedPrivateKeyInfo) safeBag.getBagValue(), storePassword);
+        if (privateKey.isEmpty() || !isSameKey(privateKey.get(), ownPasswordKey.privateKey())) {
+            return safeBag;
+        }
+        LOG.debug("Encrypting again with its own password the private key [{}]", alias);
+        return reEncrypt(safeBag, privateKey.get(), toChars(ownPasswordKey.password()));
+    }
+
+    /**
+     * Compares the key values, because the same key can be encoded differently by different providers,
+     * e.g. an EC key with or without its curve and public key.
+     */
+    private boolean isSameKey(PrivateKeyInfo privateKey, PrivateKeyInfo otherPrivateKey) {
+        try {
+            PrivateKey key = BouncyCastleProvider.getPrivateKey(privateKey);
+            PrivateKey otherKey = BouncyCastleProvider.getPrivateKey(otherPrivateKey);
+            if (key == null || otherKey == null) {
+                LOG.debug("Could not read the private keys to compare them");
+                return false;
+            }
+            if (key instanceof RSAPrivateKey rsaKey && otherKey instanceof RSAPrivateKey otherRsaKey) {
+                return rsaKey.getModulus().equals(otherRsaKey.getModulus())
+                        && rsaKey.getPrivateExponent().equals(otherRsaKey.getPrivateExponent());
+            }
+            if (key instanceof ECPrivateKey ecKey && otherKey instanceof ECPrivateKey otherEcKey) {
+                return ecKey.getS().equals(otherEcKey.getS()) && isSameCurve(ecKey.getParams(), otherEcKey.getParams());
+            }
+            return key.equals(otherKey);
+        } catch (IOException e) {
+            LOG.debug("Could not compare the private keys", e);
+            return false;
+        }
+    }
+
+    private boolean isSameCurve(ECParameterSpec curve, ECParameterSpec otherCurve) {
+        return curve.getCurve().equals(otherCurve.getCurve())
+                && curve.getGenerator().equals(otherCurve.getGenerator())
+                && curve.getOrder().equals(otherCurve.getOrder())
+                && curve.getCofactor() == otherCurve.getCofactor();
+    }
+
+    private boolean isShroudedKeyBag(PKCS12SafeBag safeBag) {
+        return PKCSObjectIdentifiers.pkcs8ShroudedKeyBag.equals(safeBag.getType());
+    }
+
     private boolean isMacValid(PKCS12PfxPdu pfx, char[] storePassword) throws PKCSException {
         if (!pfx.hasMac()) {
             LOG.debug("The private key has no MAC attached so skipping MAC validation");
@@ -119,7 +259,7 @@ public class Pkcs12KeyPasswordNormalizer {
 
     private PKCS12SafeBag normalizeSafeBag(PKCS12SafeBag safeBag, char[] storePassword, List<String> privateKeyPasswords)
             throws OperatorCreationException, UnrecoverableKeyException {
-        if (!PKCSObjectIdentifiers.pkcs8ShroudedKeyBag.equals(safeBag.getType())) {
+        if (!isShroudedKeyBag(safeBag)) {
             return safeBag;
         }
         PKCS8EncryptedPrivateKeyInfo encryptedKey = (PKCS8EncryptedPrivateKeyInfo) safeBag.getBagValue();
@@ -156,8 +296,8 @@ public class Pkcs12KeyPasswordNormalizer {
         }
     }
 
-    private PKCS12SafeBag reEncrypt(PKCS12SafeBag safeBag, PrivateKeyInfo privateKey, char[] storePassword) throws OperatorCreationException {
-        OutputEncryptor encryptor = createEncryptor(storePassword);
+    private PKCS12SafeBag reEncrypt(PKCS12SafeBag safeBag, PrivateKeyInfo privateKey, char[] password) throws OperatorCreationException {
+        OutputEncryptor encryptor = createEncryptor(password);
         PKCS8EncryptedPrivateKeyInfo encryptedKey = new PKCS8EncryptedPrivateKeyInfoBuilder(privateKey).build(encryptor);
         SafeBag reEncryptedSafeBag = new SafeBag(PKCSObjectIdentifiers.pkcs8ShroudedKeyBag, encryptedKey.toASN1Structure(),
                 safeBag.toASN1Structure().getBagAttributes());

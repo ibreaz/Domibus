@@ -24,6 +24,7 @@ import java.security.cert.CertificateEncodingException;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
 import java.util.*;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
@@ -157,6 +158,31 @@ public class CertificateHelper {
                 throw loadError;
             }
             return loadWithNormalizedPrivateKeys(content, storePassword, privateKeyPasswordProvider.getPrivateKeyPasswords(), loadError);
+        }
+    }
+
+    /**
+     * Returns the content of a PKCS12 store with the private keys that had their own password in the previous content encrypted again with it.
+     * Other stores, or a content that cannot be changed, are returned unchanged.
+     *
+     * @param previousContentSupplier provides the content being overwritten, or null when there is none; called only for PKCS12 stores
+     */
+    public byte[] restorePrivateKeyPasswords(String type, byte[] content, Supplier<byte[]> previousContentSupplier, String storePassword,
+                                             PrivateKeyPasswordProvider privateKeyPasswordProvider) {
+        if (!isPkcs12(type)) {
+            return content;
+        }
+        byte[] previousContent = previousContentSupplier.get();
+        List<String> privateKeyPasswords = privateKeyPasswordProvider.getPrivateKeyPasswords();
+        if (previousContent == null || privateKeyPasswords.isEmpty()) {
+            LOG.debug("No previous PKCS12 store content or no private key passwords, so the private keys keep the store password");
+            return content;
+        }
+        try {
+            return pkcs12KeyPasswordNormalizer.restoreOwnPasswords(content, previousContent, storePassword, privateKeyPasswords).orElse(content);
+        } catch (Exception e) {
+            LOG.warn("Could not encrypt again the private keys of the PKCS12 store with their own password: {}", e.getMessage());
+            return content;
         }
     }
 

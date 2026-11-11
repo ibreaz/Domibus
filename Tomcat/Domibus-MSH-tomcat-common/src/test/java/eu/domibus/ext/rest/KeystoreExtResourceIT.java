@@ -13,6 +13,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.test.common.CertificateTestUtils;
 import eu.domibus.web.rest.DomibusHttpSessionStrategy;
+import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.hamcrest.MatcherAssert;
 import org.hamcrest.core.StringContains;
 import org.junit.jupiter.api.Assertions;
@@ -22,11 +23,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultMatcher;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.security.KeyStore;
+import java.security.Provider;
+import java.security.Security;
 
 import static eu.domibus.core.crypto.MultiDomainCryptoServiceImpl.DOMIBUS_KEYSTORE_NAME;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
@@ -220,6 +224,86 @@ public class KeystoreExtResourceIT extends StoreExtResourceBaseIT {
         } finally {
             domibusPropertyProvider.setProperty(RSA_DECRYPT_PASSWORD, initialDecryptPassword);
         }
+    }
+
+    @Test
+    public void addKeystoreEntry_keystoreHavingAKeyWithItsOwnPassword_keepsTheKeyPasswordInTheKeystoreFile() throws Exception {
+        String initialDecryptPassword = domibusPropertyProvider.getProperty(RSA_DECRYPT_PASSWORD);
+        Provider initialBouncyCastle = Security.getProvider(BouncyCastleProvider.PROVIDER_NAME);
+        int initialBouncyCastlePosition = getProviderPosition(BouncyCastleProvider.PROVIDER_NAME);
+        try {
+            //given
+            registerBouncyCastleFirst();
+            domibusPropertyProvider.setProperty(RSA_DECRYPT_PASSWORD, "123456");
+            replaceKeyStoreKeepingItsFileContent("gateway_keystore_secProf_difPass.p12");
+            InputStream sourceKeystore = CertificateTestUtils.getKeystoreContent("keystores/pkcs12_test123_everywhere.p12");
+
+            //when
+            legacyRestUtil.addEntryToStore(TEST_ENDPOINT_ADD, sourceKeystore, "pkcs12_test123_everywhere.p12", "test123", "ec_expired_test123");
+
+            //then
+            restoreBouncyCastle(initialBouncyCastle, initialBouncyCastlePosition);
+            KeyStore keystoreFile = loadKeystoreFileWithSun();
+            Assertions.assertTrue(keystoreFile.containsAlias("ec_expired_test123"));
+            Assertions.assertNotNull(keystoreFile.getKey("blue_gw_rsa_decrypt", "123456".toCharArray()));
+        } finally {
+            restoreBouncyCastle(initialBouncyCastle, initialBouncyCastlePosition);
+            resetInitialStore();
+            domibusPropertyProvider.setProperty(RSA_DECRYPT_PASSWORD, initialDecryptPassword);
+        }
+    }
+
+    /**
+     * Registers BouncyCastle as the first security provider, like on Tomcat and Wildfly, because the ITs do not run BouncyCastleInitializer.
+     */
+    private void registerBouncyCastleFirst() {
+        Security.removeProvider(BouncyCastleProvider.PROVIDER_NAME);
+        Security.insertProviderAt(new BouncyCastleProvider(), 1);
+    }
+
+    private void restoreBouncyCastle(Provider initialBouncyCastle, int initialPosition) {
+        Security.removeProvider(BouncyCastleProvider.PROVIDER_NAME);
+        if (initialBouncyCastle != null) {
+            Security.insertProviderAt(initialBouncyCastle, initialPosition);
+        }
+    }
+
+    /**
+     * The 1-based position of the provider, or -1 when it is not registered.
+     */
+    private int getProviderPosition(String providerName) {
+        Provider[] providers = Security.getProviders();
+        for (int i = 0; i < providers.length; i++) {
+            if (providers[i].getName().equals(providerName)) {
+                return i + 1;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Replaces the keystore with a file having the name and the password of the current one, so the file is saved as it is.
+     */
+    private void replaceKeyStoreKeepingItsFileContent(String keystoreFileName) throws IOException {
+        byte[] content = Files.readAllBytes(getDefaultDomainKeystorePath(keystoreFileName));
+        KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(DOMIBUS_KEYSTORE_NAME, "gateway_keystore.p12", content, "test123", false);
+        multiDomainCryptoService.replaceKeyStore(DomainService.DEFAULT_DOMAIN, storeInfo);
+    }
+
+    /**
+     * Loads the keystore file with SUN, which checks the key passwords like keytool does.
+     * BouncyCastle must not be the first provider, otherwise SUN uses its MAC algorithms and fails to load the file.
+     */
+    private KeyStore loadKeystoreFileWithSun() throws Exception {
+        KeyStore keyStore = KeyStore.getInstance("PKCS12", "SUN");
+        try (InputStream content = Files.newInputStream(getDefaultDomainKeystorePath("gateway_keystore.p12"))) {
+            keyStore.load(content, "test123".toCharArray());
+        }
+        return keyStore;
+    }
+
+    private Path getDefaultDomainKeystorePath(String keystoreFileName) {
+        return Paths.get(domibusConfigurationService.getConfigLocation(), "domains", DomainService.DEFAULT_DOMAIN.getCode(), KEYSTORES, keystoreFileName);
     }
 
     @Test

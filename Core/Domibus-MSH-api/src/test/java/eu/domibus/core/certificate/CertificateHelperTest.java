@@ -195,6 +195,33 @@ public class CertificateHelperTest {
         assertTrue(cryptoException.getMessage().contains("[DOM_001]:Could not load store having type PKCS12"), cryptoException.getMessage());
     }
 
+    @Test
+    public void restorePrivateKeyPasswords_jksStore_returnsTheContentWithoutReadingThePreviousOne() {
+        // given
+        byte[] content = {1, 2, 3};
+
+        // when
+        byte[] result = certificateHelper.restorePrivateKeyPasswords(JKS.name(), content,
+                () -> Assertions.fail("The previous content must not be read"), STORE_PASSWORD, privateKeyPasswordProvider);
+
+        // then
+        Assertions.assertSame(content, result);
+        verifyNoInteractions(privateKeyPasswordProvider);
+    }
+
+    @Test
+    public void restorePrivateKeyPasswords_invalidPreviousContent_returnsTheContent() {
+        // given
+        when(privateKeyPasswordProvider.getPrivateKeyPasswords()).thenReturn(List.of("123456"));
+        byte[] content = {1, 2, 3};
+
+        // when
+        byte[] result = certificateHelper.restorePrivateKeyPasswords(PKCS12.name(), content, () -> new byte[]{4, 5, 6}, STORE_PASSWORD, privateKeyPasswordProvider);
+
+        // then
+        Assertions.assertSame(content, result);
+    }
+
     /**
      * Same as on Tomcat, where the default PKCS12 provider is BouncyCastle.
      */

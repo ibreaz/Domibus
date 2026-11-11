@@ -187,7 +187,26 @@ public class KeyStorePersistenceServiceImpl implements KeystorePersistenceServic
     @Override
     public void saveStore(KeyStore store, KeystorePersistenceInfo persistenceInfo) {
         byte[] content = getContent(store, persistenceInfo);
-        doSaveStore(content, persistenceInfo);
+        byte[] restored = restorePrivateKeyPasswords(content, persistenceInfo);
+        doSaveStore(restored, persistenceInfo);
+    }
+
+    /**
+     * A store loaded from a PKCS12 file whose private keys have their own password is written by BouncyCastle with the store password
+     * for all the keys, so the keys of the file being overwritten get their own password back.
+     */
+    private byte[] restorePrivateKeyPasswords(byte[] content, KeystorePersistenceInfo persistenceInfo) {
+        String password = decrypt(persistenceInfo.getName(), persistenceInfo.getPassword());
+        return certificateHelper.restorePrivateKeyPasswords(persistenceInfo.getType(), content, () -> getPreviousStoreContent(persistenceInfo),
+                password, persistenceInfo::getPrivateKeyPasswords);
+    }
+
+    private byte[] getPreviousStoreContent(KeystorePersistenceInfo persistenceInfo) {
+        String fileLocation = persistenceInfo.getFileLocation();
+        if (!storeFileExists(fileLocation)) {
+            return null;
+        }
+        return getStoreContentFromFile(fileLocation, persistenceInfo.getName());
     }
 
     @Override

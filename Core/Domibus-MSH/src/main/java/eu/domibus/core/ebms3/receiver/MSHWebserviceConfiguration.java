@@ -11,6 +11,7 @@ import eu.domibus.core.ebms3.receiver.policy.SetPolicyOutInterceptorServer;
 import eu.domibus.core.ebms3.sender.interceptor.CxfInterceptorsConfiguration;
 import eu.domibus.core.ebms3.sender.interceptor.HttpHeaderInInterceptor;
 import eu.domibus.core.ebms3.sender.interceptor.HttpHeaderOutInterceptor;
+import eu.domibus.core.ebms3.ws.security.As4SecurityProviderInterceptor;
 import eu.domibus.core.logging.cxf.DomibusLoggingEventSender;
 import eu.domibus.core.message.nonrepudiation.SaveRawEnvelopeInterceptor;
 import eu.domibus.core.message.pull.SoapEnvelopeBodyValidatorOutInterceptor;
@@ -39,8 +40,13 @@ import static eu.domibus.common.TaskExecutorConstants.DOMIBUS_MSH_TASK_EXECUTOR_
 public class MSHWebserviceConfiguration {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(MSHWebserviceConfiguration.class);
+
     public static final String MSH_BEAN_NAME = "msh";
 
+    /**
+     * Configures the AS4 endpoint, including provider selection on request,
+     * response and fault chains without changing the shared CXF bus.
+     */
     @Bean(MSH_BEAN_NAME)
     public Endpoint msh(DomibusBus domibusBus,
                         MSHWebservice mshWebservice,
@@ -66,14 +72,16 @@ public class MSHWebserviceConfiguration {
                         @Qualifier("domibusSetCodeValueFaultOutInterceptor") SetCodeValueFaultOutInterceptor setCodeValueFaultOutInterceptor,
                         @Qualifier(CxfInterceptorsConfiguration.WSS4J_OUT_INTERCEPTOR) WSS4JOutInterceptor wss4JOutInterceptor,
                         FaultInHandler faultInHandler,
-                        MessageResponseSentBackendNotifierInterceptor messageResponseSentBackendNotifierInterceptor) {
+                        MessageResponseSentBackendNotifierInterceptor messageResponseSentBackendNotifierInterceptor,
+                        As4SecurityProviderInterceptor as4SecurityProviderInterceptor) {
         EndpointImpl endpoint = new EndpointImpl(domibusBus, mshWebservice);
         Map<String, Object> endpointProperties = getEndpointProperties(ehCacheTokenStore, simpleKeystorePasswordCallback, wss4JMultiDomainCryptoProvider);
         endpoint.setProperties(endpointProperties);
-        endpoint.setInInterceptors(Arrays.asList(domibusReadyInterceptor, clearThreadLocalValuesInterceptor, setDomainInInterceptor, abortChainInterceptor, trustSenderInterceptor, setPolicyInServerInterceptor, headerAttributesStrippingInterceptor, propertyValueExchangeInterceptor, httpHeaderInInterceptor));
-        endpoint.setOutInterceptors(Arrays.asList(clearMDCInterceptor, setPolicyOutInterceptorServer, wss4JOutInterceptor,
+        endpoint.setInInterceptors(Arrays.asList(as4SecurityProviderInterceptor, domibusReadyInterceptor, clearThreadLocalValuesInterceptor, setDomainInInterceptor, abortChainInterceptor, trustSenderInterceptor, setPolicyInServerInterceptor, headerAttributesStrippingInterceptor, propertyValueExchangeInterceptor, httpHeaderInInterceptor));
+        endpoint.setOutInterceptors(Arrays.asList(as4SecurityProviderInterceptor, clearMDCInterceptor, setPolicyOutInterceptorServer, wss4JOutInterceptor,
                 httpHeaderOutInterceptor, soapEnvelopeBodyValidatorOutInterceptor, saveRawEnvelopeInterceptor, messageResponseSentBackendNotifierInterceptor));
-        endpoint.setOutFaultInterceptors(Arrays.asList(setCodeValueFaultOutInterceptor, clearMDCInterceptor));
+        endpoint.setOutFaultInterceptors(Arrays.asList(as4SecurityProviderInterceptor, setCodeValueFaultOutInterceptor, clearMDCInterceptor));
+        endpoint.setInFaultInterceptors(Collections.singletonList(as4SecurityProviderInterceptor));
         endpoint.setFeatures(Arrays.asList(loggingFeature));
         endpoint.setHandlers(Arrays.asList(faultInHandler));
         LOG.info("Configuring MSH task executor on /msh endpoint.");

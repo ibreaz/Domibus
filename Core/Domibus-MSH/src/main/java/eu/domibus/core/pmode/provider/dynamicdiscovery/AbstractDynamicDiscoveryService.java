@@ -90,6 +90,9 @@ public abstract class AbstractDynamicDiscoveryService implements DynamicDiscover
     DomibusStringUtil domibusStringUtil;
 
     @Autowired
+    protected DomibusSmpExtensions domibusSmpExtensions;
+
+    @Autowired
     protected DynamicDiscoveryUtil dynamicDiscoveryUtil;
 
     @Autowired
@@ -593,6 +596,13 @@ public abstract class AbstractDynamicDiscoveryService implements DynamicDiscover
         return result;
     }
 
+    /**
+     * Resolves the configured extension beans and lookup services, then applies the optional
+     * certificate provider to built-in SMP parsers without replacing custom extensions.
+     *
+     * @param documentExtensionsPropertyName property containing extension beans and services
+     * @return configured extensions, in the existing configuration iteration order
+     */
     protected List<IExtension> getSMPExtensions(String documentExtensionsPropertyName) {
         List<IExtension> result = new ArrayList<>();
 
@@ -606,7 +616,8 @@ public abstract class AbstractDynamicDiscoveryService implements DynamicDiscover
             final ApplicationContext applicationContext = SpringContextProvider.getApplicationContext();
             LOG.info("Retrieving extension bean [{}] from application context using services [{}]", extensionBeanName, extensionServices);
             final IExtension documentExtension = (IExtension) applicationContext.getBean(extensionBeanName, extensionServices);
-            result.add(documentExtension);
+            final IExtension configuredExtension = domibusSmpExtensions.withSecurityProvider(documentExtension);
+            result.add(configuredExtension);
         }
 
         return result;

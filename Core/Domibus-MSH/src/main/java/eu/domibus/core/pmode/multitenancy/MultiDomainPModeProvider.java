@@ -58,6 +58,11 @@ public class MultiDomainPModeProvider extends PModeProvider {
     }
 
     @Override
+    public void invalidateConfiguration() {
+        getCurrentPModeProvider().invalidateConfiguration();
+    }
+
+    @Override
     public void propertyValueChanged(String domainCode, String propertyName, String propertyValue) {
         getCurrentPModeProvider().propertyValueChanged(domainCode, propertyName, propertyValue);
     }

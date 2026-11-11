@@ -38,6 +38,14 @@ public class DynamicDiscoveryLookupHelper {
     }
 
     @Transactional
+    public List<DynamicDiscoveryLookupEntity> deleteFromDatabaseDdcLookupsByPartyNames(List<String> partyNames) {
+        final List<DynamicDiscoveryLookupEntity> lookups = dynamicDiscoveryLookupDao.findByPartyNames(partyNames);
+        LOG.info("Deleting [{}] DDC lookup rows for removed parties [{}]", lookups.size(), partyNames);
+        dynamicDiscoveryLookupDao.deleteAll(lookups);
+        return lookups;
+    }
+
+    @Transactional
     public List<DynamicDiscoveryLookupEntity> deleteFromDatabaseExpiredDdcLookups(Date dateLimit) {
         final List<DynamicDiscoveryLookupEntity> expiredLookups = dynamicDiscoveryLookupDao.findLookupsNotDiscoveredInTheLastPeriod(dateLimit);
         LOG.info("Deleting [{}] DDC lookup rows with discovery time before [{}]", expiredLookups.size(), dateLimit);

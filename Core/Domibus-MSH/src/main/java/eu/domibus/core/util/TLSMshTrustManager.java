@@ -1,8 +1,10 @@
 package eu.domibus.core.util;
 
+import eu.domibus.api.crypto.NoKeyStoreContentInformationException;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pki.CertificateService;
+import eu.domibus.api.pki.KeyStoreContentInfo;
 import eu.domibus.api.property.DomibusConfigurationService;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.property.DomibusPropertyProvider;
@@ -53,6 +55,7 @@ public class TLSMshTrustManager extends AbstractTLSTrustManager {
         return Boolean.TRUE.equals(domibusPropertyProvider.getBooleanProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_USE_CACERTS));
     }
 
+    /** Loads the configured MSH truststore, returning null when absent or unreadable. */
     @Override
     protected KeyStore getTrustStore() {
         try {
@@ -62,7 +65,11 @@ public class TLSMshTrustManager extends AbstractTLSTrustManager {
                 return null;
             }
             LOG.info("Getting the TLS MSH truststore from location [{}] for domain [{}].", tlsTruststoreFileLocation, getCurrentDomainCode());
-            return certificateService.getStore(tlsMshTrustStorePersistenceInfoImpl);
+            KeyStoreContentInfo storeContentInfo = certificateService.getStoreContent(tlsMshTrustStorePersistenceInfoImpl);
+            if (storeContentInfo == null) {
+                throw new NoKeyStoreContentInformationException("Could not load a null store");
+            }
+            return storeContentInfo.loadKeyStore();
         } catch (Exception ex) {
             LOG.info("Could not load TLS MSH Truststore found for domain [{}]", getCurrentDomainCode(), ex);
             return null;

@@ -6,7 +6,8 @@ import {
   ElementRef,
   OnInit,
   TemplateRef,
-  ViewChild
+  ViewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import {HttpClient} from '@angular/common/http';
 import {ErrorLogResult} from './support/errorlogresult';
@@ -27,7 +28,9 @@ import {DateService} from '../common/customDate/date.service';
 @Component({
   templateUrl: 'errorlog.component.html',
   providers: [],
-  styleUrls: ['./errorlog.component.css']
+  styleUrls: ['./errorlog.component.css'],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false
 })
 @ComponentName('Error Logs')
 export class ErrorLogComponent extends mix(BaseListComponent)

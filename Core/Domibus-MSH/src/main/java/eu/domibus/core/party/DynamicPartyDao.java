@@ -31,8 +31,18 @@ public class DynamicPartyDao extends BasicDao<DynamicParty> {
         super(DynamicParty.class);
     }
 
+    /**
+     * Removes a dynamic party's identifiers before deleting the party in the same transaction. A concurrent
+     * discovery transaction can replace those identifiers: wait on the child deletion before starting a fresh
+     * parent deletion, so its cascade sees the committed replacements rather than leaving dangling references.
+     */
     @Transactional
     public void deleteByName(String name) {
+        final Query identifierQuery = em.createNamedQuery("DynamicIdentifier.deleteByDynamicPartyName");
+        identifierQuery.setParameter("NAME", name);
+        final int deletedIdentifiers = identifierQuery.executeUpdate();
+        LOG.debug("Deleted [{}] identifiers before removing dynamic party [{}]", deletedIdentifiers, name);
+
         Query query = em.createNamedQuery("DynamicParty.deleteByName");
         query.setParameter("NAME", name);
         query.executeUpdate();
@@ -52,6 +62,13 @@ public class DynamicPartyDao extends BasicDao<DynamicParty> {
     @Transactional(readOnly = true)
     public List<String> findDynamicPartyNames() {
         return em.createNamedQuery("DynamicParty.findNames", String.class).getResultList();
+    }
+
+    /** Checks persisted dynamic-party existence without loading identifiers or process associations. */
+    public boolean existsDynamicParty(String partyName) {
+        final TypedQuery<Long> query = em.createNamedQuery("DynamicParty.countByName", Long.class);
+        query.setParameter("NAME", partyName);
+        return query.getSingleResult() > 0;
     }
 
     @Transactional

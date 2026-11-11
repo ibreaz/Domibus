@@ -1,5 +1,6 @@
 package eu.domibus.core.message.receipt;
 
+import eu.domibus.api.crypto.SecurityProviderService;
 import eu.domibus.api.ebms3.model.Ebms3Messaging;
 import eu.domibus.api.ebms3.model.ObjectFactory;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
@@ -27,7 +28,6 @@ import eu.domibus.core.util.xml.XMLUtilImpl;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
-import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.io.IOUtils;
 import org.springframework.stereotype.Service;
 import org.xml.sax.SAXException;
@@ -72,6 +72,9 @@ public class AS4ReceiptServiceImpl implements AS4ReceiptService {
     protected final MshRoleDao mshRoleDao;
     protected final ReceiptDao receiptDao;
 
+    private final SecurityProviderService securityProviderService;
+
+    /** Supplies receipt collaborators and the provider policy used for messaging-ID digests. */
     public AS4ReceiptServiceImpl(TimestampDateFormatter timestampDateFormatter,
                                  MessageIdGenerator messageIdGenerator,
                                  UserMessageRawEnvelopeDao rawEnvelopeLogDao,
@@ -82,7 +85,8 @@ public class AS4ReceiptServiceImpl implements AS4ReceiptService {
                                  XMLUtil xmlUtil,
                                  Ebms3Converter ebms3Converter,
                                  MshRoleDao mshRoleDao,
-                                 ReceiptDao receiptDao) {
+                                 ReceiptDao receiptDao,
+                                 SecurityProviderService securityProviderService) {
         this.timestampDateFormatter = timestampDateFormatter;
         this.messageIdGenerator = messageIdGenerator;
         this.rawEnvelopeLogDao = rawEnvelopeLogDao;
@@ -94,6 +98,7 @@ public class AS4ReceiptServiceImpl implements AS4ReceiptService {
         this.ebms3Converter = ebms3Converter;
         this.mshRoleDao = mshRoleDao;
         this.receiptDao = receiptDao;
+        this.securityProviderService = securityProviderService;
     }
 
     @Override
@@ -119,6 +124,7 @@ public class AS4ReceiptServiceImpl implements AS4ReceiptService {
     }
 
 
+    /** Generates the receipt using the configured provider for its stable messaging-ID digest. */
     @Override
     @Timer(clazz = AS4ReceiptServiceImpl.class, value = "generateReceipt")
     @Counter(clazz = AS4ReceiptServiceImpl.class, value = "generateReceipt")
@@ -156,7 +162,8 @@ public class AS4ReceiptServiceImpl implements AS4ReceiptService {
                 transformer.setParameter("messageid", messageId);
                 transformer.setParameter("timestamp", timestamp);
                 transformer.setParameter("nonRepudiation", Boolean.toString(nonRepudiation));
-                transformer.setParameter("wsuId", "_1" + DigestUtils.sha256Hex(userMessage.getMessageId()));
+                String messageIdDigest = securityProviderService.sha256Hex(userMessage.getMessageId());
+                transformer.setParameter("wsuId", "_1" + messageIdDigest);
 
                 final DOMResult domResult = new DOMResult();
                 transformer.transform(requestMessage, domResult);
@@ -199,6 +206,7 @@ public class AS4ReceiptServiceImpl implements AS4ReceiptService {
     }
 
 
+    /** Sets the stable messaging ID when a messaging header exists, using the configured digest provider. */
     protected void setMessagingId(SOAPMessage responseMessage, UserMessage userMessage) throws SOAPException {
         final Iterator childElements = responseMessage.getSOAPHeader().getChildElements(ObjectFactory._Messaging_QNAME);
         if (childElements == null || !childElements.hasNext()) {
@@ -207,7 +215,8 @@ public class AS4ReceiptServiceImpl implements AS4ReceiptService {
         }
 
         final SOAPElement messagingElement = (SOAPElement) childElements.next();
-        messagingElement.addAttribute(NonRepudiationConstants.ID_QNAME, "_1" + DigestUtils.sha256Hex(userMessage.getMessageId()));
+        String messageIdDigest = securityProviderService.sha256Hex(userMessage.getMessageId());
+        messagingElement.addAttribute(NonRepudiationConstants.ID_QNAME, "_1" + messageIdDigest);
     }
 
     protected Templates getTemplates() throws IOException, TransformerConfigurationException {

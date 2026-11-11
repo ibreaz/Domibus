@@ -52,7 +52,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.*;
 
 /**
- * Verifies that the unsent-message sanitizer can dispatch a durable submission whose local JMS commit failed.
+ * Verifies that UnsentMessageSanitizingWorker schedules a persisted UserMessage for sending after a local JMS commit failure.
  *
  * @author Cosmin Baciu
  * @since 5.2.2

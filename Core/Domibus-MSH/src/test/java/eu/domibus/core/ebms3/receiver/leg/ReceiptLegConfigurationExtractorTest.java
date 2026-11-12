@@ -4,15 +4,14 @@ import eu.domibus.api.ebms3.model.Ebms3MessageInfo;
 import eu.domibus.api.ebms3.model.Ebms3Messaging;
 import eu.domibus.api.ebms3.model.Ebms3Receipt;
 import eu.domibus.api.ebms3.model.Ebms3SignalMessage;
+import eu.domibus.api.message.acknowledge.MessageAcknowledgeException;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.ProcessingType;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.pmode.PModeConstants;
 import eu.domibus.core.crypto.spi.model.UserMessagePmodeData;
-import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.message.UserMessageDao;
-import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import org.apache.cxf.binding.soap.SoapMessage;
 import org.apache.cxf.message.Exchange;
@@ -47,9 +46,6 @@ class ReceiptLegConfigurationExtractorTest {
     private UserMessageDao userMessageDao;
 
     @Mock
-    private UserMessageLogDao userMessageLogDao;
-
-    @Mock
     private PModeProvider pModeProvider;
 
     @Test
@@ -78,7 +74,7 @@ class ReceiptLegConfigurationExtractorTest {
         SoapMessage receipt = receiptMessage();
         LegConfigurationExtractor extractor = extractor(receipt, refToMessageId);
 
-        Assertions.assertThrows(EbMS3Exception.class, () -> extractor.extractMessageConfiguration(null));
+        Assertions.assertThrows(MessageAcknowledgeException.class, () -> extractor.extractMessageConfiguration(null));
         Assertions.assertNull(receipt.getExchange().get(ANSWERED_USER_MESSAGE));
     }
 
@@ -91,7 +87,7 @@ class ReceiptLegConfigurationExtractorTest {
         signalMessage.setReceipt(new Ebms3Receipt());
         Ebms3Messaging ebms3Messaging = new Ebms3Messaging();
         ebms3Messaging.setSignalMessage(signalMessage);
-        return new ReceiptLegConfigurationExtractor(receipt, ebms3Messaging, userMessageDao, userMessageLogDao, pModeProvider);
+        return new ReceiptLegConfigurationExtractor(receipt, ebms3Messaging, userMessageDao, pModeProvider);
     }
 
     private static SoapMessage receiptMessage() {

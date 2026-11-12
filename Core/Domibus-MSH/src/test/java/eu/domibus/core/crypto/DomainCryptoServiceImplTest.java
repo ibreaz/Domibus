@@ -34,6 +34,7 @@ import eu.domibus.core.ebms3.sender.EbMS3MessageBuilder;
 import eu.domibus.core.message.mapper.Ebms3MessagingUserMessageDtoMapper;
 import eu.domibus.core.security.DomibusAuthorizationError;
 import eu.domibus.core.util.MessageUtil;
+import eu.domibus.core.util.SecurityProviderServiceImpl;
 import eu.domibus.core.util.xml.XMLUtilImpl;
 import eu.domibus.ext.domain.SecurityProfileDTO;
 import eu.domibus.ext.domain.UserMessageDTO;
@@ -496,7 +497,7 @@ public class DomainCryptoServiceImplTest {
     }
 
     private DomainCryptoServiceSpi initWithTrustValidationEnabled() {
-        return initWithTrustValidationEnabled(new MessageUtil(EBMS3_JAXB_CONTEXT, null, null, null, new XMLUtilImpl(domibusPropertyProvider), null, null));
+        return initWithTrustValidationEnabled(new MessageUtil(EBMS3_JAXB_CONTEXT, null, null, null, new XMLUtilImpl(domibusPropertyProvider), null, null, null));
     }
 
     private DomainCryptoServiceSpi initWithTrustValidationEnabled(MessageUtil messageUtil) {
@@ -523,7 +524,7 @@ public class DomainCryptoServiceImplTest {
      * The builder Domibus uses for the messages it sends.
      */
     private EbMS3MessageBuilder messageBuilder() {
-        EbMS3MessageBuilder messageBuilder = new EbMS3MessageBuilder();
+        EbMS3MessageBuilder messageBuilder = new EbMS3MessageBuilder(new SecurityProviderServiceImpl(domibusPropertyProvider));
         ReflectionTestUtils.setField(messageBuilder, "jaxbContext", EBMS3_JAXB_CONTEXT);
         ReflectionTestUtils.setField(messageBuilder, "xmlUtil", new XMLUtilImpl(domibusPropertyProvider));
         ReflectionTestUtils.setField(messageBuilder, "ebms3Converter", ebms3Converter());

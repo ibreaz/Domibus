@@ -242,7 +242,7 @@ public class KeystoreExtResourceIT extends StoreExtResourceBaseIT {
             legacyRestUtil.addEntryToStore(TEST_ENDPOINT_ADD, sourceKeystore, "pkcs12_test123_everywhere.p12", "test123", "ec_expired_test123");
 
             //then
-            restoreBouncyCastle(initialBouncyCastle, initialBouncyCastlePosition);
+            unregisterBouncyCastle();
             KeyStore keystoreFile = loadKeystoreFileWithSun();
             Assertions.assertTrue(keystoreFile.containsAlias("ec_expired_test123"));
             Assertions.assertNotNull(keystoreFile.getKey("blue_gw_rsa_decrypt", "123456".toCharArray()));
@@ -261,8 +261,16 @@ public class KeystoreExtResourceIT extends StoreExtResourceBaseIT {
         Security.insertProviderAt(new BouncyCastleProvider(), 1);
     }
 
-    private void restoreBouncyCastle(Provider initialBouncyCastle, int initialPosition) {
+    /**
+     * Removes BouncyCastle from the security providers, whatever its position is.
+     * Another IT running before in the same JVM can leave it registered as the first provider.
+     */
+    private void unregisterBouncyCastle() {
         Security.removeProvider(BouncyCastleProvider.PROVIDER_NAME);
+    }
+
+    private void restoreBouncyCastle(Provider initialBouncyCastle, int initialPosition) {
+        unregisterBouncyCastle();
         if (initialBouncyCastle != null) {
             Security.insertProviderAt(initialBouncyCastle, initialPosition);
         }
@@ -292,7 +300,7 @@ public class KeystoreExtResourceIT extends StoreExtResourceBaseIT {
 
     /**
      * Loads the keystore file with SUN, which checks the key passwords like keytool does.
-     * BouncyCastle must not be the first provider, otherwise SUN uses its MAC algorithms and fails to load the file.
+     * BouncyCastle must not be registered before SunJCE, otherwise SUN uses its ciphers and fails to decrypt the file.
      */
     private KeyStore loadKeystoreFileWithSun() throws Exception {
         KeyStore keyStore = KeyStore.getInstance("PKCS12", "SUN");

@@ -233,7 +233,7 @@ public class Pkcs12KeyPasswordNormalizer {
 
     private boolean isMacValid(PKCS12PfxPdu pfx, char[] storePassword) throws PKCSException {
         if (!pfx.hasMac()) {
-            LOG.debug("The private key has no MAC attached so skipping MAC validation");
+            LOG.debug("The keystore has no MAC attached so skipping MAC validation");
             return true;
         }
         return pfx.isMacValid(new JcePKCS12MacCalculatorBuilderProvider().setProvider(BOUNCY_CASTLE), storePassword);

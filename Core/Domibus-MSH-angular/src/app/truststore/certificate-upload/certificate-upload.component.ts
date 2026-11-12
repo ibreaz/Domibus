@@ -1,4 +1,4 @@
-import {Component, Inject, OnInit, ViewChild} from '@angular/core';
+import {Component, Inject, OnInit, ViewChild, ChangeDetectionStrategy} from '@angular/core';
 import {MAT_DIALOG_DATA, MatDialogRef} from '@angular/material/dialog';
 import {TrustStoreService} from '../support/trustore.service';
 import {AbstractControl, NgControl, NgForm, UntypedFormBuilder} from '@angular/forms';
@@ -7,7 +7,9 @@ import {AbstractControl, NgControl, NgForm, UntypedFormBuilder} from '@angular/f
   selector: 'app-certificate-upload',
   templateUrl: './certificate-upload.component.html',
   styleUrls: ['./certificate-upload.component.css'],
-  providers: [TrustStoreService]
+  providers: [TrustStoreService],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false
 })
 export class CertificateUploadComponent implements OnInit {
 

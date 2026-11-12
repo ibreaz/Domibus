@@ -10,8 +10,8 @@ import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.api.security.SecurityProfileConfiguration;
 import eu.domibus.api.security.SecurityProfileException;
 import eu.domibus.common.ErrorCode;
-import eu.domibus.common.model.configuration.Process;
 import eu.domibus.common.model.configuration.*;
+import eu.domibus.common.model.configuration.Process;
 import eu.domibus.common.model.parties.DynamicIdentifier;
 import eu.domibus.common.model.parties.DynamicParty;
 import eu.domibus.core.ebms3.EbMS3Exception;
@@ -24,6 +24,7 @@ import eu.domibus.core.message.dictionary.PartyRoleDictionaryService;
 import eu.domibus.core.message.pull.MpcService;
 import eu.domibus.core.party.DynamicPartyDao;
 import eu.domibus.core.pmode.provider.CachingPModeProvider;
+import eu.domibus.core.pmode.provider.ConfigurationLockContainer;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.PModeMismatchException;
@@ -34,8 +35,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 
 import javax.naming.InvalidNameException;
 import javax.persistence.PersistenceException;
@@ -128,6 +127,17 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         load();
     }
 
+    /**
+     * Discards the dynamic initiator/responder process references along with the loaded PMode. Clearing only the
+     * base configuration would leave discovery using process instances changed by a failed party-list save.
+     */
+    @Override
+    protected void clearConfigurationCaches() {
+        dynamicResponderProcesses = null;
+        dynamicInitiatorProcesses = null;
+        super.clearConfigurationCaches();
+    }
+
     @Override
     protected void load() {
         super.load();
@@ -142,37 +152,46 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         }
     }
 
+    /**
+     * Selects dynamic processes for the message exchange under the domain's PMode lock. The nonempty check,
+     * selection and filtering must share the lock used by refresh and invalidation, which clear these references.
+     */
     public Collection<Process> getDynamicProcesses(ProcessingType processingType, final MSHRole mshRole) {
-        // TODO investigate why the configuration is empty when these lists are initialized in the first place
-        if (CollectionUtils.isEmpty(dynamicResponderProcesses) && CollectionUtils.isEmpty(dynamicInitiatorProcesses)) {
-            // this is needed when the processes were not initialized in the init()
-            LOG.debug("Refreshing the configuration.");
-            refresh();
-        }
+        return synchronizedTransactionService.execute(ConfigurationLockContainer.getForDomain(domain), () -> {
+            // TODO investigate why the configuration is empty when these lists are initialized in the first place
+            if (CollectionUtils.isEmpty(dynamicResponderProcesses) && CollectionUtils.isEmpty(dynamicInitiatorProcesses)) {
+                // this is needed when the processes were not initialized in the init()
+                LOG.debug("Refreshing the configuration.");
+                refresh();
+            }
 
-        Collection<Process> processes;
-        if (processingType == ProcessingType.PUSH) {
-            processes = MSHRole.SENDING == mshRole ? dynamicResponderProcesses : dynamicInitiatorProcesses;
-        } else {
-            processes = MSHRole.SENDING == mshRole ? dynamicInitiatorProcesses : dynamicResponderProcesses;
-        }
-        LOG.debug("Filtering dynamic processes for processingType [{}] and MSHRole [{}]. Found [{}] processes", processingType, mshRole, processes.size());
-        processes = processes.stream()
-                .filter(process -> getProcessingType(process) == processingType)
-                .collect(Collectors.toList());
-        LOG.debug("After filtering, found [{}] processes for processingType [{}] and MSHRole [{}]", processes.size(), processingType, mshRole);
-        return processes;
+            Collection<Process> processes;
+            if (processingType == ProcessingType.PUSH) {
+                processes = MSHRole.SENDING == mshRole ? dynamicResponderProcesses : dynamicInitiatorProcesses;
+            } else {
+                processes = MSHRole.SENDING == mshRole ? dynamicInitiatorProcesses : dynamicResponderProcesses;
+            }
+            LOG.debug("Filtering dynamic processes for processingType [{}] and MSHRole [{}]. Found [{}] processes", processingType, mshRole, processes.size());
+            processes = processes.stream()
+                    .filter(process -> getProcessingType(process) == processingType)
+                    .collect(Collectors.toList());
+            LOG.debug("After filtering, found [{}] processes for processingType [{}] and MSHRole [{}]", processes.size(), processingType, mshRole);
+            return processes;
+        }, this::invalidateConfiguration);
     }
 
+    /** Selects the cached process collection under the same domain lock as PMode refresh and invalidation. */
     public Collection<Process> getDynamicProcesses(final MSHRole mshRole) {
-        // TODO investigate why the configuration is empty when these lists are initialized in the first place
-        if (CollectionUtils.isEmpty(dynamicResponderProcesses) && CollectionUtils.isEmpty(dynamicInitiatorProcesses)) {
-            // this is needed when the processes were not initialized in the init()
-            LOG.info("Refreshing the configuration.");
-            refresh();
-        }
+        return synchronizedTransactionService.execute(ConfigurationLockContainer.getForDomain(domain), () -> {
+            // TODO investigate why the configuration is empty when these lists are initialized in the first place
+            if (CollectionUtils.isEmpty(dynamicResponderProcesses) && CollectionUtils.isEmpty(dynamicInitiatorProcesses)) {
+                // this is needed when the processes were not initialized in the init()
+                LOG.info("Refreshing the configuration.");
+                refresh();
+            }
 
-        return MSHRole.SENDING.equals(mshRole) ? dynamicResponderProcesses : dynamicInitiatorProcesses;
+            return MSHRole.SENDING.equals(mshRole) ? dynamicResponderProcesses : dynamicInitiatorProcesses;
+        }, this::invalidateConfiguration);
     }
 
     protected Collection<Process> findDynamicResponderProcesses() {
@@ -403,35 +422,42 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     }
 
     @Override
-    @Transactional(propagation = Propagation.REQUIRED)
     public void removePartiesAndPersist(List<String> partyNamesToDelete) {
         if (CollectionUtils.isEmpty(partyNamesToDelete)) {
             LOG.debug("No parties to delete");
             return;
         }
 
-        LOG.info("Preparing to delete the following parties [{}] from pMode", partyNamesToDelete);
-        try {
-            synchronizedCall(() -> doRemovePartiesAndPersist(partyNamesToDelete));
-        } catch (EbMS3Exception ignored) {
-            LOG.trace("Ignored exception ", ignored);
-        } catch (Exception ex) {
-            LOG.error("Error occurred while removing parties and persisting the pMode", ex);
-            throw new DomibusSynchronizationException("Error occurred while removing parties and persisting the pMode", ex);
-        }
+        // Obtain the JDBC connection before the domain lock; complete a transaction started here under that lock.
+        synchronizedTransactionService.execute(ConfigurationLockContainer.getForDomain(domain), () -> {
+            LOG.info("Preparing to delete the following parties [{}] from pMode", partyNamesToDelete);
+            try {
+                synchronizedCall(() -> doRemovePartiesAndPersist(partyNamesToDelete));
+            } catch (EbMS3Exception ignored) {
+                LOG.trace("Ignored exception ", ignored);
+            } catch (Exception ex) {
+                throw new DomibusSynchronizationException("Error occurred while removing parties and persisting the pMode", ex);
+            }
+            return null;
+        }, this::invalidateConfiguration);
     }
 
     /**
-     * Remove the provided parties from the PMode party list businessProcesses->parties and from each process initiator and responder parties
+     * Removes the provided parties from the loaded PMode party list and from each process's initiator and responder
+     * parties. Obtains the transaction's JDBC connection before the domain PMode lock and removeParty's instance
+     * monitor, including for cluster commands. A cache miss reloads detached entities; persisted parties are not deleted.
      */
     @Override
     public void removeParties(List<String> partyNames) {
-        LOG.info("Preparing to remove the following  parties [{}] from pMode", partyNames);
-        for (String partyName : partyNames) {
-            LOG.info("Removing from the PMode the party with name [{}]", partyName);
+        synchronizedTransactionService.execute(ConfigurationLockContainer.getForDomain(domain), () -> {
+            LOG.info("Preparing to remove the following  parties [{}] from pMode", partyNames);
+            for (String partyName : partyNames) {
+                LOG.info("Removing from the PMode the party with name [{}]", partyName);
 
-            removeParty(partyName);
-        }
+                removeParty(partyName);
+            }
+            return null;
+        }, this::invalidateConfiguration);
     }
 
     private void doRemovePartiesAndPersist(List<String> partyNamesToDelete) {
@@ -624,7 +650,14 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
 
         //update party in the Pmode with the latest discovered values; synchronized
         final String partyType = receiverParty.getType();
-        synchronizedCall(() -> addReceiverPartyInPush(userMessage, partyEndpointInfo, receiverParty));
+        final List<String> partyProcessNames = new ArrayList<>();
+        synchronizedCall(() -> {
+            addReceiverPartyInPush(userMessage, partyEndpointInfo, receiverParty);
+            // The outer transaction can retain party-row locks after this callback returns. Capture process names
+            // while still holding the PMode monitor, so Parties Save cannot take it before this final cache read.
+            final Collection<Process> processCandidates = getCandidateProcesses(userMessage, ProcessingType.PUSH, MSHRole.SENDING);
+            partyProcessNames.addAll(getProcessNames(processCandidates));
+        });
 
         final MessageExchangeConfiguration exchangeConfig = resolveSendingPushExchangeConfiguration(userMessage);
         final String receiverPartyName = exchangeConfig.getReceiverParty();
@@ -634,8 +667,6 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         //save the final recipient value and URL in the database
         final String finalRecipientValue = userMessageServiceHelper.getFinalRecipientValue(userMessage);
         final String receiverURL = endpointInfo.getAddress();
-        Collection<Process> processCandidates = getCandidateProcesses(userMessage, ProcessingType.PUSH, MSHRole.SENDING);
-        final List<String> partyProcessNames = getProcessNames(processCandidates);
 
         //we add the certificate in the Domibus truststore, domain specific
         //save certificate in the truststore using synchronization

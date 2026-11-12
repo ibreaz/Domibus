@@ -121,6 +121,11 @@ public class SignalServiceImpl implements SignalService {
     }
 
     @Override
+    public void signalClearDynamicDiscoveryEndpointCache() {
+        signalOperation(domainContextProvider.getCurrentDomain().getCode(), Command.CLEAR_DYNAMIC_DISCOVERY_ENDPOINT_CACHE);
+    }
+
+    @Override
     public void signalLoggingSetLevel(String name, String level) {
 
         Map<String, String> commandProperties = new HashMap<>();

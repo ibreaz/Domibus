@@ -1,4 +1,4 @@
-import {AfterViewChecked, ChangeDetectorRef, Component, Input, ViewChild} from '@angular/core';
+import {AfterViewChecked, ChangeDetectorRef, Component, Input, ViewChild, ChangeDetectionStrategy} from '@angular/core';
 import {IPageableList, PaginationType} from '../mixins/ipageable-list';
 import BaseListComponent from '../mixins/base-list.component';
 import {ISortableList} from '../mixins/isortable-list';
@@ -8,7 +8,9 @@ import {DatatableComponent, SelectionType} from '@swimlane/ngx-datatable';
 @Component({
   selector: 'page-grid',
   templateUrl: './page-grid.component.html',
-  styleUrls: ['./page-grid.component.css']
+  styleUrls: ['./page-grid.component.css'],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false
 })
 
 export class PageGridComponent {

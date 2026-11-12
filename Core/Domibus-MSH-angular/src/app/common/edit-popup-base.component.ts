@@ -1,4 +1,4 @@
-import {Component, Inject, ViewChild} from '@angular/core';
+import {Component, Inject, ViewChild, ChangeDetectionStrategy} from '@angular/core';
 import {AbstractControl, UntypedFormGroup, NgControl, NgForm} from '@angular/forms';
 import {MAT_DIALOG_DATA, MatDialogRef} from '@angular/material/dialog';
 import {UserValidatorService} from '../user/support/uservalidator.service';
@@ -13,6 +13,8 @@ import {UserValidatorService} from '../user/support/uservalidator.service';
 
 @Component({
   template: '',
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false
 })
 
 export class EditPopupBaseComponent {

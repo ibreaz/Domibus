@@ -1,5 +1,6 @@
 package eu.domibus.core.security.configuration;
 
+import eu.domibus.api.crypto.SecurityProviderService;
 import eu.domibus.web.filter.CookieFilter;
 import eu.domibus.web.filter.SetDomainFilter;
 import eu.domibus.web.header.ServerHeaderWriter;
@@ -19,6 +20,7 @@ import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 
+import java.security.SecureRandom;
 import java.util.Arrays;
 
 /**
@@ -64,8 +66,14 @@ public class SecurityBaseConfiguration {
         return new Http403ForbiddenEntryPoint();
     }
 
+    /** Preserves the default BCrypt configuration unless BC salt randomness is explicitly forced. */
     @Bean
-    public BCryptPasswordEncoder bcryptEncoder() {
+    public BCryptPasswordEncoder bcryptEncoder(SecurityProviderService securityProviderService) {
+        if (securityProviderService.isBouncyCastleSelectionForced()) {
+            SecureRandom secureRandom = securityProviderService.newSecureRandom();
+            // 10 preserves Spring's default BCrypt cost while supplying BC randomness for salts.
+            return new BCryptPasswordEncoder(10, secureRandom);
+        }
         return new BCryptPasswordEncoder();
     }
 

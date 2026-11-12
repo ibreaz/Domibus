@@ -27,6 +27,7 @@ import eu.domibus.test.common.MessageTestUtility;
 import eu.domibus.web.rest.PModeResource;
 import eu.domibus.web.rest.PartyResource;
 import eu.domibus.web.rest.ro.PartyFilterRequestRO;
+import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,6 +42,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import javax.sql.DataSource;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.List;
@@ -480,7 +482,9 @@ public class DynamicDiscoveryPModeProviderTestIT extends AbstractTomcatTestIT {
     }
 
     private String getCurrentPModeXml() throws IOException, EbMS3Exception {
-        return new String(adminGui.downloadPmode(adminGui.getCurrentPMode().getId(), true, true).getBody().getContentAsByteArray(), StandardCharsets.UTF_8);
+        try (InputStream input = adminGui.downloadPmode(adminGui.getCurrentPMode().getId(), true, true).getBody().getInputStream()) {
+            return IOUtils.toString(input, StandardCharsets.UTF_8);
+        }
     }
 
     private void uploadPMode(String pmodeXml) throws IOException, EbMS3Exception {

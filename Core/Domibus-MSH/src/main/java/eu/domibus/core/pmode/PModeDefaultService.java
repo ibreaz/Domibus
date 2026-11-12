@@ -68,7 +68,8 @@ public class PModeDefaultService implements PModeService {
         return pModeProvider.getCurrentPmode();
     }
 
-    @Transactional
+    // CachingPModeProvider.updatePModes manages the transaction through SynchronizedTransactionService.
+    // @Transactional here would defer commit until after the domain PMode lock is released.
     @Override
     public List<ValidationIssue> updatePModeFile(byte[] bytes, String description) throws PModeValidationException {
         try {

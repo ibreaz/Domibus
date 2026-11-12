@@ -82,12 +82,13 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DefaultDomainCryptoServiceSpiImpl.class);
 
     /**
-     * the following locks are used for performing changes to the keystore/truststore in a synchronized way; see also {@link SynchronizationService}
+     * Shared by store mutations and discovery cleanup so its final fingerprint check uses the same lock as uploads.
+     * See also {@link SynchronizationService}.
      */
 
-    private static final String JAVA_CHANGE_LOCK = "changeLock";
+    public static final String JAVA_CHANGE_LOCK = "changeLock";
 
-    private static final String DB_SYNC_LOCK_KEY = "keystore-synchronization.lock";
+    public static final String DB_SYNC_LOCK_KEY = "keystore-synchronization.lock";
     public static final String CERTIFICATE_SUFFIX_FOR_HSM = "_cert";
 
     protected Domain domain;

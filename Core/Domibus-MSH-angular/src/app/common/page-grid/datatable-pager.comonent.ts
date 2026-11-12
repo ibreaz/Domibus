@@ -36,7 +36,8 @@ import {PageGridComponent} from './page-grid.component';
   host: {
     class: 'datatable-pager'
   },
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  standalone: false
 })
 export class DataTablePagerComponent {
   _count = 0;

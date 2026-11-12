@@ -1,4 +1,4 @@
-import {ChangeDetectorRef, Component, OnInit} from '@angular/core';
+import {ChangeDetectorRef, Component, OnInit, ChangeDetectionStrategy} from '@angular/core';
 import 'rxjs/add/operator/map';
 import 'rxjs/add/operator/catch';
 import {TrustStoreService} from './support/trustore.service';
@@ -14,7 +14,9 @@ import {PropertiesService} from '../properties/support/properties.service';
 @Component({
   selector: 'app-truststore',
   templateUrl: './base-truststore.component.html',
-  providers: [TrustStoreService]
+  providers: [TrustStoreService],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false
 })
 @ComponentName('TrustStore')
 export class TruststoreComponent extends BaseTruststoreComponent implements OnInit {

@@ -2,6 +2,7 @@ package eu.domibus.core.certificate;
 
 import com.google.common.collect.Lists;
 import eu.domibus.api.crypto.CryptoException;
+import eu.domibus.api.crypto.SecurityProviderService;
 import eu.domibus.api.crypto.NoKeyStoreContentInformationException;
 import eu.domibus.api.crypto.SameResourceCryptoException;
 import eu.domibus.api.multitenancy.DomainContextProvider;
@@ -105,6 +106,9 @@ public class CertificateServiceImpl implements CertificateService {
 
     private final DomibusStringUtil domibusStringUtil1;
 
+    private final SecurityProviderService securityProviderService;
+
+    /** Wires certificate administration and its configurable provider selection. */
     public CertificateServiceImpl(CertificateRevocationCheckService certificateRevocationCheckService,
                                   DomibusPropertyProvider domibusPropertyProvider,
                                   CertificateDao certificateDao,
@@ -117,7 +121,8 @@ public class CertificateServiceImpl implements CertificateService {
                                   AlertConfigurationService alertConfigurationService,
                                   AuditService auditService,
                                   FieldBlacklistValidator fieldBlacklistValidator,
-                                  DomibusStringUtil domibusStringUtil1) {
+                                  DomibusStringUtil domibusStringUtil1,
+                                  SecurityProviderService securityProviderService) {
         this.certificateRevocationCheckService = certificateRevocationCheckService;
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.certificateDao = certificateDao;
@@ -130,6 +135,7 @@ public class CertificateServiceImpl implements CertificateService {
         this.auditService = auditService;
         this.securityUtil = securityUtil;
         this.domibusStringUtil1 = domibusStringUtil1;
+        this.securityProviderService = securityProviderService;
         fieldBlacklistValidator.init();
     }
 
@@ -224,6 +230,7 @@ public class CertificateServiceImpl implements CertificateService {
         return loadCertificate(content, true);
     }
 
+    /** Parses uploaded certificate content using the configured application provider selection. */
     protected X509Certificate loadCertificate(byte[] content, boolean isPemFormat) {
         if (ArrayUtils.isEmpty(content)) {
             throw new DomibusCertificateException("Certificate content cannot be null.");
@@ -232,7 +239,7 @@ public class CertificateServiceImpl implements CertificateService {
         CertificateFactory certFactory;
         X509Certificate cert;
         try {
-            certFactory = CertificateFactory.getInstance("X.509");
+            certFactory = securityProviderService.certificateFactory("X.509");
         } catch (CertificateException e) {
             throw new DomibusCertificateException("Could not initialize certificate factory", e);
         }
@@ -289,8 +296,8 @@ public class CertificateServiceImpl implements CertificateService {
             CertificateFactory cf;
             PemObject pemObject;
             if (provider == null) {
-                LOG.debug("Loading Certificate factory with default provider");
-                cf = CertificateFactory.getInstance("X509");
+                LOG.debug("Loading Certificate factory with [{}] provider selection", securityProviderService.isBouncyCastleSelectionForced() ? "BC" : "default");
+                cf = securityProviderService.certificateFactory("X509");
             } else {
                 LOG.debug("Loading Certificate factory with provider:[{}]", provider);
                 cf = CertificateFactory.getInstance("X509", provider);
@@ -395,7 +402,9 @@ public class CertificateServiceImpl implements CertificateService {
                 if (StringUtils.isBlank(storeType)) {
                     storeType = storeInfo.getType();
                 }
-                KeyStore destStore = certificateHelper.getNewKeystore(storeType);
+                KeyStore destStore = securityProviderService.isBouncyCastleSelectionForced()
+                        ? certificateHelper.getNewKeystore(storeType, securityProviderService.getProvider())
+                        : certificateHelper.getNewKeystore(storeType);
 
                 //get the existing key password for the store
                 String keyEntryPassword = persistenceInfo.getKeyEntryPassword();
@@ -546,13 +555,16 @@ public class CertificateServiceImpl implements CertificateService {
         return different;
     }
 
+    /** Loads file content with the configured selection; store subclasses retain their loading contract. */
     @Override
     public KeyStore loadStore(KeyStoreContentInfo storeInfo) {
         if (storeInfo == null) {
             throw new NoKeyStoreContentInformationException("Could not load a null store");
         }
         LOG.debug("Creating a new store [{}] to load content", storeInfo);
-        return storeInfo.loadKeyStore();
+        return securityProviderService.isBouncyCastleSelectionForced()
+                ? storeInfo.loadKeyStore(securityProviderService.getProvider())
+                : storeInfo.loadKeyStore();
     }
 
     private boolean storesAreEqual(KeystorePersistenceInfo persistenceInfo, String storeName, KeyStore uploadedStore) {
@@ -978,7 +990,7 @@ public class CertificateServiceImpl implements CertificateService {
 
         MessageDigest md;
         try {
-            md = MessageDigest.getInstance("SHA-256");
+            md = securityProviderService.messageDigest("SHA-256");
         } catch (NoSuchAlgorithmException e) {
             throw new DomibusCertificateException("Could not initialize MessageDigest", e);
         }
@@ -1062,11 +1074,14 @@ public class CertificateServiceImpl implements CertificateService {
         return null;
     }
 
+    /** Checks the combined certificates in a temporary store using the application provider selection. */
     private void checkDuplicatesCertificatesForAdd(KeyStore keystore, X509Certificate newCertificate, String newAlias) throws KeyStoreException {
         // Create a temporary keystore with existing certs plus the new one
         KeyStore tempStore;
         try {
-            tempStore = KeyStore.getInstance("PKCS12");
+            tempStore = securityProviderService.isBouncyCastleSelectionForced()
+                    ? KeyStore.getInstance("PKCS12", securityProviderService.getProvider())
+                    : KeyStore.getInstance("PKCS12");
             tempStore.load(null, null);
         } catch (Exception e) {
             throw new DomibusCertificateException("Error initializing temporary keystore", e);

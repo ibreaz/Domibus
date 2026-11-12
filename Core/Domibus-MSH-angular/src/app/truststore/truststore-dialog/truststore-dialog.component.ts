@@ -1,4 +1,4 @@
-import {Component, Inject} from '@angular/core';
+import {Component, Inject, ChangeDetectionStrategy} from '@angular/core';
 import {TrustStoreEntry} from '../support/trustore.model';
 import {MAT_DIALOG_DATA, MatDialogRef} from '@angular/material/dialog';
 
@@ -10,7 +10,9 @@ import {MAT_DIALOG_DATA, MatDialogRef} from '@angular/material/dialog';
 @Component({
   selector: 'app-truststore-dialog',
   templateUrl: './truststore-dialog.component.html',
-  styleUrls: ['./truststore-dialog.component.css']
+  styleUrls: ['./truststore-dialog.component.css'],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false
 })
 export class TruststoreDialogComponent {
   title: string;

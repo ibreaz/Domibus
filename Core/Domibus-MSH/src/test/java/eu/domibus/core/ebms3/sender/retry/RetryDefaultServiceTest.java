@@ -23,6 +23,7 @@ import mockit.Expectations;
 import mockit.FullVerifications;
 import mockit.Injectable;
 import mockit.Tested;
+import mockit.Verifications;
 import mockit.integration.junit4.JMockit;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -32,10 +33,14 @@ import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_RETRY_MAX_MESSAGE_COUNT;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_RETRY_TIMEOUT_DELAY;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 /**
  * @author Ioana Dragusanu,
@@ -109,36 +114,69 @@ public class RetryDefaultServiceTest {
 
     @Test
     public void getMessagesNotAlreadyQueuedWithNoAlreadyQueuedMessagesTest() {
-        List<Long> retryMessageIds = Arrays.asList(123L, 456L, 789L);
+        List<Long> retryMessageIds = Arrays.asList(123L, 456L);
+        int maxRetryTimeout = 12;
+        int retryTimeoutDelay = 10;
+        int maxMessageCount = 1000;
 
-        new Expectations(retryService) {{
+        new Expectations() {{
+            pModeProvider.getMaxRetryTimeout(ProcessingType.PUSH);
+            result = maxRetryTimeout;
+
+            domibusPropertyProvider.getIntegerProperty(DOMIBUS_MSH_RETRY_TIMEOUT_DELAY);
+            result = retryTimeoutDelay;
+
+            domibusPropertyProvider.getIntegerProperty(DOMIBUS_MSH_RETRY_MAX_MESSAGE_COUNT);
+            result = maxMessageCount;
+
+            userMessageLogDao.findRetryMessages(anyLong, anyLong, (Date) any, maxMessageCount);
+            result = new ArrayList<>(retryMessageIds);
+        }};
+
+        ZonedDateTime beforeCall = ZonedDateTime.now(ZoneOffset.UTC);
+        List<Long> result = retryService.getMessagesNotAlreadyScheduled();
+        ZonedDateTime afterCall = ZonedDateTime.now(ZoneOffset.UTC);
+
+        assertEquals(retryMessageIds, result);
+
+        new Verifications() {{
+            Date capturedMinCreationTime;
+            userMessageLogDao.findRetryMessages(anyLong, anyLong, capturedMinCreationTime = withCapture(), maxMessageCount);
+            times = 1;
+
+            long expectedLowerBoundMs = beforeCall.minusMinutes(maxRetryTimeout + retryTimeoutDelay).toInstant().toEpochMilli();
+            long expectedUpperBoundMs = afterCall.minusMinutes(maxRetryTimeout + retryTimeoutDelay).toInstant().toEpochMilli();
+            assertTrue(capturedMinCreationTime.getTime() >= expectedLowerBoundMs);
+            assertTrue(capturedMinCreationTime.getTime() <= expectedUpperBoundMs);
+
+            userMessageLogDao.findByEntityId(anyLong);
+            times = 0;
+        }};
+    }
+
+    @Test
+    public void getMessagesNotAlreadyScheduled_emptyResult() {
+        new Expectations() {{
             pModeProvider.getMaxRetryTimeout(ProcessingType.PUSH);
             result = 12;
-            userMessageLogDao.findRetryMessages(anyLong, anyLong, anyInt);
-            result = new ArrayList<>(retryMessageIds);
 
-            userMessageLogDao.findByEntityId(123L);
-            result = getUserMessageLog(ZonedDateTime.now(ZoneOffset.UTC).minusMinutes(5));
-            userMessageLogDao.findByEntityId(456L);
-            result = getUserMessageLog(ZonedDateTime.now(ZoneOffset.UTC).minusMinutes(10));
-            userMessageLogDao.findByEntityId(789L);
-            result = getUserMessageLog(ZonedDateTime.now(ZoneOffset.UTC).minusMinutes(15));
+            domibusPropertyProvider.getIntegerProperty(DOMIBUS_MSH_RETRY_TIMEOUT_DELAY);
+            result = 10;
+
+            domibusPropertyProvider.getIntegerProperty(DOMIBUS_MSH_RETRY_MAX_MESSAGE_COUNT);
+            result = 1000;
+
+            userMessageLogDao.findRetryMessages(anyLong, anyLong, (Date) any, 1000);
+            result = Collections.emptyList();
         }};
 
         List<Long> result = retryService.getMessagesNotAlreadyScheduled();
-        assertEquals(2, result.size());
 
-        assertEquals(result, Arrays.asList(123L, 456L));
-    }
-
-    private UserMessageLog getUserMessageLog(ZonedDateTime localDateTime) {
-        UserMessageLog userMessageLog = new UserMessageLog();
-        userMessageLog.setCreationTime(asDate(localDateTime));
-        return userMessageLog;
-    }
-
-    private Date asDate(ZonedDateTime zonedDateTime) {
-        return Date.from(zonedDateTime.toInstant());
+        assertTrue(result.isEmpty());
+        new Verifications() {{
+            userMessageLogDao.findByEntityId(anyLong);
+            times = 0;
+        }};
     }
 
     @Test

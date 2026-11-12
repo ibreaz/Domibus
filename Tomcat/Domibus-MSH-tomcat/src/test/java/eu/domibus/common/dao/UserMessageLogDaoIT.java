@@ -502,6 +502,37 @@ public class UserMessageLogDaoIT extends AbstractIT {
 
     @Test
     @Transactional
+    public void findRetryMessages_filtersByMinCreationTime() {
+        UserMessageLog olderRetryLog = userMessageLogDao.findByMessageId(waitingForRetryNoProperties);
+        UserMessageLog newerRetryLog = userMessageLogDao.findByMessageId(waitingForRetryWithProperties);
+
+        Date twoHoursAgo = Date.from(ZonedDateTime.now(ZoneOffset.UTC).minusHours(2).toInstant());
+        Date oneHourAgo = Date.from(ZonedDateTime.now(ZoneOffset.UTC).minusHours(1).toInstant());
+        Date threeHoursAgo = Date.from(ZonedDateTime.now(ZoneOffset.UTC).minusHours(3).toInstant());
+        Date oneHourAhead = Date.from(ZonedDateTime.now(ZoneOffset.UTC).plusHours(1).toInstant());
+
+        em.createQuery("update UserMessageLog uml set uml.creationTime = :creationTime where uml.entityId = :entityId")
+                .setParameter("creationTime", twoHoursAgo)
+                .setParameter("entityId", olderRetryLog.getEntityId())
+                .executeUpdate();
+        em.clear();
+
+        List<Long> filteredMessages = userMessageLogDao.findRetryMessages(0, 999999999999999999L, oneHourAgo, 1000);
+        assertEquals(Collections.singletonList(newerRetryLog.getEntityId()), filteredMessages);
+
+        // Strict '>' boundary check: creationTime == minCreationTime must be excluded
+        List<Long> exactBoundaryMessages = userMessageLogDao.findRetryMessages(0, 999999999999999999L, twoHoursAgo, 1000);
+        assertEquals(Collections.singletonList(newerRetryLog.getEntityId()), exactBoundaryMessages);
+
+        List<Long> allMessages = userMessageLogDao.findRetryMessages(0, 999999999999999999L, threeHoursAgo, 1000);
+        assertEquals(2, allMessages.size());
+
+        List<Long> noMessages = userMessageLogDao.findRetryMessages(0, 999999999999999999L, oneHourAhead, 1000);
+        assertTrue(noMessages.isEmpty());
+    }
+
+    @Test
+    @Transactional
     public void findMessagesNotFinalAsc() {
         List<EArchiveBatchUserMessage> retryMessages = userMessageLogDao.findMessagesNotFinalAsc(0, 999999999999999999L);
 

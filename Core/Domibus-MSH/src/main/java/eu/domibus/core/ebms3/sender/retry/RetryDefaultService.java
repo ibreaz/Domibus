@@ -31,7 +31,6 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_RETRY_TIMEOUT_DELAY;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PULL_RECEIPT_TIMEOUT;
 import static java.util.concurrent.TimeUnit.MINUTES;
-import static org.apache.commons.lang3.time.DateUtils.MILLIS_PER_MINUTE;
 
 /**
  * @author Christian Koch, Stefan Mueller
@@ -141,12 +140,13 @@ public class RetryDefaultService implements RetryService {
         ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
 
         int timeOutMin = maxRetryTimeout + retryTimeoutDelay;
-        long minEntityId = dateUtil.getMinEntityId(MINUTES.toSeconds(timeOutMin));
-        long maxEntityId = dateUtil.getMaxEntityId(0);
+        long minEntityId = dateUtil.getMinEntityId(now, MINUTES.toSeconds(timeOutMin));
+        long maxEntityId = dateUtil.getMaxEntityId(now, 0);
+        Date minCreationTime = Date.from(now.minusMinutes(timeOutMin).toInstant());
 
         int maxMessageCount = domibusPropertyProvider.getIntegerProperty(DOMIBUS_MSH_RETRY_MAX_MESSAGE_COUNT);
-        LOG.trace("minEntityId [{}], maxEntityId [{}], maxMessageCount [{}]", minEntityId, maxEntityId, maxMessageCount);
-        final List<Long> messageEntityIdsToSend = userMessageLogDao.findRetryMessages(minEntityId, maxEntityId, maxMessageCount);
+        LOG.trace("minEntityId [{}], maxEntityId [{}], minCreationTime [{}], maxMessageCount [{}]", minEntityId, maxEntityId, minCreationTime, maxMessageCount);
+        final List<Long> messageEntityIdsToSend = userMessageLogDao.findRetryMessages(minEntityId, maxEntityId, minCreationTime, maxMessageCount);
         if (messageEntityIdsToSend.isEmpty()) {
             LOG.trace("No message found to be retried between [{}] and [{}]", minEntityId, maxEntityId);
             return result;
@@ -154,23 +154,11 @@ public class RetryDefaultService implements RetryService {
         LOG.trace("Found messages to be retried [{}]", messageEntityIdsToSend);
         if (messageEntityIdsToSend.size() > 100) {
             LOG.info("Found [{}] messages to retry between [{}] and [{}] for a max retry timeout of [{}] min and a delay of [{}] min", messageEntityIdsToSend.size(), minEntityId, maxEntityId, maxRetryTimeout, retryTimeoutDelay);
+        } else {
+            LOG.debug("Found [{}] messages to retry between [{}] and [{}] for a max retry timeout of [{}] min and a delay of [{}] min", messageEntityIdsToSend.size(), minEntityId, maxEntityId, maxRetryTimeout, retryTimeoutDelay);
         }
 
-        // START - This part should NOT be propagated to 5.2 (TSID is making the filter works correctly)
-        for (Long entityId : messageEntityIdsToSend) {
-            UserMessageLog byEntityId = userMessageLogDao.findByEntityId(entityId);
-
-            long timeout = timeOutMin * MILLIS_PER_MINUTE;
-            if ((byEntityId.getCreationTime().getTime() + timeout) > now.toInstant().toEpochMilli()) {
-                LOG.debug("Add EntityId [{}] creationTime [{}] now [{}] timeout [{} m]", entityId, byEntityId.getCreationTime().toInstant().atOffset(ZoneOffset.UTC), now, timeOutMin);
-                result.add(entityId);
-            } else {
-                LOG.debug("Ignore EntityId [{}] creationTime [{}] now [{}] timeout [{} m]", entityId, byEntityId.getCreationTime().toInstant().atOffset(ZoneOffset.UTC), now, timeOutMin);
-            }
-        }
-        // END - This part should NOT be propagated to 5.2
-
-        return result;
+        return messageEntityIdsToSend;
     }
 
     /**

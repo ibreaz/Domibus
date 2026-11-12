@@ -98,6 +98,11 @@ public interface PullMessageService {
             UserMessage userMessage);
 
     /**
+     * Checks for a committed receipt in a new transaction, including after a failed receipt insert.
+     */
+    boolean hasReceipt(long userMessageEntityId);
+
+    /**
      * Acquire a lock given a messageId.
      * @param messageId the message id.
      * @return the lock entity.
@@ -126,9 +131,9 @@ public interface PullMessageService {
     /**
      * Handle message expiration when expiration date is reached.
      * @param messageId the message id.
-     * @param receiving
+     * @param mshRole the msh role (we expect SENDING)
      */
-    void expireMessage(String messageId, MSHRole receiving);
+    void expireMessage(String messageId, MSHRole mshRole);
 
     /**
      * Handles the lock in regards of message receipt status.

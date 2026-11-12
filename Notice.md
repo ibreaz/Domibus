@@ -98,14 +98,7 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2024 FasterXML.com (http://fasterxml.com), Tatu Saloranta
 
-***com.fasterxml.woodstox:woodstox-core:7.0.0*** 
-- License: Apache-2.0
-- Url: http://www.apache.org/licenses/LICENSE-2.0.txt
-- File: license/third-party-licenses/Apache-2.0.txt
-- Copyright:
-  - Copyright (c) 2024 FasterXML (http://fasterxml.com), Tatu Saloranta
-
-***com.fasterxml.woodstox:woodstox-core:7.2.2*** 
+***com.fasterxml.woodstox:woodstox-core:7.1.1*** 
 - License: Apache-2.0
 - Url: http://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
@@ -1479,6 +1472,13 @@ This product includes dynamically linked software developed by third parties whi
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2024, Kevin Bourrillion, David P. Baker, Chris Povirk
+
+***org.jvnet.mimepull:mimepull:1.10.0*** 
+- License: EDL-1.0
+- Url: http://www.eclipse.org/org/documents/edl-v10.php
+- File: license/third-party-licenses/EDL-1.0.txt
+- Copyright:
+  - Copyright (c) 2017 - 2024 Eclipse Foundation (https://www.eclipse.org), Roman Grigoriadi
 
 ***org.jvnet.mimepull:mimepull:1.10.0*** 
 - License: EDL-1.0

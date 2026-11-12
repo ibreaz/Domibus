@@ -555,6 +555,7 @@
             <column name="COMPRESSION_ALGORITHM" type="VARCHAR(255)"/>
             <column name="COMPRESSED_MESSAGE_SIZE" type="BIGINT" remarks="The size of the message after compression"/>
             <column name="SOAP_ACTION" type="VARCHAR(255)"/>
+            <column name="PROCESSING_TYPE" type="VARCHAR(255)"/>
             <column name="REJECTED" type="BOOLEAN" remarks="True if the message group has been rejected"/>
             <column name="EXPIRED" type="BOOLEAN" remarks="True if the message group has expired"/>
             <column name="VERSION" type="INT" defaultValueNumeric="0" remarks="Used for optimistic locking mechanism">

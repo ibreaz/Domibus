@@ -129,7 +129,7 @@ public class RetryExpiredMessageMdcTest {
 
         updateRetryLoggingService = new UpdateRetryLoggingService(backendNotificationService, userMessageLogDao,
                 userMessageLogService, domibusPropertyProvider, rawEnvelopeLogDao, userMessageApiService,
-                messageAttemptService, pModeProvider, messageRetentionService, messageGroupDao, messageStatusDao,
+                messageAttemptService, messageRetentionService, messageGroupDao,
                 reprogrammableService, mock(JmsRecoveryCapture.class));
 
         retryService = withMdcCleanAspect(newRetryDefaultService());

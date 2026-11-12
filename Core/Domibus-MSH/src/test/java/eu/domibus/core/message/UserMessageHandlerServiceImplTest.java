@@ -21,7 +21,7 @@ import eu.domibus.core.message.dictionary.MshRoleDao;
 import eu.domibus.core.message.nonrepudiation.NonRepudiationService;
 import eu.domibus.core.message.receipt.AS4ReceiptService;
 import eu.domibus.core.message.splitandjoin.MessageGroupDao;
-import eu.domibus.core.message.splitandjoin.SplitAndJoinService;
+import eu.domibus.core.message.splitandjoin.MessageGroupService;
 import eu.domibus.core.payload.PayloadProfileValidator;
 import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;
 import eu.domibus.core.payload.persistence.InvalidPayloadSizeException;
@@ -37,6 +37,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
@@ -96,7 +98,7 @@ public class UserMessageHandlerServiceImplTest {
     @Mock
     AS4ReceiptService as4ReceiptService;
     @Mock
-    SplitAndJoinService splitAndJoinService;
+    MessageGroupService messageGroupService;
     @Mock
     MessagePropertyValidator messagePropertyValidator;
     @Mock
@@ -167,8 +169,9 @@ public class UserMessageHandlerServiceImplTest {
     }
 
 
-    @Test
-    public void testInvoke_tc1Process_SelfSending_HappyFlow_withFragment() throws Exception {
+    @ParameterizedTest
+    @EnumSource(value = ProcessingType.class, names = {"PUSH", "PULL"})
+    public void handleIncomingFragmentPreservesProcessingTypeAndDefersProfiles(ProcessingType processingType) throws Exception {
         Mockito.when(routingService.getMatchingBackendFilter(userMessage)).thenReturn(matchingBackendFilter);
         Mockito.when(matchingBackendFilter.getBackendName()).thenReturn("backEndName");
         Mockito.when(userMessage.getMessageId()).thenReturn("1234");
@@ -176,14 +179,22 @@ public class UserMessageHandlerServiceImplTest {
         Mockito.when(pModeProvider.getPartyByName(exchangeConfig.getReceiverParty())).thenReturn(to);
         Ebms3MessageFragmentType fragment = new Ebms3MessageFragmentType();
         fragment.setMessageHeader(new Ebms3MessageHeaderType());
+        fragment.setGroupId("source-message-group");
+        fragment.setFragmentNum(2L);
         Mockito.when(legConfiguration.getSplitting()).thenReturn(Mockito.mock(Splitting.class));
         stubPayloadsNotStoredInDatabase();
 
-        userMessageHandlerService.handleIncomingMessage(legConfiguration, exchangeConfig, ProcessingType.PUSH, soapRequestMessage, userMessage, fragment, null, false, null, null);
+        userMessageHandlerService.handleIncomingMessage(legConfiguration, exchangeConfig, processingType, soapRequestMessage, userMessage, fragment, null, false, null, null);
 
         Mockito.verify(soapUtil, Mockito.times(1)).logMessage(soapRequestMessage);
         Mockito.verify(messagePropertyValidator, Mockito.times(1)).validate(userMessage, MSHRole.RECEIVING);
-        Mockito.verify(splitAndJoinService, Mockito.times(1)).incrementReceivedFragments(null, "backEndName");
+        Mockito.verifyNoInteractions(payloadProfileValidator, propertyProfileValidator);
+        Mockito.verify(userMessagePersistenceService).saveIncomingMessage(Mockito.eq(legConfiguration), Mockito.eq(userMessage),
+                Mockito.eq(processingType), Mockito.isNull(), Mockito.eq(NotificationStatus.NOT_REQUIRED),
+                Mockito.eq("backEndName"), Mockito.isNull(), Mockito.isNull(), Mockito.any(), Mockito.any());
+        Mockito.verify(messageFragmentDao).create(Mockito.argThat(record -> record.getUserMessage() == userMessage
+                && record.getFragmentNumber() == 2L && "source-message-group".equals(record.getGroup().getGroupId())));
+        Mockito.verify(messageGroupService, Mockito.times(1)).incrementReceivedFragments("source-message-group", "backEndName");
     }
 
     public static Ebms3PartInfo getPartInfo(String name, String value, String href) {
@@ -435,7 +446,7 @@ public class UserMessageHandlerServiceImplTest {
         Mockito.doNothing().when(userMessageHandlerService).validateUserMessageFragment(userMessage, messageGroupEntity, ebms3MessageFragmentType, legConfiguration);
         Mockito.when(ebms3MessageFragmentType.getFragmentNum()).thenReturn(41L);
 
-        userMessageHandlerService.handleMessageFragment(userMessage, ebms3MessageFragmentType, legConfiguration);
+        userMessageHandlerService.handleMessageFragment(userMessage, ebms3MessageFragmentType, legConfiguration, ProcessingType.PUSH);
         // No exception expected, no further verification required
     }
 
@@ -454,7 +465,7 @@ public class UserMessageHandlerServiceImplTest {
         Mockito.doNothing().when(userMessageHandlerService).validateUserMessageFragment(Mockito.eq(userMessage), Mockito.any(), Mockito.eq(ebms3MessageFragmentType), Mockito.eq(legConfiguration));
         Mockito.when(ebms3MessageFragmentType.getFragmentNum()).thenReturn(41L);
 
-        userMessageHandlerService.handleMessageFragment(userMessage, ebms3MessageFragmentType, legConfiguration);
+        userMessageHandlerService.handleMessageFragment(userMessage, ebms3MessageFragmentType, legConfiguration, ProcessingType.PUSH);
 
         Mockito.verify(messageGroupDao, Mockito.times(1)).create(Mockito.any(MessageGroupEntity.class));
     }

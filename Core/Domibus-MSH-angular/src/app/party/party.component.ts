@@ -177,10 +177,11 @@ export class PartyComponent extends mix(BaseListComponent)
         sortable: false
       }
     ];
-    this.columnPicker.selectedColumns = this.columnPicker.allColumns.filter(col => {
+    const defaultColumns = this.columnPicker.allColumns.filter(col => {
       return ['name', 'dynamic', 'endpoint', 'joinedIdentifiers', 'joinedProcesses', 'securityProfile', 'actions']
-        .indexOf(col.prop) !== -1
-    })
+        .indexOf(col.prop) !== -1;
+    });
+    this.columnPicker.initColumns(this.columnPicker.allColumns, defaultColumns, this.name);
   }
 
   get csvUrl(): string {

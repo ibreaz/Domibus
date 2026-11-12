@@ -112,6 +112,13 @@ public class DomibusJPAConfiguration {
     public PrefixedProperties jpaProperties(DomibusPropertyProvider domibusPropertyProvider) {
         PrefixedProperties result = new PrefixedProperties(domibusPropertyProvider, "domibus.entityManagerFactory.jpaProperty.");
         result.setProperty(Environment.JDBC_TIME_ZONE, JPA_PROPERTY_TIMEZONE_UTC);
+
+        final String dialect = result.getProperty(Environment.DIALECT);
+        if (StringUtils.equalsAny(dialect, "org.hibernate.dialect.OracleDialect", "org.hibernate.dialect.Oracle10gDialect")) {
+            LOG.warn("The configured dialect [{}] is prone to Oracle timestamp binding issues (EDELIVERY-17017). Please configure [{}] instead.",
+                    dialect, DomibusOracleDialect.class.getName());
+        }
+
         return result;
     }
 

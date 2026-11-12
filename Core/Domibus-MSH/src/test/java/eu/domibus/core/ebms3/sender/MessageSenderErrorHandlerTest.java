@@ -12,6 +12,7 @@ import eu.domibus.core.jms.recovery.JmsPostCommitException;
 import eu.domibus.core.jms.recovery.JmsRecoveryPolicy;
 import eu.domibus.core.jms.recovery.JmsRecoveryService;
 import eu.domibus.core.message.UserMessageDao;
+import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import jakarta.jms.JMSException;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -37,6 +38,7 @@ class MessageSenderErrorHandlerTest {
     @CsvSource({"true,true", "false,true", "true,false", "false,false"})
     void onlyEnabledRecoveryProtectsPostCommitFailures(boolean recoveryEnabled, boolean postCommitFailure) throws EbMS3Exception {
         UserMessageDao userMessageDao = mock(UserMessageDao.class);
+        UserMessageLogDao userMessageLogDao = mock(UserMessageLogDao.class);
         PModeProvider pModeProvider = mock(PModeProvider.class);
         UpdateRetryLoggingService updateRetryLoggingService = mock(UpdateRetryLoggingService.class);
         JmsRecoveryPolicy jmsRecoveryPolicy = mock(JmsRecoveryPolicy.class);
@@ -46,7 +48,7 @@ class MessageSenderErrorHandlerTest {
             return null;
         }).when(jmsRecoveryService).executeWithJmsRecovery(anyString(), any(Runnable.class), any());
         when(jmsRecoveryPolicy.isRecoveryEnabled()).thenReturn(recoveryEnabled);
-        MessageSenderErrorHandler messageSenderErrorHandler = new MessageSenderErrorHandler(userMessageDao, pModeProvider,
+        MessageSenderErrorHandler messageSenderErrorHandler = new MessageSenderErrorHandler(userMessageDao, userMessageLogDao, pModeProvider,
                 updateRetryLoggingService, jmsRecoveryPolicy, jmsRecoveryService);
         SynchedLocalTransactionFailedException commitFailure = new SynchedLocalTransactionFailedException("commit failed", new JMSException("failover"));
         Throwable failure = postCommitFailure ? new JmsPostCommitException(commitFailure) : commitFailure;

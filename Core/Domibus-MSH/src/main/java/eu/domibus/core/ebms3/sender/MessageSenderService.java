@@ -8,7 +8,6 @@ import eu.domibus.core.message.TestMessageValidator;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageDefaultService;
 import eu.domibus.core.message.UserMessageLogDao;
-import eu.domibus.core.message.reliability.ReliabilityService;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.logging.DomibusLogger;
@@ -16,9 +15,6 @@ import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-
-import java.util.EnumSet;
-import java.util.Set;
 
 /**
  * Entrypoint for sending AS4 messages to C3. Contains common validation and rescheduling logic
@@ -30,11 +26,6 @@ import java.util.Set;
 public class MessageSenderService {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(MessageSenderService.class);
 
-    private static final Set<MessageStatus> ALLOWED_STATUSES_FOR_SENDING = EnumSet.of(MessageStatus.SEND_ENQUEUED, MessageStatus.WAITING_FOR_RETRY);
-
-    @Autowired
-    private UserMessageDefaultService userMessageService;
-
     @Autowired
     private UserMessageDao userMessageDao;
 
@@ -45,32 +36,35 @@ public class MessageSenderService {
     MessageSenderFactory messageSenderFactory;
 
     @Autowired
-    protected ReliabilityService reliabilityService;
-
-    @Autowired
     protected TestMessageValidator testMessageValidator;
 
     @Timer(clazz = MessageSenderService.class, value = "sendUserMessage")
     @Counter(clazz = MessageSenderService.class, value = "sendUserMessage")
     public void sendUserMessage(final String messageId, Long messageEntityId) {
+        final UserMessage userMessage = userMessageDao.findByEntityId(messageEntityId);
+        if (userMessage == null) {
+            LOG.error("User message with id [{}] and entity id [{}] not found. Cannot send message.", messageId, messageEntityId);
+            throw new MessageNotFoundException(messageId, " when trying to send from C2 to C3");
+        }
+        UserMessageDefaultService.setMDCContext(userMessage);
+
         LOG.debug("Searching user message log with id [{}] and entity id [{}].", messageId, messageEntityId);
         final UserMessageLog userMessageLog = userMessageLogDao.findByEntityId(messageEntityId);
         if (userMessageLog == null) {
+            LOG.error("User message log with id [{}] and entity id [{}] not found. Cannot send message.", messageId, messageEntityId);
             throw new MessageNotFoundException(messageId, " when trying to send from C2 to C3");
         }
-        MessageStatus messageStatus = userMessageLog.getMessageStatus();
-        LOG.debug("Status of user message with id [{}] is [{}].", messageId, messageStatus);
-
-        if (!ALLOWED_STATUSES_FOR_SENDING.contains(messageStatus)) {
-            LOG.warn("Message [{}] has a status [{}] which is not allowed for sending. Only the statuses [{}] are allowed", messageId, messageStatus, ALLOWED_STATUSES_FOR_SENDING);
-            return;
-        }
-
-        final UserMessage userMessage = userMessageDao.findByEntityId(messageEntityId);
-        UserMessageDefaultService.setMDCContext(userMessage);
 
         final MessageSender messageSender = messageSenderFactory.getMessageSender(userMessage);
-        final Boolean testMessage = testMessageValidator.checkTestMessage(userMessage);
+        final boolean testMessage = testMessageValidator.checkTestMessage(userMessage);
+        final MessageStatus messageStatus = userMessageLog.getMessageStatus();
+        LOG.debug("Status of user message with id [{}] is [{}].", messageId, messageStatus);
+
+        if (!messageSender.getAllowedStatusesForSending().contains(messageStatus)) {
+            // The list of allowed statuses for sending is different depending on the message type (UserMessage vs SourceMessage)
+            LOG.warn("Message [{}] has a status [{}] which is not allowed for sending. Only the statuses [{}] are allowed", messageId, messageStatus, messageSender.getAllowedStatusesForSending());
+            return;
+        }
 
         LOG.businessInfo(testMessage ? DomibusMessageCode.BUS_TEST_MESSAGE_SEND_INITIATION : DomibusMessageCode.BUS_MESSAGE_SEND_INITIATION,
                 userMessage.getPartyInfo().getFromParty(), userMessage.getPartyInfo().getToParty());

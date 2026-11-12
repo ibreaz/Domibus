@@ -10,6 +10,7 @@ import eu.domibus.core.metrics.Timer;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.hibernate.procedure.ProcedureOutputs;
 import org.springframework.dao.IncorrectResultSizeDataAccessException;
 import org.springframework.dao.support.DataAccessUtils;
@@ -175,19 +176,44 @@ public class UserMessageDao extends BasicDao<UserMessage> {
     @Timer(clazz = UserMessageDao.class, value = "dropPartition")
     @Counter(clazz = UserMessageDao.class, value = "dropPartition")
     @Transactional
-    public void dropPartitions(String partitionNames) {
-        // enhanced method to use a string containing a comma separated list of partition to be dropped
+    public String dropPartitions(String partitionNames, int retries, int sleepDelay) {
+        // Calls PARTITIONS_TSID.DROP_PARTITION which accepts a
+        // comma-separated list of partitions, a retry count, a sleep delay
         StoredProcedureQuery query = em.createStoredProcedureQuery("PARTITIONS_TSID.DROP_PARTITION")
                 .registerStoredProcedureParameter(
-                        "partition_name",
+                        "partition_names",
                         String.class,
                         ParameterMode.IN
                 )
-                .setParameter("partition_name", partitionNames);
+                .registerStoredProcedureParameter(
+                        "retries",
+                        Integer.class,
+                        ParameterMode.IN
+                )
+                .registerStoredProcedureParameter(
+                        "sleep_delay",
+                        Integer.class,
+                        ParameterMode.IN
+                )
+                .registerStoredProcedureParameter(
+                        "error_message",
+                        String.class,
+                        ParameterMode.OUT
+                )
+                .setParameter("partition_names", partitionNames)
+                .setParameter("retries", retries)
+                .setParameter("sleep_delay", sleepDelay);
         try {
             query.execute();
+            String errorMessage = (String) query.getOutputParameterValue("error_message");
+            if (StringUtils.isNotEmpty(errorMessage)) {
+                LOG.error("DROP_PARTITION procedure reported errors for partitions [{}]: {}", partitionNames, errorMessage);
+                return errorMessage;
+            }
+            return null;
         } catch (Exception ex) {
             LOG.error("Exception encountered when dropping partitions [{}]", partitionNames, ex);
+            return ex.getMessage();
         } finally {
             try {
                 query.unwrap(ProcedureOutputs.class).release();

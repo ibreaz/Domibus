@@ -176,9 +176,6 @@
     <!--  In order to enable logging of request/responses please change the loglevel to INFO -->
     <logger name="org.apache.cxf" level="WARN"/>
 
-    <!--  EhCache logs cache access failures (e.g. serialization errors when writing to the disk tier) at INFO: keep them visible -->
-    <logger name="org.ehcache.impl.internal.resilience" level="INFO"/>
-
     <root level="WARN">
         <appender-ref ref="file"/>
         <!--        REPLACE appender-ref "file" with "DEFAULT-ASYNC-FILE" for async logging-->

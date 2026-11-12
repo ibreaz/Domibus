@@ -8,6 +8,8 @@ import eu.domibus.api.message.attempt.MessageAttemptBuilder;
 import eu.domibus.api.message.attempt.MessageAttemptService;
 import eu.domibus.api.message.attempt.MessageAttemptStatus;
 import eu.domibus.api.model.*;
+import eu.domibus.api.model.splitandjoin.MessageFragmentEntity;
+import eu.domibus.api.model.splitandjoin.MessageGroupEntity;
 import eu.domibus.api.pki.DomibusCertificateException;
 import eu.domibus.api.pmode.PModeConstants;
 import eu.domibus.api.pmode.PModeException;
@@ -27,12 +29,11 @@ import eu.domibus.core.ebms3.sender.client.DispatchClientDefaultProvider;
 import eu.domibus.core.ebms3.sender.client.MSHDispatcher;
 import eu.domibus.core.ebms3.ws.policy.PolicyService;
 import eu.domibus.core.exception.ConfigurationException;
-import eu.domibus.core.message.MessageExchangeConfiguration;
-import eu.domibus.core.message.MessageExchangeService;
-import eu.domibus.core.message.PartInfoDao;
-import eu.domibus.core.message.UserMessageDao;
+import eu.domibus.core.message.*;
 import eu.domibus.core.message.reliability.ReliabilityChecker;
 import eu.domibus.core.message.reliability.ReliabilityMatcher;
+import eu.domibus.core.message.splitandjoin.MessageGroupDao;
+import eu.domibus.core.message.splitandjoin.SplitAndJoinException;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.core.pmode.provider.PModeProvider;
@@ -89,6 +90,12 @@ public class IncomingPullRequestHandler implements IncomingMessageHandler {
 
     @Autowired
     private PartInfoDao partInfoDao;
+
+    @Autowired
+    private MessageFragmentDao messageFragmentDao;
+
+    @Autowired
+    private MessageGroupDao messageGroupDao;
 
     @Autowired
     private PModeProvider pModeProvider;
@@ -188,10 +195,7 @@ public class IncomingPullRequestHandler implements IncomingMessageHandler {
         SecurityProfileConfiguration securityProfileConfiguration = null;
         try {
             userMessage = userMessageDao.findByMessageId(messageId, MSHRole.SENDING);
-            LOG.putMDC(DomibusLogger.MDC_MESSAGE_ENTITY_ID, String.valueOf(userMessage.getEntityId()));
-            LOG.putMDC(DomibusLogger.MDC_FROM, userMessage.getPartyInfo().getFromParty());
-            LOG.putMDC(DomibusLogger.MDC_TO, userMessage.getPartyInfo().getToParty());
-            LOG.putMDC(DomibusLogger.MDC_CONVERSATION_ID, userMessage.getConversationId());
+            UserMessageDefaultService.setMDCContext(userMessage);
 
             LOG.debug("Found user message [{}] with SENDING role to be sent to [{}]", userMessage, pullContext.getInitiator().getName());
 
@@ -219,7 +223,7 @@ public class IncomingPullRequestHandler implements IncomingMessageHandler {
             final List<PartInfo> partInfoList = partInfoDao.findPartInfoByUserMessageEntityId(userMessage.getEntityId());
             PhaseInterceptorChain.getCurrentMessage().getExchange().put(MSHDispatcher.MESSAGE_HAS_ATTACHMENTS, CollectionUtils.isNotEmpty(partInfoList));
             validateBodyPayloads(messageId, partInfoList, securityProfileConfiguration);
-            soapMessage = messageBuilder.buildSOAPMessage(userMessage, partInfoList, leg);
+            soapMessage = createSOAPMessage(userMessage, partInfoList, leg);
 
             if (pullRequestMatcher.matchReliableCallBack(leg.getReliability()) && leg.getReliability().isNonRepudiation()) {
                 PhaseInterceptorChain.getCurrentMessage().getExchange().put(DispatchClientDefaultProvider.MESSAGE_ID, messageId);
@@ -278,6 +282,29 @@ public class IncomingPullRequestHandler implements IncomingMessageHandler {
             }
         }
         return soapMessage;
+    }
+
+    protected SOAPMessage createSOAPMessage(UserMessage userMessage, List<PartInfo> partInfoList, LegConfiguration leg) throws EbMS3Exception {
+        if (!userMessage.isMessageFragment()) {
+            return messageBuilder.buildSOAPMessage(userMessage, partInfoList, leg);
+        }
+
+        final MessageGroupEntity groupEntity = messageGroupDao.findByUserMessageEntityIdWithMessageHeader(userMessage.getEntityId());
+        if (groupEntity == null) {
+            throw new SplitAndJoinException("No group found for message fragment [" + userMessage.getMessageId() + "]");
+        }
+        if (groupEntity.getExpired()) {
+            throw new SplitAndJoinException("Group [" + groupEntity.getGroupId() + "] is marked as expired");
+        }
+        if (groupEntity.getRejected()) {
+            throw new SplitAndJoinException("Group [" + groupEntity.getGroupId() + "] is marked as rejected");
+        }
+
+        final MessageFragmentEntity messageFragmentEntity = messageFragmentDao.read(userMessage.getEntityId());
+        if (messageFragmentEntity == null) {
+            throw new SplitAndJoinException("No fragment metadata found for message [" + userMessage.getMessageId() + "]");
+        }
+        return messageBuilder.buildSOAPMessageForFragment(userMessage, messageFragmentEntity, partInfoList, groupEntity, leg);
     }
 
     protected void validateBodyPayloads(String messageId, List<PartInfo> partInfoList, SecurityProfileConfiguration securityProfileConfiguration) {

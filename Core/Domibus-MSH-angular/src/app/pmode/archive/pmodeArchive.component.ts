@@ -92,9 +92,10 @@ export class PModeArchiveComponent extends mix(BaseListComponent)
       }
     ];
 
-    this.columnPicker.selectedColumns = this.columnPicker.allColumns.filter(col => {
-      return ['Configuration Date', 'Username', 'Description', 'Actions'].indexOf(col.name) !== -1
+    const defaultColumns = this.columnPicker.allColumns.filter(col => {
+      return ['Configuration Date', 'Username', 'Description', 'Actions'].indexOf(col.name) !== -1;
     });
+    this.columnPicker.initColumns(this.columnPicker.allColumns, defaultColumns, this.name);
   }
 
   ngAfterViewChecked() {

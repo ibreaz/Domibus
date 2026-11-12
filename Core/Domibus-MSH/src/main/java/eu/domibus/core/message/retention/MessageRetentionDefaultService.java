@@ -147,7 +147,7 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
                     }
 
                     LOG.info("Delete empty partition [{}]", partitionName);
-                    userMessageDao.dropPartitions(partitionName);
+                    userMessageDao.dropPartitions(partitionName, 0, 0) ; // drops one partition, no retries, no delay between retries
                 }
             }
         }

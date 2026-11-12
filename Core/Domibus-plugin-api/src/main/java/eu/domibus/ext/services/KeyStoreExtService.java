@@ -1,6 +1,5 @@
 package eu.domibus.ext.services;
 
-import eu.domibus.api.exceptions.RequestValidationException;
 import eu.domibus.ext.domain.KeyStoreContentInfoDTO;
 import eu.domibus.ext.domain.StoreEntryDTO;
 

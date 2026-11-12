@@ -1,5 +1,9 @@
 package eu.domibus.core.pmode.provider.dynamicdiscovery;
 
+import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.crypto.SecurityProviderService;
+import eu.domibus.core.util.SecurityProviderServiceImpl;
+
 import eu.domibus.api.cache.DomibusLocalCacheService;
 import eu.domibus.api.cluster.SignalService;
 import eu.domibus.api.model.*;
@@ -54,6 +58,7 @@ import org.mockito.quality.Strictness;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import jakarta.xml.bind.JAXBContext;
+
 import java.io.InputStream;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -71,6 +76,11 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
 public class DynamicDiscoveryPModeProviderTest {
+
+    private final DomibusPropertyProvider securityProviderProperties = org.mockito.Mockito.mock(DomibusPropertyProvider.class);
+
+    private final SecurityProviderService securityProviderService = new SecurityProviderServiceImpl(securityProviderProperties);
+
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DynamicDiscoveryPModeProviderTest.class);
 
@@ -119,7 +129,7 @@ public class DynamicDiscoveryPModeProviderTest {
     // would otherwise use constructor injection and skip the @Autowired collaborators entirely
     @InjectMocks
     private DynamicDiscoveryPModeProvider dynamicDiscoveryPModeProvider = new DynamicDiscoveryPModeProvider(
-            DomainService.DEFAULT_DOMAIN, new DynamicPartyNameGenerator(), mock(DynamicDiscoveryCertificateStoreService.class));
+            DomainService.DEFAULT_DOMAIN, new DynamicPartyNameGenerator(securityProviderService), mock(DynamicDiscoveryCertificateStoreService.class));
 
     @Mock
     DynamicDiscoveryService dynamicDiscoveryService;
@@ -185,7 +195,8 @@ public class DynamicDiscoveryPModeProviderTest {
                 Mockito.spy(AlertConfigurationService.class),
                 Mockito.spy(AuditService.class),
                 Mockito.mock(FieldBlacklistValidator.class),
-                Mockito.mock(DomibusStringUtil.class));
+                Mockito.mock(DomibusStringUtil.class),
+                securityProviderService);
     }
 
     private Configuration initializeConfiguration(String resourceXML) throws Exception {
@@ -218,8 +229,22 @@ public class DynamicDiscoveryPModeProviderTest {
         assertTrue(dynamicDiscoveryPModeProvider.dynamicDiscoveryService instanceof DynamicDiscoveryServicePEPPOL);
     }
 
+    private void useSynchronousTransactions(DynamicDiscoveryPModeProvider provider) {
+        final eu.domibus.core.multitenancy.lock.SynchronizedTransactionService transactions =
+                org.mockito.Mockito.mock(eu.domibus.core.multitenancy.lock.SynchronizedTransactionService.class);
+        org.mockito.Mockito.when(transactions.execute(org.mockito.Mockito.any(), org.mockito.Mockito.any(), org.mockito.Mockito.any()))
+                .thenAnswer(invocation -> {
+                    synchronized (invocation.getArgument(0)) {
+                        return ((java.util.function.Supplier<?>) invocation.getArgument(1)).get();
+                    }
+                });
+        org.springframework.test.util.ReflectionTestUtils.setField(provider, "synchronizedTransactionService", transactions);
+    }
+
     @Test
     public void testFindDynamicProcesses() throws Exception {
+        // Unit fixture executes the work; real connection/transaction ordering is covered by PModeLockOrderingIT.
+        useSynchronousTransactions(dynamicDiscoveryPModeProvider);
         Configuration testData = initializeConfiguration(DYNAMIC_DISCOVERY_ENABLED);
         doReturn(testData).when(configurationDAO).readEager();
         dynamicDiscoveryPModeProvider.init();
@@ -269,6 +294,7 @@ public class DynamicDiscoveryPModeProviderTest {
         DynamicDiscoveryPModeProvider classUnderTest = mock(DynamicDiscoveryPModeProvider.class, withSettings().defaultAnswer(CALLS_REAL_METHODS));
         doReturn(testData).when(classUnderTest).doGetConfiguration();
         doNothing().when(classUnderTest).refresh();
+        useSynchronousTransactions(classUnderTest);
         ReflectionTestUtils.setField(classUnderTest, "domainProvider", domainProvider);
         ReflectionTestUtils.setField(classUnderTest, "domibusPropertyProvider", domibusPropertyProvider);
 
@@ -395,6 +421,7 @@ public class DynamicDiscoveryPModeProviderTest {
         DynamicDiscoveryPModeProvider classUnderTest = mock(DynamicDiscoveryPModeProvider.class, withSettings().defaultAnswer(CALLS_REAL_METHODS));
         doReturn(testData).when(classUnderTest).doGetConfiguration();
         doNothing().when(classUnderTest).refresh();
+        useSynchronousTransactions(classUnderTest);
         classUnderTest.dynamicResponderProcesses = classUnderTest.findDynamicResponderProcesses();
 
         UserMessage userMessage = buildUserMessageForDoDynamicThingsWithArguments(null, null, null, UNKNOWN_DYNAMIC_RESPONDER_PARTYID_VALUE, UNKNOWN_DYNAMIC_RESPONDER_PARTYID_TYPE, UNKNOWN_DYNAMIC_INITIATOR_PARTYID_VALUE, UNKNOWN_DYNAMIC_INITIATOR_PARTYID_TYPE, UUID.randomUUID().toString());
@@ -430,7 +457,7 @@ public class DynamicDiscoveryPModeProviderTest {
         dynamicDiscoveryPModeProvider.init();
 
         Party party = dynamicDiscoveryPModeProvider.createOrUpdateParty("Name", null, null, "rsa");
-        assertEquals(new DynamicPartyNameGenerator().generatePartyName("Name", null), party.getName());
+        assertEquals(new DynamicPartyNameGenerator(securityProviderService).generatePartyName("Name", null), party.getName());
         assertEquals("Name", party.getIdentifiers().getFirst().getPartyId());
         assertEquals("msh_endpoint", party.getEndpoint());
         assertTrue(dynamicDiscoveryPModeProvider.getConfiguration().getBusinessProcesses().getParties().contains(party));
@@ -473,7 +500,7 @@ public class DynamicDiscoveryPModeProviderTest {
         final int partyCount = dynamicDiscoveryPModeProvider.findAllParties().size();
 
         final Party dynamicParty = dynamicDiscoveryPModeProvider.createOrUpdateParty("self", null, "http://discovered.example.test/msh", "rsa");
-        assertEquals(new DynamicPartyNameGenerator().generatePartyName("self", null), dynamicParty.getName());
+        assertEquals(new DynamicPartyNameGenerator(securityProviderService).generatePartyName("self", null), dynamicParty.getName());
         assertEquals("self", dynamicParty.getIdentifiers().getFirst().getPartyId());
         assertTrue(dynamicParty.isDynamic());
         assertSame(staticParty, dynamicDiscoveryPModeProvider.getPartyByName("self"));

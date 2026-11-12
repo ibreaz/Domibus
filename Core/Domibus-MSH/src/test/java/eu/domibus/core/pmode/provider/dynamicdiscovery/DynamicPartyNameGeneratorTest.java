@@ -1,5 +1,8 @@
 package eu.domibus.core.pmode.provider.dynamicdiscovery;
 
+import eu.domibus.core.util.SecurityProviderServiceImpl;
+import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.crypto.SecurityProviderService;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -10,7 +13,12 @@ import static org.junit.jupiter.api.Assertions.*;
  * @since 5.2.2
  */
 class DynamicPartyNameGeneratorTest {
-    private final DynamicPartyNameGenerator generator = new DynamicPartyNameGenerator();
+
+    private final DomibusPropertyProvider securityProviderProperties = org.mockito.Mockito.mock(DomibusPropertyProvider.class);
+
+    private final SecurityProviderService securityProviderService = new SecurityProviderServiceImpl(securityProviderProperties);
+
+    private final DynamicPartyNameGenerator generator = new DynamicPartyNameGenerator(securityProviderService);
 
     @Test
     void stableVectorAndCaseEquivalentIdentities() {
@@ -18,7 +26,7 @@ class DynamicPartyNameGeneratorTest {
         final String type = "urn:fdc:peppol.eu:2017:identifiers:ap";
         final String expected = "dyn_disc_domibus-dyn-disc-party-w_a5acfd6a876487d9";
         assertEquals(expected, generator.generatePartyName(identifier, type));
-        assertEquals(expected, new DynamicPartyNameGenerator().generatePartyName(identifier.toUpperCase(java.util.Locale.ROOT), type));
+        assertEquals(expected, new DynamicPartyNameGenerator(securityProviderService).generatePartyName(identifier.toUpperCase(java.util.Locale.ROOT), type));
         assertEquals(generator.generatePartyName("I", "SIGMA_Σ"), generator.generatePartyName("ı", "sigma_ς"));
         assertEquals(generator.generatePartyName("party", null), generator.generatePartyName("party", ""));
     }

@@ -1,10 +1,12 @@
-import {Component, Inject, Input, OnInit} from '@angular/core';
+import {Component, Inject, Input, OnInit, ChangeDetectionStrategy} from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 
 @Component({
   selector: 'app-action-dirty-dialog',
   templateUrl: './action-dirty-dialog.component.html',
-  styleUrls: ['../support/pmode.component.css']
+  styleUrls: ['../support/pmode.component.css'],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false
 })
 export class ActionDirtyDialogComponent implements OnInit {
 

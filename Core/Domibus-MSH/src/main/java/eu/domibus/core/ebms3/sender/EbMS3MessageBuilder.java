@@ -44,6 +44,8 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
+import static eu.domibus.core.crypto.TrustContextUserMessageResolver.SENT_EBMS3_MESSAGING;
+
 /**
  * @author Christian Koch, Stefan Mueller
  * @author Cosmin Baciu
@@ -185,6 +187,7 @@ public class EbMS3MessageBuilder {
             }
 
             this.jaxbContext.createMarshaller().marshal(ebms3Messaging, message.getSOAPHeader());
+            keepEbms3Messaging(message, ebms3Messaging);
 
             final SOAPElement messagingElement = (SOAPElement) message.getSOAPHeader().getChildElements(ObjectFactory._Messaging_QNAME).next();
             messagingElement.setAttributeNS(NonRepudiationConstants.ID_NAMESPACE_URI, NonRepudiationConstants.ID_QUALIFIED_NAME, NonRepudiationConstants.URI_WSU_NS);
@@ -228,12 +231,21 @@ public class EbMS3MessageBuilder {
                 ebms3Messaging.setSignalMessage(signalMessage);
             }
             this.jaxbContext.createMarshaller().marshal(ebms3Messaging, message.getSOAPHeader());
+            keepEbms3Messaging(message, ebms3Messaging);
             message.saveChanges();
         } catch (final JAXBException | SOAPException ex) {
             throw new SendMessageException(ex);
         }
 
         return message;
+    }
+
+    /**
+     * Keeps the ebMS header on the message, so the response to it can be matched to the UserMessage it answers without
+     * parsing the header again.
+     */
+    protected void keepEbms3Messaging(SOAPMessage message, Ebms3Messaging ebms3Messaging) throws SOAPException {
+        message.setProperty(SENT_EBMS3_MESSAGING, ebms3Messaging);
     }
 
     private void attachPayload(final PartInfo partInfo, final SOAPMessage message) throws ParserConfigurationException, SOAPException, IOException, SAXException {

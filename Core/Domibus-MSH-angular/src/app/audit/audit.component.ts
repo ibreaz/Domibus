@@ -181,9 +181,10 @@ export class AuditComponent extends mix(BaseListComponent)
         sortable: false
       }
     ];
-    this.columnPicker.selectedColumns = this.columnPicker.allColumns.filter(col => {
+    const defaultColumns = this.columnPicker.allColumns.filter(col => {
       return ['Table', 'User', 'Action', 'Changed', 'Id'].indexOf(col.name) != -1
-    })
+    });
+    this.columnPicker.initColumns(this.columnPicker.allColumns, defaultColumns, this.name);
   }
 
   onTimestampFromChange(param: Moment) {

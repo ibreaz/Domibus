@@ -655,7 +655,7 @@ public class PartInfoServiceImpl implements PartInfoService {
             final MessageExchangeConfiguration exchangeConfig = pModeProvider.findUserMessageExchangeContext(
                     userMessage, userMessageLog.getMshRole().getRole(), userMessageLog.getProcessingType());
             legConfiguration = pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg());
-                backendName = userMessageLogService.getBackendNameForMessage(messageEntityId);
+            backendName = userMessageLog.getBackend();
 
             // Apply payload profile from PMode - sets maxSize and validates profile constraints
             // This must happen BEFORE storage so validatePayloadSize() can check the limit
@@ -668,7 +668,7 @@ public class PartInfoServiceImpl implements PartInfoService {
 
             // Call native Domibus flow
             eu.domibus.common.PayloadType pluginPayloadType = eu.domibus.common.PayloadType.valueOf(payloadType.name());
-                LOG.debug("Before payloadPersistence.storeOutgoingPayload txActive=[{}], messageEntityId=[{}], cid=[{}]",
+            LOG.debug("Before payloadPersistence.storeOutgoingPayload txActive=[{}], messageEntityId=[{}], cid=[{}]",
                     TransactionSynchronizationManager.isActualTransactionActive(),
                     messageEntityId,
                     cid);

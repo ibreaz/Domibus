@@ -41,13 +41,7 @@ public class PullMessageStateServiceImplTest {
     protected UpdateRetryLoggingService updateRetryLoggingService;
 
     @Mock
-    protected BackendNotificationService backendNotificationService;
-
-    @Mock
     protected UserMessageDao userMessageDao;
-
-    @Mock
-    protected MessageStatusDao messageStatusDao;
 
     @Mock
     protected ErrorLogService errorLogService;
@@ -56,18 +50,20 @@ public class PullMessageStateServiceImplTest {
     public void expirePullMessageTest() {
         final String messageId = "messageId";
         UserMessageLog userMessageLog = org.mockito.Mockito.mock(UserMessageLog.class);
+        UserMessage userMessage = org.mockito.Mockito.mock(UserMessage.class);
         Long entityId = 123L;
         org.mockito.Mockito.when(userMessageLog.getEntityId()).thenReturn(entityId);
+        org.mockito.Mockito.when(userMessageLog.getUserMessage()).thenReturn(userMessage);
         org.mockito.Mockito.when(userMessageLogDefaultService.findByMessageId(messageId, MSHRole.SENDING)).thenReturn(userMessageLog);
 
         org.mockito.Mockito.doNothing().when(rawEnvelopeLogDao).deleteUserMessageRawEnvelope(entityId);
-        org.mockito.Mockito.doNothing().when(pullMessageStateService).sendFailed(userMessageLog, messageId);
+        org.mockito.Mockito.doNothing().when(pullMessageStateService).sendFailed(userMessageLog, userMessage);
 
         pullMessageStateService.expirePullMessage(messageId);
 
         org.mockito.Mockito.verify(userMessageLogDefaultService).findByMessageId(messageId, MSHRole.SENDING);
         org.mockito.Mockito.verify(rawEnvelopeLogDao).deleteUserMessageRawEnvelope(entityId);
-        org.mockito.Mockito.verify(pullMessageStateService).sendFailed(userMessageLog, messageId);
+        org.mockito.Mockito.verify(pullMessageStateService).sendFailed(userMessageLog, userMessage);
     }
 
     @Test
@@ -79,28 +75,15 @@ public class PullMessageStateServiceImplTest {
         mshRole.setRole(MSHRole.SENDING);
         userMessage.setMshRole(mshRole);
         userMessage.setPartyInfo(new PartyInfo());
-        org.mockito.Mockito.when(userMessageDao.findByMessageId(messageId, MSHRole.SENDING)).thenReturn(userMessage);
 
-        pullMessageStateService.sendFailed(userMessageLog, messageId);
+        pullMessageStateService.sendFailed(userMessageLog, userMessage);
 
-        org.mockito.Mockito.verify(updateRetryLoggingService).messageFailed(userMessage, userMessageLog, PULL);
-    }
-
-    @Test
-    public void sendFailedWithNullUserMessageTest() {
-        final String messageId = "messageId";
-        UserMessageLog userMessageLog = org.mockito.Mockito.mock(UserMessageLog.class);
-        org.mockito.Mockito.when(userMessageDao.findByMessageId(messageId, MSHRole.SENDING)).thenReturn(null);
-
-        pullMessageStateService.sendFailed(userMessageLog, messageId);
-
-        org.mockito.Mockito.verify(updateRetryLoggingService, org.mockito.Mockito.never()).messageFailed(org.mockito.Mockito.any(), org.mockito.Mockito.eq(userMessageLog), org.mockito.Mockito.eq(PUSH));
+        org.mockito.Mockito.verify(updateRetryLoggingService).messageFailed(userMessage, userMessageLog);
     }
 
     @Test
     public void sendFailedWithNullUserMessageLogTest() {
-        final String messageId = "messageId";
-        pullMessageStateService.sendFailed(null, messageId);
+        pullMessageStateService.sendFailed(null, null);
         org.mockito.Mockito.verifyNoInteractions(updateRetryLoggingService);
     }
 

@@ -1,6 +1,8 @@
 package eu.domibus.core.message.splitandjoin;
 
 import eu.domibus.api.ebms3.model.mf.Ebms3MessageFragmentType;
+import eu.domibus.api.model.MSHRole;
+import eu.domibus.api.model.ProcessingType;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
@@ -18,7 +20,7 @@ import java.util.function.BooleanSupplier;
  */
 public interface SplitAndJoinService {
 
-    void createUserFragmentsFromSourceFile(String sourceMessageFileName, SOAPMessage sourceMessageRequest, UserMessage userMessage, String contentTypeString, boolean compression);
+    void createUserFragmentsFromSourceFile(String sourceMessageFileName, SOAPMessage sourceMessageRequest, UserMessage userMessage, String contentTypeString, boolean compression, ProcessingType processingType);
 
     void sendSignalError(String messageId, String ebMS3ErrorCode, String errorDetail, MessageExchangeConfiguration exchangeConfig);
 
@@ -60,8 +62,9 @@ public interface SplitAndJoinService {
      * Marks a specific MessageFragment as failed
      *
      * @param messageId
+     * @param mshRole
      */
-    void setUserMessageFragmentAsFailed(String messageId);
+    void setUserMessageFragmentAsFailed(String messageId, MSHRole mshRole);
 
     /**
      * Marks all the MessageFragment messages associated to a specific group as failed, including the SourceMessage
@@ -102,9 +105,4 @@ public interface SplitAndJoinService {
      */
     void handleExpiredGroups(BooleanSupplier shouldStop);
 
-    void incrementSentFragments(String groupId);
-
-    void incrementReceivedFragments(String groupId, String backendName);
-
-    void persistReceivedUserFragment(UserMessage userMessage, Ebms3MessageFragmentType ebms3MessageFragmentType, final LegConfiguration legConfiguration) throws EbMS3Exception;
 }

@@ -13,6 +13,9 @@ export class ColumnPickerComponent implements OnChanges {
   columnSelection: boolean;
 
   @Input()
+  gridId: string;
+
+  @Input()
   allColumns = [];
 
   @Input()
@@ -20,6 +23,9 @@ export class ColumnPickerComponent implements OnChanges {
 
   @Output()
   onSelectedColumnsChanged = new EventEmitter<Array<any>>();
+
+  @Output()
+  onResetColumns = new EventEmitter<void>();
 
   constructor(private alertService: AlertService) {
   }
@@ -46,13 +52,41 @@ export class ColumnPickerComponent implements OnChanges {
 
   selectAllColumns() {
     this.selectedColumns = [...this.allColumns];
+    this.allColumns.forEach(col => col.isSelected = true);
     this.onSelectedColumnsChanged.emit(this.selectedColumns);
     this.alertService.clearAlert();
   }
 
   selectNoColumns() {
     this.selectedColumns = [];
+    this.allColumns.forEach(col => col.isSelected = false);
     this.onSelectedColumnsChanged.emit(this.selectedColumns);
+    this.alertService.clearAlert();
+  }
+
+  saveColumns() {
+    this.selectedColumns = this.allColumns.filter(col => col.isSelected);
+    this.onSelectedColumnsChanged.emit(this.selectedColumns);
+    if (this.gridId) {
+      try {
+        const colNames = this.selectedColumns.map(col => col.name);
+        localStorage.setItem('grid_columns_' + this.gridId, JSON.stringify(colNames));
+      } catch (e) {
+        console.error('Error saving column configuration to localStorage', e);
+      }
+    }
+    this.alertService.clearAlert();
+  }
+
+  resetColumns() {
+    if (this.gridId) {
+      try {
+        localStorage.removeItem('grid_columns_' + this.gridId);
+      } catch (e) {
+        console.error('Error removing column configuration from localStorage', e);
+      }
+    }
+    this.onResetColumns.emit();
     this.alertService.clearAlert();
   }
 

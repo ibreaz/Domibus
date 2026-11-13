@@ -16,6 +16,7 @@ import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.ebms3.receiver.handler.IncomingMessageHandler;
 import eu.domibus.core.ebms3.receiver.handler.IncomingMessageHandlerFactory;
 import eu.domibus.core.ebms3.sender.client.DispatchClientDefaultProvider;
+import eu.domibus.core.message.pull.DuplicateIncomingPullReceiptException;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.core.util.MessageUtil;
@@ -97,6 +98,10 @@ public class MSHWebservice implements Provider<SOAPMessage> {
         SOAPMessage soapMessage;
         try {
             soapMessage = messageHandler.processMessage(request, ebms3MessagingWithSecurityProfileMetadata);
+        } catch (DuplicateIncomingPullReceiptException e) {
+            LOG.warn("Duplicate incoming pull receipt for message [{}] is silently accepted", e.getMessageId());
+            LOG.debug("Duplicate incoming pull receipt for message [{}] with message entity id [{}] is silently accepted", e.getMessageId(), e.getUserMessageEntityId(), e);
+            soapMessage = null;
         } catch (EbMS3Exception e) {
             LOG.warn("Error processing message!");
             throw new WebServiceException(e);

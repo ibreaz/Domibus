@@ -315,10 +315,4 @@ public class UserMessageLogDefaultService implements UserMessageLogService {
         return userMessageLogDao.findByEntityId(eid);
     }
 
-    /**
-     * Get the backend name for a user message.
-     */
-    public String getBackendNameForMessage(long messageEntityId) {
-        return userMessageLogDao.findBackendForMessageEntityId(messageEntityId);
-    }
 }

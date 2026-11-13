@@ -722,7 +722,7 @@ class PModeLockOrderingIT extends AbstractTomcatTestIT {
                     message.setMshRole(role);
                     message.getPartyInfo().getTo().getToPartyId().setValue("unknown-pool-cycle-recipient");
                     final RuntimeException failure = assertThrows(RuntimeException.class,
-                            () -> messageSubmitter.submitMessageFragment(message, null, null, "pool-cycle-test"));
+                            () -> messageSubmitter.submitMessageFragment(message, null, null, "pool-cycle-test", eu.domibus.api.model.ProcessingType.PUSH));
                     assertSame(stopReader, failure, "Only the controlled post-resolution rollback is expected");
                     return null;
                 }));

@@ -521,7 +521,8 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
     public boolean addKeyEntriesToKeystore(KeyStore sourceStore, String password, String... aliases) {
         return executeWithLock(() -> {
             BiFunction<KeystorePersistenceInfo, KeyStore, Boolean> storeChanger =
-                            (persistenceInfo, diskStore) -> certificateService.copyKeyEntries(sourceStore, diskStore, password, persistenceInfo.getPassword(), aliases);
+                            (persistenceInfo, diskStore) -> certificateService.copyKeyEntries(sourceStore, diskStore, password,
+                                    persistenceInfo::getPrivateKeyPasswords, persistenceInfo.getPassword(), aliases);
             Consumer<KeystorePersistenceInfo> auditer = persistenceInfo -> auditService.addCertificateAddedAudit(persistenceInfo.getName());
             return updateStore(keystorePersistenceService::getKeyStorePersistenceInfo, this::getKeyStore, this::reloadKeyStore, storeChanger, auditer);
         });
@@ -646,6 +647,7 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
                                    Runnable storeReloader, Function<KeyStore, List<ValidationIssue>> storeValidator,
                                    Supplier<KeyStore> storeGetter) throws CryptoSpiException {
         KeyStoreContentInfo storeContentInfo = certificateHelper.createStoreContentInfo(storeName, storeFileName, storeContent, storePassword, allowChangingDiskStoreProps);
+        storeContentInfo.setPrivateKeyPasswordProvider(() -> persistenceInfoGetter.get().getPrivateKeyPasswords());
         KeyStore newStore = certificateService.loadStore(storeContentInfo);
         try {
             KeyStore currentStore = storeGetter.get();

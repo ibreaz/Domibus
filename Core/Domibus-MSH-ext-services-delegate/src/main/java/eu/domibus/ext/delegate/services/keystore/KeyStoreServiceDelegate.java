@@ -7,9 +7,7 @@ import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.exceptions.RequestValidationException;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
-import eu.domibus.api.pki.CertificateService;
-import eu.domibus.api.pki.KeyStoreContentInfo;
-import eu.domibus.api.pki.MultiDomainCryptoService;
+import eu.domibus.api.pki.*;
 import eu.domibus.api.security.StoreEntry;
 import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.ext.delegate.mapper.DomibusExtMapper;
@@ -47,16 +45,20 @@ public class KeyStoreServiceDelegate implements KeyStoreExtService {
 
     private final DomibusExtMapper domibusExtMapper;
 
+    private final KeystorePersistenceService keystorePersistenceService;
+
     public KeyStoreServiceDelegate(MultiDomainCryptoService multiDomainCertificateProvider,
                                    DomainContextProvider domainProvider,
                                    CertificateService certificateService,
                                    CertificateHelper certificateHelper,
-                                   DomibusExtMapper domibusExtMapper) {
+                                   DomibusExtMapper domibusExtMapper,
+                                   KeystorePersistenceService keystorePersistenceService) {
         this.multiDomainCertificateProvider = multiDomainCertificateProvider;
         this.domainProvider = domainProvider;
         this.certificateService = certificateService;
         this.certificateHelper = certificateHelper;
         this.domibusExtMapper = domibusExtMapper;
+        this.keystorePersistenceService = keystorePersistenceService;
     }
 
     @Override
@@ -99,7 +101,8 @@ public class KeyStoreServiceDelegate implements KeyStoreExtService {
     private KeyStore loadSourceKeyStore(byte[] certificateFile, String storeType, String password, String alias) {
         KeyStore source;
         try{
-            source = certificateHelper.getNewKeystore(storeType, certificateFile, password);
+            KeystorePersistenceInfo keyStorePersistenceInfo = keystorePersistenceService.getKeyStorePersistenceInfo();
+            source = certificateHelper.getNewKeystore(storeType, certificateFile, password, keyStorePersistenceInfo::getPrivateKeyPasswords);
         } catch (Exception e) {
             throw new CryptoException("Entry [" + alias + "] was not loaded because of an issue with the keystore or the entry itself.", e);
         }

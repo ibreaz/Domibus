@@ -4,6 +4,7 @@ import eu.domibus.api.crypto.CryptoException;
 import eu.domibus.api.pki.DomibusCertificateException;
 import eu.domibus.api.pki.KeyStoreContentInfo;
 import eu.domibus.api.pki.HsmKeyStoreContentInfo;
+import eu.domibus.api.pki.PrivateKeyPasswordProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.io.FilenameUtils;
@@ -18,10 +19,12 @@ import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
 import java.security.NoSuchProviderException;
+import java.security.UnrecoverableKeyException;
 import java.security.cert.CertificateEncodingException;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
 import java.util.*;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
@@ -32,6 +35,8 @@ import java.util.stream.Collectors;
 public class CertificateHelper {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(CertificateHelper.class);
+
+    private final Pkcs12KeyPasswordNormalizer pkcs12KeyPasswordNormalizer = new Pkcs12KeyPasswordNormalizer();
 
     public enum StoreType {
         PKCS12("p12", "pfx"),
@@ -107,7 +112,7 @@ public class CertificateHelper {
         return getNewKeystoreInternally(type, provider, null, null);
     }
 
-    public KeyStore getNewKeystore(String type, byte[] content, String storePassword) {
+    private KeyStore loadWithFallbackToBouncyCastle(String type, byte[] content, String storePassword) {
         // Try the default provider first (which respects domibus.security.provider.bouncyCastle.position),
         // falling back to BouncyCastle if the default provider cannot load the store:
         // - PKCS#12: Supports both Oracle/SUN stores (UTF-16BE password encoding, loaded directly by
@@ -137,6 +142,83 @@ public class CertificateHelper {
         }
 
         return keyStore;
+    }
+
+    /**
+     * Loads a store with the default provider, falling back to BouncyCastle. When a PKCS12 store still cannot be loaded, its private keys
+     * having their own password are re-encrypted with the store password and the store is loaded again with BouncyCastle.
+     *
+     * @param privateKeyPasswordProvider provides the passwords to try for the private keys; called only when the store cannot be loaded
+     */
+    public KeyStore getNewKeystore(String type, byte[] content, String storePassword, PrivateKeyPasswordProvider privateKeyPasswordProvider) {
+        try {
+            return loadWithFallbackToBouncyCastle(type, content, storePassword);
+        } catch (CryptoException loadError) {
+            if (!isPkcs12(type)) {
+                throw loadError;
+            }
+            return loadWithNormalizedPrivateKeys(content, storePassword, privateKeyPasswordProvider.getPrivateKeyPasswords(), loadError);
+        }
+    }
+
+    /**
+     * Returns the content of a PKCS12 store with the private keys that had their own password in the previous content encrypted again with it.
+     * Other stores, or a content that cannot be changed, are returned unchanged.
+     *
+     * @param previousContentSupplier provides the content being overwritten, or null when there is none; called only for PKCS12 stores
+     */
+    public byte[] restorePrivateKeyPasswords(String type, byte[] content, Supplier<byte[]> previousContentSupplier, String storePassword,
+                                             PrivateKeyPasswordProvider privateKeyPasswordProvider) {
+        if (!isPkcs12(type)) {
+            return content;
+        }
+        byte[] previousContent = previousContentSupplier.get();
+        List<String> privateKeyPasswords = privateKeyPasswordProvider.getPrivateKeyPasswords();
+        if (previousContent == null || privateKeyPasswords.isEmpty()) {
+            LOG.debug("No previous PKCS12 store content or no private key passwords, so the private keys keep the store password");
+            return content;
+        }
+        try {
+            return pkcs12KeyPasswordNormalizer.restoreOwnPasswords(content, previousContent, storePassword, privateKeyPasswords).orElse(content);
+        } catch (Exception e) {
+            LOG.warn("Could not encrypt again the private keys of the PKCS12 store with their own password: {}", e.getMessage());
+            return content;
+        }
+    }
+
+    private boolean isPkcs12(String type) {
+        return StoreType.PKCS12.name().equalsIgnoreCase(type);
+    }
+
+    private KeyStore loadWithNormalizedPrivateKeys(byte[] content, String storePassword, List<String> privateKeyPasswords, CryptoException loadError) {
+        Optional<byte[]> normalizedContent = normalizePrivateKeys(content, storePassword, privateKeyPasswords, loadError);
+        if (normalizedContent.isEmpty()) {
+            throw loadError;
+        }
+
+        try (InputStream stream = new ByteArrayInputStream(normalizedContent.get())) {
+            return getNewKeystoreInternally(StoreType.PKCS12.name(), BouncyCastleProvider.PROVIDER_NAME, stream, storePassword);
+        } catch (Exception ex) {
+            throw new CryptoException("Could not load store having type PKCS12 after re-encrypting its private keys with the store password", ex);
+        }
+    }
+
+    private Optional<byte[]> normalizePrivateKeys(byte[] content, String storePassword, List<String> privateKeyPasswords, CryptoException loadError) {
+        if (privateKeyPasswords.isEmpty()) {
+            LOG.debug("No private key passwords provided, so the private keys of the PKCS12 store are not re-encrypted");
+            return Optional.empty();
+        }
+        try {
+            return pkcs12KeyPasswordNormalizer.normalize(content, storePassword, privateKeyPasswords);
+        } catch (UnrecoverableKeyException ex) {
+            CryptoException cryptoException = new CryptoException("Could not load store having type PKCS12: " + ex.getMessage(), ex);
+            cryptoException.addSuppressed(loadError);
+            throw cryptoException;
+        } catch (Exception ex) {
+            LOG.warn("Could not re-encrypt the private keys of the PKCS12 store with the store password: {}", ex.getMessage());
+            loadError.addSuppressed(ex);
+            return Optional.empty();
+        }
     }
 
     protected KeyStore getNewKeystoreInternally(String type, String provider, InputStream content, String storePassword) throws KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException {

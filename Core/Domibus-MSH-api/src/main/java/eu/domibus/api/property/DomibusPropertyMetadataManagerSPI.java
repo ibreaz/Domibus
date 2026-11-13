@@ -210,6 +210,8 @@ public interface DomibusPropertyMetadataManagerSPI {
     String DOMIBUS_PAYLOAD_FILE_SYSTEM_FOLDER_ADDED_MINUTES = "domibus.payload.file_system.folder.added_minutes";
     String DOMIBUS_MSH_RETRY_CRON = "domibus.msh.retry.cron";
     String DOMIBUS_MSH_RETRY_MAX_MESSAGE_COUNT = "domibus.msh.retry.maxMessageCount";
+    String DOMIBUS_MSH_RETRY_THREADS = "domibus.msh.retry.threads";
+    String DOMIBUS_MSH_RETRY_HELPER_WAIT_TIMEOUT_SECONDS = "domibus.msh.retry.helperWaitTimeoutSeconds";
     String DOMIBUS_RETENTION_WORKER_CRON_EXPRESSION = "domibus.retentionWorker.cronExpression";
     String DOMIBUS_ONGOING_MESSAGES_SANITIZING_ALERT_ACTIVE = "domibus.ongoingMessagesSanitizing.alert.active";
     String DOMIBUS_ONGOING_MESSAGES_SANITIZING_ALERT_LEVEL = "domibus.ongoingMessagesSanitizing.alert.level";

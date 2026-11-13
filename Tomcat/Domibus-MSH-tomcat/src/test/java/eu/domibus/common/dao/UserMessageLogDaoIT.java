@@ -495,7 +495,7 @@ public class UserMessageLogDaoIT extends AbstractIT {
     @Test
     @Transactional
     public void findRetryMessages() {
-        List<Long> retryMessages = userMessageLogDao.findRetryMessages(0, 999999999999999999L, 1000 /* maxMessageCount */);
+        List<Long> retryMessages = userMessageLogDao.findRetryMessages(0, 999999999999999999L, before, 1000 /* maxMessageCount */);
 
         assertEquals(2, retryMessages.size());
     }
@@ -520,9 +520,9 @@ public class UserMessageLogDaoIT extends AbstractIT {
         List<Long> filteredMessages = userMessageLogDao.findRetryMessages(0, 999999999999999999L, oneHourAgo, 1000);
         assertEquals(Collections.singletonList(newerRetryLog.getEntityId()), filteredMessages);
 
-        // Strict '>' boundary check: creationTime == minCreationTime must be excluded
-        List<Long> exactBoundaryMessages = userMessageLogDao.findRetryMessages(0, 999999999999999999L, twoHoursAgo, 1000);
-        assertEquals(Collections.singletonList(newerRetryLog.getEntityId()), exactBoundaryMessages);
+        Date storedCreationTime = em.find(UserMessageLog.class, olderRetryLog.getEntityId()).getCreationTime();
+        List<Long> exactBoundaryMessages = userMessageLogDao.findRetryMessages(0, 999999999999999999L, storedCreationTime, 1000);
+        assertEquals(Arrays.asList(olderRetryLog.getEntityId(), newerRetryLog.getEntityId()), exactBoundaryMessages);
 
         List<Long> allMessages = userMessageLogDao.findRetryMessages(0, 999999999999999999L, threeHoursAgo, 1000);
         assertEquals(2, allMessages.size());

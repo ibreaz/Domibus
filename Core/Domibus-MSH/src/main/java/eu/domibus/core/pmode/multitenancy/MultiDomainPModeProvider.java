@@ -191,6 +191,11 @@ public class MultiDomainPModeProvider extends PModeProvider {
     }
 
     @Override
+    public LegConfiguration getLegConfigurationByName(final String legName) {
+        return getCurrentPModeProvider().getLegConfigurationByName(legName);
+    }
+
+    @Override
     public boolean isMpcExistant(String mpc) {
         return getCurrentPModeProvider().isMpcExistant(mpc);
     }

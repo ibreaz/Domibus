@@ -110,7 +110,7 @@ public class RetryDefaultService implements RetryService {
             return false;
         }
 
-        final LegConfiguration legConfiguration = updateRetryLoggingService.getLegConfiguration(userMessage);
+        final LegConfiguration legConfiguration = pModeProvider.getLegConfiguration(userMessage, MSHRole.SENDING, eu.domibus.plugin.ProcessingType.PUSH);
 
         boolean invalidConfig = updateRetryLoggingService.failIfInvalidConfig(userMessage, userMessageLog, legConfiguration);
         if (invalidConfig) {

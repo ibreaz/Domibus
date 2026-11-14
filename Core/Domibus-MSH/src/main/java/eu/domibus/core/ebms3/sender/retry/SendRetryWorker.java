@@ -98,7 +98,7 @@ public class SendRetryWorker extends DomibusQuartzJobBean {
         }
     }
 
-    private int enqueueSequentially(List<Long> messageIds) {
+    protected int enqueueSequentially(List<Long> messageIds) {
         int enqueued = 0;
         for (Long messageId : messageIds) {
             if (retryService.enqueueMessage(messageId)) {
@@ -108,7 +108,7 @@ public class SendRetryWorker extends DomibusQuartzJobBean {
         return enqueued;
     }
 
-    int enqueueInParallel(List<Long> messageIds, int threads) {
+    protected int enqueueInParallel(List<Long> messageIds, int threads) {
         AtomicInteger nextIndex = new AtomicInteger();
         List<FutureTask<Integer>> helpers = new ArrayList<>(threads - 1);
         Domain domain = domainContextProvider.getCurrentDomain();

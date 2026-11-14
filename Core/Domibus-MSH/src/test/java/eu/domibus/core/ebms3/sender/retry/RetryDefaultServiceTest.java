@@ -200,7 +200,7 @@ public class RetryDefaultServiceTest {
             userMessageLog.getMessageStatus();
             result = eu.domibus.api.model.MessageStatus.WAITING_FOR_RETRY;
 
-            updateRetryLoggingService.getLegConfiguration(userMessage);
+            pModeProvider.getLegConfiguration(userMessage, eu.domibus.api.model.MSHRole.SENDING, eu.domibus.plugin.ProcessingType.PUSH);
             result = legConfiguration;
 
             updateRetryLoggingService.failIfInvalidConfig(userMessage, userMessageLog, legConfiguration);
@@ -244,7 +244,7 @@ public class RetryDefaultServiceTest {
             userMessageLog.getMessageStatus();
             result = eu.domibus.api.model.MessageStatus.WAITING_FOR_RETRY;
 
-            updateRetryLoggingService.getLegConfiguration(userMessage);
+            pModeProvider.getLegConfiguration(userMessage, eu.domibus.api.model.MSHRole.SENDING, eu.domibus.plugin.ProcessingType.PUSH);
             result = legConfiguration;
 
             updateRetryLoggingService.failIfInvalidConfig(userMessage, userMessageLog, legConfiguration);

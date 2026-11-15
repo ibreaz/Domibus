@@ -209,27 +209,27 @@ public class DomibusApplicationContextListener {
         LOG.info("Executing in synchronized mode");
 
         if (domibusConfigurationService.isClusterDeployment()) {
-            executeSynchronizedStep("cluster node identifier initialization", clusterNodeIdentifierService::fetchOrCreateNodeId);
+            executeStepWithoutLockTransaction("cluster node identifier initialization", clusterNodeIdentifierService::fetchOrCreateNodeId);
         }
 
-        executeSynchronizedStep("static dictionary initialization", messageDictionaryService::createStaticDictionaryEntries);
-        executeSynchronizedStep("encryption initialization", encryptionService::initEncryption);
+        executeStepWithoutLockTransaction("static dictionary initialization", messageDictionaryService::createStaticDictionaryEntries);
+        executeStepWithoutLockTransaction("encryption initialization", encryptionService::initEncryption);
         // The service applies the required per-domain context; scheduling its coordinator avoids delaying startup for all tenant cleanups.
-        executeSynchronizedStep("stale pull requests cleanup scheduling", () ->
+        executeStepWithoutLockTransaction("stale pull requests cleanup scheduling", () ->
                 domainTaskExecutor.submitCallable(() -> {
                             pullMessageService.cleanupStalePullRequests();
                             return null;
                         }, null, null, ExecutorWaitPolicy.NO_WAIT, null, null,
                         exception -> LOG.error("Error cleaning stale pull requests during startup", exception)));
 
-        executeSynchronizedStep("backend filters initialization", backendFilterInitializerService::updateMessageFilters);
+        executeStepWithoutLockTransaction("backend filters initialization", backendFilterInitializerService::updateMessageFilters);
 
         if (completeInitialization) {
-            executeSynchronizedStep("default user initialization", () -> getUserService().createDefaultUserIfApplicable());
-            executeSynchronizedStep("default PMode initialization", pModeInitializer::initializePModeIfNotPresent);
+            executeStepWithoutLockTransaction("default user initialization", () -> getUserService().createDefaultUserIfApplicable());
+            executeStepWithoutLockTransaction("default PMode initialization", pModeInitializer::initializePModeIfNotPresent);
         }
 
-        executeSynchronizedStep("synchronized plugins initialization", this::initializePluginsWithLockIfNeeded);
+        executeStepWithoutLockTransaction("synchronized plugins initialization", this::initializePluginsWithLockIfNeeded);
 
         LOG.info("Finished executing in synchronized mode");
     }
@@ -285,7 +285,7 @@ public class DomibusApplicationContextListener {
         LOG.info("Finished executing in non-synchronized mode");
     }
 
-    private void executeSynchronizedStep(String stepName, Runnable step) {
+    private void executeStepWithoutLockTransaction(String stepName, Runnable step) {
         synchronizationService.executeWithoutLockTransaction(() -> executeInitializationStep(stepName, step));
     }
 

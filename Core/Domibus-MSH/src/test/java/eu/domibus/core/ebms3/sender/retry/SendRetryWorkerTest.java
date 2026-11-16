@@ -11,11 +11,7 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.AuthUtils;
 import eu.domibus.api.util.DatabaseUtil;
 import eu.domibus.core.pmode.ConfigurationDAO;
-import mockit.Delegate;
-import mockit.Expectations;
-import mockit.FullVerifications;
-import mockit.Injectable;
-import mockit.Tested;
+import mockit.*;
 import mockit.integration.junit4.JMockit;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -27,24 +23,13 @@ import org.springframework.scheduling.concurrent.ConcurrentTaskExecutor;
 import org.springframework.scheduling.quartz.SimpleThreadPoolTaskExecutor;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
+import java.util.*;
+import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_RETRY_HELPER_WAIT_TIMEOUT_SECONDS;
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_RETRY_THREADS;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
+import static org.junit.Assert.*;
 
 /**
  * @author Catalin Enache
@@ -97,6 +82,9 @@ public class SendRetryWorkerTest {
             domibusPropertyProvider.getIntegerProperty(DOMIBUS_MSH_RETRY_THREADS);
             result = 1;
 
+            domibusPropertyProvider.getBooleanProperty(DOMIBUS_MSH_RETRY_LEG_CONFIGURATION_CACHE_ENABLED);
+            result = true;
+
             retryService.enqueueMessage(anyLong);
 
             configurationDAO.configurationExists();
@@ -123,7 +111,7 @@ public class SendRetryWorkerTest {
                 times = QUEUED_MESSAGEIDS.size();
             }};
 
-            Future<Integer> quartz = sharedPool.submit(() -> sendRetryWorker.enqueueInParallel(QUEUED_MESSAGEIDS, 3));
+            Future<Integer> quartz = sharedPool.submit(() -> sendRetryWorker.enqueueInParallel(QUEUED_MESSAGEIDS, null, 3));
             assertEquals(3, quartz.get(3, TimeUnit.SECONDS).intValue());
             // This runs after both queued helpers get their turn on the pool.
             assertEquals(0, sharedPool.submit(() -> sharedPool.getQueue().size()).get(3, TimeUnit.SECONDS).intValue());
@@ -160,7 +148,7 @@ public class SendRetryWorkerTest {
             times = 3;
         }};
 
-        assertEquals(3, sendRetryWorker.enqueueInParallel(QUEUED_MESSAGEIDS, 3));
+        assertEquals(3, sendRetryWorker.enqueueInParallel(QUEUED_MESSAGEIDS, null, 3));
         queued.get().run();
 
         new FullVerifications(retryService) {{
@@ -227,7 +215,7 @@ public class SendRetryWorkerTest {
 
             Future<Integer> caller = pool.submit(() -> {
                 quartz.set(Thread.currentThread());
-                return sendRetryWorker.enqueueInParallel(messageIds, 3);
+                return sendRetryWorker.enqueueInParallel(messageIds, null, 3);
             });
             assertTrue(helpersInTransaction.await(5, TimeUnit.SECONDS));
             assertTrue("Both helpers should receive the cancellation request", helpersInterrupted.await(5, TimeUnit.SECONDS));
@@ -306,7 +294,7 @@ public class SendRetryWorkerTest {
 
             Future<Boolean> caller = pool.submit(() -> {
                 quartz.set(Thread.currentThread());
-                int enqueued = sendRetryWorker.enqueueInParallel(QUEUED_MESSAGEIDS, 3);
+                int enqueued = sendRetryWorker.enqueueInParallel(QUEUED_MESSAGEIDS, null, 3);
                 assertEquals("Only the coordinator has completed an enqueue", 1, enqueued);
                 return Thread.currentThread().isInterrupted();
             });
@@ -338,6 +326,9 @@ public class SendRetryWorkerTest {
 
             domibusPropertyProvider.getIntegerProperty(DOMIBUS_MSH_RETRY_THREADS);
             result = 3;
+
+            domibusPropertyProvider.getBooleanProperty(DOMIBUS_MSH_RETRY_LEG_CONFIGURATION_CACHE_ENABLED);
+            result = true;
 
             retryService.enqueueMessage(anyLong);
             result = true;
@@ -397,4 +388,43 @@ public class SendRetryWorkerTest {
             authUtils.setAuthenticationToSecurityContext("retry_user", "retry_password");
         }};
     }
+
+    @Test(timeout = 10000)
+    public void parallelEnqueueSharesSameLegCacheAcrossCoordinatorAndHelpersAndClearsThreadLocals(@Injectable Domain domain) throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch bothThreadsObserved = new CountDownLatch(2);
+        Set<Thread> participatingThreads = ConcurrentHashMap.newKeySet();
+        Set<RetryJobContext.RetryLegCache> observedMaps = Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));
+        try {
+            ReflectionTestUtils.setField(sendRetryWorker, "taskExecutor", new ConcurrentTaskExecutor(pool));
+            new Expectations() {{
+                domainContextProvider.getCurrentDomain();
+                result = domain;
+                domibusPropertyProvider.getIntegerProperty(DOMIBUS_MSH_RETRY_HELPER_WAIT_TIMEOUT_SECONDS);
+                result = 30;
+                retryService.enqueueMessage(anyLong);
+                result = new Delegate<Boolean>() {
+                    public boolean enqueue(long id) throws InterruptedException {
+                        RetryJobContext.RetryLegCache map = RetryJobContext.get();
+                        assertNotNull("Shared LegConfiguration cache must be bound on worker thread", map);
+                        observedMaps.add(map);
+                        if (participatingThreads.add(Thread.currentThread())) {
+                            bothThreadsObserved.countDown();
+                        }
+                        assertTrue(bothThreadsObserved.await(5, TimeUnit.SECONDS));
+                        return true;
+                    }
+                };
+            }};
+
+            assertEquals(3, sendRetryWorker.enqueueInParallel(QUEUED_MESSAGEIDS, RetryJobContext.newSharedCache(), 2));
+            assertNull("Coordinator ThreadLocal must be cleared after batch", RetryJobContext.get());
+            assertEquals("Both coordinator and helper should participate", 2, participatingThreads.size());
+            assertEquals("Coordinator and helper must share the exact same Map instance", 1, observedMaps.size());
+            assertNull("Helper ThreadLocal must be cleared after batch", pool.submit(RetryJobContext::get).get(5, TimeUnit.SECONDS));
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
 }

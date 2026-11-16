@@ -26,6 +26,8 @@ import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_RETRY_MAX_MESSAGE_COUNT;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_RETRY_TIMEOUT_DELAY;
@@ -110,7 +112,7 @@ public class RetryDefaultService implements RetryService {
             return false;
         }
 
-        final LegConfiguration legConfiguration = pModeProvider.getLegConfiguration(userMessage, MSHRole.SENDING, eu.domibus.plugin.ProcessingType.PUSH);
+        final LegConfiguration legConfiguration = getLegConfiguration(userMessage);
 
         boolean invalidConfig = updateRetryLoggingService.failIfInvalidConfig(userMessage, userMessageLog, legConfiguration);
         if (invalidConfig) {
@@ -125,6 +127,14 @@ public class RetryDefaultService implements RetryService {
         }
         userMessageService.scheduleSending(userMessage, userMessageLog);
         return true;
+    }
+
+    protected LegConfiguration getLegConfiguration(UserMessage userMessage) {
+        Supplier<LegConfiguration> legSupplier = () -> pModeProvider.getLegConfiguration(userMessage, MSHRole.SENDING, eu.domibus.plugin.ProcessingType.PUSH);
+
+        RetryJobContext.RetryLegCache legCache = RetryJobContext.get();
+        RetryJobContext.MessageRoutingKey routingKey = legCache == null ? null : RetryJobContext.MessageRoutingKey.from(userMessage);
+        return routingKey == null ? legSupplier.get() : legCache.computeIfAbsent(routingKey, k -> legSupplier.get());
     }
 
     @Override

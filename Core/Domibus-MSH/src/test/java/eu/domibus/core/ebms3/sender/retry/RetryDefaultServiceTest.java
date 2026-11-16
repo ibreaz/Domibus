@@ -3,7 +3,16 @@ package eu.domibus.core.ebms3.sender.retry;
 
 import eu.domibus.api.jms.JMSManager;
 import eu.domibus.api.jms.JmsMessage;
+import eu.domibus.api.model.ActionEntity;
+import eu.domibus.api.model.AgreementRefEntity;
+import eu.domibus.api.model.From;
+import eu.domibus.api.model.MpcEntity;
+import eu.domibus.api.model.PartyId;
+import eu.domibus.api.model.PartyInfo;
+import eu.domibus.api.model.PartyRole;
 import eu.domibus.api.model.ProcessingType;
+import eu.domibus.api.model.ServiceEntity;
+import eu.domibus.api.model.To;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.property.DomibusPropertyProvider;
@@ -19,12 +28,14 @@ import eu.domibus.core.message.pull.PullMessageService;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.messaging.MessageConstants;
+import mockit.Delegate;
 import mockit.Expectations;
 import mockit.FullVerifications;
 import mockit.Injectable;
 import mockit.Tested;
 import mockit.Verifications;
 import mockit.integration.junit4.JMockit;
+import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -40,6 +51,8 @@ import java.util.List;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_RETRY_MAX_MESSAGE_COUNT;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_RETRY_TIMEOUT_DELAY;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -268,6 +281,171 @@ public class RetryDefaultServiceTest {
         new FullVerifications() {{
             userMessageService.scheduleSending(userMessage, userMessageLog);
         }};
+    }
+
+    @After
+    public void tearDown() {
+        RetryJobContext.clear();
+    }
+
+    @Test
+    public void getLegConfigurationCachesMatchingMessagesAndDistinguishesDifferentRoutes() {
+        LegConfiguration legA = new LegConfiguration();
+        legA.setName("legA");
+        LegConfiguration legB = new LegConfiguration();
+        legB.setName("legB");
+
+        UserMessage msg1 = buildUserMessage("msg-1", "domibus-blue", "urn:type", "http://role/init",
+                "domibus-red", "urn:type", "http://role/resp",
+                "bdx:noprocess", "tc1", "TC1Leg1", "agree1", "t1", "http://mpc/default");
+        UserMessage msg2SameCaseInsensitive = buildUserMessage("msg-2", "DOMIBUS-BLUE", "URN:TYPE", "HTTP://ROLE/INIT",
+                "DOMIBUS-RED", "URN:TYPE", "HTTP://ROLE/RESP",
+                "BDX:NOPROCESS", " tc1 ", "tc1leg1", "AGREE1", " T1 ", "HTTP://MPC/DEFAULT");
+        UserMessage msg3DifferentAction = buildUserMessage("msg-3", "domibus-blue", "urn:type", "http://role/init",
+                "domibus-red", "urn:type", "http://role/resp",
+                "bdx:noprocess", "tc1", "TC1Leg2", "agree1", "t1", "http://mpc/default");
+
+        RetryJobContext.set(RetryJobContext.newSharedCache());
+
+        new Expectations() {{
+            pModeProvider.getLegConfiguration(withSameInstance(msg1), eu.domibus.api.model.MSHRole.SENDING, eu.domibus.plugin.ProcessingType.PUSH);
+            result = legA;
+            times = 1;
+
+            pModeProvider.getLegConfiguration(withSameInstance(msg3DifferentAction), eu.domibus.api.model.MSHRole.SENDING, eu.domibus.plugin.ProcessingType.PUSH);
+            result = legB;
+            times = 1;
+        }};
+
+        assertSame(legA, retryService.getLegConfiguration(msg1));
+        assertSame(legA, retryService.getLegConfiguration(msg2SameCaseInsensitive));
+        assertSame(legB, retryService.getLegConfiguration(msg3DifferentAction));
+
+        new FullVerifications() {{
+        }};
+    }
+
+    @Test
+    public void getLegConfigurationDoesNotCacheNullOrMutatedDynamicDiscoveryMessages(@Injectable LegConfiguration discoveredLeg) {
+        UserMessage invalidMsg1 = buildUserMessage("bad-1", "domibus-blue", "urn:type", "http://role/init",
+                "unknown", "urn:type", "http://role/resp",
+                "bdx:noprocess", "tc1", "TC1Leg1", null, "ignoredTypeWhenEmpty", "http://mpc/default");
+        UserMessage invalidMsg2 = buildUserMessage("bad-2", "domibus-blue", "urn:type", "http://role/init",
+                "unknown", "urn:type", "http://role/resp",
+                "bdx:noprocess", "tc1", "TC1Leg1", "", null, "http://mpc/default");
+        UserMessage preDiscoveryMsg = buildUserMessage("ddc-1", "domibus-blue", "urn:type", "http://role/init",
+                null, null, null,
+                "bdx:noprocess", "tc1", "TC1Leg1", null, null, "http://mpc/default");
+        UserMessage reDiscoveredMsg = buildUserMessage("ddc-2", "domibus-blue", "urn:type", "http://role/init",
+                "stale-party", "urn:type", "http://role/resp",
+                "bdx:noprocess", "tc1", "TC1Leg1", null, null, "http://mpc/default");
+
+        RetryJobContext.set(RetryJobContext.newSharedCache());
+
+        new Expectations() {{
+            pModeProvider.getLegConfiguration(withSameInstance(invalidMsg1), eu.domibus.api.model.MSHRole.SENDING, eu.domibus.plugin.ProcessingType.PUSH);
+            result = null;
+            times = 1;
+
+            pModeProvider.getLegConfiguration(withSameInstance(invalidMsg2), eu.domibus.api.model.MSHRole.SENDING, eu.domibus.plugin.ProcessingType.PUSH);
+            result = null;
+            times = 1;
+
+            pModeProvider.getLegConfiguration(withSameInstance(preDiscoveryMsg), eu.domibus.api.model.MSHRole.SENDING, eu.domibus.plugin.ProcessingType.PUSH);
+            result = discoveredLeg;
+            times = 1;
+
+            pModeProvider.getLegConfiguration(withSameInstance(reDiscoveredMsg), eu.domibus.api.model.MSHRole.SENDING, eu.domibus.plugin.ProcessingType.PUSH);
+            result = new Delegate<LegConfiguration>() {
+                public LegConfiguration resolve(UserMessage msg, eu.domibus.api.model.MSHRole role, eu.domibus.plugin.ProcessingType type) {
+                    PartyId newPartyId = new PartyId();
+                    newPartyId.setValue("fresh-party");
+                    newPartyId.setType("urn:type");
+                    msg.getPartyInfo().getTo().setToPartyId(newPartyId);
+                    return discoveredLeg;
+                }
+            };
+            times = 1;
+        }};
+
+        // Same normalized key when agreement value is empty/null (type ignored), and null result is not cached
+        assertEquals(RetryJobContext.MessageRoutingKey.from(invalidMsg1), RetryJobContext.MessageRoutingKey.from(invalidMsg2));
+        assertEquals(null, retryService.getLegConfiguration(invalidMsg1));
+        assertEquals(null, retryService.getLegConfiguration(invalidMsg2));
+
+        // Pre-discovery message (missing To party) bypasses cache
+        assertSame(discoveredLeg, retryService.getLegConfiguration(preDiscoveryMsg));
+
+        // Message whose To party was rewritten during Dynamic Discovery is not cached under its stale key
+        assertSame(discoveredLeg, retryService.getLegConfiguration(reDiscoveredMsg));
+        assertTrue(RetryJobContext.get().isEmpty());
+        assertFalse(RetryJobContext.MessageRoutingKey.from(invalidMsg1).equals("notAKey"));
+
+        new FullVerifications() {{
+        }};
+    }
+
+    private UserMessage buildUserMessage(String messageId,
+                                         String fromPartyValue, String fromPartyType, String fromRoleValue,
+                                         String toPartyValue, String toPartyType, String toRoleValue,
+                                         String serviceValue, String serviceType, String actionValue,
+                                         String agreementValue, String agreementType, String mpcValue) {
+        UserMessage userMessage = new UserMessage();
+        userMessage.setMessageId(messageId);
+
+        PartyInfo partyInfo = new PartyInfo();
+        From from = new From();
+        if (fromPartyValue != null) {
+            PartyId fromPartyId = new PartyId();
+            fromPartyId.setValue(fromPartyValue);
+            fromPartyId.setType(fromPartyType);
+            from.setFromPartyId(fromPartyId);
+        }
+        if (fromRoleValue != null) {
+            PartyRole fromRole = new PartyRole();
+            fromRole.setValue(fromRoleValue);
+            from.setFromRole(fromRole);
+        }
+        partyInfo.setFrom(from);
+
+        To to = new To();
+        if (toPartyValue != null) {
+            PartyId toPartyId = new PartyId();
+            toPartyId.setValue(toPartyValue);
+            toPartyId.setType(toPartyType);
+            to.setToPartyId(toPartyId);
+        }
+        if (toRoleValue != null) {
+            PartyRole toRole = new PartyRole();
+            toRole.setValue(toRoleValue);
+            to.setToRole(toRole);
+        }
+        partyInfo.setTo(to);
+        userMessage.setPartyInfo(partyInfo);
+
+        if (serviceValue != null) {
+            ServiceEntity service = new ServiceEntity();
+            service.setValue(serviceValue);
+            service.setType(serviceType);
+            userMessage.setService(service);
+        }
+        if (actionValue != null) {
+            ActionEntity action = new ActionEntity();
+            action.setValue(actionValue);
+            userMessage.setAction(action);
+        }
+        if (agreementValue != null || agreementType != null) {
+            AgreementRefEntity agreement = new AgreementRefEntity();
+            agreement.setValue(agreementValue);
+            agreement.setType(agreementType);
+            userMessage.setAgreementRef(agreement);
+        }
+        if (mpcValue != null) {
+            MpcEntity mpc = new MpcEntity();
+            mpc.setValue(mpcValue);
+            userMessage.setMpc(mpc);
+        }
+        return userMessage;
     }
 
 }

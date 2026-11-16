@@ -497,7 +497,7 @@ public class DomainCryptoServiceImplTest {
     }
 
     private DomainCryptoServiceSpi initWithTrustValidationEnabled() {
-        return initWithTrustValidationEnabled(new MessageUtil(EBMS3_JAXB_CONTEXT, null, null, null, new XMLUtilImpl(domibusPropertyProvider), null, null, null));
+        return initWithTrustValidationEnabled(new MessageUtil(EBMS3_JAXB_CONTEXT, null, null, null, new XMLUtilImpl(domibusPropertyProvider), null, null));
     }
 
     private DomainCryptoServiceSpi initWithTrustValidationEnabled(MessageUtil messageUtil) {

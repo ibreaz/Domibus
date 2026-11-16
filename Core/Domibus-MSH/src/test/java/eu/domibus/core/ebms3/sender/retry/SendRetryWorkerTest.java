@@ -71,19 +71,26 @@ public class SendRetryWorkerTest {
     @Injectable
     ConfigurationDAO configurationDAO;
 
+    @Injectable
+    RetryJobContext retryJobContext;
+
 
     @Test
     public void executeJob(@Injectable JobExecutionContext context, @Injectable Domain domain) throws Exception {
+        RetryJobContext.RetryLegCache cache = new RetryJobContext.RetryLegCache();
 
         new Expectations(sendRetryWorker) {{
+            domain.getCode();
+            result = "default";
+
             retryService.getMessagesNotAlreadyScheduled();
             result = QUEUED_MESSAGEIDS;
 
             domibusPropertyProvider.getIntegerProperty(DOMIBUS_MSH_RETRY_THREADS);
             result = 1;
 
-            domibusPropertyProvider.getBooleanProperty(DOMIBUS_MSH_RETRY_LEG_CONFIGURATION_CACHE_ENABLED);
-            result = true;
+            retryJobContext.createCache("default");
+            result = cache;
 
             retryService.enqueueMessage(anyLong);
 
@@ -97,6 +104,7 @@ public class SendRetryWorkerTest {
             retryService.enqueueMessage(MESSAGE_ID_1);
             retryService.enqueueMessage(MESSAGE_ID_2);
             retryService.enqueueMessage(MESSAGE_ID_3);
+            retryJobContext.removeCache("default");
         }};
     }
 
@@ -316,8 +324,12 @@ public class SendRetryWorkerTest {
                                                                               @Injectable Domain domain,
                                                                               @Injectable SimpleThreadPoolTaskExecutor simpleThreadPoolTaskExecutor) throws Exception {
         ReflectionTestUtils.setField(sendRetryWorker, "taskExecutor", simpleThreadPoolTaskExecutor);
+        RetryJobContext.RetryLegCache cache = new RetryJobContext.RetryLegCache();
 
         new Expectations() {{
+            domain.getCode();
+            result = "default";
+
             configurationDAO.configurationExists();
             result = true;
 
@@ -327,8 +339,8 @@ public class SendRetryWorkerTest {
             domibusPropertyProvider.getIntegerProperty(DOMIBUS_MSH_RETRY_THREADS);
             result = 3;
 
-            domibusPropertyProvider.getBooleanProperty(DOMIBUS_MSH_RETRY_LEG_CONFIGURATION_CACHE_ENABLED);
-            result = true;
+            retryJobContext.createCache("default");
+            result = cache;
 
             retryService.enqueueMessage(anyLong);
             result = true;
@@ -340,12 +352,14 @@ public class SendRetryWorkerTest {
             retryService.enqueueMessage(MESSAGE_ID_1);
             retryService.enqueueMessage(MESSAGE_ID_2);
             retryService.enqueueMessage(MESSAGE_ID_3);
+            retryJobContext.removeCache("default");
         }};
     }
 
     @Test
     public void executeJobLogsWarningWhenConfiguredThreadsExceedsThreshold(@Injectable JobExecutionContext context,
                                                                            @Injectable Domain domain) throws Exception {
+        RetryJobContext.RetryLegCache cache = new RetryJobContext.RetryLegCache();
         Logger logger = (Logger) LoggerFactory.getLogger(SendRetryWorker.class);
         ListAppender<ILoggingEvent> listAppender = new ListAppender<>();
         listAppender.start();
@@ -353,6 +367,9 @@ public class SendRetryWorkerTest {
 
         try {
             new Expectations() {{
+                domain.getCode();
+                result = "default";
+
                 configurationDAO.configurationExists();
                 result = true;
 
@@ -361,6 +378,9 @@ public class SendRetryWorkerTest {
 
                 domibusPropertyProvider.getIntegerProperty(DOMIBUS_MSH_RETRY_THREADS);
                 result = SendRetryWorker.WARN_RETRY_THREADS_THRESHOLD + 1;
+
+                retryJobContext.createCache("default");
+                result = cache;
 
                 taskExecutor.execute((Runnable) any);
                 times = 2;
@@ -374,6 +394,10 @@ public class SendRetryWorkerTest {
             assertTrue(listAppender.list.stream().anyMatch(event ->
                     event.getLevel() == Level.WARN
                             && event.getFormattedMessage().contains(DOMIBUS_MSH_RETRY_THREADS)));
+            new Verifications() {{
+                retryJobContext.removeCache("default");
+                times = 1;
+            }};
         } finally {
             logger.detachAppender(listAppender);
         }
@@ -390,11 +414,11 @@ public class SendRetryWorkerTest {
     }
 
     @Test(timeout = 10000)
-    public void parallelEnqueueSharesSameLegCacheAcrossCoordinatorAndHelpersAndClearsThreadLocals(@Injectable Domain domain) throws Exception {
+    public void parallelEnqueueSharesSameCacheHolderAcrossCoordinatorAndHelpersAndClearsThreadLocals(@Injectable Domain domain) throws Exception {
         ExecutorService pool = Executors.newFixedThreadPool(2);
         CountDownLatch bothThreadsObserved = new CountDownLatch(2);
         Set<Thread> participatingThreads = ConcurrentHashMap.newKeySet();
-        Set<RetryJobContext.RetryLegCache> observedMaps = Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));
+        Set<RetryJobContext.RetryLegCache> observedHolders = Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));
         try {
             ReflectionTestUtils.setField(sendRetryWorker, "taskExecutor", new ConcurrentTaskExecutor(pool));
             new Expectations() {{
@@ -405,9 +429,9 @@ public class SendRetryWorkerTest {
                 retryService.enqueueMessage(anyLong);
                 result = new Delegate<Boolean>() {
                     public boolean enqueue(long id) throws InterruptedException {
-                        RetryJobContext.RetryLegCache map = RetryJobContext.get();
-                        assertNotNull("Shared LegConfiguration cache must be bound on worker thread", map);
-                        observedMaps.add(map);
+                        RetryJobContext.RetryLegCache holder = RetryJobContext.get();
+                        assertNotNull("Shared LegConfiguration cache holder must be bound on worker thread", holder);
+                        observedHolders.add(holder);
                         if (participatingThreads.add(Thread.currentThread())) {
                             bothThreadsObserved.countDown();
                         }
@@ -417,14 +441,82 @@ public class SendRetryWorkerTest {
                 };
             }};
 
-            assertEquals(3, sendRetryWorker.enqueueInParallel(QUEUED_MESSAGEIDS, RetryJobContext.newSharedCache(), 2));
+            assertEquals(3, sendRetryWorker.enqueueInParallel(QUEUED_MESSAGEIDS, new RetryJobContext.RetryLegCache(), 2));
             assertNull("Coordinator ThreadLocal must be cleared after batch", RetryJobContext.get());
             assertEquals("Both coordinator and helper should participate", 2, participatingThreads.size());
-            assertEquals("Coordinator and helper must share the exact same Map instance", 1, observedMaps.size());
+            assertEquals("Coordinator and helper must share the exact same holder", 1, observedHolders.size());
             assertNull("Helper ThreadLocal must be cleared after batch", pool.submit(RetryJobContext::get).get(5, TimeUnit.SECONDS));
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    @Test
+    public void executeJobUsesNewHolderForEachExecutionAndUnregistersIt(@Injectable JobExecutionContext context) throws Exception {
+        Domain domain = new Domain("default", "default");
+        RetryJobContext cacheContext = new RetryJobContext(domainContextProvider, domibusPropertyProvider);
+        ReflectionTestUtils.setField(sendRetryWorker, "retryJobContext", cacheContext);
+        List<RetryJobContext.RetryLegCache> observedHolders = new ArrayList<>();
+        List<Map<?, ?>> observedMaps = new ArrayList<>();
+        new Expectations() {{
+            configurationDAO.configurationExists(); result = true;
+            retryService.getMessagesNotAlreadyScheduled(); result = Collections.singletonList(MESSAGE_ID_1);
+            domibusPropertyProvider.getIntegerProperty(DOMIBUS_MSH_RETRY_THREADS); result = 1;
+            domibusPropertyProvider.getBooleanProperty(domain, DOMIBUS_MSH_RETRY_LEG_CONFIGURATION_CACHE_ENABLED); result = true;
+            retryService.enqueueMessage(MESSAGE_ID_1);
+            result = new Delegate<Boolean>() {
+                public boolean enqueue(long id) {
+                    RetryJobContext.RetryLegCache holder = RetryJobContext.get();
+                    assertNotNull(holder);
+                    assertNotNull(holder.cache);
+                    observedHolders.add(holder);
+                    observedMaps.add(holder.cache);
+                    return true;
+                }
+            };
+            times = 2;
+        }};
+
+        sendRetryWorker.executeJob(context, domain);
+        sendRetryWorker.executeJob(context, domain);
+
+        assertEquals(2, observedHolders.size());
+        assertNotSame(observedHolders.get(0), observedHolders.get(1));
+        assertNull(RetryJobContext.get());
+        cacheContext.propertyValueChanged(domain.getCode(), DOMIBUS_MSH_RETRY_LEG_CONFIGURATION_CACHE_ENABLED, "true");
+        for (int i = 0; i < observedHolders.size(); i++) {
+            assertSame("Finished executions must not receive notifications", observedMaps.get(i), observedHolders.get(i).cache);
+        }
+    }
+
+    @Test
+    public void executeJobUnregistersHolderWhenEnqueueFails(@Injectable JobExecutionContext context) throws Exception {
+        Domain domain = new Domain("default", "default");
+        RetryJobContext cacheContext = new RetryJobContext(domainContextProvider, domibusPropertyProvider);
+        ReflectionTestUtils.setField(sendRetryWorker, "retryJobContext", cacheContext);
+        AtomicReference<RetryJobContext.RetryLegCache> observedHolder = new AtomicReference<>();
+        new Expectations() {{
+            configurationDAO.configurationExists(); result = true;
+            retryService.getMessagesNotAlreadyScheduled(); result = QUEUED_MESSAGEIDS;
+            domibusPropertyProvider.getIntegerProperty(DOMIBUS_MSH_RETRY_THREADS); result = 1;
+            domibusPropertyProvider.getBooleanProperty(domain, DOMIBUS_MSH_RETRY_LEG_CONFIGURATION_CACHE_ENABLED); result = true;
+            retryService.enqueueMessage(MESSAGE_ID_1);
+            result = new Delegate<Boolean>() {
+                public boolean enqueue(long id) {
+                    observedHolder.set(RetryJobContext.get());
+                    throw new IllegalStateException("Enqueue failed");
+                }
+            };
+            times = 1;
+        }};
+
+        sendRetryWorker.executeJob(context, domain);
+
+        assertNotNull(observedHolder.get());
+        assertNull(RetryJobContext.get());
+        Map<?, ?> originalMap = observedHolder.get().cache;
+        cacheContext.propertyValueChanged(domain.getCode(), DOMIBUS_MSH_RETRY_LEG_CONFIGURATION_CACHE_ENABLED, "true");
+        assertSame("Failed execution must not receive notifications", originalMap, observedHolder.get().cache);
     }
 
 }

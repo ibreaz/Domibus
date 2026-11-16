@@ -2,13 +2,11 @@ package eu.domibus.core.ebms3.sender.retry;
 
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.property.DomibusPropertyProvider;
-import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.sender.MessageSenderService;
 import eu.domibus.core.pmode.ConfigurationDAO;
 import eu.domibus.core.scheduler.DomibusQuartzJobBean;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import org.apache.commons.lang3.BooleanUtils;
 import org.quartz.DisallowConcurrentExecution;
 import org.quartz.JobExecutionContext;
 import org.quartz.JobExecutionException;
@@ -21,16 +19,10 @@ import org.springframework.scheduling.SchedulingTaskExecutor;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.CancellationException;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.FutureTask;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
+import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_RETRY_HELPER_WAIT_TIMEOUT_SECONDS;
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_RETRY_LEG_CONFIGURATION_CACHE_ENABLED;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_RETRY_THREADS;
 import static eu.domibus.common.TaskExecutorConstants.DOMIBUS_TASK_EXECUTOR_BEAN_NAME;
 
@@ -56,6 +48,9 @@ public class SendRetryWorker extends DomibusQuartzJobBean {
 
     @Autowired
     private ConfigurationDAO configurationDAO;
+
+    @Autowired
+    private RetryJobContext retryJobContext;
 
     @Autowired
     @Qualifier(DOMIBUS_TASK_EXECUTOR_BEAN_NAME)
@@ -89,17 +84,19 @@ public class SendRetryWorker extends DomibusQuartzJobBean {
                 LOG.warn("Configured property [{}] is set to [{}]; high values may increase contention for database connections and JMS sessions", DOMIBUS_MSH_RETRY_THREADS, configuredThreads);
             }
 
-            boolean useLegCache = domibusPropertyProvider.getBooleanProperty(DOMIBUS_MSH_RETRY_LEG_CONFIGURATION_CACHE_ENABLED);
-            RetryJobContext.RetryLegCache sharedLegCache = useLegCache ? RetryJobContext.newSharedCache() : null;
+            RetryJobContext.RetryLegCache sharedLegCache = retryJobContext.createCache(domain.getCode());
+            try {
+                int enqueuedCount;
+                if (threads <= 1) {
+                    enqueuedCount = enqueueSequentially(messagesNotAlreadyQueued, sharedLegCache);
+                } else {
+                    enqueuedCount = enqueueInParallel(messagesNotAlreadyQueued, sharedLegCache, threads);
+                }
 
-            int enqueuedCount;
-            if (threads <= 1) {
-                enqueuedCount = enqueueSequentially(messagesNotAlreadyQueued, sharedLegCache);
-            } else {
-                enqueuedCount = enqueueInParallel(messagesNotAlreadyQueued, sharedLegCache, threads);
+                LOG.info("[{}]/[{}] messages to retry were enqueued", enqueuedCount, count);
+            } finally {
+                retryJobContext.removeCache(domain.getCode());
             }
-
-            LOG.info("[{}]/[{}] messages to retry were enqueued", enqueuedCount, count);
         } catch (Exception e) {
             LOG.error("Error while enqueueing messages.", e);
         }

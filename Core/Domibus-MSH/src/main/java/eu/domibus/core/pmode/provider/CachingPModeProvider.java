@@ -837,8 +837,8 @@ public class CachingPModeProvider extends PModeProvider {
 
     @Override
     public LegConfiguration getLegConfiguration(final String pModeKey) {
-        final String legKey = this.getLegConfigurationNameFromPModeKey(pModeKey);
-        return getLegConfigurationByName(legKey);
+        final String legName = this.getLegConfigurationNameFromPModeKey(pModeKey);
+        return getLegConfigurationByName(legName);
     }
 
     @Override

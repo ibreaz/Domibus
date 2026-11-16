@@ -1,43 +1,78 @@
 package eu.domibus.core.ebms3.sender.retry;
 
-import eu.domibus.api.model.AgreementRefEntity;
-import eu.domibus.api.model.From;
-import eu.domibus.api.model.ServiceEntity;
-import eu.domibus.api.model.To;
-import eu.domibus.api.model.UserMessage;
+import eu.domibus.api.model.*;
+import eu.domibus.api.multitenancy.Domain;
+import eu.domibus.api.multitenancy.DomainContextProvider;
+import eu.domibus.api.pmode.PModeEventListener;
+import eu.domibus.api.property.DomibusPropertyChangeListener;
+import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.common.model.configuration.LegConfiguration;
+import eu.domibus.logging.DomibusLogger;
+import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.stereotype.Component;
 
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
+
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_RETRY_LEG_CONFIGURATION_CACHE_ENABLED;
 
 /**
  * Per-thread holder for a retry-batch {@link LegConfiguration} cache shared across
  * {@link SendRetryWorker}'s coordinator and helper threads.
  */
-final class RetryJobContext {
+@Component
+public class RetryJobContext implements DomibusPropertyChangeListener, PModeEventListener {
+
+    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(RetryJobContext.class);
+
+    private final Map<String, RetryJobContext.RetryLegCache> domainCaches = new ConcurrentHashMap<>();
 
     private static final ThreadLocal<RetryLegCache> LEG_CACHE = new ThreadLocal<>();
 
-    private RetryJobContext() {
+    private final DomainContextProvider domainContextProvider;
+    private final DomibusPropertyProvider domibusPropertyProvider;
+
+    public RetryJobContext(DomainContextProvider domainContextProvider, DomibusPropertyProvider domibusPropertyProvider) {
+        this.domainContextProvider = domainContextProvider;
+        this.domibusPropertyProvider = domibusPropertyProvider;
     }
 
-    static final class RetryLegCache extends ConcurrentHashMap<MessageRoutingKey, LegConfiguration> {
-        private static final long serialVersionUID = 1L;
 
-        @Override
-        public LegConfiguration get(Object key) {
-            if (!(key instanceof MessageRoutingKey)) {
-                return null;
+    public static final class RetryLegCache {
+
+        volatile Map<MessageRoutingKey, LegConfiguration> cache = new ConcurrentHashMap<>();
+
+        void reset(boolean cacheEnabled) {
+            if (cache != null) {
+                // Create a new map. Do not clear the old map: a resolver may hold one of its locks while waiting for PMode refresh.
+                cache = cacheEnabled ? new ConcurrentHashMap<>() : null;
             }
-            return super.get(key);
+        }
+
+        public LegConfiguration computeIfAbsent(MessageRoutingKey routingKey, Function<MessageRoutingKey, LegConfiguration> computeFunction) {
+            Map<MessageRoutingKey, LegConfiguration> cache = this.cache;
+            return cache == null ? computeFunction.apply(routingKey) : cache.computeIfAbsent(routingKey, computeFunction);
         }
     }
 
-    static RetryLegCache newSharedCache() {
-        return new RetryLegCache();
+    public synchronized RetryJobContext.RetryLegCache createCache(String domainCode) {
+        // Read and register under the same lock as notifications, so a property change cannot be missed between them.
+        boolean cachingEnabled = domibusPropertyProvider.getBooleanProperty(new Domain(domainCode, domainCode), DOMIBUS_MSH_RETRY_LEG_CONFIGURATION_CACHE_ENABLED);
+        if (!cachingEnabled) {
+            LOG.debug("Retry leg configuration caching is disabled for domain [{}]", domainCode);
+            return null;
+        }
+        RetryJobContext.RetryLegCache cache = new RetryJobContext.RetryLegCache();
+        domainCaches.put(domainCode, cache);
+        return cache;
+    }
+
+    public void removeCache(String domainCode) {
+        domainCaches.remove(domainCode);
     }
 
     static void set(RetryLegCache cache) {
@@ -122,4 +157,27 @@ final class RetryJobContext {
             return hashCode;
         }
     }
+
+    @Override
+    public void onRefreshPMode() {
+        resetCache(domainContextProvider.getCurrentDomain().getCode(), domibusPropertyProvider.getBooleanProperty(DOMIBUS_MSH_RETRY_LEG_CONFIGURATION_CACHE_ENABLED));
+    }
+
+    @Override
+    public boolean handlesProperty(String propertyName) {
+        return DOMIBUS_MSH_RETRY_LEG_CONFIGURATION_CACHE_ENABLED.equals(propertyName);
+    }
+
+    @Override
+    public void propertyValueChanged(String domainCode, String propertyName, String propertyValue) {
+        resetCache(domainCode, domibusPropertyProvider.getBooleanProperty(new Domain(domainCode, domainCode), DOMIBUS_MSH_RETRY_LEG_CONFIGURATION_CACHE_ENABLED));
+    }
+
+    private synchronized void resetCache(String domainCode, boolean cacheEnabled) {
+        RetryJobContext.RetryLegCache cache = domainCaches.get(domainCode);
+        if (cache != null) {
+            cache.reset(cacheEnabled);
+        }
+    }
+
 }

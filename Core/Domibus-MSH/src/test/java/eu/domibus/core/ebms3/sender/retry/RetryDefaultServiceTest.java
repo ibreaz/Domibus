@@ -3,18 +3,7 @@ package eu.domibus.core.ebms3.sender.retry;
 
 import eu.domibus.api.jms.JMSManager;
 import eu.domibus.api.jms.JmsMessage;
-import eu.domibus.api.model.ActionEntity;
-import eu.domibus.api.model.AgreementRefEntity;
-import eu.domibus.api.model.From;
-import eu.domibus.api.model.MpcEntity;
-import eu.domibus.api.model.PartyId;
-import eu.domibus.api.model.PartyInfo;
-import eu.domibus.api.model.PartyRole;
-import eu.domibus.api.model.ProcessingType;
-import eu.domibus.api.model.ServiceEntity;
-import eu.domibus.api.model.To;
-import eu.domibus.api.model.UserMessage;
-import eu.domibus.api.model.UserMessageLog;
+import eu.domibus.api.model.*;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.common.model.configuration.LegConfiguration;
@@ -28,12 +17,7 @@ import eu.domibus.core.message.pull.PullMessageService;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.messaging.MessageConstants;
-import mockit.Delegate;
-import mockit.Expectations;
-import mockit.FullVerifications;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
+import mockit.*;
 import mockit.integration.junit4.JMockit;
 import org.junit.After;
 import org.junit.Test;
@@ -42,18 +26,11 @@ import org.junit.runner.RunWith;
 import javax.jms.Queue;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.Date;
-import java.util.List;
+import java.util.*;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_RETRY_MAX_MESSAGE_COUNT;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_RETRY_TIMEOUT_DELAY;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertSame;
-import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.*;
 
 /**
  * @author Ioana Dragusanu,
@@ -305,7 +282,7 @@ public class RetryDefaultServiceTest {
                 "domibus-red", "urn:type", "http://role/resp",
                 "bdx:noprocess", "tc1", "TC1Leg2", "agree1", "t1", "http://mpc/default");
 
-        RetryJobContext.set(RetryJobContext.newSharedCache());
+        RetryJobContext.set(new RetryJobContext.RetryLegCache());
 
         new Expectations() {{
             pModeProvider.getLegConfiguration(withSameInstance(msg1), eu.domibus.api.model.MSHRole.SENDING, eu.domibus.plugin.ProcessingType.PUSH);
@@ -340,7 +317,7 @@ public class RetryDefaultServiceTest {
                 "stale-party", "urn:type", "http://role/resp",
                 "bdx:noprocess", "tc1", "TC1Leg1", null, null, "http://mpc/default");
 
-        RetryJobContext.set(RetryJobContext.newSharedCache());
+        RetryJobContext.set(new RetryJobContext.RetryLegCache());
 
         new Expectations() {{
             pModeProvider.getLegConfiguration(withSameInstance(invalidMsg1), eu.domibus.api.model.MSHRole.SENDING, eu.domibus.plugin.ProcessingType.PUSH);
@@ -378,11 +355,44 @@ public class RetryDefaultServiceTest {
 
         // Message whose To party was rewritten during Dynamic Discovery is not cached under its stale key
         assertSame(discoveredLeg, retryService.getLegConfiguration(reDiscoveredMsg));
-        assertTrue(RetryJobContext.get().isEmpty());
+        assertTrue(RetryJobContext.get().cache.isEmpty());
         assertFalse(RetryJobContext.MessageRoutingKey.from(invalidMsg1).equals("notAKey"));
 
         new FullVerifications() {{
         }};
+    }
+
+    @Test
+    public void getLegConfigurationUsesReplacementMapAndKeepsDisabledCacheUntilNextExecution() {
+        UserMessage message = buildUserMessage("msg-1", "domibus-blue", "urn:type", "http://role/init",
+                "domibus-red", "urn:type", "http://role/resp",
+                "bdx:noprocess", "tc1", "TC1Leg1", null, null, "http://mpc/default");
+        LegConfiguration originalLeg = new LegConfiguration();
+        LegConfiguration refreshedLeg = new LegConfiguration();
+        LegConfiguration uncachedLeg = new LegConfiguration();
+        LegConfiguration nextExecutionLeg = new LegConfiguration();
+        RetryJobContext.RetryLegCache holder = new RetryJobContext.RetryLegCache();
+        RetryJobContext.set(holder);
+        new Expectations() {{
+            pModeProvider.getLegConfiguration(message, MSHRole.SENDING, eu.domibus.plugin.ProcessingType.PUSH);
+            returns(originalLeg, refreshedLeg, uncachedLeg, uncachedLeg, uncachedLeg, uncachedLeg, nextExecutionLeg);
+            times = 7;
+        }};
+
+        assertSame(originalLeg, retryService.getLegConfiguration(message));
+        assertSame(originalLeg, retryService.getLegConfiguration(message));
+        holder.reset(true);
+        assertSame(refreshedLeg, retryService.getLegConfiguration(message));
+        assertSame(refreshedLeg, retryService.getLegConfiguration(message));
+        holder.reset(false);
+        assertSame(uncachedLeg, retryService.getLegConfiguration(message));
+        assertSame(uncachedLeg, retryService.getLegConfiguration(message));
+        holder.reset(true);
+        assertSame(uncachedLeg, retryService.getLegConfiguration(message));
+        assertSame(uncachedLeg, retryService.getLegConfiguration(message));
+        RetryJobContext.set(new RetryJobContext.RetryLegCache());
+        assertSame(nextExecutionLeg, retryService.getLegConfiguration(message));
+        assertSame(nextExecutionLeg, retryService.getLegConfiguration(message));
     }
 
     private UserMessage buildUserMessage(String messageId,

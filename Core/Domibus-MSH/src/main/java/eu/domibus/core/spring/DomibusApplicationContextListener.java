@@ -209,27 +209,27 @@ public class DomibusApplicationContextListener {
         LOG.info("Executing in synchronized mode");
 
         if (domibusConfigurationService.isClusterDeployment()) {
-            executeStepWithoutLockTransaction("cluster node identifier initialization", clusterNodeIdentifierService::fetchOrCreateNodeId);
+            executeStepFailSafe("cluster node identifier initialization", clusterNodeIdentifierService::fetchOrCreateNodeId);
         }
 
-        executeStepWithoutLockTransaction("static dictionary initialization", messageDictionaryService::createStaticDictionaryEntries);
-        executeStepWithoutLockTransaction("encryption initialization", encryptionService::initEncryption);
+        executeStepFailSafe("static dictionary initialization", messageDictionaryService::createStaticDictionaryEntries);
+        executeStepFailSafe("encryption initialization", encryptionService::initEncryption);
         // The service applies the required per-domain context; scheduling its coordinator avoids delaying startup for all tenant cleanups.
-        executeStepWithoutLockTransaction("stale pull requests cleanup scheduling", () ->
+        executeStepFailSafe("stale pull requests cleanup scheduling", () ->
                 domainTaskExecutor.submitCallable(() -> {
                             pullMessageService.cleanupStalePullRequests();
                             return null;
                         }, null, null, ExecutorWaitPolicy.NO_WAIT, null, null,
                         exception -> LOG.error("Error cleaning stale pull requests during startup", exception)));
 
-        executeStepWithoutLockTransaction("backend filters initialization", backendFilterInitializerService::updateMessageFilters);
+        executeStepFailSafe("backend filters initialization", backendFilterInitializerService::updateMessageFilters);
 
         if (completeInitialization) {
-            executeStepWithoutLockTransaction("default user initialization", () -> getUserService().createDefaultUserIfApplicable());
-            executeStepWithoutLockTransaction("default PMode initialization", pModeInitializer::initializePModeIfNotPresent);
+            executeStepFailSafe("default user initialization", () -> getUserService().createDefaultUserIfApplicable());
+            executeStepFailSafe("default PMode initialization", pModeInitializer::initializePModeIfNotPresent);
         }
 
-        executeStepWithoutLockTransaction("synchronized plugins initialization", this::initializePluginsWithLockIfNeeded);
+        executeStepFailSafe("synchronized plugins initialization", this::initializePluginsWithLockIfNeeded);
 
         LOG.info("Finished executing in synchronized mode");
     }
@@ -259,39 +259,35 @@ public class DomibusApplicationContextListener {
         LOG.info("Executing in non-synchronized mode");
 
         domibusPropertyValidatorService.enforceValidation();
-        executeInitializationStep("routing initialization", routingService::initialize);
-        executeInitializationStep("gateway configuration validation", gatewayConfigurationValidator::validateConfiguration);
-        executeInitializationStep("backend connectors configuration check", backendConnectorService::ensureValidConfiguration);
+        executeStepFailSafe("routing initialization", routingService::initialize);
+        executeStepFailSafe("gateway configuration validation", gatewayConfigurationValidator::validateConfiguration);
+        executeStepFailSafe("backend connectors configuration check", backendConnectorService::ensureValidConfiguration);
 
-        executeInitializationStep("JMS queue count scheduler initialization", jmsQueueCountSetScheduler::initialize);
-        executeInitializationStep("payload persistence initialization", payloadPersistence::initializePayloadPersistence);
+        executeStepFailSafe("JMS queue count scheduler initialization", jmsQueueCountSetScheduler::initialize);
+        executeStepFailSafe("payload persistence initialization", payloadPersistence::initializePayloadPersistence);
 
-        executeInitializationStep("eArchive file storage initialization", eArchiveFileStorageProvider::initialize);
+        executeStepFailSafe("eArchive file storage initialization", eArchiveFileStorageProvider::initialize);
 
-        executeInitializationStep("non-synchronized plugins initialization", this::initializePluginsNonSynchronized);
+        executeStepFailSafe("non-synchronized plugins initialization", this::initializePluginsNonSynchronized);
 
         if (completeInitialization) {
             // PMode initialization has completed; report per-node before starting message consumers and jobs.
-            executeInitializationStep("truststore reference startup report", truststoreReferenceReporter::reportAtStartup);
-            executeInitializationStep("JMS message listener containers initialization", messageListenerContainerInitializer::initialize);
+            executeStepFailSafe("truststore reference startup report", truststoreReferenceReporter::reportAtStartup);
+            executeStepFailSafe("JMS message listener containers initialization", messageListenerContainerInitializer::initialize);
             //this is added on purpose in the non-synchronized area; the initialize method has a more complex logic to decide if it executes in synchronized way
-            executeInitializationStep("Quartz schedulers initialization", domibusQuartzStarter::initialize);
+            executeStepFailSafe("Quartz schedulers initialization", domibusQuartzStarter::initialize);
         }
 
-        executeInitializationStep("MSH endpoint publication", this::publishMshEndpoint);
+        executeStepFailSafe("MSH endpoint publication", this::publishMshEndpoint);
 
-        executeInitializationStep("SAAJ settings check", this::checkSaajSettings);
+        executeStepFailSafe("SAAJ settings check", this::checkSaajSettings);
 
         LOG.info("Finished executing in non-synchronized mode");
     }
 
-    private void executeStepWithoutLockTransaction(String stepName, Runnable step) {
-        synchronizationService.executeWithoutLockTransaction(() -> executeInitializationStep(stepName, step));
-    }
-
-    private void executeInitializationStep(String stepName, Runnable step) {
+    private void executeStepFailSafe(String stepName, Runnable step) {
         try {
-            step.run();
+            synchronizationService.executeWithoutLockTransaction(step);
         } catch (Exception ex) {
             LOG.error("Error executing initialization step [{}]", stepName, ex);
         }

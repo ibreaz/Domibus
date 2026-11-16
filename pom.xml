@@ -18,52 +18,52 @@
         <cxf.version>4.1.8</cxf.version>
         <wss4j-ws-security.version>4.0.1-hsm.3</wss4j-ws-security.version>                    <!-- Fork location: https://ec.europa.eu/digital-building-blocks/code/scm/edelivery/domibus-custom-wss4j.git -->
         <xmlsec.version>4.0.4</xmlsec.version>
-        <messaging.saaj.version>3.0.4</messaging.saaj.version>
+        <messaging.saaj.version>3.0.6</messaging.saaj.version>
         <spring.version>6.2.19</spring.version>
         <spring.security.version>6.5.11</spring.security.version>
         <spring.session.core.version>3.5.6</spring.session.core.version>
         <spring.session.jdbc.version>3.5.6</spring.session.jdbc.version>
-        <springdoc.version>2.8.17</springdoc.version>
-        <io.swagger.core.v3.version>2.2.48</io.swagger.core.v3.version>
+        <springdoc.version>2.10.0</springdoc.version>
+        <io.swagger.core.v3.version>2.2.55</io.swagger.core.v3.version>
         <swagger-ui.version>5.32.4</swagger-ui.version>
-        <hibernate.version>6.6.49.Final</hibernate.version>
+        <hibernate.version>6.6.59.Final</hibernate.version>
         <jboss-logging.version>3.6.3.Final</jboss-logging.version>
         <activemq.version>6.3.1</activemq.version>
-        <aspectj.version>1.9.25.1</aspectj.version>
+        <aspectj.version>1.9.27</aspectj.version>
         <slf4j.version>2.0.17</slf4j.version>
-        <logback.version>1.5.38</logback.version>
+        <logback.version>1.6.7</logback.version>
         <angus-mail.version>2.0.5</angus-mail.version>
         <httpclient.version>4.5.14</httpclient.version>
         <httpclient5.version>5.6.4</httpclient5.version>
         <httpcore5.version>5.4.3</httpcore5.version>
-        <commons-lang3.version>3.20.0</commons-lang3.version>
+        <commons-lang3.version>3.22.0</commons-lang3.version>
         <commons-io.version>2.22.0</commons-io.version>
-        <commons-collections4.version>4.5.0</commons-collections4.version>
+        <commons-collections4.version>4.6.0</commons-collections4.version>
         <commons-beanutils.version>1.11.0</commons-beanutils.version>
-        <commons-codec.version>1.22.0</commons-codec.version>
-        <bouncycastle.version>1.85</bouncycastle.version>
+        <commons-codec.version>1.23.0</commons-codec.version>
+        <bouncycastle.version>1.87</bouncycastle.version>
         <quartz.version>2.5.2</quartz.version>
         <org.mapstruct.version>1.6.3</org.mapstruct.version>
-        <jackson.version>2.21.7</jackson.version>
-        <jackson-databind.version>2.21.7</jackson-databind.version>
+        <jackson.version>2.23.0</jackson.version>
+        <jackson-databind.version>2.23.0</jackson-databind.version>
         <commons-test.version>4.3</commons-test.version>
         <freemarker.version>2.3.35</freemarker.version>
         <jakarta.mail.version>2.1.5</jakarta.mail.version>
-        <jaxb-runtime.version>4.0.7</jaxb-runtime.version><!-- this is the Jakarta replacement for the old com.sun.xml.bind:jaxb‑runtime -->
+        <jaxb-runtime.version>4.0.9</jaxb-runtime.version><!-- this is the Jakarta replacement for the old com.sun.xml.bind:jaxb‑runtime -->
         <dom4j.version>2.2.0</dom4j.version>
-        <tika.version>3.3.0</tika.version>
+        <tika.version>3.3.3</tika.version>
         <dynamic.discovery.client.version>3.4</dynamic.discovery.client.version>
         <jakarta.validation.api.version>3.1.1</jakarta.validation.api.version>
         <jakarta.ws.rs-api.version>4.0.0</jakarta.ws.rs-api.version>
         <hibernate-validator.version>9.1.0.Final</hibernate-validator.version>
         <jakarta.el-api.version>6.0.1</jakarta.el-api.version>
         <expressly.version>6.0.0</expressly.version>
-        <h2.version>2.4.240</h2.version>
-        <liquibase.version>5.0.2</liquibase.version>
+        <h2.version>2.5.252</h2.version>
+        <liquibase.version>5.0.4</liquibase.version>
         <mysql.connector.java.version>9.7.0</mysql.connector.java.version>
         <wiremock.version>3.13.2</wiremock.version>
-        <handlebars.version>4.5.2</handlebars.version>
-        <dropwizard.metrics.version>4.2.38</dropwizard.metrics.version>
+        <handlebars.version>4.5.8</handlebars.version>
+        <dropwizard.metrics.version>4.2.40</dropwizard.metrics.version>
         <owasp.dependency.check.version>12.2.1</owasp.dependency.check.version>
         <maven-dependency-plugin.version>3.10.0</maven-dependency-plugin.version>
         <hikaricp.version>7.0.2</hikaricp.version>
@@ -139,7 +139,7 @@
         <!--Uumds properties-->
         <maven-compiler-plugin.version>3.15.0</maven-compiler-plugin.version>
         <java-uuid-generator.version>5.2.0</java-uuid-generator.version>
-        <guava.version>33.6.0-jre</guava.version>
+        <guava.version>33.8.0-jre</guava.version>
         <opencsv.version>5.12.0</opencsv.version>
         <awaitility.version>4.3.0</awaitility.version>
         <jmockit.version>1.50</jmockit.version>
@@ -160,7 +160,7 @@
         <jakarta.activation-api.version>2.1.4</jakarta.activation-api.version>
         <geronimo-1.1_spec.version>1.1.1</geronimo-1.1_spec.version>
         <geronimo-jms_2.0_spec.version>1.0-alpha-2</geronimo-jms_2.0_spec.version>
-        <neethi.version>3.2.3</neethi.version>
+        <neethi.version>3.2.4</neethi.version>
         <geronimo-javamail_1.4_mail.version>1.8.4</geronimo-javamail_1.4_mail.version>
         <jakarta.xml.soap-api.version>3.0.2</jakarta.xml.soap-api.version>
         <jakarta.servlet-api.version>6.1.0</jakarta.servlet-api.version>
@@ -171,7 +171,7 @@
         <xml-maven-plugin.version>1.1.0</xml-maven-plugin.version>
         <swagger-maven-plugin-jakarta.version>2.2.48</swagger-maven-plugin-jakarta.version>
         <license-maven-plugin.version>2.7.1</license-maven-plugin.version>
-        <commons-ip2.version>2.11.2</commons-ip2.version> <!-- check if it can be updated -->
+        <commons-ip2.version>2.12.1</commons-ip2.version> <!-- check if it can be updated -->
         <commons-compress.version>1.28.0</commons-compress.version>
         <commons-configuration2.version>2.15.1</commons-configuration2.version>
         <httpmime.version>4.5.14</httpmime.version>
@@ -190,7 +190,7 @@
         <maven-war-plugin.version>3.4.0</maven-war-plugin.version>
         <maven-release-plugin.version>3.3.1</maven-release-plugin.version>
         <junit.version>5.14.4</junit.version>
-        <mockito.version>5.23.0</mockito.version>
+        <mockito.version>5.24.0</mockito.version>
         <maven-resources-plugin.version>3.5.0</maven-resources-plugin.version>
         <exec-maven-plugin.version>3.5.0</exec-maven-plugin.version>
         <hypersistence-tsid.version>2.1.4</hypersistence-tsid.version>
@@ -204,8 +204,8 @@
         <maven.compiler.source>21</maven.compiler.source>
         <maven.compiler.target>21</maven.compiler.target>
         <openapi-generator-maven-plugin.version>7.21.0</openapi-generator-maven-plugin.version>
-        <jackson-annotations.version>2.21</jackson-annotations.version>
-        <jackson-databind-nullable.version>0.2.10</jackson-databind-nullable.version>
+        <jackson-annotations.version>2.23</jackson-annotations.version>
+        <jackson-databind-nullable.version>0.2.13</jackson-databind-nullable.version>
 
         <skip.license.copy>true</skip.license.copy>
         <skip.license.process>true</skip.license.process>

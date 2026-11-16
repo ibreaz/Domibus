@@ -14,6 +14,7 @@ import eu.domibus.messaging.MessageConstants;
 import eu.domibus.plugin.BackendConnector;
 import eu.domibus.plugin.Submission;
 import eu.domibus.plugin.handler.MessageRetriever;
+import eu.domibus.plugin.handler.MessageSubmitResult;
 import eu.domibus.plugin.handler.MessageSubmitter;
 import eu.domibus.test.common.SubmissionUtil;
 import org.junit.jupiter.api.AfterEach;
@@ -52,7 +53,8 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.*;
 
 /**
- * Verifies that UnsentMessageSanitizingWorker schedules a persisted UserMessage for sending after a local JMS commit failure.
+ * Verifies that a persisted UserMessage is recovered by JmsRecoveryBatchProcessor (or by UnsentMessageSanitizingWorker
+ * when JMS recovery is disabled) after a local JMS commit failure during submission.
  *
  * @author Cosmin Baciu
  * @since 5.2.2
@@ -129,7 +131,49 @@ class SubmissionJmsCommitFailureIT extends AbstractJmsRecoveryIT {
     }
 
     @Test
-    void sanitizerDispatchesCommittedSubmissionAfterSynchronizedJmsCommitFails() throws Exception {
+    void jmsRecoveryReplaysCommittedSubmissionAfterSynchronizedJmsCommitFails() throws Exception {
+        Submission submission = submissionUtil.createSubmission();
+        messageId = submission.getMessageId();
+        byte[] expectedPayload = readPayload(submission);
+        jmsRecoveryBrokerFaults.setBeforeCommit(() -> {
+            assertCommittedSubmission();
+            throw new TransactionRolledBackException("Injected local JMS commit failure after submission database commit");
+        });
+
+        MessageSubmitResult submitResult = messageSubmitter.submitMessage(submission, BACKEND_CONNECTOR_NAME);
+
+        assertEquals(1, jmsRecoveryBrokerFaults.getCommitAttempts());
+        Long messageEntityId = assertCommittedSubmission();
+        assertNotNull(submitResult);
+        assertEquals(messageId, submitResult.getAs4MessageId());
+        assertEquals(messageEntityId, submitResult.getMessageEntityId());
+        assertEquals(eu.domibus.common.MessageStatus.SEND_ENQUEUED, submitResult.getMessageStatus());
+        Submission storedSubmission = messageRetriever.browseMessage(messageId, eu.domibus.common.MSHRole.SENDING);
+        byte[] storedPayload = readPayload(storedSubmission);
+        assertArrayEquals(expectedPayload, storedPayload);
+        assertNull(jmsRecoveryBrokerFaults.receive(queueName), "The failed JMS transaction must not publish dispatch");
+
+        List<JmsRecoveryBatch> batches = inRecoveryTransaction(
+                () -> em.createQuery("select b from JmsRecoveryBatch b", JmsRecoveryBatch.class).getResultList());
+        assertEquals(1, batches.size());
+        assertEquals(messageId, batches.get(0).getMessageId());
+
+        jmsRecoveryBrokerFaults.setBeforeCommit(() -> { });
+        jmsRecoveryBatchProcessor.recoverPendingBatches(domainContextProvider.getCurrentDomain());
+
+        Message recoveredDispatch = jmsRecoveryBrokerFaults.receive(queueName);
+        assertNotNull(recoveredDispatch, "JMS recovery must publish the committed submission for dispatch");
+        assertEquals(messageId, recoveredDispatch.getStringProperty(MessageConstants.MESSAGE_ID));
+        assertEquals(messageEntityId.toString(), recoveredDispatch.getStringProperty(MessageConstants.MESSAGE_ENTITY_ID));
+        assertNull(jmsRecoveryBrokerFaults.receive(queueName), "One recovery execution must publish only one dispatch");
+        assertTrue(inRecoveryTransaction(
+                () -> em.createQuery("select b from JmsRecoveryBatch b", JmsRecoveryBatch.class).getResultList()).isEmpty());
+        assertFalse(jmsRecoveryCapture.isCaptureScopeOpen());
+    }
+
+    @Test
+    void sanitizerDispatchesCommittedSubmissionAfterSynchronizedJmsCommitFailsWhenJmsRecoveryDisabled() throws Exception {
+        setRecoveryProperty(DOMIBUS_JMS_RECOVERY_ENABLED, "false");
         Submission submission = submissionUtil.createSubmission();
         messageId = submission.getMessageId();
         byte[] expectedPayload = readPayload(submission);

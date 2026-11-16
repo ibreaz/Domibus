@@ -21,6 +21,7 @@ import eu.domibus.core.error.ErrorLogService;
 import eu.domibus.core.exception.ConfigurationException;
 import eu.domibus.core.exception.MessagingExceptionFactory;
 import eu.domibus.core.generator.id.MessageIdGenerator;
+import eu.domibus.core.jms.recovery.JmsRecoveryService;
 import eu.domibus.core.message.*;
 import eu.domibus.core.message.compression.CompressionException;
 import eu.domibus.core.message.splitandjoin.SplitAndJoinConfigurationService;
@@ -115,6 +116,8 @@ public class MessageSubmitterImpl implements MessageSubmitter {
 
     protected AsyncPayloadDownloadService asyncPayloadDownloadService;
 
+    protected JmsRecoveryService jmsRecoveryService;
+
     public MessageSubmitterImpl() {
     }
 
@@ -139,7 +142,8 @@ public class MessageSubmitterImpl implements MessageSubmitter {
                                 TestMessageValidator testMessageValidator,
                                 BackendConnectorService backendConnectorService,
                                 DomibusPropertyProvider domibusPropertyProvider,
-                                AsyncPayloadDownloadService asyncPayloadDownloadService) {
+                                AsyncPayloadDownloadService asyncPayloadDownloadService,
+                                JmsRecoveryService jmsRecoveryService) {
         this.authUtils = authUtils;
         this.splitAndJoinConfigurationService = splitAndJoinConfigurationService;
         this.pModeDefaultService = pModeDefaultService;
@@ -161,6 +165,7 @@ public class MessageSubmitterImpl implements MessageSubmitter {
         this.backendConnectorService = backendConnectorService;
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.asyncPayloadDownloadService = asyncPayloadDownloadService;
+        this.jmsRecoveryService = jmsRecoveryService;
     }
 
     @Timer(clazz = MessageSubmitterImpl.class, value = "submitMessage")
@@ -414,7 +419,7 @@ public class MessageSubmitterImpl implements MessageSubmitter {
                                          LegConfiguration legConfiguration,
                                          Boolean autoSendIfComplete) throws EbMS3Exception {
         messageSubmitterHelper.executeSaveMessage(() -> {
-            messageSubmitterHelper.persistSentMessage(userMessage, messageStatus, partInfos, processingType, legConfiguration, backendName, autoSendIfComplete, null);
+            persistSentMessageWithJmsRecovery(messageId, userMessage, messageStatus, partInfos, processingType, legConfiguration, backendName, autoSendIfComplete, null);
             messagingService.storeMessagePayloads(userMessage, partInfos, MSHRole.SENDING, legConfiguration, backendName);
         }, backendName, messageId, legConfiguration, partInfos);
     }
@@ -431,8 +436,23 @@ public class MessageSubmitterImpl implements MessageSubmitter {
         messageSubmitterHelper.executeSaveMessage(() -> {
             //we save first the payloads so that the payload size and the encryption fields are set before saving
             messagingService.storeMessagePayloads(userMessage, partInfos, MSHRole.SENDING, legConfiguration, backendName);
-            messageSubmitterHelper.persistSentMessage(userMessage, messageStatus, partInfos, processingType, legConfiguration, backendName, autoSendIfComplete, dynamicDiscoveryValueSource);
+            persistSentMessageWithJmsRecovery(messageId, userMessage, messageStatus, partInfos, processingType, legConfiguration, backendName, autoSendIfComplete, dynamicDiscoveryValueSource);
         }, backendName, messageId, legConfiguration, partInfos);
+    }
+
+    private void persistSentMessageWithJmsRecovery(String messageId,
+                                                   UserMessage userMessage,
+                                                   MessageStatus messageStatus,
+                                                   List<PartInfo> partInfos,
+                                                   eu.domibus.api.model.ProcessingType processingType,
+                                                   LegConfiguration legConfiguration,
+                                                   String backendName,
+                                                   Boolean autoSendIfComplete,
+                                                   DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
+        jmsRecoveryService.executeWithJmsRecovery(messageId,
+                () -> messageSubmitterHelper.persistSentMessage(userMessage, messageStatus, partInfos, processingType, legConfiguration, backendName, autoSendIfComplete, dynamicDiscoveryValueSource),
+                failure -> LOG.warn("JMS commit failed after message [{}] was persisted for sending; preserving the committed submission",
+                        messageId, failure));
     }
 
     private void populateMessageIdIfNotPresent(UserMessage userMessage) {

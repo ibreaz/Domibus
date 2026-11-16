@@ -12,6 +12,7 @@ import eu.domibus.api.pmode.PModeConstants;
 import eu.domibus.core.crypto.spi.model.UserMessagePmodeData;
 import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.message.UserMessageDao;
+import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import org.apache.cxf.binding.soap.SoapMessage;
 import org.apache.cxf.message.Exchange;
@@ -44,6 +45,9 @@ class ReceiptLegConfigurationExtractorTest {
 
     @Mock
     private UserMessageDao userMessageDao;
+
+    @Mock
+    private UserMessageLogDao userMessageLogDao;
 
     @Mock
     private PModeProvider pModeProvider;
@@ -87,7 +91,7 @@ class ReceiptLegConfigurationExtractorTest {
         signalMessage.setReceipt(new Ebms3Receipt());
         Ebms3Messaging ebms3Messaging = new Ebms3Messaging();
         ebms3Messaging.setSignalMessage(signalMessage);
-        return new ReceiptLegConfigurationExtractor(receipt, ebms3Messaging, userMessageDao, pModeProvider);
+        return new ReceiptLegConfigurationExtractor(receipt, ebms3Messaging, userMessageDao, userMessageLogDao, pModeProvider);
     }
 
     private static SoapMessage receiptMessage() {

@@ -253,6 +253,23 @@
   svg .stage { font-size: 16px; fill: var(--warn); font-weight: 600; }
   svg .stage-box { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.5; rx: 4; }
 
+  svg.jms text { font-size: 14px; }
+  svg.jms .mono { font-family: "Consolas", "DejaVu Sans Mono", "Menlo", monospace; font-size: 13.5px; }
+  svg.jms .m { fill: var(--muted); font-size: 14px; }
+  svg.jms .m13 { fill: var(--muted); font-size: 13px; }
+  svg.jms .hd { fill: var(--accent); font-weight: 700; font-size: 18px; }
+  svg.jms .st { font-weight: 700; font-size: 16px; }
+  svg.jms .nt { fill: var(--warn); font-weight: 600; font-size: 15px; }
+  svg.jms .hdr { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+  svg.jms .sp { fill: var(--slide-bg); stroke: var(--muted); stroke-width: 1.2; }
+  svg.jms .corr { fill: var(--ok-soft); stroke: var(--ok); stroke-width: 1.8; }
+  svg.jms .new { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 2; }
+  svg.jms .tp { stroke: var(--accent-2); stroke-width: 2.5; fill: none; }
+  svg.jms .none { stroke: var(--muted); stroke-width: 2; stroke-dasharray: 7 5; fill: none; }
+  svg.jms .mk-tp { fill: var(--accent-2); }
+  svg.jms .mk-muted { fill: var(--muted); }
+  svg.jms .halo { paint-order: stroke; stroke: var(--slide-bg); stroke-width: 5px; stroke-linejoin: round; }
+
   #hud {
     position: fixed; right: 14px; bottom: 10px;
     font-size: 13px; color: var(--muted);
@@ -511,6 +528,137 @@
 </section>
 
 <!-- 10 ============================================================ -->
+<section class="slide" style="padding-top: 40px;">
+  <div class="kicker">PoC setup - how the trace crosses JMS</div>
+  <h2 style="font-size: 30px; margin-bottom: 8px;">One delivery attempt of a user message = one trace, C3 and STI together</h2>
+  <div style="flex: 1; min-height: 0;">
+  <svg class="jms" viewBox="0 0 1136 560" style="width: 100%; height: 100%;" role="img" aria-label="Sequence of one exchange. C2 sends the user message without trace context, the OTel agent on C3 creates the trace id, and every JMS message between C3 and the STI carries traceparent with the same trace id. Green spans carry correlation.id.">
+    <defs>
+      <marker id="jms-a-tp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk-tp"/></marker>
+      <marker id="jms-a-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk-muted"/></marker>
+    </defs>
+
+    <rect x="0" y="0" width="170" height="50" rx="6" class="hdr"/>
+    <text x="85" y="22" text-anchor="middle" class="hd">C2 - Tomcat</text>
+    <text x="85" y="42" text-anchor="middle" class="m">no OTel agent</text>
+    <rect x="410" y="0" width="300" height="50" rx="6" class="hdr"/>
+    <text x="560" y="22" text-anchor="middle" class="hd">C3 - Domibus on WebLogic</text>
+    <text x="560" y="42" text-anchor="middle" class="m">OTel Java agent</text>
+    <rect x="890" y="0" width="246" height="50" rx="6" class="hdr"/>
+    <text x="1013" y="22" text-anchor="middle" class="hd">STI (sti-mock)</text>
+    <text x="1013" y="42" text-anchor="middle" class="m">OTel Java agent + capture-headers</text>
+
+    <line x1="85" y1="50" x2="85" y2="510" class="life"/>
+    <line x1="560" y1="50" x2="560" y2="510" class="life"/>
+    <line x1="1013" y1="50" x2="1013" y2="510" class="life"/>
+
+    <line x1="85" y1="80" x2="406" y2="80" class="none" marker-end="url(#jms-a-muted)"/>
+    <text x="245" y="72" text-anchor="middle" class="st">1  user message (HTTP)</text>
+    <text x="245" y="100" text-anchor="middle" class="m">no traceparent</text>
+    <rect x="410" y="66" width="300" height="28" rx="4" class="new"/>
+    <text x="560" y="85" text-anchor="middle" class="mono">/domibus/services/mshService/invoke</text>
+    <text x="560" y="114" text-anchor="middle" class="nt halo">the OTel agent creates the trace id (root span)</text>
+
+    <text x="400" y="147" text-anchor="end" class="m13">thread hop: needs the executor setting</text>
+    <rect x="410" y="128" width="300" height="28" rx="4" class="corr"/>
+    <text x="560" y="147" text-anchor="middle" class="mono">invoke.incoming_user_message</text>
+
+    <rect x="410" y="176" width="300" height="28" rx="4" class="corr"/>
+    <text x="560" y="195" text-anchor="middle" class="mono">process.jms.deliverMessage</text>
+    <line x1="710" y1="190" x2="899" y2="190" class="tp" marker-end="url(#jms-a-tp)"/>
+    <text x="806" y="182" text-anchor="middle" class="st">2  outQueue</text>
+    <text x="806" y="210" text-anchor="middle" class="m">incomingMessage</text>
+    <rect x="903" y="176" width="220" height="28" rx="4" class="corr"/>
+    <text x="1013" y="195" text-anchor="middle" class="mono">(temporary) process</text>
+    <text x="1013" y="222" text-anchor="middle" class="m13 halo">correlation.id = JMS messageId</text>
+    <text x="1013" y="238" text-anchor="middle" class="m13 halo">(collector rule)</text>
+
+    <rect x="903" y="262" width="220" height="28" rx="4" class="sp"/>
+    <text x="1013" y="281" text-anchor="middle" class="mono">(temporary) publish</text>
+    <line x1="903" y1="276" x2="714" y2="276" class="tp" marker-end="url(#jms-a-tp)"/>
+    <text x="806" y="268" text-anchor="middle" class="st">3  inQueue (x2)</text>
+    <text x="806" y="296" text-anchor="middle" class="m">submitMessage</text>
+    <rect x="410" y="262" width="300" height="28" rx="4" class="corr"/>
+    <text x="560" y="281" text-anchor="middle" class="mono">process.jms.receiveMessage</text>
+
+    <rect x="410" y="318" width="300" height="28" rx="4" class="corr"/>
+    <text x="560" y="337" text-anchor="middle" class="mono">sendMessageToQueue.four</text>
+    <path d="M710,332 H760 V380 H714" class="tp" marker-end="url(#jms-a-tp)"/>
+    <text x="772" y="352" class="st">4  dispatch queue</text>
+    <text x="772" y="372" class="m">internal to C3</text>
+    <rect x="410" y="366" width="300" height="28" rx="4" class="corr"/>
+    <text x="560" y="385" text-anchor="middle" class="mono">process.jms.Message</text>
+
+    <rect x="410" y="414" width="300" height="28" rx="4" class="sp"/>
+    <text x="560" y="433" text-anchor="middle" class="mono">HTTP POST to C2</text>
+    <line x1="410" y1="428" x2="89" y2="428" class="tp" marker-end="url(#jms-a-tp)"/>
+    <text x="247" y="420" text-anchor="middle" class="st">5  reply (HTTP)</text>
+    <text x="247" y="448" text-anchor="middle" class="m">C2 has no agent: the trace ends there</text>
+
+    <rect x="410" y="460" width="300" height="28" rx="4" class="sp"/>
+    <text x="560" y="479" text-anchor="middle" class="mono">sendMessageToQueue.two</text>
+    <line x1="710" y1="474" x2="899" y2="474" class="tp" marker-end="url(#jms-a-tp)"/>
+    <text x="806" y="466" text-anchor="middle" class="st">6  replyQueue (x4)</text>
+    <text x="806" y="504" text-anchor="middle" class="m13">submitResponse, messageSent</text>
+    <rect x="903" y="460" width="220" height="28" rx="4" class="sp"/>
+    <text x="1013" y="479" text-anchor="middle" class="mono">(temporary) process</text>
+
+    <rect x="0" y="532" width="30" height="16" rx="3" class="new"/>
+    <text x="38" y="545">trace id created</text>
+    <rect x="190" y="532" width="30" height="16" rx="3" class="corr"/>
+    <text x="228" y="545">correlation.id set</text>
+    <rect x="400" y="532" width="30" height="16" rx="3" class="sp"/>
+    <text x="438" y="545">same trace, no correlation.id</text>
+    <line x1="680" y1="540" x2="716" y2="540" class="tp" marker-end="url(#jms-a-tp)"/>
+    <text x="724" y="545">carries traceparent</text>
+    <line x1="900" y1="540" x2="936" y2="540" class="none" marker-end="url(#jms-a-muted)"/>
+    <text x="944" y="545">no trace context</text>
+  </svg>
+  </div>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>PoC setup - Trace across JMS</span></div>
+</section>
+
+<!-- 11 ============================================================ -->
+<section class="slide">
+  <div class="kicker">PoC setup - what links the spans</div>
+  <h2 style="font-size: 30px; margin-bottom: 16px;">What the JMS message carries, and what it does not</h2>
+  <div class="cols" style="gap: 24px;">
+    <div class="card soft" style="align-self: flex-start;">
+      <h3>traceparent <span class="badge info">on every message</span></h3>
+      <p class="small" style="margin-bottom: 8px;">The only OpenTelemetry property in the JMS messages between C3 and the STI.</p>
+<pre style="font-size: 13px; padding: 10px 10px;">00-a2f6d7a4ded2806df81d85bc3b596752-508b4fef1708ef8f-01
+|  |                                |                |
+|  trace id                         span id of the   flags
+version                             sending span     01 = sampled</pre>
+      <ul class="small" style="margin-top: 10px;">
+        <li>Written by the agent when the message is sent, read by the agent when it is received</li>
+        <li>The receiving span becomes a <b>child of the sending span</b>: this is the link between the spans of C3 and of the STI</li>
+        <li>No application code reads or writes it</li>
+      </ul>
+      <p class="tiny muted" style="margin: 8px 0 0 0;">tracestate and baggage (the other default propagators) are not used. All other properties come from the JMS plugin and the STI (messageId, refToMessageId, messageType...), Domibus (DOMAIN, originalQueue...) and WebLogic (JMS_BEA_*).</p>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 12px;">
+      <div class="card teal" style="font-size: 17px; padding: 14px 20px;">
+        <h3 style="font-size: 23px;">trace.id vs correlation.id</h3>
+        <ul>
+          <li><b>trace.id</b>: one delivery attempt. Retries (from C2, or of a reply by C3), PULL and scheduled jobs start a new trace</li>
+          <li><b>correlation.id</b>: the exchange id, i.e. the C2 user message id. Groups all the traces of one business message, on C3 and the STI</li>
+        </ul>
+      </div>
+      <div class="card warn" style="font-size: 17px; padding: 14px 20px;">
+        <h3 style="font-size: 23px;">correlation.id does not travel</h3>
+        <p>A span attribute only: sent to the collector, stored in <code>labels.correlation_id</code>. Each side derives it from ids it already has:</p>
+        <ul>
+          <li><b>Domibus</b>: the id of the user message, or <code>refToMessageId</code> of an STI reply</li>
+          <li><b>STI</b>: collector rule <code>transform/sti</code> copies the JMS property <code>messageId</code> (captured by the agent) to the span that receives the user message</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>PoC setup - Trace id and correlation id</span></div>
+</section>
+
+<!-- 12 ============================================================ -->
 <section class="slide section">
   <div class="kicker">Objective 1</div>
   <h1>Live demo: the end-to-end dashboard</h1>
@@ -518,7 +666,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 1</span></div>
 </section>
 
-<!-- 11 ============================================================ -->
+<!-- 13 ============================================================ -->
 <section class="slide">
   <div class="kicker">Objective 1 - demo script</div>
   <h2>Dashboard tour, top to bottom</h2>
@@ -549,7 +697,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 1 - Demo</span></div>
 </section>
 
-<!-- 12 ============================================================ -->
+<!-- 14 ============================================================ -->
 <section class="slide">
   <div class="kicker">Objective 1 - demo scenario, after the third batch</div>
   <h2 style="font-size: 30px; margin-bottom: 10px;">Two batches without delay, then one with a 1.5-3 s delay in Domibus</h2>
@@ -574,7 +722,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 1 - Demo</span></div>
 </section>
 
-<!-- 13 ============================================================ -->
+<!-- 15 ============================================================ -->
 <section class="slide">
   <div class="kicker">Objective 1 - the slowest message without delay (left) vs the slowest message with delay (right)</div>
   <h2 style="font-size: 30px; margin-bottom: 10px;">Top of the table in both runs, two different causes: the trace tells them apart</h2>
@@ -599,7 +747,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 1 - Demo</span></div>
 </section>
 
-<!-- 14 ============================================================ -->
+<!-- 16 ============================================================ -->
 <section class="slide">
   <div class="kicker">Objective 1 - reading the main table</div>
   <h2>"C2 to STI Exchange Timings by Stage"</h2>
@@ -632,7 +780,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 1 - Table legend</span></div>
 </section>
 
-<!-- 15 ============================================================ -->
+<!-- 17 ============================================================ -->
 <section class="slide section">
   <div class="kicker">Objective 3</div>
   <h1>The categories of telemetry</h1>
@@ -640,7 +788,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 3</span></div>
 </section>
 
-<!-- 16 ============================================================ -->
+<!-- 18 ============================================================ -->
 <section class="slide">
   <div class="kicker">Objective 3 - signal 1 of 3</div>
   <h2>Traces: the timed record of one unit of work</h2>
@@ -666,7 +814,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 3 - Traces</span></div>
 </section>
 
-<!-- 17 ============================================================ -->
+<!-- 19 ============================================================ -->
 <section class="slide">
   <div class="kicker">Objective 3 - traces across systems</div>
   <h2>Following a user message across Domibus and the STI</h2>
@@ -688,7 +836,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 3 - Traces across systems</span></div>
 </section>
 
-<!-- 18 ============================================================ -->
+<!-- 20 ============================================================ -->
 <section class="slide">
   <div class="kicker">Objective 3 - signal 2 of 3</div>
   <h2>Metrics: counts and durations over time</h2>
@@ -717,7 +865,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 3 - Metrics</span></div>
 </section>
 
-<!-- 19 ============================================================ -->
+<!-- 21 ============================================================ -->
 <section class="slide">
   <div class="kicker">Objective 3 - signal 3 of 3</div>
   <h2>Logs: the existing log lines, linked to the rest</h2>
@@ -758,7 +906,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 3 - Logs</span></div>
 </section>
 
-<!-- 20 ============================================================ -->
+<!-- 22 ============================================================ -->
 <section class="slide">
   <div class="kicker">Objective 3 - what ties the signals together</div>
   <h2>Business context: attributes on every record</h2>
@@ -784,7 +932,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 3 - Business context</span></div>
 </section>
 
-<!-- 21 ============================================================ -->
+<!-- 23 ============================================================ -->
 <section class="slide section">
   <div class="kicker">Objective 4</div>
   <h1>Feasibility and value of replacing Dropwizard</h1>
@@ -792,7 +940,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 4</span></div>
 </section>
 
-<!-- 22 ============================================================ -->
+<!-- 24 ============================================================ -->
 <section class="slide">
   <div class="kicker">Objective 4 - feasibility</div>
   <h2>Every element has an OpenTelemetry equivalent</h2>
@@ -808,7 +956,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 4 - Mapping</span></div>
 </section>
 
-<!-- 23 ============================================================ -->
+<!-- 25 ============================================================ -->
 <section class="slide">
   <div class="kicker">Objective 4 - feasibility</div>
   <h2>The possible piece of new code: averages and percentiles</h2>
@@ -837,7 +985,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 4 - New code</span></div>
 </section>
 
-<!-- 24 ============================================================ -->
+<!-- 26 ============================================================ -->
 <section class="slide">
   <div class="kicker">Objective 4 - value</div>
   <h2>What OpenTelemetry adds that Dropwizard cannot</h2>
@@ -859,7 +1007,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 4 - Value</span></div>
 </section>
 
-<!-- 25 ============================================================ -->
+<!-- 27 ============================================================ -->
 <section class="slide section">
   <div class="kicker">Objective 2</div>
   <h1>Impact on performance</h1>
@@ -867,7 +1015,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 2</span></div>
 </section>
 
-<!-- 26 ============================================================ -->
+<!-- 28 ============================================================ -->
 <section class="slide">
   <div class="kicker">Objective 2 - measurement plan</div>
   <h2>What will be measured <span class="badge warn">pending</span></h2>
@@ -891,7 +1039,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 2 - Plan</span></div>
 </section>
 
-<!-- 27 ============================================================ -->
+<!-- 29 ============================================================ -->
 <section class="slide">
   <div class="kicker">Objective 2 - the two levers if the overhead is too high</div>
   <h2>Trace sampling and log volume</h2>
@@ -917,7 +1065,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 2 - Levers</span></div>
 </section>
 
-<!-- 28 ============================================================ -->
+<!-- 30 ============================================================ -->
 <section class="slide">
   <div class="kicker">Conclusion</div>
   <h2>Recommendation</h2>
@@ -938,7 +1086,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Recommendation</span></div>
 </section>
 
-<!-- 29 ============================================================ -->
+<!-- 31 ============================================================ -->
 <section class="slide">
   <div class="kicker">Conclusion</div>
   <h2>Next steps and open points</h2>
@@ -962,7 +1110,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Next steps</span></div>
 </section>
 
-<!-- 30 ============================================================ -->
+<!-- 32 ============================================================ -->
 <section class="slide">
   <div class="kicker">Backup - screenshot</div>
   <h2 style="font-size: 30px; margin-bottom: 10px;">The dashboard: charts, filters and the stage table</h2>
@@ -971,7 +1119,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Backup</span></div>
 </section>
 
-<!-- 31 ============================================================ -->
+<!-- 33 ============================================================ -->
 <section class="slide">
   <div class="kicker">Backup - screenshot</div>
   <h2 style="font-size: 30px; margin-bottom: 10px;">The dashboard after the third batch (1.5-3 s delay in Domibus before STI)</h2>
@@ -980,7 +1128,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Backup</span></div>
 </section>
 
-<!-- 32 ============================================================ -->
+<!-- 34 ============================================================ -->
 <section class="slide">
   <div class="kicker">Backup - screenshot</div>
   <h2 style="font-size: 30px; margin-bottom: 10px;">The "Others" section: one flat table per stage slice</h2>
@@ -989,7 +1137,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Backup</span></div>
 </section>
 
-<!-- 33 ============================================================ -->
+<!-- 35 ============================================================ -->
 <section class="slide">
   <div class="kicker">Backup - screenshot</div>
   <h2 style="font-size: 30px; margin-bottom: 10px;">One trace, span by span: a slow send (381 ms) next to a fast one (208 ms)</h2>
@@ -998,7 +1146,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Backup</span></div>
 </section>
 
-<!-- 34 ============================================================ -->
+<!-- 36 ============================================================ -->
 <section class="slide">
   <div class="kicker">Backup - objective 3</div>
   <h2>Summary: categories of telemetry</h2>
@@ -1012,7 +1160,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Backup</span></div>
 </section>
 
-<!-- 35 ============================================================ -->
+<!-- 37 ============================================================ -->
 <section class="slide">
   <div class="kicker">Backup - limits found during the PoC</div>
   <h2>Known limits</h2>
@@ -1024,7 +1172,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Backup</span></div>
 </section>
 
-<!-- 36 ============================================================ -->
+<!-- 38 ============================================================ -->
 <section class="slide section">
   <div class="kicker">Thank you</div>
   <h1>Questions</h1>

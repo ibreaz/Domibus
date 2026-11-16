@@ -106,8 +106,8 @@ public class DomibusMTTestDatasourceConfiguration {
                 "NON_KEYWORDS=DAY,VALUE;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DEFAULT_LOCK_TIMEOUT=3000";
 
         System.setProperty(DOMIBUS_DATABASE_GENERAL_SCHEMA, generalSchemaName);
-        final String generalSchema = domibusPropertyProvider.getProperty(DOMIBUS_DATABASE_GENERAL_SCHEMA);
-        String databaseUrl = String.format(databaseUrlTemplate, generalSchema);
+        // Keep the fixture database named even when a single-tenant context overrides the general schema property.
+        String databaseUrl = String.format(databaseUrlTemplate, generalSchemaName);
         LOG.info("Using database URL [{}]", databaseUrl);
 
         result.setUrl(databaseUrl);

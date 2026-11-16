@@ -10,6 +10,7 @@ import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.common.model.configuration.Mpc;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
+import eu.domibus.core.jms.recovery.JmsRecoveryCapture;
 import eu.domibus.core.message.MessageExchangeService;
 import eu.domibus.core.message.MessagingService;
 import eu.domibus.core.message.UserMessageDefaultService;
@@ -78,6 +79,8 @@ public class MessageSubmitterHelper {
 
     private final UserMessageValidatorSpiService userMessageValidatorSpiService;
 
+    private final JmsRecoveryCapture jmsRecoveryCapture;
+
     public MessageSubmitterHelper(UserMessageDefaultService userMessageService,
                                   PModeDefaultService pModeDefaultService, MessagingService messagingService,
                                   UserMessageLogDefaultService userMessageLogService,
@@ -90,7 +93,8 @@ public class MessageSubmitterHelper {
                                   DomibusPayloadManagerSpiProviderImpl domibusPayloadManagerSpiProvider,
                                   PModeProvider pModeProvider,
                                   BackendMessageValidator backendMessageValidator,
-                                  UserMessageValidatorSpiService userMessageValidatorSpiService) {
+                                  UserMessageValidatorSpiService userMessageValidatorSpiService,
+                                  JmsRecoveryCapture jmsRecoveryCapture) {
         this.userMessageService = userMessageService;
         this.pModeDefaultService = pModeDefaultService;
         this.messagingService = messagingService;
@@ -105,6 +109,7 @@ public class MessageSubmitterHelper {
         this.pModeProvider = pModeProvider;
         this.backendMessageValidator = backendMessageValidator;
         this.userMessageValidatorSpiService = userMessageValidatorSpiService;
+        this.jmsRecoveryCapture = jmsRecoveryCapture;
     }
 
     @Transactional
@@ -118,6 +123,7 @@ public class MessageSubmitterHelper {
                                    final String backendName,
                                    Boolean autoSendIfComplete,
                                    DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
+        jmsRecoveryCapture.bindToCurrentTransaction();
         messagingService.saveUserMessageAndPayloads(userMessage, partInfos, MSHRole.SENDING);
 
         final boolean sourceMessage = userMessage.isSourceMessage();

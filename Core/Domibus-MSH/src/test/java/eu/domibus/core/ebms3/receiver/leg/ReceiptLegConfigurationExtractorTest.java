@@ -4,12 +4,12 @@ import eu.domibus.api.ebms3.model.Ebms3MessageInfo;
 import eu.domibus.api.ebms3.model.Ebms3Messaging;
 import eu.domibus.api.ebms3.model.Ebms3Receipt;
 import eu.domibus.api.ebms3.model.Ebms3SignalMessage;
-import eu.domibus.api.message.acknowledge.MessageAcknowledgeException;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.ProcessingType;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.pmode.PModeConstants;
 import eu.domibus.core.crypto.spi.model.UserMessagePmodeData;
+import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageLogDao;
@@ -78,7 +78,7 @@ class ReceiptLegConfigurationExtractorTest {
         SoapMessage receipt = receiptMessage();
         LegConfigurationExtractor extractor = extractor(receipt, refToMessageId);
 
-        Assertions.assertThrows(MessageAcknowledgeException.class, () -> extractor.extractMessageConfiguration(null));
+        Assertions.assertThrows(EbMS3Exception.class, () -> extractor.extractMessageConfiguration(null));
         Assertions.assertNull(receipt.getExchange().get(ANSWERED_USER_MESSAGE));
     }
 

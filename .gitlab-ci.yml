@@ -11,6 +11,18 @@ include:
   - template: Jobs/SAST.gitlab-ci.yml
   - template: Jobs/Dependency-Scanning.gitlab-ci.yml
   - template: Jobs/Secret-Detection.gitlab-ci.yml
+  - component: $CI_SERVER_FQDN/digit.s.1/sa/security-scan-template/security-scan@2.1.2
+    inputs:
+      image: ci-image-csa-fortify
+      gitleaks-enable: true
+      gitleaks-scan-history: false
+  - component: $CI_SERVER_FQDN/digit.s.1/sa/sysdig-cli-scanner/sysdig-cli-scanner@1.0.0
+    inputs:
+      sysdig-fortify-upload: true
+      sysdig-app-scan: true
+      sysdig-app-scan-path: target
+      sysdig-ssc-parser: AIVM_AC_HI_NE_EI
+      sysdig-app-build-job: maven-build
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Global Variables
@@ -59,22 +71,6 @@ variables:
   # Set to any non-empty string to force artefact release on non-main branches
   FORCE_RELEASE_ARTEFACTS: ""
   MAIN_BRANCH_RELEASE_ARTEFACTS: "bugfix/5.2.4-JEE10"
-
-
-sast:
-  stage: security-scanning
-  tags:
-    - cq-sans-dind
-
-dependency_scanning:
-  stage: security-scanning
-  tags:
-    - cq-sans-dind
-
-.secret-analyzer:
-  stage: security-scanning
-  tags:
-    - cq-sans-dind
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Workflow Rules
@@ -215,6 +211,74 @@ maven-build:
       - "**/THIRD-PARTY.txt"
       - "Core/Domibus-MSH-distribution/target/**"
       - "maven-build.log"
+
+fortify-sast:
+  stage: security-scanning
+  rules: &sec-rules
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: never
+    - if: "$CI_COMMIT_MESSAGE =~ /.*\\[(sec skip|skip sec)\\].*/"
+      when: never
+    - if: "$CI_COMMIT_MESSAGE =~ /.*\\[(sec run|run sec)\\].*/"
+      when: always
+    - if: $CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"
+      when: always
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TITLE !~ /^Draft.*$/
+      when: never
+
+sast:
+  stage: security-scanning
+  tags:
+    - cq-sans-dind
+
+dependency_scanning:
+  stage: security-scanning
+  tags:
+    - cq-sans-dind
+
+.secret-analyzer:
+  stage: security-scanning
+  tags:
+    - cq-sans-dind
+
+sonatype-lifecycle:
+  stage: security-scanning
+  rules: *sec-rules
+
+sysdig-app-build:
+  stage: security-scanning
+  rules: *sec-rules
+
+sysdig-cli-scanner:
+  stage: security-scanning
+  rules: *sec-rules
+
+ssc-setup:
+  stage: security-scanning
+  rules: *sec-rules
+
+gitleaks-secrets:
+  stage: security-scanning
+  rules: *sec-rules
+
+#fortify-import-issues-ssc:
+#  stage: security-scanning
+#  rules:
+#    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "merge_request_event"
+#      when: never
+#    - if: "$CI_COMMIT_MESSAGE =~ /.*\\[(sec skip|skip sec)\\].*/"
+#      when: never
+#    - if: "$CI_COMMIT_MESSAGE =~ /.*\\[(sec run|run sec)\\].*/"
+#      when: always
+#    - if: $CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"
+#      when: always
+#    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TITLE !~ /^Draft.*$/
+#      when: never
+
+fortify-import-issues-ssc:
+  stage: security-scanning
+  rules:
+    - when: never
 
 
   ########################

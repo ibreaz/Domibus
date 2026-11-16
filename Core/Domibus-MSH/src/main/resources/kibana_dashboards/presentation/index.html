@@ -300,23 +300,23 @@
   <h1>Enhancing Observability in the Domibus Access Point with OpenTelemetry</h1>
   <p class="sub">Proof of concept - preliminary presentation of the results</p>
   <p class="sub small">Live demo on the ELK stack: Domibus + STI mock -> OpenTelemetry collector -> Elasticsearch -> Kibana</p>
-  <div class="foot"><span>eDelivery - TAPAS</span><span>September 2026</span></div>
+  <div class="foot"><span>eDelivery - TAPAS</span><span>November 2026</span></div>
 </section>
 
 <!-- 2 ============================================================ -->
 <section class="slide">
   <div class="kicker">Why we are here</div>
   <h2>The MoU activity and the four objectives of the PoC</h2>
-  <div class="card soft" style="margin-bottom: 22px;">
+  <div class="card soft" style="margin-bottom: 8px;">
     <p style="margin:0; font-style: italic;">"Investigate adding support for OpenTelemetry in a proof of concept for the existing Domibus metrics, with the primary objective to investigate the impact on performance and explore the categories of telemetry that can be exploited."</p>
   </div>
   <ul class="checklist">
     <li><span><b>1.</b> Visualize an end-to-end message flow in Kibana, for incoming and outgoing user messages</span><span class="badge ok">answered - live demo</span></li>
-    <li><span><b>2.</b> Measure the impact of OpenTelemetry on message exchange performance</span><span class="badge warn">plan ready - measurements pending</span></li>
+    <li><span><b>2.</b> Measure the impact of OpenTelemetry on message exchange performance</span><span class="badge warn">tests done - analysis ongoing</span></li>
     <li><span><b>3.</b> Evaluate and document the categories of telemetry that can be exploited</span><span class="badge ok">answered</span></li>
     <li><span><b>4.</b> Validate feasibility and value before deciding to replace Dropwizard metrics</span><span class="badge ok">answered</span></li>
   </ul>
-  <p class="muted small" style="margin-top: 18px;">This is a preliminary presentation: three objectives are answered today, the performance measurements will follow.</p>
+  <p class="muted small" style="margin-top: 6px;">Objective 2: the planned performance tests are done; the analysis is being refined.</p>
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objectives</span></div>
 </section>
 
@@ -331,7 +331,7 @@
       <li><b>Objective 1</b> - live demo of the Kibana dashboard</li>
       <li><b>Objective 3</b> - the categories of telemetry: traces, metrics, logs, business context</li>
       <li><b>Objective 4</b> - feasibility and value of replacing Dropwizard</li>
-      <li><b>Objective 2</b> - performance impact: status and measurement plan</li>
+      <li><b>Objective 2</b> - performance impact: test results</li>
       <li>Recommendation, next steps, open points</li>
     </ol>
   </div>
@@ -1011,32 +1011,93 @@ version                             sending span     01 = sampled</pre>
 <section class="slide section">
   <div class="kicker">Objective 2</div>
   <h1>Impact on performance</h1>
-  <p>Status: the measurement plan is defined, the numbers are not yet collected.</p>
+  <p>900 messages per second with OpenTelemetry, 1,000 without. Analysis ongoing.</p>
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 2</span></div>
 </section>
 
 <!-- 28 ============================================================ -->
 <section class="slide">
-  <div class="kicker">Objective 2 - measurement plan</div>
-  <h2>What will be measured <span class="badge warn">pending</span></h2>
+  <div class="kicker">Objective 2 - the test environment</div>
+  <h2>Test setup</h2>
   <div class="cols">
     <div>
-      <p>Same load of user messages, same environment, three runs:</p>
-      <table class="t compact">
-        <tr><th>Run</th><th>What it shows</th></tr>
-        <tr><td><b>A.</b> No agent</td><td>Baseline, and the cost (expected negligible) of the dormant instrumentation for users who never enable OTEL</td></tr>
-        <tr><td><b>B.</b> Agent + traces + metrics + logs</td><td>Full cost of everything the PoC exports</td></tr>
-        <tr><td><b>C.</b> Agent + traces + metrics, no logs</td><td>Isolates the cost of log shipping</td></tr>
-      </table>
-      <p class="small" style="margin-top: 12px;">Compared: <b>throughput</b> (user messages per second) and <b>latency</b> per user message (average and slow tail).</p>
+      <h3>Environment</h3>
+      <ul class="small">
+        <li><b>C2</b>: 10 nodes, 8 vCPU and 64 GB each</li>
+        <li><b>C3 (Domibus)</b>: WebLogic cluster of 3 servers, 16 vCPU and 64 GB each</li>
+        <li><b>STI</b>: 3 instances, one per C3 server</li>
+      </ul>
+      <h3 style="margin-top: 22px;">Load</h3>
+      <p class="small" style="margin-bottom: 6px;">Each C2 sends 34 msg/s to C3 and receives 68 msg/s back (the STI produces two user messages for each one received):</p>
+      <p style="margin: 0;"><b>102 x 10 C2 = 1,020 msg/s</b></p>
     </div>
-    <div class="card soft" style="align-self: flex-start;">
-      <h3>Why it matters for the decision</h3>
-      <p class="small">The results determine the <b>sampling rate</b> for traces and the <b>log level</b> to ship, and therefore which of the PoC dashboards stay exact in production.</p>
-      <p class="small" style="margin:0;">In the PoC every user message was recorded and all log levels were shipped: the worst case.</p>
+    <div>
+      <div class="card soft">
+        <h3>Response delays of the 10 C2</h3>
+        <ul class="small">
+          <li>2 C2: 200 ms</li>
+          <li>3 C2: random between 200 ms and 1 s</li>
+          <li>2 C2: random between 1 s and 2 s</li>
+          <li>2 C2: random between 2 s and 5 s</li>
+          <li>1 C2: random between 5 s and 8 s</li>
+        </ul>
+      </div>
+      <div class="card ok" style="margin-top: 16px;">
+        <h3>Baseline</h3>
+        <p class="small" style="margin:0;">1,000 msg/s without OpenTelemetry (4 Nov)</p>
+      </div>
     </div>
   </div>
-  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 2 - Plan</span></div>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 2 - Test setup</span></div>
+</section>
+
+<!-- 28b ============================================================ -->
+<section class="slide" style="padding-top: 40px;">
+  <div class="kicker">Objective 2 - results of 5 November</div>
+  <h2 style="font-size: 30px; margin-bottom: 12px;">Messages per second handled by C3, run by run</h2>
+  <div class="cols" style="gap: 22px;">
+    <div class="shot" style="flex: 0 0 690px; align-items: flex-start;"><img src="img/perf-runs-20261105.png" alt="Stacked bar chart of messages per second handled by C3 on 5 November (incoming push, outgoing push, outgoing pull) for runs T1 to T8: T2, T3 and T5 marked green, T1, T4, T6, T7 and T8 marked red"></div>
+    <div style="display: flex; flex-direction: column; min-width: 0;">
+      <table class="t compact" style="font-size: 15px;">
+        <tr><th style="width: 22%;">Run</th><th style="width: 20%;">msg/s</th><th>Result</th></tr>
+        <tr><td>T1, T4</td><td>1,020</td><td>oscillations, 6,384 failed of 3.6 M (T1)</td></tr>
+        <tr><td>T2, T5</td><td>810</td><td>stable, 0 failed</td></tr>
+        <tr><td>T3</td><td>900</td><td>stable, 0 failed</td></tr>
+        <tr><td>T6</td><td>1,020</td><td>trace export disabled on STI: no difference from T1</td></tr>
+        <tr><td>T7</td><td>1,020</td><td>STI without OpenTelemetry: no difference from T1</td></tr>
+        <tr><td>T8</td><td>1,020</td><td>trace export disabled on Domibus, STI without OpenTelemetry: slightly better than T7</td></tr>
+      </table>
+      <p class="tiny muted" style="margin: 10px 0 0 0;">T1 to T5: OpenTelemetry on Domibus and STI. Green: rate sustained. Red: rate not sustained.</p>
+    </div>
+  </div>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 2 - Results</span></div>
+</section>
+
+<!-- 28c ============================================================ -->
+<section class="slide">
+  <div class="kicker">Objective 2 - what the tests show</div>
+  <h2>900 msg/s with OpenTelemetry, 1,000 without</h2>
+  <div class="cols w-2-1">
+    <div class="small">
+      <div class="card soft" style="margin-bottom: 18px;">
+        <p style="margin:0;">With OpenTelemetry on Domibus and STI, Domibus handles <b>900 msg/s</b> (T3), a drop of <b>10%</b> from the 1,000 msg/s baseline. At 1,020 msg/s: oscillations and failed messages.</p>
+      </div>
+      <h3>What does not explain the difference</h3>
+      <ul>
+        <li><b>OpenTelemetry on the STI</b>: no difference with the STI without OpenTelemetry or without trace export (30 Oct, T6, T7)</li>
+        <li><b>Dropwizard</b>: no notable difference with or without it (3 Nov)</li>
+        <li><b>Trace export on Domibus</b>: only a slight gain when disabled (T8)</li>
+      </ul>
+    </div>
+    <div class="card warn" style="align-self: flex-start;">
+      <h3>Analysis ongoing</h3>
+      <ul class="small">
+        <li><b>Next</b>: refine the analysis</li>
+        <li><b>Possible source of inaccuracy</b>: the baseline ran on Domibus 5.2.2, the OpenTelemetry tests on 5.2.1.4 with the PoC instrumentation</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 2 - Findings</span></div>
 </section>
 
 <!-- 29 ============================================================ -->
@@ -1081,7 +1142,7 @@ version                             sending span     01 = sampled</pre>
   </div>
   <p class="small" style="margin: 20px 0 0 0;"><b>A Domibus-only change.</b> Both steps work without any change at the trading partners: the Domibus stages are recorded and exported on their own. A partner that attaches the OpenTelemetry agent with one setting, as the STI mock does, adds its stage to the same row - optional, and not needed to start.</p>
   <div class="card warn" style="margin-top: 20px;">
-    <p class="small" style="margin:0;"><b>Go / no-go on step 2 waits for objective 2.</b> Step 1 stands on its own either way: exact metrics, standard export, less code, and the door open for tracing later.</p>
+    <p class="small" style="margin:0;"><b>Step 2: at maximum capacity OpenTelemetry lowers the sustainable rate by about 10%</b> (900 vs 1,000 msg/s). The decision waits for the refined analysis. Step 1 stands on its own either way: exact metrics, standard export, less code, and the door open for tracing later.</p>
   </div>
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Recommendation</span></div>
 </section>
@@ -1094,7 +1155,7 @@ version                             sending span     01 = sampled</pre>
     <div>
       <h3>Next steps</h3>
       <ol class="steps">
-        <li>Objective 2: runs A, B and C - same load, same environment</li>
+        <li>Objective 2: refine the analysis</li>
         <li>Decide: step 1 only, or step 1 + step 2</li>
         <li>Set the trace sampling rate and the log level to ship from the measurements</li>
       </ol>

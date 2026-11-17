@@ -1076,7 +1076,7 @@ version                             sending span     01 = sampled</pre>
 <!-- 28c ============================================================ -->
 <section class="slide">
   <div class="kicker">Objective 2 - what the tests show</div>
-  <h2>900 msg/s with OpenTelemetry, 1,000 without</h2>
+  <h2>Max load: 900 msg/s with OpenTelemetry, 1,000 without</h2>
   <div class="cols w-2-1">
     <div class="small">
       <div class="card soft" style="margin-bottom: 18px;">
@@ -1124,51 +1124,6 @@ version                             sending span     01 = sampled</pre>
     </div>
   </div>
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 2 - Levers</span></div>
-</section>
-
-<!-- 30 ============================================================ -->
-<section class="slide">
-  <div class="kicker">Conclusion</div>
-  <h2>Recommendation</h2>
-  <div class="cols" style="flex: 0 0 auto;">
-    <div class="card ok">
-      <h3>Step 1 - metrics</h3>
-      <p class="small" style="margin:0;">Convert the existing timers, counters and queue gauges to OTEL metrics. Keep <code>/domibus/metrics</code>, fed by Domibus code. Operations list and counts unchanged for administrators, OTEL enabled or not.</p>
-    </div>
-    <div class="card teal">
-      <h3>Step 2 - traces and logs</h3>
-      <p class="small" style="margin:0;">Add tracing on the user message flow, following the recording points of the PoC, and link the log lines to the traces (OTEL appender, or trace id in the log pattern for users with their own log pipeline). This is where the value comes from.</p>
-    </div>
-  </div>
-  <p class="small" style="margin: 20px 0 0 0;"><b>A Domibus-only change.</b> Both steps work without any change at the trading partners: the Domibus stages are recorded and exported on their own. A partner that attaches the OpenTelemetry agent with one setting, as the STI mock does, adds its stage to the same row - optional, and not needed to start.</p>
-  <div class="card warn" style="margin-top: 20px;">
-    <p class="small" style="margin:0;"><b>Step 2: at maximum capacity OpenTelemetry lowers the sustainable rate by about 10%</b> (900 vs 1,000 msg/s). The decision waits for the refined analysis. Step 1 stands on its own either way: exact metrics, standard export, less code, and the door open for tracing later.</p>
-  </div>
-  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Recommendation</span></div>
-</section>
-
-<!-- 31 ============================================================ -->
-<section class="slide">
-  <div class="kicker">Conclusion</div>
-  <h2>Next steps and open points</h2>
-  <div class="cols">
-    <div>
-      <h3>Next steps</h3>
-      <ol class="steps">
-        <li>Objective 2: refine the analysis</li>
-        <li>Decide: step 1 only, or step 1 + step 2</li>
-        <li>Set the trace sampling rate and the log level to ship from the measurements</li>
-      </ol>
-    </div>
-    <div class="card soft" style="align-self: flex-start;">
-      <h3>Open points before implementation</h3>
-      <ul class="small">
-        <li><b><code>/domibus/metrics</code></b>: the same content as today, which needs Domibus code for averages and percentiles, or a simpler page with the counts only</li>
-        <li><b>JMX</b>: identify the use cases with Dropwizard today and verify how they can be replaced, for example by exposing the metrics in Prometheus format</li>
-      </ul>
-    </div>
-  </div>
-  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Next steps</span></div>
 </section>
 
 <!-- 32 ============================================================ -->

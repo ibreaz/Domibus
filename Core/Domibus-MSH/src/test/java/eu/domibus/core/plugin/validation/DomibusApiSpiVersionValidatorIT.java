@@ -408,8 +408,123 @@ public class DomibusApiSpiVersionValidatorIT {
         }
     }
 
+    @ParameterizedTest
+    @CsvSource({"true", "false"})
+    public void testRejectsCompatibleIamExtensionWithResourceCollision(boolean collidesWithCore, @TempDir Path tempDir) throws Exception {
+        ClassLoader parent = DomibusIamSpiVersionProvider.class.getClassLoader();
+        String resourcePath = "domibus/versions/domibus-iam-spi-version.properties";
+        Assertions.assertNotNull(parent.getResource(resourcePath));
+        if (!collidesWithCore) {
+            resourcePath = "META-INF/shared-extension/version.properties";
+        }
+        String compatibleVersion = getValidatedRangeBound(springWiredValidator.loadSupportedRanges(),
+                DomibusApiSpiVersionValidator.IAM_SPI_KEY_MAX);
+        Path extensionsDir = Files.createDirectories(tempDir.resolve("extensions"));
+        buildIamExtensionJar(tempDir.resolve("compile"), extensionsDir.resolve("colliding-iam.jar"),
+                "CollidingIamExtension", compatibleVersion, resourcePath);
+        if (!collidesWithCore) {
+            buildIamExtensionJar(tempDir.resolve("compile-sibling"), extensionsDir.resolve("sibling.jar"),
+                    "SiblingIamExtension", compatibleVersion, resourcePath);
+        }
+
+        try (PluginClassLoader loader = new PluginClassLoader(Set.of(extensionsDir.toFile()), parent)) {
+            Assertions.assertEquals(2, Collections.list(loader.getResources(resourcePath)).size());
+            AuthorizationServiceSpi provider = (AuthorizationServiceSpi) loader
+                    .loadClass("eu.domibus.ext.test.CollidingIamExtension").getDeclaredConstructor().newInstance();
+            DomibusApiSpiVersionValidator validator = new DomibusApiSpiVersionValidator(
+                    Collections.emptyList(), Collections.emptyList(), Collections.singletonList(provider),
+                    Collections.emptyList(), Collections.emptyList(), Collections.emptyList(),
+                    versionComparator, pluginApiVersionReader);
+
+            // A supported version must still be rejected when its resource path is duplicated.
+            DomibusApiSpiVersionException exception = Assertions.assertThrows(DomibusApiSpiVersionException.class,
+                    validator::validateApiAndSpiVersions);
+            Assertions.assertTrue(exception.getMessage().contains(resourcePath), exception.getMessage());
+            Assertions.assertTrue(exception.getMessage().contains("occurs more than once"), exception.getMessage());
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true", "false"})
+    public void testRejectsCompatibleConfigExtensionWithResourceCollision(boolean collidesWithCore, @TempDir Path tempDir) throws Exception {
+        ClassLoader parent = DomibusConfigurationSpiVersionProvider.class.getClassLoader();
+        String resourcePath = "domibus/versions/domibus-configuration-spi-version.properties";
+        Assertions.assertNotNull(parent.getResource(resourcePath));
+        if (!collidesWithCore) {
+            resourcePath = "META-INF/shared-extension/version.properties";
+        }
+        String compatibleVersion = getValidatedRangeBound(springWiredValidator.loadSupportedRanges(),
+                DomibusApiSpiVersionValidator.CONFIG_SPI_KEY_MAX);
+        Path jar = tempDir.resolve("colliding-config.jar");
+        buildConfigExtensionJar(tempDir.resolve("compile"), jar, "CollidingConfigExtension", compatibleVersion, resourcePath);
+        Path sibling = tempDir.resolve("sibling.jar");
+        if (!collidesWithCore) {
+            buildConfigExtensionJar(tempDir.resolve("compile-sibling"), sibling, "SiblingConfigExtension", compatibleVersion, resourcePath);
+        }
+
+        try (URLClassLoader loader = new URLClassLoader(collidesWithCore ? new URL[]{jar.toUri().toURL()} : new URL[]{jar.toUri().toURL(), sibling.toUri().toURL()}, parent)) {
+            Assertions.assertEquals(2, Collections.list(loader.getResources(resourcePath)).size());
+            DomibusConfigurationManagerSpi provider = (DomibusConfigurationManagerSpi) loader
+                    .loadClass("eu.domibus.ext.test.CollidingConfigExtension").getDeclaredConstructor().newInstance();
+            DomibusApiSpiVersionValidator validator = new DomibusApiSpiVersionValidator(
+                    Collections.emptyList(), Collections.emptyList(), Collections.emptyList(),
+                    Collections.singletonList(provider), Collections.emptyList(), Collections.emptyList(),
+                    versionComparator, pluginApiVersionReader);
+
+            DomibusApiSpiVersionException exception = Assertions.assertThrows(DomibusApiSpiVersionException.class,
+                    validator::validateApiAndSpiVersions);
+            Assertions.assertTrue(exception.getMessage().contains(resourcePath), exception.getMessage());
+            Assertions.assertTrue(exception.getMessage().contains("occurs more than once"), exception.getMessage());
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "false, false, false, ''",
+            "true,  false, false, ''",
+            "false, true,  false, ''",
+            "true,  true,  false, ''",
+            "false, true,  true,  ''",
+            "true,  true,  true,  ''"
+    })
+    public void testRejectsMissingVersionDeclaration(boolean configurationSpi, boolean filePresent,
+                                                     boolean propertyPresent, String value,
+                                                     @TempDir Path tempDir) throws Exception {
+        String contract = configurationSpi ? "configuration" : "iam";
+        String propertyName = "domibus." + contract + ".spi.version";
+        String resourcePath = "domibus/versions/domibus-" + contract + "-spi-version.properties";
+        ClassLoader parent = DomibusVersionComparator.class.getClassLoader();
+        Assertions.assertNotNull(parent.getResource(resourcePath));
+        // Without an extension resource, Core is the only match: duplicate detection alone cannot reject it.
+        if (filePresent) {
+            resourcePath = "META-INF/test-extension/" + contract + "/version.properties";
+        }
+        Map<String, String> resources = filePresent
+                ? Collections.singletonMap(resourcePath, (propertyPresent ? propertyName : "unrelated.property") + "=" + value + "\n")
+                : Collections.emptyMap();
+        Path jar = tempDir.resolve("missing-declaration.jar");
+        if (configurationSpi) {
+            buildConfigExtensionJarWithResources(tempDir.resolve("compile"), jar, "IncompleteExtension", resourcePath, resources);
+        } else {
+            buildIamExtensionJarWithResources(tempDir.resolve("compile"), jar, "IncompleteExtension", resourcePath, resources);
+        }
+        try (URLClassLoader loader = new URLClassLoader(new URL[]{jar.toUri().toURL()}, parent)) {
+            Assertions.assertEquals(1, Collections.list(loader.getResources(resourcePath)).size());
+            Object provider = loader.loadClass("eu.domibus.ext.test.IncompleteExtension").getDeclaredConstructor().newInstance();
+            DomibusApiSpiVersionValidator validator = new DomibusApiSpiVersionValidator(
+                    Collections.emptyList(), Collections.emptyList(),
+                    configurationSpi ? Collections.emptyList() : Collections.singletonList((AuthorizationServiceSpi) provider),
+                    configurationSpi ? Collections.singletonList((DomibusConfigurationManagerSpi) provider) : Collections.emptyList(),
+                    Collections.emptyList(), Collections.emptyList(), versionComparator, pluginApiVersionReader);
+            DomibusApiSpiVersionException exception = Assertions.assertThrows(DomibusApiSpiVersionException.class,
+                    validator::validateApiAndSpiVersions);
+            Assertions.assertTrue(exception.getMessage().contains("IncompleteExtension"), exception.getMessage());
+            Assertions.assertTrue(exception.getMessage().contains("missing version information"), exception.getMessage());
+        }
+    }
+
     @Test
-    public void testExternalIamExtensionJarNotShadowedByParentCoreResource(@TempDir Path tempDir) throws Exception {
+    public void testExternalIamExtensionUsesUniqueResource(@TempDir Path tempDir) throws Exception {
         ClassLoader parentClassLoader = Thread.currentThread().getContextClassLoader();
         Assertions.assertNotNull(parentClassLoader.getResource("domibus/versions/domibus-iam-spi-version.properties"),
                 "Parent classloader must expose Core's domibus-iam-spi-version.properties to verify shadowing protection");
@@ -456,7 +571,7 @@ public class DomibusApiSpiVersionValidatorIT {
     }
 
     @Test
-    public void testExternalConfigExtensionJarNotShadowedByParentCoreResource(@TempDir Path tempDir) throws Exception {
+    public void testExternalConfigExtensionUsesUniqueResource(@TempDir Path tempDir) throws Exception {
         ClassLoader parentClassLoader = Thread.currentThread().getContextClassLoader();
         Assertions.assertNotNull(parentClassLoader.getResource("domibus/versions/domibus-configuration-spi-version.properties"),
                 "Parent classloader must expose Core's domibus-configuration-spi-version.properties to verify shadowing protection");
@@ -519,7 +634,7 @@ public class DomibusApiSpiVersionValidatorIT {
                 tempDir.resolve("compile-missing-meta"),
                 extensionsDir.resolve("missing-meta-iam-ext.jar"),
                 "MissingMetadataIamExtension",
-                null
+                null, "META-INF/ValidSiblingIamExtension/domibus-iam-spi-version.properties"
         );
 
         try (PluginClassLoader pluginClassLoader = new PluginClassLoader(Set.of(extensionsDir.toFile()), parentClassLoader)) {
@@ -571,9 +686,12 @@ public class DomibusApiSpiVersionValidatorIT {
     })
     public void testInheritedIamProviderOwnsMetadata(ProviderInstantiation instantiation, String declaredVersion,
                                                     boolean compatible, @TempDir Path tempDir) throws Exception {
-        String resourcePath = "domibus/versions/domibus-iam-spi-version.properties";
+        String resourcePath = declaredVersion == null
+                ? "domibus/versions/domibus-iam-spi-version.properties"
+                : "domibus/versions/inherited-iam/spi-version.properties";
         ClassLoader parent = DefaultAuthorizationServiceSpiImpl.class.getClassLoader();
-        Assertions.assertNotNull(parent.getResource(resourcePath));
+        Assertions.assertEquals(declaredVersion == null, parent.getResource(resourcePath) != null,
+                "The missing-metadata case must retain the Core superclass resource");
         Path extensionsDir = Files.createDirectories(tempDir.resolve("extensions"));
         buildInheritedExtensionJar(tempDir.resolve("compile"), extensionsDir.resolve("inherited-iam.jar"),
                 "InheritedIamExtension", DefaultAuthorizationServiceSpiImpl.class, "super(null);",
@@ -605,9 +723,12 @@ public class DomibusApiSpiVersionValidatorIT {
     })
     public void testInheritedConfigProviderOwnsMetadata(ProviderInstantiation instantiation, String declaredVersion,
                                                        boolean compatible, @TempDir Path tempDir) throws Exception {
-        String resourcePath = "domibus/versions/domibus-configuration-spi-version.properties";
+        String resourcePath = declaredVersion == null
+                ? "domibus/versions/domibus-configuration-spi-version.properties"
+                : "domibus/versions/inherited-config/spi-version.properties";
         ClassLoader parent = DomibusConfigurationProviderFileSystem.class.getClassLoader();
-        Assertions.assertNotNull(parent.getResource(resourcePath));
+        Assertions.assertEquals(declaredVersion == null, parent.getResource(resourcePath) != null,
+                "The missing-metadata case must retain the Core superclass resource");
         Path jar = tempDir.resolve("inherited-config.jar");
         buildInheritedExtensionJar(tempDir.resolve("compile"), jar,
                 "InheritedConfigExtension", DomibusConfigurationProviderFileSystem.class, "super();",
@@ -641,9 +762,13 @@ public class DomibusApiSpiVersionValidatorIT {
     private void buildInheritedExtensionJar(Path workDir, Path jar, String simpleClassName, Class<?> baseClass,
                                             String superConstructor, String resourcePath, String propertyName,
                                             String declaredVersion) throws IOException {
+        String getter = DomibusIamSpiVersionProvider.class.isAssignableFrom(baseClass)
+                ? "getDomibusIamSpiVersion" : "getDomibusConfigurationSpiVersion";
         String source = "package eu.domibus.ext.test;\n"
                 + "public class " + simpleClassName + " extends " + baseClass.getName() + " {\n"
-                + " public " + simpleClassName + "() { " + superConstructor + " }\n}\n";
+                + " public " + simpleClassName + "() { " + superConstructor + " }\n"
+                + " @Override public String " + getter + "() { return readVersionProperty(\"" + resourcePath
+                + "\", \"" + propertyName + "\"); }\n}\n";
         Map<String, String> resources = declaredVersion == null ? Collections.emptyMap()
                 : Collections.singletonMap(resourcePath, propertyName + "=" + declaredVersion + "\n");
         compileAndPackageJar(workDir, jar, "eu/domibus/ext/test/" + simpleClassName + ".java", source, resources);
@@ -696,6 +821,22 @@ public class DomibusApiSpiVersionValidatorIT {
     }
 
     private void buildIamExtensionJar(Path workDir, Path jarPath, String simpleClassName, String declaredIamSpiVersion) throws IOException {
+        buildIamExtensionJar(workDir, jarPath, simpleClassName, declaredIamSpiVersion,
+                "META-INF/" + simpleClassName + "/domibus-iam-spi-version.properties");
+    }
+
+    private void buildIamExtensionJar(Path workDir, Path jarPath, String simpleClassName, String declaredIamSpiVersion,
+                                      String resourcePath) throws IOException {
+        Map<String, String> resources = declaredIamSpiVersion == null ? Collections.emptyMap()
+                : Collections.singletonMap(resourcePath, "domibus.iam.spi.version=" + declaredIamSpiVersion + "\n");
+        buildIamExtensionJarWithResources(workDir, jarPath, simpleClassName, resourcePath, resources);
+    }
+
+    private void buildIamExtensionJarWithResources(Path workDir, Path jarPath, String simpleClassName,
+                                                   String resourcePath, Map<String, String> resources) throws IOException {
+        // Shared paths exercise the actual SPI default getter.
+        String versionGetter = resourcePath.equals("domibus/versions/domibus-iam-spi-version.properties")
+                ? "" : "    @Override public String getDomibusIamSpiVersion() { return readVersionProperty(\"" + resourcePath + "\", \"domibus.iam.spi.version\"); }\n";
         String source = "package eu.domibus.ext.test;\n"
                 + "import eu.domibus.core.crypto.spi.AuthorizationServiceSpi;\n"
                 + "import eu.domibus.core.crypto.spi.DomibusIamSpiVersionProvider;\n"
@@ -707,18 +848,31 @@ public class DomibusApiSpiVersionValidatorIT {
                 + "import java.security.cert.X509Certificate;\n"
                 + "import java.util.List;\n"
                 + "public class " + simpleClassName + " implements AuthorizationServiceSpi, DomibusIamSpiVersionProvider {\n"
+                + versionGetter
                 + "    @Override public void authorize(List<X509Certificate> chain, X509Certificate cert, UserMessageDTO msg, SecurityProfileDTO profile, UserMessagePmodeData pmode) {}\n"
                 + "    @Override public void authorize(List<X509Certificate> chain, X509Certificate cert, PullRequestDTO req, SecurityProfileDTO profile, PullRequestPmodeData pmode) {}\n"
                 + "    @Override public String getIdentifier() { return \"" + simpleClassName + "\"; }\n"
                 + "}\n";
-        Map<String, String> resources = declaredIamSpiVersion == null
-                ? Collections.emptyMap()
-                : Collections.singletonMap("domibus/versions/domibus-iam-spi-version.properties",
-                        "domibus.iam.spi.version=" + declaredIamSpiVersion + "\n");
         compileAndPackageJar(workDir, jarPath, "eu/domibus/ext/test/" + simpleClassName + ".java", source, resources);
     }
 
     private void buildConfigExtensionJar(Path workDir, Path jarPath, String simpleClassName, String declaredConfigSpiVersion) throws IOException {
+        buildConfigExtensionJar(workDir, jarPath, simpleClassName, declaredConfigSpiVersion,
+                "META-INF/" + simpleClassName + "/domibus-configuration-spi-version.properties");
+    }
+
+    private void buildConfigExtensionJar(Path workDir, Path jarPath, String simpleClassName, String declaredConfigSpiVersion,
+                                         String resourcePath) throws IOException {
+        Map<String, String> resources = declaredConfigSpiVersion == null ? Collections.emptyMap()
+                : Collections.singletonMap(resourcePath, "domibus.configuration.spi.version=" + declaredConfigSpiVersion + "\n");
+        buildConfigExtensionJarWithResources(workDir, jarPath, simpleClassName, resourcePath, resources);
+    }
+
+    private void buildConfigExtensionJarWithResources(Path workDir, Path jarPath, String simpleClassName,
+                                                   String resourcePath, Map<String, String> resources) throws IOException {
+        // Shared paths exercise the actual SPI default getter.
+        String versionGetter = resourcePath.equals("domibus/versions/domibus-configuration-spi-version.properties")
+                ? "" : "    @Override public String getDomibusConfigurationSpiVersion() { return readVersionProperty(\"" + resourcePath + "\", \"domibus.configuration.spi.version\"); }\n";
         String source = "package eu.domibus.ext.test;\n"
                 + "import eu.domibus.configuration.spi.DomibusConfigurationManagerSpi;\n"
                 + "import eu.domibus.configuration.spi.DomibusConfigurationSpiVersionProvider;\n"
@@ -727,6 +881,7 @@ public class DomibusApiSpiVersionValidatorIT {
                 + "import java.util.Collections;\n"
                 + "import java.util.List;\n"
                 + "public class " + simpleClassName + " implements DomibusConfigurationManagerSpi, DomibusConfigurationSpiVersionProvider {\n"
+                + versionGetter
                 + "    @Override public String getName() { return \"" + simpleClassName + "\"; }\n"
                 + "    @Override public void initialize() {}\n"
                 + "    @Override public DomibusResource getResource(String location, String description) { return null; }\n"
@@ -737,10 +892,6 @@ public class DomibusApiSpiVersionValidatorIT {
                 + "    @Override public List<String> getDomains() { return Collections.emptyList(); }\n"
                 + "    @Override public List<DomibusResource> findFiles(String parent, String pattern, SearchStrategy strategy, List<String> exclude, String desc) { return Collections.emptyList(); }\n"
                 + "}\n";
-        Map<String, String> resources = Collections.singletonMap(
-                "domibus/versions/domibus-configuration-spi-version.properties",
-                "domibus.configuration.spi.version=" + declaredConfigSpiVersion + "\n"
-        );
         compileAndPackageJar(workDir, jarPath, "eu/domibus/ext/test/" + simpleClassName + ".java", source, resources);
     }
 

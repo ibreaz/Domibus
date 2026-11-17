@@ -12,6 +12,7 @@ import eu.domibus.core.earchive.storage.EArchiveFileStorageProvider;
 import eu.domibus.core.jms.MessageListenerContainerInitializer;
 import eu.domibus.core.message.dictionary.StaticDictionaryService;
 import eu.domibus.core.metrics.JmsQueueCountSetScheduler;
+import eu.domibus.core.multitenancy.lock.SynchronizationService;
 import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;
 import eu.domibus.core.payload.persistence.PayloadPersistence;
 import eu.domibus.core.plugin.initializer.PluginInitializerProvider;
@@ -29,6 +30,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.InOrder;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -123,6 +125,9 @@ public class DomibusApplicationContextListenerTest {
 
     @Mock
     ClusterNodeIdentifierService clusterNodeIdentifierService;
+
+    @Spy
+    SynchronizationService synchronizationService = new SynchronizationService(null, null);
 
     @Test
     public void onApplicationEventThatShouldBeDiscarded(@Mock ContextRefreshedEvent event,

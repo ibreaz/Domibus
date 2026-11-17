@@ -6,6 +6,8 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -14,7 +16,11 @@ import java.util.concurrent.ConcurrentHashMap;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DEPLOYMENT_CLUSTERED;
 
 /**
- * Executes a task with a lock (either a db lock for cluster deployment or a simple java lock otherwise)
+ * Executes a task with a lock (either a db lock for cluster deployment or a simple java lock otherwise) and allows
+ * callers to suspend an active database-lock transaction for independent sub-tasks.
+ * <p>
+ * When suspending an active lock transaction, its lock-holding JDBC connection remains open until the outer lock
+ * callback completes, so transactional work inside the sub-task requires an additional pool connection.
  *
  * @author Ion Perpegel
  * @since 5.1.1
@@ -90,6 +96,15 @@ public class SynchronizationService {
 
     public void execute(Runnable task, String dbLockKey) {
         execute(task, dbLockKey, null);
+    }
+
+    /**
+     * Suspends any enclosing database-lock transaction for the duration of {@code task} so transactional operations
+     * inside the task commit or roll back independently without marking the outer lock transaction rollback-only.
+     */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public void executeWithoutLockTransaction(Runnable task) {
+        task.run();
     }
 
     private <T> Callable<T> javaSyncCallable(Callable<T> task, String javaLockKey) {

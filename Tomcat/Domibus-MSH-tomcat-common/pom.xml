@@ -400,7 +400,24 @@
                         <configuration>
                             <excludes>
                                 <exclude>**/*HsmIT.java</exclude>
+                                <exclude>**/DomibusSingleTenantInitializationIT.java</exclude>
                             </excludes>
+                        </configuration>
+                    </execution>
+                    <!-- Isolated JVM: @TestPropertySource starts a second ApplicationContext that overwrites
+                         SpringContextProvider's static context and the domibus.database.general.schema system
+                         property, breaking subsequent multi-tenant ITs that reuse the cached first context. -->
+                    <execution>
+                        <id>single-tenant-its</id>
+                        <goals>
+                            <goal>integration-test</goal>
+                        </goals>
+                        <configuration>
+                            <includes combine.self="override">
+                                <include>**/DomibusSingleTenantInitializationIT.java</include>
+                            </includes>
+                            <reuseForks>false</reuseForks>
+                            <forkCount>1</forkCount>
                         </configuration>
                     </execution>
                     <!-- Isolated JVM for HSM integration tests 

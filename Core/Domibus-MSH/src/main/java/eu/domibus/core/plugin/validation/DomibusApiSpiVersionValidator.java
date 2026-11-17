@@ -176,7 +176,15 @@ public class DomibusApiSpiVersionValidator {
                 LOG.warn(WarningUtil.warnOutput(warningMsg));
                 continue;
             }
-            String declaredVersion = versionExtractor.apply(component);
+            String declaredVersion;
+            try {
+                declaredVersion = versionExtractor.apply(component);
+            } catch (IllegalStateException e) {
+                String message = "Compatibility validation failed. Component [" + name + "] has invalid ["
+                        + contractName + "] version metadata: " + e.getMessage();
+                LOG.error(message, e);
+                throw new DomibusApiSpiVersionException(message, e);
+            }
             validateVersion(contractName, name, declaredVersion, minVersion, maxVersion);
         }
     }

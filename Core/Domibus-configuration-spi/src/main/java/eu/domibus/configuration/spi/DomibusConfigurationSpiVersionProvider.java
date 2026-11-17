@@ -2,10 +2,10 @@ package eu.domibus.configuration.spi;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.URI;
-import java.net.URISyntaxException;
 import java.net.URL;
 import java.net.URLConnection;
+import java.util.Collections;
+import java.util.List;
 import java.util.Properties;
 
 import static java.lang.System.Logger.Level.DEBUG;
@@ -14,17 +14,18 @@ import static java.lang.System.Logger.Level.DEBUG;
  * Interface implemented by Configuration SPI implementations to declare the Maven dependency version
  * of eu.domibus:domibus-configuration-spi against which the implementation was built.
  *
- * <p>Extensions should use component-specific version-resource paths to avoid classpath collisions.
- * The default getter still uses the standard Configuration SPI path, which also exists in Core.
- * Implementations using this default must read their own metadata even when the path is shared.
- * Parent-first classloader lookup can read Core's version instead of the external extension's, masking incompatible
- * or missing extension metadata. Reading only from the implementation's own archive or directory
- * prevents this substitution; missing metadata must not be borrowed from a superclass archive or another JAR.
+ * <p>This helper requires exactly one resource at the requested complete classpath path, owned by
+ * the implementing component's archive or directory. The same filename in different directories is
+ * allowed; the same complete path in Core or another visible JAR is rejected. The requested version
+ * property must exist and contain a non-blank value.
  *
- * <p>Version-resource loading is also implemented in
- * {@code eu.domibus.ext.domain.DomibusVersionProvider}.
- * These contract modules have no shared runtime library for this code. Keep archive ownership,
- * proxy traversal and missing-metadata behavior aligned in both implementations.
+ * <p>After validation, the reader opens the validated URL directly with caching disabled, without
+ * another classloader lookup. External SPI implementations using this helper must override the
+ * default getter to read a component-specific resource instead of Core's standard SPI path.
+ *
+ * <p>Generated subclasses without a class resource are traversed to their implementation class.
+ * Version-resource validation is also implemented in {@code eu.domibus.ext.domain.DomibusVersionProvider}.
+ * These modules have no shared runtime library. Keep uniqueness and ownership checks aligned.
  *
  * @author Ion Perpegel
  * @since 5.2.2
@@ -47,13 +48,12 @@ public interface DomibusConfigurationSpiVersionProvider {
     }
 
     /**
-     * Reads metadata only from the implementing component's archive or directory, traversing generated
-     * subclasses without a class resource. Missing metadata does not fall back to superclass archives
-     * or shared classloaders. Extensions not implementing this contract are outside this lookup.
+     * Returns the version declared in the component's validated resource.
      *
      * @param resourcePath the path to the version properties file on classpath
      * @param propertyName the name of the property key containing the version
-     * @return the trimmed version, or null if the resource or property is missing, blank or unreadable
+     * @return the trimmed version, or null if owned metadata is missing, blank or unreadable
+     * @throws IllegalStateException if the resource path occurs more than once on the component classpath
      */
     default String readVersionProperty(String resourcePath, String propertyName) {
         if (resourcePath == null || resourcePath.isBlank() || propertyName == null || propertyName.isBlank()) {
@@ -61,43 +61,47 @@ public interface DomibusConfigurationSpiVersionProvider {
             return null;
         }
         try {
-            URL resource = resolveVersionResource(removeLeadingSlashes(resourcePath));
+            URL resource = findUniqueVersionResource(removeLeadingSlashes(resourcePath));
             if (resource == null) {
-                LOGGER.log(DEBUG, "No implementation archive found for version resource [{0}].", resourcePath);
+                LOGGER.log(DEBUG, "No component-owned version resource found for [{0}].", resourcePath);
                 return null;
             }
-            URLConnection connection = resource.openConnection();
-            // Closing the stream must not leave a cached JAR handle across extension redeployments.
-            connection.setUseCaches(false);
-            try (InputStream stream = connection.getInputStream()) {
-                return loadVersionProperty(stream, propertyName);
-            }
-        } catch (IOException | URISyntaxException e) {
+            return loadVersionProperty(resource, propertyName);
+        } catch (IOException | IllegalArgumentException | SecurityException e) {
             LOGGER.log(DEBUG, "Cannot read version property [" + propertyName + "] from [" + resourcePath + "].", e);
-            return null;
-        } catch (RuntimeException e) {
-            LOGGER.log(DEBUG, "Invalid or inaccessible version metadata resource [" + resourcePath + "].", e);
             return null;
         }
     }
 
     /**
-     * Removes leading slashes so the resource path is relative to the implementation archive root.
+     * Removes leading slashes so the resource path is relative to the classpath root.
      */
     private String removeLeadingSlashes(String resourcePath) {
         return resourcePath.replaceFirst("^/+", "");
     }
 
     /**
-     * Resolves the resource against the first class with a physical location in the provider hierarchy.
-     * Generated subclass proxies may be skipped; missing metadata never changes the selected archive.
-     *
-     * <p>Calling {@code getClass().getClassLoader().getResourceAsStream(resourcePath)} does not restrict
-     * lookup to the implementation's JAR. Parent-first delegation can return Core's resource at the same
-     * path, hiding incompatible or missing extension metadata. Resolving the resource directly against
-     * the implementation's archive or directory prevents this substitution.
+     * Uses normal classloader lookup, rejecting duplicate paths and resources owned by another component.
+     * A single matching resource is insufficient: it can belong to Core when an extension omits its file.
      */
-    private URL resolveVersionResource(String resourcePath) throws URISyntaxException, IOException {
+    private URL findUniqueVersionResource(String resourcePath) throws IOException {
+        List<URL> resources = Collections.list(getClass().getClassLoader().getResources(resourcePath));
+        if (resources.size() > 1) {
+            throw new IllegalStateException("Version resource [" + resourcePath + "] occurs more than once on the component classpath: " + resources);
+        }
+        if (resources.isEmpty() || !isResourceOwnedByComponent(resources.get(0))) {
+            LOGGER.log(DEBUG, "Version resource [{0}] is absent from the component's own archive.", resourcePath);
+            return null;
+        }
+        LOGGER.log(DEBUG, "Reading unique component version resource [{0}].", resources.get(0));
+        return resources.get(0);
+    }
+
+    /**
+     * Checks the resource location against the implementation's class resource. Generated proxies may
+     * have no class resource; a concrete superclass must never supply missing extension metadata.
+     */
+    private boolean isResourceOwnedByComponent(URL resource) {
         for (Class<?> component = getClass(); component != null && DomibusConfigurationSpiVersionProvider.class.isAssignableFrom(component);
              component = component.getSuperclass()) {
             String classEntry = component.getName().replace('.', '/') + ".class";
@@ -107,26 +111,27 @@ public interface DomibusConfigurationSpiVersionProvider {
                 continue;
             }
             String location = classResource.toExternalForm();
-            if (!location.endsWith(classEntry)) {
-                LOGGER.log(DEBUG, "Cannot determine the implementation archive from [{0}].", location);
-                return null;
-            }
-            // Select the owner before opening metadata: a concrete superclass can belong to Core or another extension.
-            String root = location.substring(0, location.length() - classEntry.length());
-            URL resource = new URI((root + resourcePath).replace(" ", "%20")).toURL();
-            LOGGER.log(DEBUG, "Reading component version metadata from [{0}].", resource);
-            return resource;
+            boolean owned = location.endsWith(classEntry)
+                    && resource.toExternalForm().startsWith(location.substring(0, location.length() - classEntry.length()));
+            LOGGER.log(DEBUG, "Version resource [{0}] belongs to component [{1}]: {2}.", resource, component.getName(), owned);
+            return owned;
         }
         LOGGER.log(DEBUG, "No class resource found in the version-provider hierarchy.");
-        return null;
+        return false;
     }
 
     /**
-     * Reads and trims the declared version; a missing or blank property is not a valid declaration.
+     * Reads and trims the version from the validated resource without another classloader lookup.
+     * A missing or blank property is not a valid declaration.
      */
-    private String loadVersionProperty(InputStream stream, String propertyName) throws IOException {
+    private String loadVersionProperty(URL resource, String propertyName) throws IOException {
+        URLConnection connection = resource.openConnection();
+        // Closing the stream must not leave a cached JAR handle across extension redeployments.
+        connection.setUseCaches(false);
         Properties properties = new Properties();
-        properties.load(stream);
+        try (InputStream stream = connection.getInputStream()) {
+            properties.load(stream);
+        }
         String value = properties.getProperty(propertyName);
         if (value == null || value.isBlank()) {
             LOGGER.log(DEBUG, "Version property [{0}] is missing or blank.", propertyName);

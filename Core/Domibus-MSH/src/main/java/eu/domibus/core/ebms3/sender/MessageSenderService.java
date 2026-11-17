@@ -50,6 +50,8 @@ public class MessageSenderService {
     @Timer(clazz = MessageSenderService.class,value ="sendUserMessage" )
     @Counter(clazz = MessageSenderService.class,value ="sendUserMessage" )
     public void sendUserMessage(final String messageId, Long messageEntityId, int retryCount) {
+        // Load the message first so its status is checked closer to dispatch.
+        final UserMessage userMessage = userMessageDao.findByEntityId(messageEntityId);
         final UserMessageLog userMessageLog = userMessageLogDao.findByEntityId(messageEntityId);
         MessageStatus messageStatus = getMessageStatus(userMessageLog);
 
@@ -68,7 +70,6 @@ public class MessageSenderService {
             return;
         }
 
-        final UserMessage userMessage = userMessageDao.findByEntityId(messageEntityId);
         LOG.putMDC(DomibusLogger.MDC_FROM, userMessage.getPartyInfo().getFromParty());
         LOG.putMDC(DomibusLogger.MDC_TO, userMessage.getPartyInfo().getToParty());
         LOG.putMDC(DomibusLogger.MDC_CONVERSATION_ID, userMessage.getConversationId());

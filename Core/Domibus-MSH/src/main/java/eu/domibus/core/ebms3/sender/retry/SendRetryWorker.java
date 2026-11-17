@@ -74,7 +74,7 @@ public class SendRetryWorker extends DomibusQuartzJobBean {
             LOG.info("Found [{}] messages to retry", count);
 
             int configuredThreads = domibusPropertyProvider.getIntegerProperty(DOMIBUS_MSH_RETRY_THREADS);
-            int threads = Math.min(count, configuredThreads);
+            int threads = Math.min(count, configuredThreads); // don't use more threads than messages to enqueue
 
             if (threads > 1 && (taskExecutor == null || taskExecutor instanceof SimpleThreadPool)) {
                 LOG.warn("Retry enqueue is sequential because the configured executor [{}] cannot accept helpers without blocking", taskExecutor == null ? "null" : taskExecutor.getClass().getName());
@@ -103,6 +103,8 @@ public class SendRetryWorker extends DomibusQuartzJobBean {
     }
 
     protected int enqueueSequentially(List<Long> messageIds, RetryJobContext.RetryLegCache sharedLegCache) {
+        LOG.debug("Enqueueing retry messages sequentially");
+
         RetryJobContext.set(sharedLegCache);
         try {
             int enqueued = 0;
@@ -118,11 +120,12 @@ public class SendRetryWorker extends DomibusQuartzJobBean {
     }
 
     protected int enqueueInParallel(List<Long> messageIds, RetryJobContext.RetryLegCache sharedLegCache, int threads) {
+        LOG.debug("Using up to [{}] threads to enqueue retry messages in parallel", threads);
+
         AtomicInteger nextIndex = new AtomicInteger();
         List<FutureTask<Integer>> helpers = new ArrayList<>(threads - 1);
         Domain domain = domainContextProvider.getCurrentDomain();
 
-        LOG.debug("Using up to [{}] threads to enqueue retry messages", threads);
         int enqueued = 0;
         try {
             for (int i = 1; i < threads; i++) {
@@ -196,8 +199,7 @@ public class SendRetryWorker extends DomibusQuartzJobBean {
 
     private int awaitHelpers(List<FutureTask<Integer>> helpers) {
 
-        int configuredTimeout = domibusPropertyProvider.getIntegerProperty(DOMIBUS_MSH_RETRY_HELPER_WAIT_TIMEOUT_SECONDS);
-        int timeoutSeconds = configuredTimeout > 0 ? configuredTimeout : 120; // default 120 seconds if the property is not set or invalid
+        int timeoutSeconds = domibusPropertyProvider.getIntegerProperty(DOMIBUS_MSH_RETRY_HELPER_WAIT_TIMEOUT_SECONDS);
 
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(timeoutSeconds);
 
@@ -209,33 +211,38 @@ public class SendRetryWorker extends DomibusQuartzJobBean {
         for (FutureTask<Integer> helper : helpers) {
             try {
                 enqueued += helper.get(deadline - System.nanoTime(), TimeUnit.NANOSECONDS);
-            } catch (TimeoutException | InterruptedException e) {
-                for (FutureTask<Integer> h : helpers) {
-                    try {
-                        h.cancel(true);
-                    } catch (SecurityException ex) {
-                        LOG.warn("Could not interrupt a retry helper; its current enqueue may still finish", ex);
-                    }
-                }
-                if (e instanceof TimeoutException) {
-                    LOG.warn("Retry helpers still running after [{}] seconds; requested cancellation of unfinished helpers", timeoutSeconds);
-                    continue; // still check all the other helpers to collect their counts; the current helper may have finished in the meantime, but we don't check its return value again
-                }
-
-                Thread.currentThread().interrupt();
+            } catch (InterruptedException e) {
+                cancelHelpers(helpers);
+                Thread.currentThread().interrupt(); // propagate the interrupt to the coordinator thread so it can be handled by the scheduler
                 break;
+            } catch (TimeoutException e) {
+                cancelHelpers(helpers);
+                LOG.warn("Retry helper threads still running after [{}] seconds; requested cancellation of unfinished helpers", timeoutSeconds);
+                LOG.debug("TimeoutException details:", e);
+                continue; // still check all the other helpers to collect their counts; the current helper may have finished in the meantime, but we don't check its return value again
             } catch (CancellationException e) {
                 // Cancellation discards this helper's count.
+                LOG.trace("Retry helper was cancelled before finishing; its count is unavailable", e);
             } catch (ExecutionException e) {
-                LOG.error("Unexpected error in retry helper", e.getCause());
+                LOG.error("Unexpected error in retry helper", e);
             }
         }
 
         if (helpers.stream().anyMatch(FutureTask::isCancelled)) {
-            LOG.warn("At least [{}] messages to retry were enqueued (counts from [{}] cancelled helpers are unavailable)", enqueued, helpers.stream().filter(FutureTask::isCancelled).count());
+            LOG.warn("At least [{}] messages to retry were enqueued (counts from [{}] cancelled helper threads are unavailable)", enqueued, helpers.stream().filter(FutureTask::isCancelled).count());
         }
 
         return enqueued;
+    }
+
+    private void cancelHelpers(List<FutureTask<Integer>> helpers) {
+        for (FutureTask<Integer> helper : helpers) {
+            try {
+                helper.cancel(true);
+            } catch (SecurityException e) {
+                LOG.warn("Could not interrupt a retry helper; its current enqueue may still finish", e);
+            }
+        }
     }
 
     @Override

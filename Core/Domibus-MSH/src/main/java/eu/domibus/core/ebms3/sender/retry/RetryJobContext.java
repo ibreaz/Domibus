@@ -54,8 +54,23 @@ public class RetryJobContext implements DomibusPropertyChangeListener, PModeEven
         }
 
         public LegConfiguration computeIfAbsent(MessageRoutingKey routingKey, Function<MessageRoutingKey, LegConfiguration> computeFunction) {
-            Map<MessageRoutingKey, LegConfiguration> cache = this.cache;
-            return cache == null ? computeFunction.apply(routingKey) : cache.computeIfAbsent(routingKey, computeFunction);
+            final Map<MessageRoutingKey, LegConfiguration> cache = this.cache;
+            if (cache == null) {
+                LOG.trace("Caching is disabled");
+                return computeFunction.apply(routingKey);
+            }
+
+            LegConfiguration cached = cache.get(routingKey);
+            if (cached != null) {
+                LOG.trace("Returning cached leg configuration for routing key [{}]: [{}]", routingKey, cached.getName());
+                return cached;
+            }
+            LegConfiguration resolved = computeFunction.apply(routingKey);
+            if (resolved != null) {
+                cache.put(routingKey, resolved);
+            }
+            LOG.trace("Returning resolved leg configuration for routing key [{}]: [{}]", routingKey, resolved == null ? null : resolved.getName());
+            return resolved;
         }
     }
 
@@ -156,11 +171,23 @@ public class RetryJobContext implements DomibusPropertyChangeListener, PModeEven
         public int hashCode() {
             return hashCode;
         }
+
+        @Override
+        public String toString() {
+            return "MessageRoutingKey{" +
+                    "parts=" + Arrays.toString(parts) +
+                    '}';
+        }
     }
 
     @Override
     public void onRefreshPMode() {
-        resetCache(domainContextProvider.getCurrentDomain().getCode(), domibusPropertyProvider.getBooleanProperty(DOMIBUS_MSH_RETRY_LEG_CONFIGURATION_CACHE_ENABLED));
+        Domain domain = domainContextProvider.getCurrentDomainSafely();
+        if (domain == null) {
+            LOG.warn("PMode refresh outside an MDC domain context; skipping retry leg configuration cache reset");
+            return;
+        }
+        resetCache(domain.getCode());
     }
 
     @Override
@@ -170,13 +197,16 @@ public class RetryJobContext implements DomibusPropertyChangeListener, PModeEven
 
     @Override
     public void propertyValueChanged(String domainCode, String propertyName, String propertyValue) {
-        resetCache(domainCode, domibusPropertyProvider.getBooleanProperty(new Domain(domainCode, domainCode), DOMIBUS_MSH_RETRY_LEG_CONFIGURATION_CACHE_ENABLED));
+        if (StringUtils.isNotBlank(domainCode)) {
+            resetCache(domainCode);
+        }
     }
 
-    private synchronized void resetCache(String domainCode, boolean cacheEnabled) {
+    private synchronized void resetCache(String domainCode) {
         RetryJobContext.RetryLegCache cache = domainCaches.get(domainCode);
         if (cache != null) {
-            cache.reset(cacheEnabled);
+            boolean cachingEnabled = domibusPropertyProvider.getBooleanProperty(new Domain(domainCode, domainCode), DOMIBUS_MSH_RETRY_LEG_CONFIGURATION_CACHE_ENABLED);
+            cache.reset(cachingEnabled);
         }
     }
 

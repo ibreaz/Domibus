@@ -7,14 +7,12 @@ import eu.domibus.api.model.splitandjoin.MessageGroupEntity;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.common.model.configuration.LegConfiguration;
-import eu.domibus.core.message.MessageStatusDao;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.message.UserMessageLogDefaultService;
 import eu.domibus.core.message.nonrepudiation.UserMessageRawEnvelopeDao;
 import eu.domibus.core.message.retention.MessageRetentionDefaultService;
 import eu.domibus.core.message.splitandjoin.MessageGroupDao;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
-import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.scheduler.ReprogrammableService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -55,14 +53,10 @@ public class UpdateRetryLoggingService {
 
     private final MessageAttemptService messageAttemptService;
 
-    private final PModeProvider pModeProvider;
-
     @Autowired
     MessageRetentionDefaultService messageRetentionService;
 
     private final MessageGroupDao messageGroupDao;
-
-    private final MessageStatusDao messageStatusDao;
 
     private final ReprogrammableService reprogrammableService;
 
@@ -73,10 +67,8 @@ public class UpdateRetryLoggingService {
                                      UserMessageRawEnvelopeDao rawEnvelopeLogDao,
                                      UserMessageService userMessageService,
                                      MessageAttemptService messageAttemptService,
-                                     PModeProvider pModeProvider,
                                      MessageRetentionDefaultService messageRetentionService,
                                      MessageGroupDao messageGroupDao,
-                                     MessageStatusDao messageStatusDao,
                                      ReprogrammableService reprogrammableService) {
         this.backendNotificationService = backendNotificationService;
         this.userMessageLogDao = userMessageLogDao;
@@ -85,10 +77,8 @@ public class UpdateRetryLoggingService {
         this.rawEnvelopeLogDao = rawEnvelopeLogDao;
         this.userMessageService = userMessageService;
         this.messageAttemptService = messageAttemptService;
-        this.pModeProvider = pModeProvider;
         this.messageRetentionService = messageRetentionService;
         this.messageGroupDao = messageGroupDao;
-        this.messageStatusDao = messageStatusDao;
         this.reprogrammableService = reprogrammableService;
     }
 
@@ -110,7 +100,7 @@ public class UpdateRetryLoggingService {
      * Set a message as failed if it has expired
      *
      * @param userMessage      The userMessage to be checked for expiration
-     * @param userMessageLog    The userMessageLog to be checked for expiration
+     * @param userMessageLog   The userMessageLog to be checked for expiration
      * @param legConfiguration
      * @return true in case the message was set as expired
      */

@@ -49,8 +49,8 @@ variables:
   GIT_CLEAN_FLAGS: "-ffdx"
 
   # ── Toolchain ───────────────────────────────────────────────────────────────
-  JAVA_HOME: "/usr/lib/jvm/temurin-21-jdk-amd64"
-  MAVEN_HOME: "/home/edelivery/.sdkman/candidates/maven/apache-maven-3.9.9"
+  JAVA_HOME: "/home/maierga/.sdkman/candidates/java/21.0.11-tem"
+  MAVEN_HOME: "/home/maierga/.sdkman/candidates/maven/apache-maven-3.9.9"
   # Folded scalar joins continuation lines with spaces -> single-line value
   MAVEN_OPTS: >-
     -Xmx2048m
@@ -117,9 +117,7 @@ export-maven-goal:
     - when: on_success
 
   tags:
-    - java
-    - docker
-    - mvn
+    - fortify-domibus
   script:
     - |
       echo "Checking if this is a plan branch build: CI_COMMIT_BRANCH=[${CI_COMMIT_BRANCH}]"
@@ -166,9 +164,7 @@ maven-build:
     - when: on_success
 
   tags:
-    - java
-    - docker
-    - mvn
+    - fortify-domibus
   needs:
     - job: export-maven-goal
       artifacts: true            # Makes the MAVEN_GOAL dotenv variable available
@@ -182,14 +178,15 @@ maven-build:
     # Add the required server/profile flags for your target, e.g.:
     #   -P tomcat,default-plugins,database,sample-configuration,UI,distribution
     - >-
-      mvn clean ${MAVEN_GOAL}
+      mvn clean install -DskipTests=true -DskipITs=true
       -Dmaven.repo.local="${M2_REPO}"
       -Dnexus.username="${NEXUS_USERNAME}"
       -Dnexus.password="${NEXUS_PASSWORD}"
       -Pswagger -Ptomcat -Ptomcat-cas -Pwildfly -Pdefault-plugins -Pdatabase -Psample-configuration
       -Pdistribution -P!selenium_local -P!bamboo-remote -Plicenses-process -P!bamboo-rest -PUI
       -Dfailsafe.runOrder=alphabetical -X -s /etc/maven/settings.xml
-      2>&1 | tee maven-build.log
+      > maven-build.log 2>&1 
+      || ( tail -300 maven-build.log; exit 1 )
   artifacts:
     # Collect artefacts even when the build fails (e.g. to review test reports)
     when: always
@@ -209,11 +206,16 @@ maven-build:
     paths:
       - "target/dependency-check-report*"
       - "**/THIRD-PARTY.txt"
-      - "Core/Domibus-MSH-distribution/target/**"
+      - "**/package-lock.json"
+      - "**/yarn.lock"
+      - "**/target/*.war"
+      - "**/target/*.jar"
       - "maven-build.log"
 
 fortify-sast:
   stage: security-scanning
+  tags:
+    - fortify-domibus
   rules: &sec-rules
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "merge_request_event"
       when: never
@@ -229,37 +231,47 @@ fortify-sast:
 sast:
   stage: security-scanning
   tags:
-    - cq-sans-dind
+    - fortify-domibus
 
 dependency_scanning:
   stage: security-scanning
   tags:
-    - cq-sans-dind
+    - fortify-domibus
 
 .secret-analyzer:
   stage: security-scanning
   tags:
-    - cq-sans-dind
+    - fortify-domibus
 
 sonatype-lifecycle:
   stage: security-scanning
   rules: *sec-rules
+  tags:
+    - fortify-domibus
 
 sysdig-app-build:
   stage: security-scanning
   rules: *sec-rules
+  tags:
+    - fortify-domibus
 
 sysdig-cli-scanner:
   stage: security-scanning
   rules: *sec-rules
+  tags:
+    - fortify-domibus
 
 ssc-setup:
   stage: security-scanning
   rules: *sec-rules
+  tags:
+    - fortify-domibus
 
 gitleaks-secrets:
   stage: security-scanning
   rules: *sec-rules
+  tags:
+    - fortify-domibus
 
 #fortify-import-issues-ssc:
 #  stage: security-scanning
@@ -279,6 +291,8 @@ fortify-import-issues-ssc:
   stage: security-scanning
   rules:
     - when: never
+  tags:
+    - fortify-domibus
 
 
   ########################

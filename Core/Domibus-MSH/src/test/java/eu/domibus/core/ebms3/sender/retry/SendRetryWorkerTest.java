@@ -237,11 +237,11 @@ public class SendRetryWorkerTest {
             assertEquals(new HashSet<>(messageIds), attempted);
             assertEquals("The shared timeout should produce one cancellation warning", 1L, appender.list.stream()
                     .filter(event -> event.getLevel() == Level.WARN
-                            && event.getFormattedMessage().contains("Retry helpers still running after [1] seconds"))
+                            && event.getFormattedMessage().contains("Retry helper threads still running after [1] seconds"))
                     .count());
             assertEquals(1L, appender.list.stream()
                     .filter(event -> event.getLevel() == Level.WARN
-                            && event.getFormattedMessage().contains("counts from [2] cancelled helpers are unavailable"))
+                            && event.getFormattedMessage().contains("counts from [2] cancelled helper threads are unavailable"))
                     .count());
 
             new FullVerifications(domainContextProvider, authUtils) {{
@@ -377,7 +377,7 @@ public class SendRetryWorkerTest {
                 result = QUEUED_MESSAGEIDS;
 
                 domibusPropertyProvider.getIntegerProperty(DOMIBUS_MSH_RETRY_THREADS);
-                result = SendRetryWorker.WARN_RETRY_THREADS_THRESHOLD + 1;
+                result = 100;
 
                 retryJobContext.createCache("default");
                 result = cache;

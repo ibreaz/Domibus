@@ -21,8 +21,18 @@ import java.util.function.Function;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_RETRY_LEG_CONFIGURATION_CACHE_ENABLED;
 
 /**
- * Per-thread holder for a retry-batch {@link LegConfiguration} cache shared across
- * {@link SendRetryWorker}'s coordinator and helper threads.
+ * Manages leg configuration caching for a single {@link SendRetryWorker} execution.
+ *
+ * <p>Retry batches often contain many messages with the same routing information.
+ * Reusing their resolved {@link LegConfiguration} avoids repeated PMode matching
+ * and reduces the time spent preparing messages for enqueueing.</p>
+ *
+ * <p>This class manages the cache lifecycle and makes the shared cache available
+ * to the coordinator and helper threads through thread-local context, without
+ * passing it through each retry service call.</p>
+ *
+ * @author Silvia Perpegel
+ * @since 5.1.9-HF5
  */
 @Component
 public class RetryJobContext implements DomibusPropertyChangeListener, PModeEventListener {

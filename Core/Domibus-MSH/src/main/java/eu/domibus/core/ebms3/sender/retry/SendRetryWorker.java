@@ -38,8 +38,6 @@ public class SendRetryWorker extends DomibusQuartzJobBean {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(SendRetryWorker.class);
 
-    static final int WARN_RETRY_THREADS_THRESHOLD = 32;
-
     @Autowired
     protected RetryService retryService;
 
@@ -80,7 +78,9 @@ public class SendRetryWorker extends DomibusQuartzJobBean {
                 LOG.warn("Retry enqueue is sequential because the configured executor [{}] cannot accept helpers without blocking", taskExecutor == null ? "null" : taskExecutor.getClass().getName());
                 threads = 1;
             }
-            if (threads > 1 && configuredThreads > WARN_RETRY_THREADS_THRESHOLD) {
+            if (threads > 1 && configuredThreads > 32) {
+                // Warn if the configured number of threads is high, because it may increase contention for database connections and JMS sessions.
+                // It is unlikely in a typical deployment to need more than 4 threads to enqueue messages in parallel; 32 is high enough to warrant a warning.
                 LOG.warn("Configured property [{}] is set to [{}]; high values may increase contention for database connections and JMS sessions", DOMIBUS_MSH_RETRY_THREADS, configuredThreads);
             }
 

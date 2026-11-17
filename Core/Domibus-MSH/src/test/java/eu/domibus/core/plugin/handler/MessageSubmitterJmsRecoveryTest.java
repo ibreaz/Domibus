@@ -218,4 +218,96 @@ class MessageSubmitterJmsRecoveryTest {
         inOrder.verify(messageSubmitterHelper).persistSentMessage(userMessage, MessageStatus.SEND_ENQUEUED, partInfos, ProcessingType.PUSH, legConfiguration, backendName, null, null);
         inOrder.verify(asyncPayloadDownloadService).schedulePayloadsDownload(userMessage, partInfos, false);
     }
+
+    @Test
+    void submitMessagePreservesOuterJmsRecoveryScopeWhenAlreadyBoundToCurrentTransaction() throws Exception {
+        AuthUtils authUtils = mock(AuthUtils.class);
+        SplitAndJoinConfigurationService splitAndJoinConfigurationService = mock(SplitAndJoinConfigurationService.class);
+        PModeDefaultService pModeDefaultService = mock(PModeDefaultService.class);
+        SubmissionAS4Transformer transformer = mock(SubmissionAS4Transformer.class);
+        MessagingService messagingService = mock(MessagingService.class);
+        UserMessageLogDefaultService userMessageLogService = mock(UserMessageLogDefaultService.class);
+        DomibusPayloadManagerSpiProviderImpl payloadManagerSpiProvider = mock(DomibusPayloadManagerSpiProviderImpl.class);
+        ErrorLogService errorLogService = mock(ErrorLogService.class);
+        PModeProvider pModeProvider = mock(PModeProvider.class);
+        MessageIdGenerator messageIdGenerator = mock(MessageIdGenerator.class);
+        BackendMessageValidator backendMessageValidator = mock(BackendMessageValidator.class);
+        MessageExchangeService messageExchangeService = mock(MessageExchangeService.class);
+        MessageFragmentDao messageFragmentDao = mock(MessageFragmentDao.class);
+        UserMessageValidatorSpiService userMessageValidatorSpiService = mock(UserMessageValidatorSpiService.class);
+        UserMessageSecurityService userMessageSecurityService = mock(UserMessageSecurityService.class);
+        PartInfoService partInfoService = mock(PartInfoService.class);
+        MessageSubmitterHelper messageSubmitterHelper = mock(MessageSubmitterHelper.class);
+        TestMessageValidator testMessageValidator = mock(TestMessageValidator.class);
+        BackendConnectorService backendConnectorService = mock(BackendConnectorService.class);
+        DomibusPropertyProvider domibusPropertyProvider = mock(DomibusPropertyProvider.class);
+        AsyncPayloadDownloadService asyncPayloadDownloadService = mock(AsyncPayloadDownloadService.class);
+        JmsRecoveryService jmsRecoveryService = mock(JmsRecoveryService.class);
+
+        MessageSubmitterImpl messageSubmitter = new MessageSubmitterImpl(
+                authUtils,
+                splitAndJoinConfigurationService,
+                pModeDefaultService,
+                transformer,
+                messagingService,
+                userMessageLogService,
+                payloadManagerSpiProvider,
+                errorLogService,
+                pModeProvider,
+                messageIdGenerator,
+                backendMessageValidator,
+                messageExchangeService,
+                messageFragmentDao,
+                userMessageValidatorSpiService,
+                userMessageSecurityService,
+                partInfoService,
+                messageSubmitterHelper,
+                testMessageValidator,
+                backendConnectorService,
+                domibusPropertyProvider,
+                asyncPayloadDownloadService,
+                jmsRecoveryService
+        );
+
+        String messageId = "msg-nested@domibus.eu";
+        String backendName = "backendWSPlugin";
+        Submission submission = new Submission();
+        submission.setMessageId(messageId);
+        UserMessage userMessage = new UserMessage();
+        userMessage.setMessageId(messageId);
+        userMessage.setEntityId(84L);
+        List<PartInfo> partInfos = List.of();
+        LegConfiguration legConfiguration = mock(LegConfiguration.class);
+        MessageExchangeConfiguration exchangeConfig = new MessageExchangeConfiguration("agreement", "blue", "red", "service", "action", "leg");
+
+        when(backendConnectorService.isBackendConnectorEnabled(backendName)).thenReturn(true);
+        when(authUtils.isUnsecureLoginAllowed()).thenReturn(true);
+        when(transformer.transformFromSubmission(submission)).thenReturn(userMessage);
+        when(transformer.generatePartInfoList(submission)).thenReturn(partInfos);
+        when(pModeProvider.findProcessingType(userMessage)).thenReturn(ProcessingType.PUSH);
+        when(messageSubmitterHelper.determineInitialStatus(submission, partInfos, ProcessingType.PUSH)).thenReturn(MessageStatus.SEND_ENQUEUED);
+        when(pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH, null, null)).thenReturn(exchangeConfig);
+        when(pModeProvider.getLegConfigurationByName("leg")).thenReturn(legConfiguration);
+        when(splitAndJoinConfigurationService.useSplitAndJoin(legConfiguration)).thenReturn(false);
+        when(testMessageValidator.checkTestMessage(any(), any())).thenReturn(false);
+        when(jmsRecoveryService.isBoundToCurrentTransaction()).thenReturn(true);
+
+        doAnswer(invocation -> {
+            invocation.getArgument(0, Runnable.class).run();
+            return null;
+        }).when(messageSubmitterHelper).executeSaveMessage(any(Runnable.class), eq(backendName), eq(messageId), same(legConfiguration), eq(partInfos));
+
+        MessageSubmitResult result = messageSubmitter.submitMessage(submission, backendName);
+
+        assertNotNull(result);
+        assertEquals(messageId, result.getAs4MessageId());
+        assertEquals(84L, result.getMessageEntityId());
+        assertEquals(eu.domibus.common.MessageStatus.SEND_ENQUEUED, result.getMessageStatus());
+        verify(jmsRecoveryService, never()).executeWithJmsRecovery(any(), any(), any());
+        InOrder inOrder = inOrder(messagingService, jmsRecoveryService, messageSubmitterHelper, asyncPayloadDownloadService);
+        inOrder.verify(messagingService).storeMessagePayloads(userMessage, partInfos, MSHRole.SENDING, legConfiguration, backendName);
+        inOrder.verify(jmsRecoveryService).isBoundToCurrentTransaction();
+        inOrder.verify(messageSubmitterHelper).persistSentMessage(userMessage, MessageStatus.SEND_ENQUEUED, partInfos, ProcessingType.PUSH, legConfiguration, backendName, null, null);
+        inOrder.verify(asyncPayloadDownloadService).schedulePayloadsDownload(userMessage, partInfos, false);
+    }
 }

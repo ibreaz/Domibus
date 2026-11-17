@@ -449,6 +449,11 @@ public class MessageSubmitterImpl implements MessageSubmitter {
                                                    String backendName,
                                                    Boolean autoSendIfComplete,
                                                    DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
+        if (jmsRecoveryService.isBoundToCurrentTransaction()) {
+            LOG.debug("Joining active JMS recovery capture scope for message [{}]", messageId);
+            messageSubmitterHelper.persistSentMessage(userMessage, messageStatus, partInfos, processingType, legConfiguration, backendName, autoSendIfComplete, dynamicDiscoveryValueSource);
+            return;
+        }
         jmsRecoveryService.executeWithJmsRecovery(messageId,
                 () -> messageSubmitterHelper.persistSentMessage(userMessage, messageStatus, partInfos, processingType, legConfiguration, backendName, autoSendIfComplete, dynamicDiscoveryValueSource),
                 failure -> LOG.warn("JMS commit failed after message [{}] was persisted for sending; preserving the committed submission",

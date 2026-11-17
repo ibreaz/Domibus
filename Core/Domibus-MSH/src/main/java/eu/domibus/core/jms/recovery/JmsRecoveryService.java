@@ -75,6 +75,10 @@ public class JmsRecoveryService {
         }
     }
 
+    public boolean isBoundToCurrentTransaction() {
+        return jmsRecoveryCapture.isBoundToCurrentTransaction();
+    }
+
     private boolean canCaptureRecoveryMessages() {
         return !jmsRecoveryCapture.hasCaptureScopeOrTransactionContext();
     }

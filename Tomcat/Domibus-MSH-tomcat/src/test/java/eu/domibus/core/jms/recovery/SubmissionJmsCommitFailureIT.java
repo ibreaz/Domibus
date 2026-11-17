@@ -172,6 +172,56 @@ class SubmissionJmsCommitFailureIT extends AbstractJmsRecoveryIT {
     }
 
     @Test
+    void nestedSubmissionInsideBoundOuterTransactionPreservesOuterRecoveryScope() throws Exception {
+        String outerMessageId = "incoming-outer-" + UUID.randomUUID() + "@domibus.eu";
+        Submission submission = submissionUtil.createSubmission();
+        messageId = submission.getMessageId();
+        byte[] expectedPayload = readPayload(submission);
+        jmsRecoveryBrokerFaults.setBeforeCommit(() -> {
+            assertCommittedSubmission();
+            throw new TransactionRolledBackException("Injected local JMS commit failure after outer transaction database commit");
+        });
+
+        final MessageSubmitResult[] nestedResultHolder = new MessageSubmitResult[1];
+        jmsRecoveryService.executeWithJmsRecovery(outerMessageId,
+                () -> new TransactionTemplate(platformTransactionManager).executeWithoutResult(status -> {
+                    jmsRecoveryCapture.bindToCurrentTransaction();
+                    try {
+                        nestedResultHolder[0] = messageSubmitter.submitMessage(submission, BACKEND_CONNECTOR_NAME);
+                    } catch (Exception e) {
+                        throw new RuntimeException(e);
+                    }
+                }),
+                failure -> { });
+
+        assertEquals(1, jmsRecoveryBrokerFaults.getCommitAttempts());
+        Long messageEntityId = assertCommittedSubmission();
+        assertNotNull(nestedResultHolder[0]);
+        assertEquals(messageId, nestedResultHolder[0].getAs4MessageId());
+        assertEquals(messageEntityId, nestedResultHolder[0].getMessageEntityId());
+        Submission storedSubmission = messageRetriever.browseMessage(messageId, eu.domibus.common.MSHRole.SENDING);
+        assertArrayEquals(expectedPayload, readPayload(storedSubmission));
+        assertNull(jmsRecoveryBrokerFaults.receive(queueName), "The failed JMS transaction must not publish dispatch");
+
+        List<JmsRecoveryBatch> batches = inRecoveryTransaction(
+                () -> em.createQuery("select b from JmsRecoveryBatch b", JmsRecoveryBatch.class).getResultList());
+        assertEquals(1, batches.size());
+        assertEquals(outerMessageId, batches.get(0).getMessageId());
+
+        jmsRecoveryBrokerFaults.setBeforeCommit(() -> { });
+        jmsRecoveryBatchProcessor.recoverPendingBatches(domainContextProvider.getCurrentDomain());
+
+        Message recoveredDispatch = jmsRecoveryBrokerFaults.receive(queueName);
+        assertNotNull(recoveredDispatch, "Outer JMS recovery scope must publish the nested submission for dispatch");
+        assertEquals(messageId, recoveredDispatch.getStringProperty(MessageConstants.MESSAGE_ID));
+        assertEquals(messageEntityId.toString(), recoveredDispatch.getStringProperty(MessageConstants.MESSAGE_ENTITY_ID));
+        assertNull(jmsRecoveryBrokerFaults.receive(queueName));
+        assertTrue(inRecoveryTransaction(
+                () -> em.createQuery("select b from JmsRecoveryBatch b", JmsRecoveryBatch.class).getResultList()).isEmpty());
+        assertFalse(jmsRecoveryCapture.isCaptureScopeOpen());
+    }
+
+    @Test
     void sanitizerDispatchesCommittedSubmissionAfterSynchronizedJmsCommitFailsWhenJmsRecoveryDisabled() throws Exception {
         setRecoveryProperty(DOMIBUS_JMS_RECOVERY_ENABLED, "false");
         Submission submission = submissionUtil.createSubmission();

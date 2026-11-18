@@ -15,6 +15,7 @@ import eu.domibus.core.metrics.Timer;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import eu.domibus.logging.MDCKey;
 import org.apache.commons.lang3.BooleanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -29,6 +30,7 @@ import java.util.List;
 import java.util.function.Supplier;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
+import static eu.domibus.logging.DomibusLogger.*;
 import static java.util.concurrent.TimeUnit.MINUTES;
 
 /**
@@ -76,6 +78,7 @@ public class RetryDefaultService implements RetryService {
      */
     @Override
     @Transactional
+    @MDCKey({MDC_MESSAGE_ID, MDC_MESSAGE_ROLE, MDC_MESSAGE_ENTITY_ID, MDC_FROM, MDC_TO, MDC_SERVICE, MDC_ACTION, MDC_CONVERSATION_ID})
     public boolean enqueueMessage(long messageEntityId) {
         try {
             return doEnqueueMessage(messageEntityId);
@@ -94,6 +97,9 @@ public class RetryDefaultService implements RetryService {
         LOG.trace("Enqueueing message for retrial with entityId [{}]", messageEntityId);
 
         final UserMessage userMessage = userMessageDao.findByEntityId(messageEntityId);
+        LOG.putMDC(MDC_MESSAGE_ID, userMessage.getMessageId());
+        LOG.putMDC(MDC_MESSAGE_ENTITY_ID, String.valueOf(userMessage.getEntityId()));
+
         if (userMessage.isSourceMessage()) {
             LOG.debug("Source message [{}] not scheduled for retry.", userMessage.getMessageId());
             return false;

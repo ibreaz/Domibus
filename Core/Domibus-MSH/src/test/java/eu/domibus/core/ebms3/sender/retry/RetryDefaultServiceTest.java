@@ -182,6 +182,9 @@ public class RetryDefaultServiceTest {
             userMessage.getMessageId();
             result = messageId;
 
+            userMessage.getEntityId();
+            result = messageEntityId;
+
             userMessageDao.findByEntityId(messageEntityId);
             result = userMessage;
 
@@ -225,6 +228,9 @@ public class RetryDefaultServiceTest {
         new Expectations() {{
             userMessage.getMessageId();
             result = messageId;
+
+            userMessage.getEntityId();
+            result = messageEntityId;
 
             userMessageDao.findByEntityId(messageEntityId);
             result = userMessage;

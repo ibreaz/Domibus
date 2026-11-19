@@ -71,6 +71,18 @@ dependency_scanning:
   tags:
     - cq-sans-dind
 
+# The global JAVA_HOME / MAVEN_HOME / MAVEN_OPTS point to paths on the build host
+# and do not exist inside the gemnasium-maven image, which makes the analyzer's
+# Maven run fail (no gemnasium-maven-plugin.json is produced). Reset them so the
+# analyzer uses its own JDK (DS_JAVA_VERSION) and Maven.
+gemnasium-maven-dependency_scanning:
+  variables:
+    JAVA_HOME: ""
+    MAVEN_HOME: ""
+    MAVEN_OPTS: "-Xmx2048m"
+    # Prints the analyzer's Maven output; remove once the job is green.
+    SECURE_LOG_LEVEL: "debug"
+
 .secret-analyzer:
   stage: security-scanning
   tags:

@@ -4,6 +4,7 @@ import eu.domibus.api.message.validation.UserMessageValidatorServiceDelegate;
 import eu.domibus.api.message.validation.UserMessageValidatorSpiService;
 import eu.domibus.api.plugin.DomibusApiSpiVersionException;
 import eu.domibus.configuration.spi.DomibusConfigurationManagerSpi;
+import eu.domibus.configuration.spi.DomibusConfigurationSpiVersionMetadataException;
 import eu.domibus.configuration.spi.DomibusConfigurationSpiVersionProvider;
 import eu.domibus.core.configuration.DomibusConfigurationProviderFileSystem;
 import eu.domibus.core.crypto.DefaultDomainCryptoServiceSpiImpl;
@@ -16,6 +17,7 @@ import eu.domibus.core.payload.persistence.DatabasePayloadManagerSpi;
 import eu.domibus.core.plugin.classloader.PluginClassLoader;
 import eu.domibus.core.spi.DomibusMshSpiVersionProvider;
 import eu.domibus.core.spi.payload.DomibusPayloadManagerSpi;
+import eu.domibus.ext.domain.DomibusVersionMetadataException;
 import eu.domibus.plugin.BackendConnector;
 import eu.domibus.plugin.DomibusPluginApiVersionProvider;
 import eu.domibus.plugin.PluginApiVersionReader;
@@ -439,6 +441,9 @@ public class DomibusApiSpiVersionValidatorIT {
             // A supported version must still be rejected when its resource path is duplicated.
             DomibusApiSpiVersionException exception = Assertions.assertThrows(DomibusApiSpiVersionException.class,
                     validator::validateApiAndSpiVersions);
+            Assertions.assertInstanceOf(DomibusVersionMetadataException.class, exception.getCause());
+            Assertions.assertTrue(exception.getMessage().contains("[CollidingIamExtension]"), exception.getMessage());
+            Assertions.assertTrue(exception.getMessage().contains("[domibus-iam-spi]"), exception.getMessage());
             Assertions.assertTrue(exception.getMessage().contains(resourcePath), exception.getMessage());
             Assertions.assertTrue(exception.getMessage().contains("occurs more than once"), exception.getMessage());
         }
@@ -473,6 +478,9 @@ public class DomibusApiSpiVersionValidatorIT {
 
             DomibusApiSpiVersionException exception = Assertions.assertThrows(DomibusApiSpiVersionException.class,
                     validator::validateApiAndSpiVersions);
+            Assertions.assertInstanceOf(DomibusConfigurationSpiVersionMetadataException.class, exception.getCause());
+            Assertions.assertTrue(exception.getMessage().contains("[CollidingConfigExtension]"), exception.getMessage());
+            Assertions.assertTrue(exception.getMessage().contains("[domibus-configuration-spi]"), exception.getMessage());
             Assertions.assertTrue(exception.getMessage().contains(resourcePath), exception.getMessage());
             Assertions.assertTrue(exception.getMessage().contains("occurs more than once"), exception.getMessage());
         }

@@ -3,7 +3,10 @@
 OpenTelemetry (OTEL) collects three kinds of data, called signals: traces, metrics
 and logs. They answer different questions and are exploited in different ways.
 This section goes through each of them, says what the proof of concept (PoC)
-exercised, and lists the concrete uses found for Domibus.
+exercised, and lists the concrete uses found for Domibus. For Domibus, OTEL is
+used for traces (and the agent's own metrics); the log lines are not sent
+through OTEL but keep being collected by Logstash. Linking them to the traces
+was not done in the PoC and can be added with little effort (see "Logs").
 
 A fourth topic runs through all three: the business context attached to the data.
 A duration is only useful if we know which user message, which party and which
@@ -32,9 +35,11 @@ OTEL data (Grafana, Jaeger, commercial monitoring products) could be used
 instead without changing anything in Domibus.
 
 Everything in this section is optional. Nothing is exported until the user
-enables OTEL, and the traces and logs described below only exist for users who
-run a collector and a monitoring tool next to Domibus. Users who do not, keep
-the figures Domibus shows today (see the feasibility section).
+enables OTEL, and the traces described below only exist for users who run a
+collector and a monitoring tool next to Domibus. In a first phase this
+is also where the statistics of Domibus are read: Dropwizard is removed
+together with the `/domibus/metrics` page, JMX and `statistic.log`, and the
+same statistics are computed from the traces (see the feasibility section).
 
 ## Traces: the story of one user message
 
@@ -89,11 +94,37 @@ The OpenTelemetry collector then copies the C2 message id into the same field
 Domibus uses for the exchange id, so the STI stage appears on the same
 dashboard row without any change in STI or in the dashboards.
 
+Main findings of the analysis of the propagation over JMS:
+
+- The trace id is created by the agent on C3 when the user message arrives
+  over HTTP, since C2 sends no trace context. One agent setting on C3 is
+  needed so that the HTTP reception and the processing in Domibus, which runs
+  on a WebLogic work manager thread, stay in the same trace.
+- The trace id travels in a single JMS message property, `traceparent`,
+  written and read by the agent. No application code is involved, in Domibus
+  or in the STI.
+- The exchange id is not carried in the JMS messages. Each side computes it
+  from the business ids it already has (the user message id, or the
+  `messageId` and `refToMessageId` properties of the JMS messages).
+- The trace stops at the systems without an agent: C2 and the UUMDS PDP
+  receive the trace context over HTTP but do not record anything.
+
+The detailed flow is in `analysis/trace-propagation-over-jms.md`: where the
+trace id is created, the JMS message property that carries it on each queue,
+the points where the exchange id is set, and the fields where these values are
+stored. Raw JMS messages captured during one exchange are kept next to it as
+evidence.
+
 ## Metrics: counts and durations over time
 
 A metric is a running total kept inside the application - how many times
 something happened, how long it took, how much of something is in use -
 exported at a fixed interval. This is what Dropwizard provides today.
+
+In a first phase Domibus does not produce metrics of its own once Dropwizard
+is removed: the same statistics are computed from the traces, as shown below.
+The kinds of metrics are described here because they are the way to add
+metrics later, if needed (see the feasibility section).
 
 OTEL has four kinds of metrics, each suited to one kind of question:
 
@@ -123,66 +154,60 @@ What the PoC showed:
 
 What the PoC did not do:
 
-- The existing Dropwizard timers and counters were not converted to OTEL
-  metrics. This is the mechanical part of a replacement and is covered in the
-  feasibility section.
+- The operations measured today by the Dropwizard timers and counters (for
+  example the deletion of user messages) were not recorded as spans. This is
+  the mechanical part of removing Dropwizard and is covered in the feasibility
+  section.
 
-Why keep metrics next to traces: metrics answer "how many today, what is the
-real p99" with exact totals; traces answer "what happened to this one user
-message". Both are needed. The relation between the two under high volume is
-discussed in the performance section.
+When metrics become necessary: as long as every user message is traced, the
+traces give exact counts and percentiles, and they also answer "what happened
+to this one user message". If sampling has to be turned on because of the
+volume, the figures computed from traces become estimates, and OTEL metrics
+have to be added to keep exact totals. This is discussed in the performance
+section.
 
-## Logs: the existing log lines, linked to the rest
+## Logs: the existing log lines, not yet linked to the traces
 
-The PoC added an OTEL appender to the Domibus logging configuration (logback).
-Through it, every log line is sent to the same store as the traces, stamped
-with the trace id and span id of the user message being processed at that
-moment.
+The log lines are not instrumented with OTEL. They are written to the log
+files and collected by Logstash, as today. The link between a log line and the
+trace of the user message being processed when the line was written is not
+automatic: Logstash does not know about the traces, and the format of the
+Domibus log lines contains the message id and the domain, but no trace id.
+This link was not made in the PoC. Today, the log lines of a user message are
+found by searching on its message id.
 
-What the PoC showed:
+The link can be added with relatively little effort, without Domibus code:
 
-- In the demo window (12 minutes) about 139,000 Domibus log lines were
-  collected, 99% of them with a trace id. From any stage in a trace one can
-  open the log lines written during that stage, and from a log line one can
-  open the trace of the user message it belongs to. Today this is done by
-  searching the log files by message id by hand.
-- The log explorer in Kibana gives the split per log level over time and
-  full-text search across all the collected lines.
+- Add the trace id and span id to the format of the log lines. The OTEL agent
+  already makes them available to the logging configuration (logback), so
+  this is a one-line change in that configuration. The log file on disk keeps
+  its content, with one more field per line.
+- Extend the Logstash parsing to extract the new field and store it under the
+  same name as the trace id of the traces, so that the monitoring tool (Kibana
+  or another) can open the log lines of a trace and the trace of a log line.
 
-Limits found:
+The log level has no influence on the traces. The spans are created by the
+agent and by the recording points added in Domibus whatever the log level is;
+the log level only decides how many log lines are written. Once the trace id
+is in the format, every line written during the processing of a user message
+carries it, at any level.
 
-- The number of log lines shipped is much higher than the number of trace
-  records, especially at debug level. The log level to use with OTEL in
-  production is discussed in the performance section.
-
-### Two ways to link the log lines to the traces
-
-The link between a log line and its trace only needs the trace id on the log
-line. There are two ways to get it there:
-
-- Ship the log lines through the OTEL appender, as done in the PoC. The lines
-  travel with the traces through the OTEL collector, and the trace id and span
-  id arrive as separate fields, with no parsing needed.
-- Keep the existing collection of the log files and add the trace id and span
-  id to the format of the log lines. The OTEL agent already makes them
-  available to the logging configuration, so this is a one-line change in
-  that configuration, with no Domibus code. The existing collection only has
-  to extract the new field and store it under the same name as the trace id
-  of the traces, so that the monitoring tool can link the two.
-
-The first way suits a user with no log collection in place, the second one a
-user who already has one. In both cases the log file on disk stays as it is.
+Sending the log lines through an OTEL appender in the logging configuration
+was also tested, but it was not needed in the end.
 
 ## Summary
 
 | Category | Exploited in the PoC | Main value for Domibus |
 |---|---|---|
 | Traces | Yes, extensively | Timeline of one user message; queue time vs. processing time; list of the slowest user messages with access to their trace; Domibus and STI timings on the same row |
-| Metrics | Partly: derived from traces, plus the agent's JVM and HTTP metrics | Exact counts and percentiles; replaces Dropwizard once the existing timers are converted |
-| Logs | Yes, through an OTEL appender in the logging configuration | Every log line linked to the trace of its user message, through the OTEL appender or through the trace id added to the existing log files |
+| Metrics | Partly: derived from traces, plus the agent's JVM and HTTP metrics | Not needed from Domibus in a first phase: the statistics Dropwizard gives today come from the traces, exact as long as there is no sampling; JVM and HTTP metrics come from the agent; Domibus metrics can be added later with OTEL if needed |
+| Logs | No: collected by Logstash as today, not linked to the traces | Every log line linked to the trace of its user message, once the trace id is added to the format of the log lines and extracted by Logstash (not done in the PoC, small configuration change) |
 | Business context (attributes) | Yes | Makes every view filterable by user message, domain and party; the base of all the above |
 
-The categories with proven value today are traces, the business context
-attached to them, and the link from logs to traces. Metrics are needed for
-exactness and continuity with what Dropwizard gives; converting the existing
-timers is the remaining piece of work.
+The categories with proven value today are traces and the business context
+attached to them. The link from log lines to traces is a small addition still
+to be made. Traces also take over the
+statistics of Dropwizard, which is removed from Domibus; recording the
+operations measured today as spans is the remaining piece of work. Metrics
+produced by Domibus are not needed in a first phase and can be added with
+OTEL if sampling or another need requires them.

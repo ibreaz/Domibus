@@ -14,10 +14,12 @@ import org.springframework.core.annotation.Order;
 import org.springframework.web.WebApplicationInitializer;
 import org.springframework.web.context.request.RequestContextListener;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
+import org.springframework.web.filter.CharacterEncodingFilter;
 import org.springframework.web.filter.DelegatingFilterProxy;
 import org.springframework.web.servlet.DispatcherServlet;
 
 import jakarta.servlet.*;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 import static eu.domibus.core.spring.DomibusSessionInitializer.SESSION_INITIALIZER_ORDER;
@@ -32,6 +34,8 @@ import static jakarta.servlet.DispatcherType.*;
 public class DomibusApplicationInitializer implements WebApplicationInitializer {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DomibusApplicationInitializer.class);
+
+    protected static final String CHARACTER_ENCODING_FILTER_NAME = "characterEncodingFilter";
 
     @Override
     public void onStartup(ServletContext servletContext) throws ServletException {
@@ -65,6 +69,9 @@ public class DomibusApplicationInitializer implements WebApplicationInitializer 
         sessionTrackingModes.add(SessionTrackingMode.COOKIE);
         servletContext.setSessionTrackingModes(sessionTrackingModes);
 
+        // before any filter reading the request parameters
+        configureCharacterEncoding(servletContext);
+
         // Use the Spring shutdown filter to reject new HTTP requests with 503 when Tomcat starts stopping.
         // This includes /services/msh probes so load balancers can stop routing traffic to this node.
         FilterRegistration.Dynamic shutdownFilter = servletContext.addFilter("domibusShutdownFilter", DelegatingFilterProxy.class);
@@ -87,6 +94,15 @@ public class DomibusApplicationInitializer implements WebApplicationInitializer 
         cxfServlet.setInitParameters(initParams);
 
         configureMetrics(servletContext);
+    }
+
+    /**
+     * WebLogic and WildFly decode the requests without charset as ISO-8859-1.
+     */
+    protected void configureCharacterEncoding(ServletContext servletContext) {
+        CharacterEncodingFilter characterEncodingFilter = new CharacterEncodingFilter(StandardCharsets.UTF_8.name());
+        FilterRegistration.Dynamic registration = servletContext.addFilter(CHARACTER_ENCODING_FILTER_NAME, characterEncodingFilter);
+        registration.addMappingForUrlPatterns(EnumSet.of(REQUEST), false, "/*");
     }
 
     protected void configureMetrics(ServletContext servletContext) {

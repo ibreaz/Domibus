@@ -3,6 +3,7 @@ package eu.domibus.core.spring;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.configuration.spi.DomibusResource;
+import eu.domibus.core.property.PropertiesFileDecoder;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.IOUtils;
 import org.springframework.core.io.ByteArrayResource;
@@ -11,7 +12,6 @@ import org.springframework.core.io.Resource;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
@@ -64,7 +64,7 @@ public class DomibusResourceUtil {
         List<String> lines = new ArrayList<>();
 
         final byte[] fileContentBytes = domibusResourceToByteArray(domibusResource);
-        final String fileContent = new String(fileContentBytes, StandardCharsets.UTF_8);
+        final String fileContent = PropertiesFileDecoder.decode(fileContentBytes, domibusResource.getLocation());
 
         try (Scanner scanner = new Scanner(fileContent)) {
             while (scanner.hasNextLine()) {

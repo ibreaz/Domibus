@@ -13,6 +13,7 @@ import eu.domibus.api.util.FaultyDatabaseSchemaNameException;
 import eu.domibus.configuration.spi.DomibusConfigurationManagerSpi;
 import eu.domibus.configuration.spi.DomibusResource;
 import eu.domibus.core.configuration.DomibusConfigurationManagerSpiProvider;
+import eu.domibus.core.property.PropertiesFileDecoder;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
@@ -280,8 +281,7 @@ public class DbSchemaUtilImpl implements DbSchemaUtil {
         final DomibusResource domainPropertyResource = domibusConfigurationProvider.getResource(domainConfigurationPropertyFile, domainConfigurationPropertyFile);
 
         try (InputStream inputStream = domainPropertyResource.getInputStream()) {
-            Properties properties = new Properties();
-            properties.load(inputStream);
+            Properties properties = PropertiesFileDecoder.load(inputStream, domainPropertyResource.getLocation());
             return properties.getProperty(domain.getCode() + "." + DOMIBUS_DATABASE_SCHEMA);
         } catch (IOException ex) {
             LOG.warn("Could not load properties from file [{}] to get the database schema name.", domainPropertyResource.getLocation());

@@ -655,7 +655,7 @@ public class PropertyChangeManager {
             if (inputStream == null) {
                 return new ArrayList<>();
             }
-            return domibusIoUtil.readLines(inputStream);
+            return domibusIoUtil.readLines(inputStream, configurationFileResource.getLocation());
         } catch (IOException e) {
             throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "Could not read lines from resource [" + configurationFileResource + "]", e);
         }

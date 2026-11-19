@@ -7,7 +7,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.core.env.PropertySource;
 
 import java.io.IOException;
-import java.io.Reader;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
@@ -66,9 +66,8 @@ public class PropertyUtils {
                 throw new DomibusPropertyException("The properties file is missing at [" + path + "]");
             }
 
-            Properties properties = new Properties();
-            try (Reader reader = Files.newBufferedReader(path)) {
-                properties.load(reader);
+            try (InputStream inputStream = Files.newInputStream(path)) {
+                Properties properties = PropertiesFileDecoder.load(inputStream, path.toString());
                 if(properties.containsKey(propertyName)) {
                     propertyValue = properties.getProperty(propertyName);
                     LOG.info("Found a file property having the value of [{}]", propertyValue);

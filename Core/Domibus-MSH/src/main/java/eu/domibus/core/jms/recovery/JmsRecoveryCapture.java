@@ -87,11 +87,6 @@ public class JmsRecoveryCapture {
         LOG.debug("Bound JMS recovery capture to the current transaction");
     }
 
-    public boolean isBoundToCurrentTransaction() {
-        JmsRecoveryContext jmsRecoveryContext = jmsRecoveryContextThreadLocal.get();
-        return jmsRecoveryContext != null && isBoundToCurrentTransaction(jmsRecoveryContext);
-    }
-
     private boolean isBoundToCurrentTransaction(JmsRecoveryContext jmsRecoveryContext) {
         if (!jmsRecoveryContext.isActive() || !TransactionSynchronizationManager.isActualTransactionActive()
                 || !TransactionSynchronizationManager.isSynchronizationActive()) {

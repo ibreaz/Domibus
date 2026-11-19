@@ -837,13 +837,18 @@ public class CachingPModeProvider extends PModeProvider {
 
     @Override
     public LegConfiguration getLegConfiguration(final String pModeKey) {
-        final String legKey = this.getLegConfigurationNameFromPModeKey(pModeKey);
+        final String legName = this.getLegConfigurationNameFromPModeKey(pModeKey);
+        return getLegConfigurationByName(legName);
+    }
+
+    @Override
+    public LegConfiguration getLegConfigurationByName(final String legName) {
         for (final LegConfiguration legConfiguration : this.getConfiguration().getBusinessProcesses().getLegConfigurations()) {
-            if (equalsIgnoreCase(legConfiguration.getName(), legKey)) {
+            if (equalsIgnoreCase(legConfiguration.getName(), legName)) {
                 return legConfiguration;
             }
         }
-        throw new ConfigurationException("no matching legConfiguration found with name: " + legKey);
+        throw new ConfigurationException("no matching legConfiguration found with name: " + legName);
     }
 
     @Override

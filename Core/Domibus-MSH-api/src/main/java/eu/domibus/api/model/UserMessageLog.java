@@ -18,6 +18,7 @@ import java.util.Date;
                         "from UserMessageLog userMessageLog " +
                         "where userMessageLog.entityId >= :MIN_ENTITY_ID " +
                         "and userMessageLog.entityId < :MAX_ENTITY_ID " +
+                        "and userMessageLog.creationTime >= :MIN_CREATION_TIME " +
                         "and userMessageLog.messageStatus = :WAITING_FOR_RETRY " +
                         "and userMessageLog.nextAttempt < :CURRENT_TIMESTAMP " +
                         "and 1 <= userMessageLog.sendAttempts " +

@@ -11,16 +11,20 @@ import java.util.List;
  */
 public interface PModeEventListener {
 
-    String getName();
+    default String getName() {
+        return this.getClass().getName();
+    }
 
     void onRefreshPMode();
 
 
-    void afterDynamicDiscoveryLookup(String finalRecipientValue,
+    default void afterDynamicDiscoveryLookup(String finalRecipientValue,
                                      String finalRecipientUrl,
                                      String partyName,
                                      String partyType,
                                      List<String> partyProcessNames,
                                      String certificateCn,
-                                     final X509Certificate certificate);
+                                     final X509Certificate certificate) {
+        // do nothing if not implemented
+    }
 }

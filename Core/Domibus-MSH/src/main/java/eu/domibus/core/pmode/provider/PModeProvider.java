@@ -513,29 +513,27 @@ public abstract class PModeProvider {
 
     public abstract LegConfiguration getLegConfiguration(String pModeKey);
 
-    public LegConfiguration getLegConfiguration(UserMessage userMessage, MSHRole role) {
-        return getLegConfiguration(userMessage, role, null);
-    }
+    public abstract LegConfiguration getLegConfigurationByName(String legName);
 
     public LegConfiguration getLegConfiguration(UserMessage userMessage, MSHRole role, ProcessingType processingType) {
-        String pModeKey;
-        LegConfiguration legConfiguration = null;
+        final MessageExchangeConfiguration messageExchangeConfiguration;
         final String messageId = userMessage.getMessageId();
         try {
-            pModeKey = findUserMessageExchangeContext(userMessage, role, false, processingType).getPmodeKey();
+            messageExchangeConfiguration = findUserMessageExchangeContext(userMessage, role, false, processingType);
         } catch (EbMS3Exception e) {
             LOG.debug("PMode key not found for message: [{}]", messageId, e);
             return null;
         }
-        LOG.debug("PMode key found: [{}]", pModeKey);
+        LOG.debug("PMode key found: [{}]", messageExchangeConfiguration.getPmodeKey());
 
         try {
-            legConfiguration = getLegConfiguration(pModeKey);
-            LOG.debug("Found leg [{}] for PMode key [{}]", legConfiguration.getName(), pModeKey);
+            LegConfiguration legConfiguration = getLegConfigurationByName(messageExchangeConfiguration.getLeg());
+            LOG.debug("Found leg [{}]", legConfiguration.getName());
+            return legConfiguration;
         } catch (ConfigurationException e) {
             LOG.debug("LegConfiguration not found for message: [{}]", messageId, e);
+            return null;
         }
-        return legConfiguration;
     }
 
     public abstract boolean isMpcExistant(String mpc);

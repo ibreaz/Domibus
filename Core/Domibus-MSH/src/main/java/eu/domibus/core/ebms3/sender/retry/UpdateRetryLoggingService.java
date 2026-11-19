@@ -7,16 +7,12 @@ import eu.domibus.api.model.splitandjoin.MessageGroupEntity;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.common.model.configuration.LegConfiguration;
-import eu.domibus.core.ebms3.EbMS3Exception;
-import eu.domibus.core.exception.ConfigurationException;
-import eu.domibus.core.message.MessageStatusDao;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.message.UserMessageLogDefaultService;
 import eu.domibus.core.message.nonrepudiation.UserMessageRawEnvelopeDao;
 import eu.domibus.core.message.retention.MessageRetentionDefaultService;
 import eu.domibus.core.message.splitandjoin.MessageGroupDao;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
-import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.scheduler.ReprogrammableService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -57,14 +53,10 @@ public class UpdateRetryLoggingService {
 
     private final MessageAttemptService messageAttemptService;
 
-    private final PModeProvider pModeProvider;
-
     @Autowired
     MessageRetentionDefaultService messageRetentionService;
 
     private final MessageGroupDao messageGroupDao;
-
-    private final MessageStatusDao messageStatusDao;
 
     private final ReprogrammableService reprogrammableService;
 
@@ -75,10 +67,8 @@ public class UpdateRetryLoggingService {
                                      UserMessageRawEnvelopeDao rawEnvelopeLogDao,
                                      UserMessageService userMessageService,
                                      MessageAttemptService messageAttemptService,
-                                     PModeProvider pModeProvider,
                                      MessageRetentionDefaultService messageRetentionService,
                                      MessageGroupDao messageGroupDao,
-                                     MessageStatusDao messageStatusDao,
                                      ReprogrammableService reprogrammableService) {
         this.backendNotificationService = backendNotificationService;
         this.userMessageLogDao = userMessageLogDao;
@@ -87,10 +77,8 @@ public class UpdateRetryLoggingService {
         this.rawEnvelopeLogDao = rawEnvelopeLogDao;
         this.userMessageService = userMessageService;
         this.messageAttemptService = messageAttemptService;
-        this.pModeProvider = pModeProvider;
         this.messageRetentionService = messageRetentionService;
         this.messageGroupDao = messageGroupDao;
-        this.messageStatusDao = messageStatusDao;
         this.reprogrammableService = reprogrammableService;
     }
 
@@ -112,7 +100,7 @@ public class UpdateRetryLoggingService {
      * Set a message as failed if it has expired
      *
      * @param userMessage      The userMessage to be checked for expiration
-     * @param userMessageLog    The userMessageLog to be checked for expiration
+     * @param userMessageLog   The userMessageLog to be checked for expiration
      * @param legConfiguration
      * @return true in case the message was set as expired
      */
@@ -150,28 +138,6 @@ public class UpdateRetryLoggingService {
             userMessageService.scheduleSplitAndJoinSendFailed(messageGroup.getGroupId(), "Message fragment [" + messageId + "] has failed to be sent");
         }
     }
-
-    public LegConfiguration getLegConfiguration(UserMessage userMessage) {
-        String pModeKey;
-        LegConfiguration legConfiguration = null;
-        final String messageId = userMessage.getMessageId();
-        try {
-            pModeKey = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING).getPmodeKey();
-        } catch (EbMS3Exception e) {
-            LOG.debug("PMode key not found for message: [{}]", messageId, e);
-            return null;
-        }
-        LOG.debug("PMode key found: [{}]", pModeKey);
-
-        try {
-            legConfiguration = pModeProvider.getLegConfiguration(pModeKey);
-            LOG.debug("Found leg [{}] for PMode key [{}]", legConfiguration.getName(), pModeKey);
-        } catch (ConfigurationException e) {
-            LOG.debug("LegConfiguration not found for message: [{}]", messageId, e);
-        }
-        return legConfiguration;
-    }
-
 
     protected void updateRetryLogging(final UserMessage userMessage, final LegConfiguration legConfiguration, MessageStatus messageStatus, final MessageAttempt messageAttempt, Throwable throwable) {
         LOG.debug("Updating retry for message");

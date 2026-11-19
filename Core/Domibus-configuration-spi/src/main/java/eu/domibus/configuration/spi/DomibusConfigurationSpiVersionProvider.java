@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Properties;
 
 import static java.lang.System.Logger.Level.DEBUG;
+import static java.lang.System.Logger.Level.WARNING;
 
 /**
  * Interface implemented by Configuration SPI implementations to declare the Maven dependency version
@@ -50,10 +51,11 @@ public interface DomibusConfigurationSpiVersionProvider {
     /**
      * Returns the version declared in the component's validated resource.
      *
-     * @param resourcePath the path to the version properties file on classpath
+     * @param resourcePath the path to the version properties file relative to the classpath root,
+     *                     without a leading slash; passed unchanged to the classloader
      * @param propertyName the name of the property key containing the version
      * @return the trimmed version, or null if owned metadata is missing, blank or unreadable
-     * @throws IllegalStateException if the resource path occurs more than once on the component classpath
+     * @throws DomibusConfigurationSpiVersionMetadataException if the resource path occurs more than once on the component classpath
      */
     default String readVersionProperty(String resourcePath, String propertyName) {
         if (resourcePath == null || resourcePath.isBlank() || propertyName == null || propertyName.isBlank()) {
@@ -61,9 +63,9 @@ public interface DomibusConfigurationSpiVersionProvider {
             return null;
         }
         try {
-            URL resource = findUniqueVersionResource(removeLeadingSlashes(resourcePath));
+            URL resource = findUniqueVersionResource(resourcePath);
             if (resource == null) {
-                LOGGER.log(DEBUG, "No component-owned version resource found for [{0}].", resourcePath);
+                LOGGER.log(WARNING, "No component-owned version resource found for [{0}].", resourcePath);
                 return null;
             }
             return loadVersionProperty(resource, propertyName);
@@ -74,20 +76,13 @@ public interface DomibusConfigurationSpiVersionProvider {
     }
 
     /**
-     * Removes leading slashes so the resource path is relative to the classpath root.
-     */
-    private String removeLeadingSlashes(String resourcePath) {
-        return resourcePath.replaceFirst("^/+", "");
-    }
-
-    /**
      * Uses normal classloader lookup, rejecting duplicate paths and resources owned by another component.
      * A single matching resource is insufficient: it can belong to Core when an extension omits its file.
      */
     private URL findUniqueVersionResource(String resourcePath) throws IOException {
         List<URL> resources = Collections.list(getClass().getClassLoader().getResources(resourcePath));
         if (resources.size() > 1) {
-            throw new IllegalStateException("Version resource [" + resourcePath + "] occurs more than once on the component classpath: " + resources);
+            throw new DomibusConfigurationSpiVersionMetadataException("Version resource [" + resourcePath + "] occurs more than once on the component classpath: " + resources);
         }
         if (resources.isEmpty() || !isResourceOwnedByComponent(resources.get(0))) {
             LOGGER.log(DEBUG, "Version resource [{0}] is absent from the component's own archive.", resourcePath);

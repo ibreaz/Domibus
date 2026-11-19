@@ -278,6 +278,21 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
     }
 
     @Transactional(readOnly = true)
+    public UserMessageLog findByEntityIdWithUserMessage(final long entityId) {
+        final TypedQuery<UserMessageLog> query = em.createNamedQuery("UserMessageLog.findByEntityIdWithUserMessage", UserMessageLog.class);
+        query.setParameter(STR_MESSAGE_ENTITY_ID, entityId);
+        final UserMessageLog log = DataAccessUtils.singleResult(query.getResultList());
+        if (log != null) {
+            initializeChildren(log); //initialize values from the 2nd level cache
+            final UserMessage message = log.getUserMessage();
+            if (message != null) {
+                UserMessageDao.initializeChildren(message); // initialize values from 2nd level cache; message properties are queried
+            }
+        }
+        return log;
+    }
+
+    @Transactional(readOnly = true)
     public UserMessageLog findByEntityId(final Long entityId) {
         try {
             final UserMessageLog userMessageLog = super.read(entityId);

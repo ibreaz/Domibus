@@ -459,14 +459,19 @@ public class MessageSubmitterImpl implements MessageSubmitter {
                                                      LegConfiguration legConfiguration, String backendName,
                                                      Boolean autoSendIfComplete,
                                                      DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
-        if (jmsRecoveryService.isBoundToCurrentTransaction()) {
-            LOG.debug("Joining outer JMS recovery capture scope for nested submission of message [{}]", messageId);
+        if (jmsRecoveryService.isCaptureScopeOpen()) {
+            LOG.debug("Preserving outer JMS recovery capture scope during nested submission of message [{}]", messageId);
             messageSubmitterHelper.persistSentMessage(userMessage, messageStatus, partInfos, processingType, legConfiguration, backendName, autoSendIfComplete, dynamicDiscoveryValueSource);
             return;
         }
         jmsRecoveryService.executeWithJmsRecovery(messageId,
-                () -> messageSubmitterHelper.persistSentMessage(userMessage, messageStatus, partInfos, processingType, legConfiguration, backendName, autoSendIfComplete, dynamicDiscoveryValueSource),
-                failure -> LOG.warn("JMS commit failed after message [{}] was persisted for sending; preserving the committed submission", messageId, failure));
+                () -> messageSubmitterHelper.persistSentMessageWithJmsRecovery(userMessage, messageStatus, partInfos, processingType, legConfiguration, backendName, autoSendIfComplete, dynamicDiscoveryValueSource),
+                failure -> {
+                    if (!failure.isRecoveryPersisted()) {
+                        throw failure;
+                    }
+                    LOG.warn("JMS commit failed after message [{}] was persisted for sending; preserving the committed submission", messageId, failure);
+                });
     }
 
     private void populateMessageIdIfNotPresent(UserMessage userMessage) {

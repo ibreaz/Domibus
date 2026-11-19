@@ -123,7 +123,32 @@ public class MessageSubmitterHelper {
                                    final String backendName,
                                    Boolean autoSendIfComplete,
                                    DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
+        doPersistSentMessage(userMessage, messageStatus, partInfos, processingType, legConfiguration, backendName, autoSendIfComplete, dynamicDiscoveryValueSource);
+    }
+
+    @Transactional
+    @Timer(clazz = MessageSubmitterHelper.class, value = "persistSentMessage")
+    @Counter(clazz = MessageSubmitterHelper.class, value = "persistSentMessage")
+    public void persistSentMessageWithJmsRecovery(UserMessage userMessage,
+                                                  MessageStatus messageStatus,
+                                                  List<PartInfo> partInfos,
+                                                  ProcessingType processingType,
+                                                  LegConfiguration legConfiguration,
+                                                  final String backendName,
+                                                  Boolean autoSendIfComplete,
+                                                  DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
         jmsRecoveryCapture.bindToCurrentTransaction();
+        doPersistSentMessage(userMessage, messageStatus, partInfos, processingType, legConfiguration, backendName, autoSendIfComplete, dynamicDiscoveryValueSource);
+    }
+
+    private void doPersistSentMessage(UserMessage userMessage,
+                                      MessageStatus messageStatus,
+                                      List<PartInfo> partInfos,
+                                      ProcessingType processingType,
+                                      LegConfiguration legConfiguration,
+                                      final String backendName,
+                                      Boolean autoSendIfComplete,
+                                      DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
         messagingService.saveUserMessageAndPayloads(userMessage, partInfos, MSHRole.SENDING);
 
         final boolean sourceMessage = userMessage.isSourceMessage();

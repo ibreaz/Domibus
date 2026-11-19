@@ -23,11 +23,13 @@
                     <annotationProcessorPaths>
                         <path>
                             <groupId>org.hibernate.orm</groupId>
-                            <artifactId>hibernate-jpamodelgen</artifactId>
+                            <artifactId>hibernate-processor</artifactId>
                             <version>${hibernate.version}</version>
                         </path>
                     </annotationProcessorPaths>
                     <compilerArgs>
+                        <!-- Domibus uses the JPA metamodel, not Jakarta Data repositories. -->
+                        <arg>-AsuppressJakartaDataMetamodel=true</arg>
                         <arg>
                             -Amapstruct.defaultComponentModel=spring
                         </arg>

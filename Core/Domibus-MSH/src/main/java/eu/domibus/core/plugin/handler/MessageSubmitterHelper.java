@@ -10,6 +10,7 @@ import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.common.model.configuration.Mpc;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
+import eu.domibus.core.jms.recovery.JmsRecoveryCapture;
 import eu.domibus.core.message.MessageExchangeService;
 import eu.domibus.core.message.MessagingService;
 import eu.domibus.core.message.UserMessageDefaultService;
@@ -78,6 +79,8 @@ public class MessageSubmitterHelper {
 
     private final UserMessageValidatorSpiService userMessageValidatorSpiService;
 
+    private final JmsRecoveryCapture jmsRecoveryCapture;
+
     public MessageSubmitterHelper(UserMessageDefaultService userMessageService,
                                   PModeDefaultService pModeDefaultService, MessagingService messagingService,
                                   UserMessageLogDefaultService userMessageLogService,
@@ -90,7 +93,8 @@ public class MessageSubmitterHelper {
                                   DomibusPayloadManagerSpiProviderImpl domibusPayloadManagerSpiProvider,
                                   PModeProvider pModeProvider,
                                   BackendMessageValidator backendMessageValidator,
-                                  UserMessageValidatorSpiService userMessageValidatorSpiService) {
+                                  UserMessageValidatorSpiService userMessageValidatorSpiService,
+                                  JmsRecoveryCapture jmsRecoveryCapture) {
         this.userMessageService = userMessageService;
         this.pModeDefaultService = pModeDefaultService;
         this.messagingService = messagingService;
@@ -105,8 +109,18 @@ public class MessageSubmitterHelper {
         this.pModeProvider = pModeProvider;
         this.backendMessageValidator = backendMessageValidator;
         this.userMessageValidatorSpiService = userMessageValidatorSpiService;
+        this.jmsRecoveryCapture = jmsRecoveryCapture;
     }
 
+    /**
+     * Persists a submitted message and schedules it for sending without binding a new JMS recovery scope to the transaction.
+     * <p>
+     * Use this variant when an outer JMS recovery capture scope is already open on the current thread (for example, when a
+     * synchronous plugin callback submits a message during incoming-message persistence): if this submission joins the outer
+     * transaction, its JMS dispatch message is captured by the already-bound outer scope; if it runs in a {@code REQUIRES_NEW}
+     * transaction, avoiding {@link JmsRecoveryCapture#bindToCurrentTransaction()} preserves the suspended outer scope instead
+     * of invalidating it.
+     */
     @Transactional
     @Timer(clazz = MessageSubmitterHelper.class, value = "persistSentMessage")
     @Counter(clazz = MessageSubmitterHelper.class, value = "persistSentMessage")
@@ -118,6 +132,40 @@ public class MessageSubmitterHelper {
                                    final String backendName,
                                    Boolean autoSendIfComplete,
                                    DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
+        doPersistSentMessage(userMessage, messageStatus, partInfos, processingType, legConfiguration, backendName, autoSendIfComplete, dynamicDiscoveryValueSource);
+    }
+
+    /**
+     * Persists a submitted message, binds the current JMS recovery capture scope to this transaction, and schedules the message
+     * for sending.
+     * <p>
+     * Use this variant only as the transactional action of a top-level
+     * {@link eu.domibus.core.jms.recovery.JmsRecoveryService#executeWithJmsRecovery} call that owns this submission's
+     * recovery scope.
+     */
+    @Transactional
+    @Timer(clazz = MessageSubmitterHelper.class, value = "persistSentMessage")
+    @Counter(clazz = MessageSubmitterHelper.class, value = "persistSentMessage")
+    public void persistSentMessageWithJmsRecovery(UserMessage userMessage,
+                                                  MessageStatus messageStatus,
+                                                  List<PartInfo> partInfos,
+                                                  ProcessingType processingType,
+                                                  LegConfiguration legConfiguration,
+                                                  final String backendName,
+                                                  Boolean autoSendIfComplete,
+                                                  DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
+        jmsRecoveryCapture.bindToCurrentTransaction();
+        doPersistSentMessage(userMessage, messageStatus, partInfos, processingType, legConfiguration, backendName, autoSendIfComplete, dynamicDiscoveryValueSource);
+    }
+
+    private void doPersistSentMessage(UserMessage userMessage,
+                                      MessageStatus messageStatus,
+                                      List<PartInfo> partInfos,
+                                      ProcessingType processingType,
+                                      LegConfiguration legConfiguration,
+                                      final String backendName,
+                                      Boolean autoSendIfComplete,
+                                      DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
         messagingService.saveUserMessageAndPayloads(userMessage, partInfos, MSHRole.SENDING);
 
         final boolean sourceMessage = userMessage.isSourceMessage();

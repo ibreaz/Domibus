@@ -75,6 +75,10 @@ public class JmsRecoveryService {
         }
     }
 
+    public boolean isCaptureScopeOpen() {
+        return jmsRecoveryCapture.isCaptureScopeOpen();
+    }
+
     private boolean canCaptureRecoveryMessages() {
         return !jmsRecoveryCapture.hasCaptureScopeOrTransactionContext();
     }
@@ -94,14 +98,15 @@ public class JmsRecoveryService {
         if (jmsRecoveryContext.hasCommittedTransaction() && isPostCommitJmsFailure(failure)) {
             LOG.debug("Recognized JMS commit failure after database commit for message [{}] in domain [{}]; captured messages [{}], recoverable [{}]",
                     messageId, domain.getCode(), jmsRecoveryContext.getSnapshotCount(), jmsRecoveryContext.canRecover());
+            boolean recoveryPersisted = false;
             if (jmsRecoveryContext.canRecover()) {
-                persistRecoveryBatch(messageId, domain, jmsRecoveryContext, failure);
+                recoveryPersisted = persistRecoveryBatch(messageId, domain, jmsRecoveryContext, failure);
             } else {
                 LOG.error("No recoverable JMS snapshots for message [{}] in domain [{}] after database commit with [{}] captured messages; manual notification reconciliation is required",
                         messageId, domain.getCode(), jmsRecoveryContext.getSnapshotCount(), failure);
             }
             // Notification recovery cannot undo the committed business outcome.
-            postCommitFailureHandler.accept(new JmsPostCommitException(failure));
+            postCommitFailureHandler.accept(new JmsPostCommitException(failure, recoveryPersisted));
             return;
         }
         LOG.debug("Skipping JMS recovery for message [{}] in domain [{}]: owned database commit confirmed [{}], failure type [{}]",
@@ -109,15 +114,17 @@ public class JmsRecoveryService {
         throw failure;
     }
 
-    private void persistRecoveryBatch(String messageId, Domain domain, JmsRecoveryContext jmsRecoveryContext, RuntimeException failure) {
+    private boolean persistRecoveryBatch(String messageId, Domain domain, JmsRecoveryContext jmsRecoveryContext, RuntimeException failure) {
         try {
             long batchId = jmsRecoveryPersistenceService.saveRecoveryBatch(messageId, jmsRecoveryContext.getSnapshots());
             LOG.warn("Persisted JMS recovery batch [{}] for message [{}] in domain [{}] after database commit with [{}] captured JMS messages",
                     batchId, messageId, domain.getCode(), jmsRecoveryContext.getSnapshotCount());
+            return true;
         } catch (RuntimeException persistenceFailure) {
             failure.addSuppressed(persistenceFailure);
             LOG.error("Could not persist JMS recovery for message [{}] in domain [{}]; manual notification reconciliation is required",
                     messageId, domain.getCode(), persistenceFailure);
+            return false;
         }
     }
 

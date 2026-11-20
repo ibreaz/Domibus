@@ -33,9 +33,6 @@ public class MessageSenderService {
     private UserMessageDefaultService userMessageService;
 
     @Autowired
-    private UserMessageDao userMessageDao;
-
-    @Autowired
     UserMessageLogDao userMessageLogDao;
 
     @Autowired
@@ -50,9 +47,7 @@ public class MessageSenderService {
     @Timer(clazz = MessageSenderService.class,value ="sendUserMessage" )
     @Counter(clazz = MessageSenderService.class,value ="sendUserMessage" )
     public void sendUserMessage(final String messageId, Long messageEntityId, int retryCount) {
-        // Load the message first so its status is checked closer to dispatch.
-        final UserMessage userMessage = userMessageDao.findByEntityId(messageEntityId);
-        final UserMessageLog userMessageLog = userMessageLogDao.findByEntityId(messageEntityId);
+        final UserMessageLog userMessageLog = userMessageLogDao.findByEntityIdWithUserMessage(messageEntityId);
         MessageStatus messageStatus = getMessageStatus(userMessageLog);
 
         if (MessageStatus.NOT_FOUND == messageStatus) {
@@ -70,6 +65,7 @@ public class MessageSenderService {
             return;
         }
 
+        final UserMessage userMessage = userMessageLog.getUserMessage();
         LOG.putMDC(DomibusLogger.MDC_FROM, userMessage.getPartyInfo().getFromParty());
         LOG.putMDC(DomibusLogger.MDC_TO, userMessage.getPartyInfo().getToParty());
         LOG.putMDC(DomibusLogger.MDC_CONVERSATION_ID, userMessage.getConversationId());

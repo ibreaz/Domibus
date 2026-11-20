@@ -112,6 +112,15 @@ public class MessageSubmitterHelper {
         this.jmsRecoveryCapture = jmsRecoveryCapture;
     }
 
+    /**
+     * Persists a submitted message and schedules it for sending without binding a new JMS recovery scope to the transaction.
+     * <p>
+     * Use this variant when an outer JMS recovery capture scope is already open on the current thread (for example, when a
+     * synchronous plugin callback submits a message during incoming-message persistence): if this submission joins the outer
+     * transaction, its JMS dispatch message is captured by the already-bound outer scope; if it runs in a {@code REQUIRES_NEW}
+     * transaction, avoiding {@link JmsRecoveryCapture#bindToCurrentTransaction()} preserves the suspended outer scope instead
+     * of invalidating it.
+     */
     @Transactional
     @Timer(clazz = MessageSubmitterHelper.class, value = "persistSentMessage")
     @Counter(clazz = MessageSubmitterHelper.class, value = "persistSentMessage")
@@ -126,6 +135,14 @@ public class MessageSubmitterHelper {
         doPersistSentMessage(userMessage, messageStatus, partInfos, processingType, legConfiguration, backendName, autoSendIfComplete, dynamicDiscoveryValueSource);
     }
 
+    /**
+     * Persists a submitted message, binds the current JMS recovery capture scope to this transaction, and schedules the message
+     * for sending.
+     * <p>
+     * Use this variant only as the transactional action of a top-level
+     * {@link eu.domibus.core.jms.recovery.JmsRecoveryService#executeWithJmsRecovery} call that owns this submission's
+     * recovery scope.
+     */
     @Transactional
     @Timer(clazz = MessageSubmitterHelper.class, value = "persistSentMessage")
     @Counter(clazz = MessageSubmitterHelper.class, value = "persistSentMessage")

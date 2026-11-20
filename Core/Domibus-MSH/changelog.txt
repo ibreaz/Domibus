@@ -1,3 +1,5 @@
+Domibus 6.0
+- Added verifyTrust(TrustContext) to DomainCryptoServiceSpi, so that an authentication extension also gets the UserMessage and the party expected to have signed the received message.
 Domibus 5.2.2
 - Updated what happens when the optional attribute asyncNotification defined in the leg configuration in the Pmode is absent: the plugin's behavior is to use asynchronous notifications to their backends.
 - Updated keystore and truststore types to PKCS12

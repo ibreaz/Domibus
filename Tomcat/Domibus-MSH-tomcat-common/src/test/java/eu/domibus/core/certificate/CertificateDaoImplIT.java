@@ -2,8 +2,10 @@ package eu.domibus.core.certificate;
 
 import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.model.DynamicDiscoveryValueSource;
+import eu.domibus.api.dynamicdyscovery.DynamicDiscoveryLookupEntity;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryLookupHelper;
+import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryLookupDao;
 import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryLookupService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -13,6 +15,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import jakarta.persistence.TypedQuery;
 import java.math.BigInteger;
@@ -43,6 +48,12 @@ public class CertificateDaoImplIT extends AbstractTomcatTestIT {
 
     @Autowired
     protected DynamicDiscoveryLookupHelper dynamicDiscoveryLookupHelper;
+
+    @Autowired
+    private DynamicDiscoveryLookupDao dynamicDiscoveryLookupDao;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @BeforeEach
     public void setup() {
@@ -252,37 +263,61 @@ public class CertificateDaoImplIT extends AbstractTomcatTestIT {
     }
 
     @Test
-    @Transactional
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public void findImminentExpirationToNotifyForDynamicallyDiscoveredCertificates() {
-        //we make sure there are no leftovers from other tests
-        certificateDao.deleteAll(certificateDao.findAll());
-        assertEquals(0, certificateDao.findAll().size());
-
         final LocalDateTime localDateTime = LocalDateTime.of(0, 1, 1, 0, 0);
         final LocalDateTime offset = localDateTime.plusDays(15);
         final LocalDateTime notification = localDateTime.plusDays(7);
-
+        final String finalRecipient = "finalRecipient1";
         final String certificateAlias1 = "certificate1";
-        final Certificate publicCertificate1 = persistSoonRevokedCertificate(offset, certificateAlias1, CertificateType.PUBLIC);
-        //we save the dynamically discovered certificate
-        final PKIUtil pkiUtil = new PKIUtil();
-        final X509Certificate certificateParty1 = pkiUtil.createCertificateWithSubject(BigInteger.valueOf(111), "CN=" + certificateAlias1 + ",OU=Domibus,O=eDelivery,C=EU");
-        dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime("finalRecipient1", "endpointUrl1", certificateAlias1, "partyType", Arrays.asList("processes"), certificateAlias1, certificateParty1, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
-
         final String certificateAlias2 = "certificate2";
-        final Certificate publicCertificate2 = persistSoonRevokedCertificate(offset, certificateAlias2, CertificateType.PUBLIC);
         final String privateCertificateAlias1 = "privateCertificate1";
-        final Certificate privateCertificate1 = persistSoonRevokedCertificate(offset, privateCertificateAlias1, CertificateType.PRIVATE);
+        assertNull(dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient));
+        assertNull(certificateDao.getByAliasAndType(certificateAlias1, CertificateType.PUBLIC));
+        assertNull(certificateDao.getByAliasAndType(certificateAlias2, CertificateType.PUBLIC));
+        assertNull(certificateDao.getByAliasAndType(privateCertificateAlias1, CertificateType.PRIVATE));
+        final int originalCertificateCount = certificateDao.findAll().size();
+        final int originalNotificationCount = certificateDao.findImminentExpirationToNotifyAsAlert(
+                getDate(notification), getDate(localDateTime), getDate(offset)).size();
+        try {
+            // The certificate DAO requires a transaction; commit fixture creation, then clean up explicitly.
+            new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+                persistSoonRevokedCertificate(offset, certificateAlias1, CertificateType.PUBLIC);
+                persistSoonRevokedCertificate(offset, certificateAlias2, CertificateType.PUBLIC);
+                persistSoonRevokedCertificate(offset, privateCertificateAlias1, CertificateType.PRIVATE);
+            });
+            final PKIUtil pkiUtil = new PKIUtil();
+            final X509Certificate certificateParty1 = pkiUtil.createCertificateWithSubject(BigInteger.valueOf(111), "CN=" + certificateAlias1 + ",OU=Domibus,O=eDelivery,C=EU");
+            dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime(finalRecipient, "endpointUrl1", certificateAlias1, "partyType", Arrays.asList("processes"), certificateAlias1, certificateParty1, DynamicDiscoveryValueSource.FINAL_RECIPIENT, null);
 
-        //we make sure all 3 certificates are saved
-        assertEquals(3, certificateDao.findAll().size());
+            assertEquals(originalCertificateCount + 3, certificateDao.findAll().size());
+            final List<Certificate> imminentExpirationCertificates = certificateDao.findImminentExpirationToNotifyAsAlert(getDate(notification), getDate(localDateTime), getDate(offset));
+            assertEquals(originalNotificationCount + 2, imminentExpirationCertificates.size());
+            assertFalse(containsCertificateWithAlias(imminentExpirationCertificates, certificateAlias1));
+            assertTrue(containsCertificateWithAlias(imminentExpirationCertificates, certificateAlias2));
+            assertTrue(containsCertificateWithAlias(imminentExpirationCertificates, privateCertificateAlias1));
+        } finally {
+            // Lookup insertion commits independently; test rollback cannot clean it up.
+            assertAll("Remove every record created by the DDC certificate fixture",
+                    () -> {
+                        final DynamicDiscoveryLookupEntity lookup = dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient);
+                        if (lookup != null) {
+                            dynamicDiscoveryLookupDao.delete(lookup);
+                        }
+                        assertNull(dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient));
+                    },
+                    () -> deleteFixtureCertificate(certificateAlias1, CertificateType.PUBLIC),
+                    () -> deleteFixtureCertificate(certificateAlias2, CertificateType.PUBLIC),
+                    () -> deleteFixtureCertificate(privateCertificateAlias1, CertificateType.PRIVATE));
+        }
+    }
 
-        //the certificate1 should not be retrieved because it was dynamically discovered
-        final List<Certificate> imminentExpirationCertificates = certificateDao.findImminentExpirationToNotifyAsAlert(getDate(notification), getDate(localDateTime), getDate(offset));
-        assertEquals(2, imminentExpirationCertificates.size());
-
-        assertTrue(containsCertificateWithAlias(imminentExpirationCertificates, certificateAlias2));
-        assertTrue(containsCertificateWithAlias(imminentExpirationCertificates, privateCertificateAlias1));
+    private void deleteFixtureCertificate(String alias, CertificateType certificateType) {
+        final Certificate certificate = certificateDao.getByAliasAndType(alias, certificateType);
+        if (certificate != null) {
+            certificateDao.delete(certificate);
+        }
+        assertNull(certificateDao.getByAliasAndType(alias, certificateType));
     }
 
     private boolean containsCertificateWithAlias(List<Certificate> imminentExpirationCertificates, String myAlias) {

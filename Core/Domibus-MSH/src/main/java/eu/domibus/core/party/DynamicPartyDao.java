@@ -31,8 +31,18 @@ public class DynamicPartyDao extends BasicDao<DynamicParty> {
         super(DynamicParty.class);
     }
 
+    /**
+     * Removes a dynamic party's identifiers before deleting the party in the same transaction. A concurrent
+     * discovery transaction can replace those identifiers: wait on the child deletion before starting a fresh
+     * parent deletion, so its cascade sees the committed replacements rather than leaving dangling references.
+     */
     @Transactional
     public void deleteByName(String name) {
+        final Query identifierQuery = em.createNamedQuery("DynamicIdentifier.deleteByDynamicPartyName");
+        identifierQuery.setParameter("NAME", name);
+        final int deletedIdentifiers = identifierQuery.executeUpdate();
+        LOG.debug("Deleted [{}] identifiers before removing dynamic party [{}]", deletedIdentifiers, name);
+
         Query query = em.createNamedQuery("DynamicParty.deleteByName");
         query.setParameter("NAME", name);
         query.executeUpdate();
@@ -48,12 +58,31 @@ public class DynamicPartyDao extends BasicDao<DynamicParty> {
         return parties;
     }
 
+    /** Returns persisted dynamic party names without loading identifiers or process associations. */
+    @Transactional(readOnly = true)
+    public List<String> findDynamicPartyNames() {
+        return em.createNamedQuery("DynamicParty.findNames", String.class).getResultList();
+    }
+
+    /** Checks persisted dynamic-party existence without loading identifiers or process associations. */
+    public boolean existsDynamicParty(String partyName) {
+        final TypedQuery<Long> query = em.createNamedQuery("DynamicParty.countByName", Long.class);
+        query.setParameter("NAME", partyName);
+        return query.getSingleResult() > 0;
+    }
+
     @Transactional
     public DynamicParty findDynamicParty(String partyName) {
         return getResultsOfQuery("DynamicParty.findByName", partyName);
     }
 
-    private DynamicParty findAnyByName(String partyName) {
+    /**
+     * Finds a persisted party by name, whether static or dynamic. Unlike findDynamicParty, this
+     * also detects names used by static parties before dynamic registration. The caller checks
+     * PartyId/type and restores the dynamic party into PMode when appropriate.
+     */
+    @Transactional(readOnly = true)
+    public DynamicParty findAnyByName(String partyName) {
         return getResultsOfQuery("DynamicParty.findAnyByName", partyName);
     }
 
@@ -150,6 +179,7 @@ public class DynamicPartyDao extends BasicDao<DynamicParty> {
         dynamicParty.setUserName(party.getUserName());
         dynamicParty.setPassword(party.getPassword());
         dynamicParty.setDynamic(party.isDynamic());
+        dynamicParty.setSecurityProfile(party.getSecurityProfile());
         dynamicParty.setBusinessProcess(configuration.getBusinessProcesses().getEntityId());
 
         addIdentifiers(party, dynamicParty);

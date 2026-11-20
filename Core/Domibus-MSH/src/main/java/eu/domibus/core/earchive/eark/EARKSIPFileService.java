@@ -1,6 +1,7 @@
 package eu.domibus.core.earchive.eark;
 
 import com.codahale.metrics.MetricRegistry;
+import eu.domibus.api.crypto.SecurityProviderService;
 import eu.domibus.api.earchive.DomibusEArchiveException;
 import eu.domibus.api.util.FileServiceUtil;
 import eu.domibus.api.util.xml.XMLUtil;
@@ -10,7 +11,6 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import jakarta.annotation.Nullable;
 import jakarta.xml.bind.JAXBException;
-import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.roda_project.commons_ip.utils.IPException;
@@ -59,6 +59,13 @@ public class EARKSIPFileService {
 
     @Autowired
     protected FileServiceUtil fileServiceUtil;
+
+    private final SecurityProviderService securityProviderService;
+
+    /** Uses the configured provider selection for archive checksums. */
+    public EARKSIPFileService(SecurityProviderService securityProviderService) {
+        this.securityProviderService = securityProviderService;
+    }
 
     public void setMetricRegistry(MetricRegistry metricRegistry) {
         this.metricRegistry = metricRegistry;
@@ -212,12 +219,13 @@ public class EARKSIPFileService {
         fileType.setCHECKSUMTYPE(SHA256_CHECKSUMTYPE);
     }
 
+    /** Hashes the file with the configured provider and closes its input stream. */
     private String getChecksumSHA256(Path path) throws IOException {
         try {
             return metricRegistry.timer(name("getChecksumSHA256", "openInputStream", "timer")).time(
                     () -> {
                         try (final FileInputStream inputStream = FileUtils.openInputStream(path.toFile())) {
-                            return DigestUtils.sha256Hex(inputStream);
+                            return securityProviderService.sha256Hex(inputStream);
                         }
                     }
             );

@@ -6,7 +6,7 @@
     <parent>
         <groupId>eu.domibus</groupId>
         <artifactId>domibus</artifactId>
-        <version>5.2.4-JEE10-SNAPSHOT</version>
+        <version>6.0-SNAPSHOT</version>
         <relativePath>../../pom.xml</relativePath>
     </parent>
 
@@ -74,6 +74,14 @@
         </dependency>
 
         <!-- End Domibus modules -->
+
+        <!-- Tomcat supplies these APIs; the lifecycle bridge must run before servlet destruction. -->
+        <dependency>
+            <groupId>org.apache.tomcat.embed</groupId>
+            <artifactId>tomcat-embed-core</artifactId>
+            <version>${tomcat-embed.version}</version>
+            <scope>provided</scope>
+        </dependency>
 
         <!-- Spring -->
         <dependency>
@@ -392,7 +400,24 @@
                         <configuration>
                             <excludes>
                                 <exclude>**/*HsmIT.java</exclude>
+                                <exclude>**/DomibusSingleTenantInitializationIT.java</exclude>
                             </excludes>
+                        </configuration>
+                    </execution>
+                    <!-- Isolated JVM: @TestPropertySource starts a second ApplicationContext that overwrites
+                         SpringContextProvider's static context and the domibus.database.general.schema system
+                         property, breaking subsequent multi-tenant ITs that reuse the cached first context. -->
+                    <execution>
+                        <id>single-tenant-its</id>
+                        <goals>
+                            <goal>integration-test</goal>
+                        </goals>
+                        <configuration>
+                            <includes combine.self="override">
+                                <include>**/DomibusSingleTenantInitializationIT.java</include>
+                            </includes>
+                            <reuseForks>false</reuseForks>
+                            <forkCount>1</forkCount>
                         </configuration>
                     </execution>
                     <!-- Isolated JVM for HSM integration tests 

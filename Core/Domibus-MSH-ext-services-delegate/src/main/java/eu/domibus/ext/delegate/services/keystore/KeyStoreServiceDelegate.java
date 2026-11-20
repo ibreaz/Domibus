@@ -2,6 +2,7 @@ package eu.domibus.ext.delegate.services.keystore;
 
 import eu.domibus.api.crypto.CryptoException;
 import eu.domibus.api.crypto.SameResourceCryptoException;
+import eu.domibus.api.crypto.SecurityProviderService;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.exceptions.RequestValidationException;
@@ -16,14 +17,8 @@ import eu.domibus.ext.domain.StoreEntryDTO;
 import eu.domibus.ext.services.KeyStoreExtService;
 import org.springframework.stereotype.Service;
 
-import java.io.ByteArrayInputStream;
-import java.io.IOException;
-import java.io.InputStream;
 import java.security.KeyStore;
-import java.security.KeyStoreException;
-import java.security.NoSuchAlgorithmException;
-import java.security.cert.CertificateException;
-import java.security.cert.X509Certificate;
+import java.security.Provider;
 import java.util.List;
 
 /**
@@ -47,18 +42,23 @@ public class KeyStoreServiceDelegate implements KeyStoreExtService {
 
     private final KeystorePersistenceService keystorePersistenceService;
 
+    private final SecurityProviderService securityProviderService;
+
+    /** Configures public keystore operations with the application provider-selection policy. */
     public KeyStoreServiceDelegate(MultiDomainCryptoService multiDomainCertificateProvider,
                                    DomainContextProvider domainProvider,
                                    CertificateService certificateService,
                                    CertificateHelper certificateHelper,
                                    DomibusExtMapper domibusExtMapper,
-                                   KeystorePersistenceService keystorePersistenceService) {
+                                   KeystorePersistenceService keystorePersistenceService,
+                                   SecurityProviderService securityProviderService) {
         this.multiDomainCertificateProvider = multiDomainCertificateProvider;
         this.domainProvider = domainProvider;
         this.certificateService = certificateService;
         this.certificateHelper = certificateHelper;
         this.domibusExtMapper = domibusExtMapper;
         this.keystorePersistenceService = keystorePersistenceService;
+        this.securityProviderService = securityProviderService;
     }
 
     @Override
@@ -98,11 +98,20 @@ public class KeyStoreServiceDelegate implements KeyStoreExtService {
         multiDomainCertificateProvider.addEntriesToKeyStore(currentDomain, source, password, alias);
     }
 
+    /**
+     * Loads the entry's source store with explicit BC only when the force option is
+     * enabled; otherwise retains the existing default-provider and fallback path.
+     */
     private KeyStore loadSourceKeyStore(byte[] certificateFile, String storeType, String password, String alias) {
         KeyStore source;
-        try{
-            KeystorePersistenceInfo keyStorePersistenceInfo = keystorePersistenceService.getKeyStorePersistenceInfo();
-            source = certificateHelper.getNewKeystore(storeType, certificateFile, password, keyStorePersistenceInfo::getPrivateKeyPasswords);
+        try {
+            if (securityProviderService.isBouncyCastleSelectionForced()) {
+                Provider provider = securityProviderService.getProvider();
+                source = certificateHelper.getNewKeystore(storeType, certificateFile, password, provider);
+            } else {
+                KeystorePersistenceInfo keyStorePersistenceInfo = keystorePersistenceService.getKeyStorePersistenceInfo();
+                source = certificateHelper.getNewKeystore(storeType, certificateFile, password, keyStorePersistenceInfo::getPrivateKeyPasswords);
+            }
         } catch (Exception e) {
             throw new CryptoException("Entry [" + alias + "] was not loaded because of an issue with the keystore or the entry itself.", e);
         }

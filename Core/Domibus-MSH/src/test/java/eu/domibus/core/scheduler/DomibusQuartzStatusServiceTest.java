@@ -5,6 +5,7 @@ import eu.domibus.api.monitoring.domain.QuartzInfo;
 import eu.domibus.api.monitoring.domain.QuartzSchedulerDetails;
 import eu.domibus.api.monitoring.domain.QuartzTriggerDetails;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.core.shutdown.DomibusShutdownService;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -33,6 +34,9 @@ public class DomibusQuartzStatusServiceTest {
 
     @Mock
     protected DomibusPropertyProvider domibusPropertyProvider;
+
+    @Mock
+    private DomibusShutdownService domibusShutdownService;
 
     @Test
     public void hasRunningJobs() {

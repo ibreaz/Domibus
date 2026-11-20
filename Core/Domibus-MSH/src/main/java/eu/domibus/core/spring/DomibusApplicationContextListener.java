@@ -18,6 +18,7 @@ import eu.domibus.core.jms.MessageListenerContainerInitializer;
 import eu.domibus.core.message.dictionary.StaticDictionaryService;
 import eu.domibus.core.message.pull.PullMessageService;
 import eu.domibus.core.metrics.JmsQueueCountSetScheduler;
+import eu.domibus.core.multitenancy.lock.SynchronizationService;
 import eu.domibus.core.payload.persistence.PayloadPersistence;
 import eu.domibus.core.plugin.initializer.PluginInitializerProvider;
 import eu.domibus.core.plugin.routing.BackendFilterInitializerService;
@@ -25,6 +26,7 @@ import eu.domibus.core.plugin.routing.RoutingService;
 import eu.domibus.core.plugin.validation.DomibusApiSpiVersionValidator;
 import eu.domibus.core.property.DomibusPropertyValidatorService;
 import eu.domibus.core.property.GatewayConfigurationValidator;
+import eu.domibus.core.pmode.provider.dynamicdiscovery.TruststoreReferenceReporter;
 import eu.domibus.core.scheduler.DomibusQuartzStarter;
 import eu.domibus.core.user.UserService;
 import eu.domibus.core.user.multitenancy.SuperUserManagementServiceImpl;
@@ -106,6 +108,10 @@ public class DomibusApplicationContextListener {
 
     protected DomibusApiSpiVersionValidator domibusApiSpiVersionValidator;
 
+    private final TruststoreReferenceReporter truststoreReferenceReporter;
+
+    private final SynchronizationService synchronizationService;
+
     public DomibusApplicationContextListener(EncryptionService encryptionService,
                                              BackendFilterInitializerService backendFilterInitializerService,
                                              StaticDictionaryService messageDictionaryService,
@@ -129,7 +135,9 @@ public class DomibusApplicationContextListener {
                                              ClusterNodeIdentifierService clusterNodeIdentifierService,
                                              PullMessageService pullMessageService,
                                              PModeInitializer pModeInitializer,
-                                             DomibusApiSpiVersionValidator domibusApiSpiVersionValidator) {
+                                             DomibusApiSpiVersionValidator domibusApiSpiVersionValidator,
+                                             TruststoreReferenceReporter truststoreReferenceReporter,
+                                             SynchronizationService synchronizationService) {
         this.encryptionService = encryptionService;
         this.backendFilterInitializerService = backendFilterInitializerService;
         this.messageDictionaryService = messageDictionaryService;
@@ -154,6 +162,8 @@ public class DomibusApplicationContextListener {
         this.mshEndpoint = mshEndpoint;
         this.pModeInitializer = pModeInitializer;
         this.domibusApiSpiVersionValidator = domibusApiSpiVersionValidator;
+        this.truststoreReferenceReporter = truststoreReferenceReporter;
+        this.synchronizationService = synchronizationService;
     }
 
     @EventListener
@@ -199,26 +209,27 @@ public class DomibusApplicationContextListener {
         LOG.info("Executing in synchronized mode");
 
         if (domibusConfigurationService.isClusterDeployment()) {
-            clusterNodeIdentifierService.fetchOrCreateNodeId();
+            executeStepFailSafe("cluster node identifier initialization", clusterNodeIdentifierService::fetchOrCreateNodeId);
         }
 
-        messageDictionaryService.createStaticDictionaryEntries();
-        encryptionService.initEncryption();
+        executeStepFailSafe("static dictionary initialization", messageDictionaryService::createStaticDictionaryEntries);
+        executeStepFailSafe("encryption initialization", encryptionService::initEncryption);
         // The service applies the required per-domain context; scheduling its coordinator avoids delaying startup for all tenant cleanups.
-        domainTaskExecutor.submitCallable(() -> {
-                    pullMessageService.cleanupStalePullRequests();
-                    return null;
-                }, null, null, ExecutorWaitPolicy.NO_WAIT, null, null,
-                exception -> LOG.error("Error cleaning stale pull requests during startup", exception));
+        executeStepFailSafe("stale pull requests cleanup scheduling", () ->
+                domainTaskExecutor.submitCallable(() -> {
+                            pullMessageService.cleanupStalePullRequests();
+                            return null;
+                        }, null, null, ExecutorWaitPolicy.NO_WAIT, null, null,
+                        exception -> LOG.error("Error cleaning stale pull requests during startup", exception)));
 
-        backendFilterInitializerService.updateMessageFilters();
+        executeStepFailSafe("backend filters initialization", backendFilterInitializerService::updateMessageFilters);
 
         if (completeInitialization) {
-            getUserService().createDefaultUserIfApplicable();
-            pModeInitializer.initializePModeIfNotPresent();
+            executeStepFailSafe("default user initialization", () -> getUserService().createDefaultUserIfApplicable());
+            executeStepFailSafe("default PMode initialization", pModeInitializer::initializePModeIfNotPresent);
         }
 
-        initializePluginsWithLockIfNeeded();
+        executeStepFailSafe("synchronized plugins initialization", this::initializePluginsWithLockIfNeeded);
 
         LOG.info("Finished executing in synchronized mode");
     }
@@ -248,28 +259,38 @@ public class DomibusApplicationContextListener {
         LOG.info("Executing in non-synchronized mode");
 
         domibusPropertyValidatorService.enforceValidation();
-        routingService.initialize();
-        gatewayConfigurationValidator.validateConfiguration();
-        backendConnectorService.ensureValidConfiguration();
+        executeStepFailSafe("routing initialization", routingService::initialize);
+        executeStepFailSafe("gateway configuration validation", gatewayConfigurationValidator::validateConfiguration);
+        executeStepFailSafe("backend connectors configuration check", backendConnectorService::ensureValidConfiguration);
 
-        jmsQueueCountSetScheduler.initialize();
-        payloadPersistence.initializePayloadPersistence();
+        executeStepFailSafe("JMS queue count scheduler initialization", jmsQueueCountSetScheduler::initialize);
+        executeStepFailSafe("payload persistence initialization", payloadPersistence::initializePayloadPersistence);
 
-        eArchiveFileStorageProvider.initialize();
+        executeStepFailSafe("eArchive file storage initialization", eArchiveFileStorageProvider::initialize);
 
-        initializePluginsNonSynchronized();
+        executeStepFailSafe("non-synchronized plugins initialization", this::initializePluginsNonSynchronized);
 
         if (completeInitialization) {
-            messageListenerContainerInitializer.initialize();
+            // PMode initialization has completed; report per-node before starting message consumers and jobs.
+            executeStepFailSafe("truststore reference startup report", truststoreReferenceReporter::reportAtStartup);
+            executeStepFailSafe("JMS message listener containers initialization", messageListenerContainerInitializer::initialize);
             //this is added on purpose in the non-synchronized area; the initialize method has a more complex logic to decide if it executes in synchronized way
-            domibusQuartzStarter.initialize();
+            executeStepFailSafe("Quartz schedulers initialization", domibusQuartzStarter::initialize);
         }
 
-        publishMshEndpoint();
+        executeStepFailSafe("MSH endpoint publication", this::publishMshEndpoint);
 
-        checkSaajSettings();
+        executeStepFailSafe("SAAJ settings check", this::checkSaajSettings);
 
         LOG.info("Finished executing in non-synchronized mode");
+    }
+
+    private void executeStepFailSafe(String stepName, Runnable step) {
+        try {
+            synchronizationService.executeWithoutLockTransaction(step);
+        } catch (Exception ex) {
+            LOG.error("Error executing initialization step [{}]", stepName, ex);
+        }
     }
 
     private void checkSaajSettings() {

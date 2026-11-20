@@ -3,7 +3,6 @@ package eu.domibus.core.message.retention;
 import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.model.DatabasePartition;
 import eu.domibus.api.payload.PartInfoService;
-import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -41,9 +40,6 @@ public class MessageRetentionPartitionsServiceIT extends AbstractTomcatTestIT {
 
     @Autowired
     private PartInfoService partInfoService;
-
-    @Autowired
-    private DomibusPropertyProvider domibusPropertyProvider;
 
     /** Mock DAO so we can stub dropPartitions without a real Oracle partition. */
     private UserMessageDao userMessageDaoMock;

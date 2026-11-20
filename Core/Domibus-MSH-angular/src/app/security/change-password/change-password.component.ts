@@ -1,4 +1,4 @@
-import {Component, OnInit, ViewChild} from '@angular/core';
+import {Component, OnInit, ViewChild, ChangeDetectionStrategy} from '@angular/core';
 import {AbstractControl, NgControl, NgForm} from '@angular/forms';
 import {UserValidatorService} from '../../user/support/uservalidator.service';
 import {SecurityService} from '../../security/security.service';
@@ -9,7 +9,9 @@ import {Location} from '@angular/common'
 
 @Component({
   templateUrl: './change-password.component.html',
-  providers: [UserValidatorService]
+  providers: [UserValidatorService],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false
 })
 
 export class ChangePasswordComponent implements OnInit {

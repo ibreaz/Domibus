@@ -1,5 +1,6 @@
 package eu.domibus.core.ebms3.sender;
 
+import eu.domibus.api.crypto.SecurityProviderService;
 import eu.domibus.api.ebms3.model.*;
 import eu.domibus.api.ebms3.model.mf.Ebms3MessageFragmentType;
 import eu.domibus.api.ebms3.model.mf.Ebms3MessageHeaderType;
@@ -22,7 +23,6 @@ import eu.domibus.core.message.nonrepudiation.NonRepudiationConstants;
 import eu.domibus.core.util.SoapUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -43,6 +43,8 @@ import java.math.BigInteger;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+
+import static eu.domibus.core.crypto.TrustContextUserMessageResolver.SENT_EBMS3_MESSAGING;
 
 /**
  * @author Christian Koch, Stefan Mueller
@@ -85,6 +87,13 @@ public class EbMS3MessageBuilder {
 
     @Autowired
     protected Ebms3Converter ebms3Converter;
+
+    private final SecurityProviderService securityProviderService;
+
+    /** Uses the configured provider selection for message-ID digests. */
+    public EbMS3MessageBuilder(SecurityProviderService securityProviderService) {
+        this.securityProviderService = securityProviderService;
+    }
 
     public SOAPMessage buildSOAPMessage(final Ebms3SignalMessage signalMessage, final LegConfiguration leg) throws EbMS3Exception {
         return buildSOAPMessage(signalMessage);
@@ -137,6 +146,7 @@ public class EbMS3MessageBuilder {
         return soapMessage;
     }
 
+    /** Builds the user message and its stable SOAP-body ID using the configured digest provider. */
     protected SOAPMessage buildSOAPUserMessage(final UserMessage userMessage, MessageFragmentEntity messageFragmentEntity, final List<PartInfo> partInfoList, MessageGroupEntity messageGroupEntity) throws EbMS3Exception {
         final SOAPMessage message;
         try {
@@ -145,7 +155,7 @@ public class EbMS3MessageBuilder {
 
             message.getSOAPBody().setAttributeNS(NonRepudiationConstants.ID_NAMESPACE_URI, NonRepudiationConstants.ID_QUALIFIED_NAME, NonRepudiationConstants.URI_WSU_NS);
 
-            String messageIDDigest = DigestUtils.sha256Hex(userMessage.getMessageId());
+            String messageIDDigest = securityProviderService.sha256Hex(userMessage.getMessageId());
             message.getSOAPBody().addAttribute(NonRepudiationConstants.ID_QNAME, ID_PREFIX_SOAP_BODY + messageIDDigest);
             if (userMessage.getTimestamp() == null) {
                 userMessage.setTimestamp(new Date());
@@ -177,6 +187,7 @@ public class EbMS3MessageBuilder {
             }
 
             this.jaxbContext.createMarshaller().marshal(ebms3Messaging, message.getSOAPHeader());
+            keepEbms3Messaging(message, ebms3Messaging);
 
             final SOAPElement messagingElement = (SOAPElement) message.getSOAPHeader().getChildElements(ObjectFactory._Messaging_QNAME).next();
             messagingElement.setAttributeNS(NonRepudiationConstants.ID_NAMESPACE_URI, NonRepudiationConstants.ID_QUALIFIED_NAME, NonRepudiationConstants.URI_WSU_NS);
@@ -220,12 +231,21 @@ public class EbMS3MessageBuilder {
                 ebms3Messaging.setSignalMessage(signalMessage);
             }
             this.jaxbContext.createMarshaller().marshal(ebms3Messaging, message.getSOAPHeader());
+            keepEbms3Messaging(message, ebms3Messaging);
             message.saveChanges();
         } catch (final JAXBException | SOAPException ex) {
             throw new SendMessageException(ex);
         }
 
         return message;
+    }
+
+    /**
+     * Keeps the ebMS header on the message, so the response to it can be matched to the UserMessage it answers without
+     * parsing the header again.
+     */
+    protected void keepEbms3Messaging(SOAPMessage message, Ebms3Messaging ebms3Messaging) throws SOAPException {
+        message.setProperty(SENT_EBMS3_MESSAGING, ebms3Messaging);
     }
 
     private void attachPayload(final PartInfo partInfo, final SOAPMessage message) throws ParserConfigurationException, SOAPException, IOException, SAXException {

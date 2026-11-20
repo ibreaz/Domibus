@@ -19,11 +19,17 @@ import java.util.List;
  * @since 5.1.1
  */
 @NamedQueries({
-        @NamedQuery(name = "DynamicDiscoveryLookupEntity.findByPartyName", query = "select lookup from DynamicDiscoveryLookupEntity lookup where lookup.partyName=:PARTY_NAME"),
-        @NamedQuery(name = "DynamicDiscoveryLookupEntity.findByFinalRecipient", query = "select lookup from DynamicDiscoveryLookupEntity lookup where lookup.finalRecipientValue=:FINAL_RECIPIENT"),
-        @NamedQuery(name = "DynamicDiscoveryLookupEntity.findCertificatesNotDiscoveredInTheLastPeriod", query = "select lookup.cn from DynamicDiscoveryLookupEntity lookup group by lookup.cn having max(lookup.dynamicDiscoveryTime) < :DDC_TIME"),
-        @NamedQuery(name = "DynamicDiscoveryLookupEntity.findPartiesNotDiscoveredInTheLastPeriod", query = "select lookup.partyName from DynamicDiscoveryLookupEntity lookup group by lookup.partyName having max(lookup.dynamicDiscoveryTime) < :DDC_TIME"),
-        @NamedQuery(name = "DynamicDiscoveryLookupEntity.findFinalRecipientsNotDiscoveredInTheLastPeriod", query = "select lookup from DynamicDiscoveryLookupEntity lookup  where lookup.dynamicDiscoveryTime < :DDC_TIME"),
+        @NamedQuery(name = "DynamicDiscoveryLookupEntity.findByPartyNames", query = "select lookup from DynamicDiscoveryLookupEntity lookup where lookup.partyName in :PARTY_NAMES"),
+        @NamedQuery(name = "DynamicDiscoveryLookupEntity.findCertificateFingerprintsByPartyNames", query = "select distinct lookup.partyName, lookup.fingerprint from DynamicDiscoveryLookupEntity lookup where lookup.partyName in :PARTY_NAMES"),
+        @NamedQuery(name = "DynamicDiscoveryLookupEntity.findExpiredCertificateFingerprints", query = "select distinct lookup.partyName, lookup.fingerprint from DynamicDiscoveryLookupEntity lookup where lookup.partyName in :PARTY_NAMES and lookup.dynamicDiscoveryTime < :DDC_TIME"),
+        @NamedQuery(name = "DynamicDiscoveryLookupEntity.findByPartyToLookupKey", query = "select lookup from DynamicDiscoveryLookupEntity lookup where lookup.lookupKey=:LOOKUP_KEY and lookup.dynamicDiscoveryValueSource=eu.domibus.api.model.DynamicDiscoveryValueSource.PARTY_TO"),
+        @NamedQuery(name = "DynamicDiscoveryLookupEntity.findByFinalRecipient", query = "select lookup from DynamicDiscoveryLookupEntity lookup where lookup.finalRecipientValue=:FINAL_RECIPIENT and (lookup.dynamicDiscoveryValueSource is null or lookup.dynamicDiscoveryValueSource=eu.domibus.api.model.DynamicDiscoveryValueSource.FINAL_RECIPIENT)"),
+        // MAX ignores null dates: require every reference to have a date before declaring the party expired.
+        @NamedQuery(name = "DynamicDiscoveryLookupEntity.findPartiesNotDiscoveredInTheLastPeriod", query =
+                "select lookup.partyName from DynamicDiscoveryLookupEntity lookup group by lookup.partyName " +
+                        "having count(lookup.dynamicDiscoveryTime) = count(lookup) and max(lookup.dynamicDiscoveryTime) < :DDC_TIME"),
+        @NamedQuery(name = "DynamicDiscoveryLookupEntity.findPartyNamesWithActiveLookups", query = "select distinct lookup.partyName from DynamicDiscoveryLookupEntity lookup where lookup.dynamicDiscoveryTime >= :DDC_TIME or lookup.dynamicDiscoveryTime is null"),
+        @NamedQuery(name = "DynamicDiscoveryLookupEntity.findLookupsNotDiscoveredInTheLastPeriod", query = "select lookup from DynamicDiscoveryLookupEntity lookup  where lookup.dynamicDiscoveryTime < :DDC_TIME"),
 })
 @Entity
 @Table(name = "TB_DDC_LOOKUP")
@@ -34,6 +40,20 @@ public class DynamicDiscoveryLookupEntity extends AbstractBaseEntity {
 
     @Column(name = "FINAL_RECIPIENT")
     protected String finalRecipientValue;
+
+    /** Complete PARTY_TO lookup context hash; null for legacy/final-recipient rows. */
+    @Column(name = "LOOKUP_KEY", length = 64)
+    protected String lookupKey;
+
+    /** Returns the persisted PARTY_TO context hash; null denotes a legacy or FINAL_RECIPIENT row, not a reusable PARTY_TO key. */
+    public String getLookupKey() {
+        return lookupKey;
+    }
+
+    /** Stores the caller-computed PARTY_TO context hash; key construction/validation belongs to discovery services. */
+    public void setLookupKey(String lookupKey) {
+        this.lookupKey = lookupKey;
+    }
 
     @Column(name = "ENDPOINT_URL")
     protected String finalRecipientUrl;
@@ -177,6 +197,7 @@ public class DynamicDiscoveryLookupEntity extends AbstractBaseEntity {
     public String toString() {
         return new ToStringBuilder(this)
                 .append("entityId", entityId)
+                .append("lookupKey", lookupKey)
                 .append("finalRecipientValue", finalRecipientValue)
                 .append("finalRecipientUrl", finalRecipientUrl)
                 .append("partyName", partyName)

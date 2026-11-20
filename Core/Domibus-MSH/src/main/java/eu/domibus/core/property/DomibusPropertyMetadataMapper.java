@@ -66,6 +66,7 @@ public interface DomibusPropertyMetadataMapper {
 
     @InheritInverseConfiguration
     @Mapping(target = "parent", ignore = true)
+    @Mapping(target = "dynamicChild", ignore = true)
     DomibusPropertyMetadata propertyMetadataDTOTopropertyMetadata(DomibusPropertyMetadataDTO src);
 
     DomibusPropertyMetadataDTO propertyMetadataToPropertyMetadataDTO(DomibusPropertyMetadata src);

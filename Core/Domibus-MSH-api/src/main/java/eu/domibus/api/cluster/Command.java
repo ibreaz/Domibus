@@ -16,6 +16,7 @@ public class Command {
     public static final String COMMAND = "COMMAND";
     public static final String DELETE_PMODE_PARTIES = "DELETE_PMODE_PARTIES";
     public static final String DELETE_FINAL_RECIPIENTS_CACHE = "DELETE_FINAL_RECIPIENTS_CACHE";
+    public static final String CLEAR_DYNAMIC_DISCOVERY_ENDPOINT_CACHE = "CLEAR_DYNAMIC_DISCOVERY_ENDPOINT_CACHE";
     public static final String RELOAD_PMODE = "RELOAD_PMODE";
     public static final String EVICT_CACHES = "EVICT_CACHES";
     public static final String EVICT_2LC_CACHES = "EVICT_2LC_CACHES";
@@ -24,6 +25,8 @@ public class Command {
     public static final String LOGGING_RESET = "LOGGING_RESET";
     public static final String LOGGING_SET_LEVEL = "LOGGING_SET_LEVEL";
     public static final String DOMIBUS_PROPERTY_CHANGE = "DOMIBUS_PROPERTY_CHANGE";
+    public static final String DOMIBUS_PROPERTY_ADD = "DOMIBUS_PROPERTY_ADD";
+    public static final String DOMIBUS_PROPERTY_DELETE = "DOMIBUS_PROPERTY_DELETE";
     public static final String MESSAGE_FILTER_UPDATE = "MESSAGE_FILTER_UPDATE";
     public static final String USER_SESSION_INVALIDATION = "USER_SESSION_INVALIDATION";
     public static final String RELOAD_TLS_TRUSTSTORE = "RELOAD_TLS_TRUSTSTORE";

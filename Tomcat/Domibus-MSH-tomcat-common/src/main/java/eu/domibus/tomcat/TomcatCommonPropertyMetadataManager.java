@@ -25,6 +25,12 @@ public class TomcatCommonPropertyMetadataManager implements DomibusPropertyMetad
 
     private Map<String, DomibusPropertyMetadata> knownProperties = Arrays.asList(
 
+            DomibusPropertyMetadata.getReadOnlyGlobalProperty(DOMIBUS_SHUTDOWN_TIMEOUT, Type.NUMERIC, module),
+
+            DomibusPropertyMetadata.getReadOnlyGlobalProperty(DOMIBUS_SHUTDOWN_GRACE_PERIOD, Type.NUMERIC, module),
+
+            DomibusPropertyMetadata.getReadOnlyGlobalProperty(DOMIBUS_SHUTDOWN_TIMEOUT_WARNING_DELAY, Type.NUMERIC, module),
+
             DomibusPropertyMetadata.getReadOnlyGlobalProperty(DOMIBUS_DATASOURCE_DRIVER_CLASS_NAME, Type.CLASS),
             DomibusPropertyMetadata.getReadOnlyGlobalProperty(DOMIBUS_DATASOURCE_URL, Type.URI),
             DomibusPropertyMetadata.getReadOnlyGlobalProperty(DOMIBUS_DATASOURCE_USER),

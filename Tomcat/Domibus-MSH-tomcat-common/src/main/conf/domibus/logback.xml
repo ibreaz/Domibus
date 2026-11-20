@@ -45,9 +45,11 @@
     </appender>
     <!--    Async logging: uncomment this-->
     <!--    For monitoring the async appender, use eu.domibus.core.metrics.MonitoringAsyncAppender instead of ch.qos.logback.classic.AsyncAppender -->
+    <!--    maxFlushTime is milliseconds per async appender (default 1000). Keep it positive; zero waits indefinitely. -->
     <!--    <appender name="DEFAULT-ASYNC-FILE" class="ch.qos.logback.classic.AsyncAppender">-->
     <!--        <queueSize>3000</queueSize>-->
     <!--        <discardingThreshold>0</discardingThreshold>-->
+    <!--        <maxFlushTime>1000</maxFlushTime>-->
     <!--        <appender-ref ref="file" />-->
     <!--    </appender>-->
 
@@ -195,8 +197,7 @@
         <appender-ref ref="error_file"/>
         <appender-ref ref="stdout"/>
     </root>
-    <!-- Activate the shutdownHook to give the logger some additional seconds of life at shutdown -->
-    <shutdownHook class="eu.domibus.core.logging.DomibusShutdownHook">
-        <delay>5 seconds</delay>
-    </shutdownHook>
+    <!-- Domibus stops logging last; Logback uses each appender's configured flush timeout.
+         All custom Tomcat logging configurations, including reloads, must omit shutdownHook entries:
+         independent JVM hooks can stop logging early, and Domibus does not remove or suppress them. -->
 </configuration>

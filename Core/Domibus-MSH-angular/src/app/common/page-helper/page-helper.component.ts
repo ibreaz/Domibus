@@ -1,4 +1,4 @@
-import {Component, OnInit} from '@angular/core';
+import {Component, OnInit, ChangeDetectionStrategy} from '@angular/core';
 import {ResolveEnd, Router} from '@angular/router';
 import {DomibusInfoService} from '../appinfo/domibusinfo.service';
 import {isNullOrUndefined} from '@swimlane/ngx-datatable';
@@ -6,7 +6,9 @@ import {isNullOrUndefined} from '@swimlane/ngx-datatable';
 @Component({
   selector: 'page-helper',
   templateUrl: './page-helper.component.html',
-  styleUrls: ['./page-helper.component.css']
+  styleUrls: ['./page-helper.component.css'],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false
 })
 export class PageHelperComponent implements OnInit {
 

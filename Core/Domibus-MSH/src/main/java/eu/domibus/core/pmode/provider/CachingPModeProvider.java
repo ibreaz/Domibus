@@ -19,6 +19,7 @@ import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.exception.ConfigurationException;
 import eu.domibus.core.exception.MessagingExceptionFactory;
+import eu.domibus.core.multitenancy.lock.SynchronizedTransactionService;
 import eu.domibus.core.pmode.CallableMethod;
 import eu.domibus.core.pmode.LongestMatchWithWildcard;
 import eu.domibus.logging.DomibusLogger;
@@ -32,7 +33,6 @@ import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.net.URI;
@@ -81,11 +81,12 @@ public abstract class CachingPModeProvider extends PModeProvider {
 
     public Configuration doGetConfiguration() {
         if (this.configuration == null) {
-            synchronized (configurationLock) {
+            return synchronizedTransactionService.execute(configurationLock, () -> {
                 if (this.configuration == null) {
                     this.init();
                 }
-            }
+                return this.configuration;
+            }, this::invalidateConfiguration);
         }
         return this.configuration;
     }
@@ -274,15 +275,51 @@ public abstract class CachingPModeProvider extends PModeProvider {
     @Override
     public String findPartyName(String partyId, String partyIdType) throws EbMS3Exception {
         validateURI(partyId, partyIdType);
-        for (final Party party : findAllParties()) {
-            if (identifiersMatching(partyId, partyIdType, party.getIdentifiers())) {
-                return party.getName();
-            }
+        final Party party = findPartyByIdentifierAndType(partyId, partyIdType);
+        if (party != null) {
+            LOG.debug("Resolved party [{}] for identifier [{}] and type [{}]", party.getName(), partyId, partyIdType);
+            return party.getName();
         }
         throw EbMS3ExceptionBuilder.getInstance()
                 .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0003)
                 .message("No matching party found for type [" + partyIdType + "] and value [" + partyId + "]")
                 .build();
+    }
+
+    /**
+     * Finds a party in the loaded PMode by PartyId/type, searching static parties before dynamic parties.
+     * Uses the existing identifier/type comparison; does not fall back to matching the party name.
+     * Returns null when absent so callers can decide whether discovery/registration is permitted.
+     */
+    protected Party findPartyByIdentifierAndType(String partyIdentifier, String partyIdentifierType) {
+        return findPartyByIdentifierAndType(findAllParties(), partyIdentifier, partyIdentifierType);
+    }
+
+    /** Applies the same static-first identity matching to a supplied PMode before it becomes active. */
+    protected Party findPartyByIdentifierAndType(List<Party> parties, String partyIdentifier, String partyIdentifierType) {
+        final Party staticParty = findPartyByIdentityAndStatus(parties, partyIdentifier, partyIdentifierType, false);
+        if (staticParty != null) {
+            LOG.debug("Using static party [{}] for identifier [{}] and type [{}]", staticParty.getName(), partyIdentifier, partyIdentifierType);
+            return staticParty;
+        }
+        LOG.debug("No static party matches identifier [{}] and type [{}]; searching dynamic parties", partyIdentifier, partyIdentifierType);
+        return findPartyByIdentityAndStatus(parties, partyIdentifier, partyIdentifierType, true);
+    }
+
+    /** Searches either static or dynamic parties by PartyId/type; the caller specifies which to search. */
+    private Party findPartyByIdentityAndStatus(List<Party> parties, String partyIdentifier, String partyIdentifierType, boolean dynamic) {
+        for (Party party : parties) {
+            if (party.isDynamic() != dynamic) {
+                LOG.trace("Skipping party [{}]: dynamic status [{}] differs from requested [{}]", party.getName(), party.isDynamic(), dynamic);
+                continue;
+            }
+            if (identifiersMatching(partyIdentifier, partyIdentifierType, party.getIdentifiers())) {
+                LOG.debug("Found party [{}] with dynamic status [{}] by identifier [{}] and type [{}]", party.getName(), dynamic, partyIdentifier, partyIdentifierType);
+                return party;
+            }
+        }
+        LOG.debug("No party with dynamic status [{}] matches identifier [{}] and type [{}]", dynamic, partyIdentifier, partyIdentifierType);
+        return null;
     }
 
     protected boolean identifiersMatching(String partyId, String partyIdType, List<Identifier> identifiers) {
@@ -475,17 +512,30 @@ public abstract class CachingPModeProvider extends PModeProvider {
 
     @Override
     public void refresh() {
+        synchronizedTransactionService.execute(configurationLock, () -> {
+            clearConfigurationCaches();
+            this.init(); // reload using the connection acquired before the monitor
+            return null;
+        }, this::invalidateConfiguration);
+    }
+
+    @Override
+    public void invalidateConfiguration() {
         synchronized (configurationLock) {
-            this.configuration = null;
-
-            this.pullProcessByMpcCache.clear();
-            this.pullProcessesByInitiatorCache.clear();
-
-            notifyListeners();
-
-            //add here a listener when clearing the pmode cache
-            this.init(); //reloads the config
+            clearConfigurationCaches();
         }
+    }
+
+    /**
+     * Discards the loaded PMode, pull-process indexes and listener-managed PMode state without loading another
+     * configuration. Callers hold {@code configurationLock}; subclasses clear their derived process references
+     * before delegating so listeners cannot retain a configuration from a failed party-list save.
+     */
+    protected void clearConfigurationCaches() {
+        this.configuration = null;
+        this.pullProcessByMpcCache.clear();
+        this.pullProcessesByInitiatorCache.clear();
+        notifyListeners();
     }
 
     private void notifyListeners() {
@@ -526,45 +576,54 @@ public abstract class CachingPModeProvider extends PModeProvider {
         return configurationDAO.configurationExists();
     }
 
+    /**
+     * Updates the PMode under the domain PMode lock, using {@link SynchronizedTransactionService}. A transaction
+     * started here completes before the lock is released. A caller with an enclosing transaction must hold the same
+     * lock before its SQL work and until that transaction completes; this method does not complete the caller's transaction.
+     */
     @Override
-    @Transactional(propagation = Propagation.REQUIRED)
     public List<ValidationIssue> updatePModes(final byte[] bytes, String description) throws XmlProcessingException, PModeException {
-        return super.updatePModes(bytes, description);
+        // no cleanup callback: a rejected upload leaves the active configuration unchanged, and a failure after the
+        // first write is invalidated by the rollback synchronization registered in PModeProvider#updatePModes
+        return synchronizedTransactionService.execute(configurationLock, () -> super.updatePModes(bytes, description), () -> {
+        });
     }
 
     /**
-     * Calls a method that tries to persist the pMode by using optimistic locking; needed for synchronization between nodes in the cluster
-     * If more than one node tries to add some parties, the last one overrites the parties added by others
+     * Persists PMode changes under the domain PMode lock, reloading the PMode before retrying an optimistic-lock
+     * conflict. Each attempt uses REQUIRED propagation; joining a caller's transaction does not replace it with a
+     * new transaction on retry. The domain lock does not serialize changes made on other cluster nodes.
      *
-     * @param method a method that persists the pMode
-     * @return number of attempts
-     * @throws EbMS3Exception
+     * @param method the PMode persistence operation
+     * @return zero-based index of the successful attempt
+     * @throws EbMS3Exception if the operation rejects the message exchange
      */
     public int synchronizedCall(CallableMethod method) throws EbMS3Exception {
-        synchronized (configurationLock) {
-            int maxAttempts = domibusPropertyProvider.getIntegerProperty(DOMIBUS_PMODE_UPDATE_LOCK_OPTIMISTIC_ATTEMPTS_MAX);
-            // always try at least once
-            maxAttempts = maxAttempts <= 0 ? 1 : maxAttempts;
+        int maxAttempts = domibusPropertyProvider.getIntegerProperty(DOMIBUS_PMODE_UPDATE_LOCK_OPTIMISTIC_ATTEMPTS_MAX);
+        // always try at least once
+        maxAttempts = maxAttempts <= 0 ? 1 : maxAttempts;
 
-            for (int attemptNo = 0; attemptNo < maxAttempts; attemptNo++) {
-                try {
-                    LOG.trace("Executing method [{}] at attempt no [{}]", method.getClass(), attemptNo);
-
+        for (int attemptNo = 0; attemptNo < maxAttempts; attemptNo++) {
+            try {
+                LOG.trace("Executing method [{}] at attempt no [{}]", method.getClass(), attemptNo);
+                synchronizedTransactionService.executeChecked(configurationLock, () -> {
+                    synchronizedTransactionService.onCompletionWithoutCommit(this::invalidateConfiguration);
                     method.execute();
-
-                    LOG.trace("Executed method [{}] at attempt no [{}]", method.getClass(), attemptNo);
-                    return attemptNo;
-                } catch (OptimisticLockException | ObjectOptimisticLockingFailureException ex) {
-                    // checks here to avoid unnecessary refresh
-                    if (attemptNo == maxAttempts - 1) {
-                        throw new DomibusSynchronizationException("Could not persist pMode after " + maxAttempts + " retrials", ex);
-                    }
-                    LOG.warn("Could not execute [{}] due to conflict (optimistic locking failed); retrying [{}] time...", method.getClass(), attemptNo + 1, ex);
-                    refresh();
+                    return null;
+                }, this::invalidateConfiguration);
+                LOG.trace("Executed method [{}] at attempt no [{}]", method.getClass(), attemptNo);
+                return attemptNo;
+            } catch (OptimisticLockException | ObjectOptimisticLockingFailureException ex) {
+                if (attemptNo == maxAttempts - 1) {
+                    throw new DomibusSynchronizationException("Could not persist pMode after " + maxAttempts + " retrials", ex);
                 }
+                LOG.warn("Could not execute [{}] due to conflict (optimistic locking failed); retrying [{}] time...", method.getClass(), attemptNo + 1, ex);
+                // If this attempt started its transaction, it has completed and released the domain lock before
+                // reload/retry obtains a connection. A caller's transaction and any outer lock remain with the caller.
+                refresh();
             }
-            throw new DomibusSynchronizationException("Could not persist pMode after " + maxAttempts + " attempts");
         }
+        throw new DomibusSynchronizationException("Could not persist pMode after " + maxAttempts + " attempts");
     }
 
     @Override

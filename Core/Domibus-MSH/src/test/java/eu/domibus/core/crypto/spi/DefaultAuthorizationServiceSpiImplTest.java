@@ -1,5 +1,7 @@
 package eu.domibus.core.crypto.spi;
 
+import eu.domibus.core.util.SecurityProviderServiceImpl;
+import eu.domibus.api.crypto.SecurityProviderService;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
@@ -20,6 +22,7 @@ import eu.domibus.core.crypto.spi.model.UserMessagePmodeData;
 import eu.domibus.core.message.MessageExchangeService;
 import eu.domibus.core.message.pull.PullContext;
 import eu.domibus.core.pmode.provider.PModeProvider;
+import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicPartyNameGenerator;
 import eu.domibus.ext.domain.PullRequestDTO;
 import eu.domibus.ext.domain.SecurityProfileDTO;
 import eu.domibus.test.common.MessageTestUtility;
@@ -54,6 +57,11 @@ import static org.mockito.Mockito.*;
  */
 @ExtendWith(MockitoExtension.class)
 public class DefaultAuthorizationServiceSpiImplTest {
+
+    private final DomibusPropertyProvider securityProviderProperties = org.mockito.Mockito.mock(DomibusPropertyProvider.class);
+
+    private final SecurityProviderService securityProviderService = new SecurityProviderServiceImpl(securityProviderProperties);
+
     private static final String RESOURCE_PATH = "src/test/resources/eu/domibus/core/security/";
     private static final String TEST_KEYSTORE = "testauthkeystore.p12";
     private static final String TEST_TRUSTSTORE = "testauthtruststore.p12";
@@ -65,7 +73,8 @@ public class DefaultAuthorizationServiceSpiImplTest {
 
     @Spy
     @InjectMocks
-    DefaultAuthorizationServiceSpiImpl defaultAuthorizationServiceSpi;
+    DefaultAuthorizationServiceSpiImpl defaultAuthorizationServiceSpi =
+            new DefaultAuthorizationServiceSpiImpl(new DynamicPartyNameGenerator(securityProviderService));
 
     @Mock
     SecurityProfileProviderImpl securityProfileProvider;

@@ -1,5 +1,8 @@
 package eu.domibus.core.pmode.provider.dynamicdiscovery;
 
+import eu.domibus.core.util.SecurityProviderServiceImpl;
+import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.crypto.SecurityProviderService;
 import eu.domibus.api.model.PartyId;
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.common.model.configuration.BusinessProcesses;
@@ -7,10 +10,11 @@ import eu.domibus.common.model.configuration.Configuration;
 import eu.domibus.common.model.configuration.Party;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.pmode.provider.CachingPModeProvider;
+import eu.domibus.core.party.DynamicPartyDao;
+import org.mockito.Mockito;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.RandomUtils;
-import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -28,51 +32,54 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class DynamicDiscoveryPModeProviderIT {
 
+    private final DomibusPropertyProvider securityProviderProperties = org.mockito.Mockito.mock(DomibusPropertyProvider.class);
+
+    private final SecurityProviderService securityProviderService = new SecurityProviderServiceImpl(securityProviderProperties);
+
+
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DynamicDiscoveryPModeProviderIT.class);
-    public static final String NAME = "Name";
+    public static final String PARTY_IDENTIFIER = "Name";
 
-    private final DynamicDiscoveryPModeProvider dynamicDiscoveryPModeProvider = new DynamicDiscoveryPModeProvider(null);
+    private final DynamicDiscoveryPModeProvider dynamicDiscoveryPModeProvider = new DynamicDiscoveryPModeProvider(
+            null, new DynamicPartyNameGenerator(securityProviderService), Mockito.mock(DynamicDiscoveryCertificateStoreService.class));
 
-    private final CachingPModeProvider cachingPModeProvider = new DynamicDiscoveryPModeProvider(DomainService.DEFAULT_DOMAIN);
+    private final CachingPModeProvider cachingPModeProvider = new DynamicDiscoveryPModeProvider(
+            DomainService.DEFAULT_DOMAIN, new DynamicPartyNameGenerator(securityProviderService), Mockito.mock(DynamicDiscoveryCertificateStoreService.class));
 
     @BeforeEach
     public void setUp() {
         ReflectionTestUtils.setField(cachingPModeProvider, "configuration", getConfiguration());
+        ReflectionTestUtils.setField(dynamicDiscoveryPModeProvider, "dynamicPartyDao", Mockito.mock(DynamicPartyDao.class));
     }
 
-    /**
-     * Test case to showcase the issue with the singleton {@link CachingPModeProvider#getConfiguration()}
-     * <p>
-     * getPartiesAndDoStuff Thread should start before modifyConfigSynchronized and finish after
-     * <p>
-     * To reproduce the {@link java.util.ConcurrentModificationException}, change the {@link BusinessProcesses#getParties()} to:
-     * <p>
-     * public List<Party> getParties() {
-     * return this.parties;
-     * }
-     */
+    /** The public party-list snapshot remains stable while this provider registers a party. */
     @Test
-    public void concurrentAccessReadWrite() {
+    public void partyListSnapshotIsStableWhileRegisteringDynamicParty() throws Exception {
         ReflectionTestUtils.setField(dynamicDiscoveryPModeProvider, "configuration", getConfiguration());
+        final CountDownLatch snapshotRead = new CountDownLatch(1);
+        final CountDownLatch registrationFinished = new CountDownLatch(1);
         Callable<List<Party>> getPartiesAndDoStuff = () -> {
 
             List<Party> parties;
             LOG.info("concurrentAccessReadWrite -> Start Thread getParties " + Thread.currentThread().getName());
-            parties = dynamicDiscoveryPModeProvider.getConfiguration().getBusinessProcesses().getParties();
-            for (final Party ignored : parties) {
-                sleepNicely(200);
+            parties = dynamicDiscoveryPModeProvider.findAllParties();
+            snapshotRead.countDown();
+            assertTrue(registrationFinished.await(10, TimeUnit.SECONDS));
+            for (final Party party : parties) {
+                assertFalse(party.isDynamic(), "The earlier snapshot must not include the later registration");
             }
             LOG.info("concurrentAccessReadWrite -> End Thread getParties " + Thread.currentThread().getName());
             return parties;
         };
 
         Callable<Party> modifyConfigSynchronized = () -> {
-            // Thread should start modifying the list after the getParties from the other thread
-            sleepNicely(50);
+            assertTrue(snapshotRead.await(10, TimeUnit.SECONDS));
             LOG.info("concurrentAccessReadWrite -> Start Thread createOrUpdateParty " + Thread.currentThread().getName());
-            Party party = dynamicDiscoveryPModeProvider.createOrUpdateParty(NAME, "type", "enpoint", "rsa");
-            LOG.info("concurrentAccessReadWrite -> End Thread createOrUpdateParty " + Thread.currentThread().getName());
-            return party;
+            try {
+                return dynamicDiscoveryPModeProvider.createOrUpdateParty(PARTY_IDENTIFIER, "type", "endpoint", "rsa");
+            } finally {
+                registrationFinished.countDown();
+            }
         };
 
         ExecutorService ex = Executors.newFixedThreadPool(2);
@@ -81,15 +88,15 @@ public class DynamicDiscoveryPModeProviderIT {
         Future<Party> modify = ex.submit(modifyConfigSynchronized);
 
         try {
-            List<Party> parties = get.get(1000, TimeUnit.MILLISECONDS);
-            Party party = modify.get(1000, TimeUnit.MILLISECONDS);
+            List<Party> parties = get.get(10, TimeUnit.SECONDS);
+            Party party = modify.get(10, TimeUnit.SECONDS);
 
             //Parties does not have the new party
-            assertFalse(parties.stream().anyMatch(p -> NAME.equalsIgnoreCase(p.getName())));
+            final String expectedPartyName = new DynamicPartyNameGenerator(securityProviderService).generatePartyName(PARTY_IDENTIFIER, "type");
+            assertFalse(parties.stream().anyMatch(p -> expectedPartyName.equalsIgnoreCase(p.getName())));
             assertNotNull(party);
-            assertEquals(NAME, party.getName());
-        } catch (InterruptedException | ExecutionException | TimeoutException e) {
-            LOG.info("Exception during get: {}", e.getMessage());
+            assertEquals(expectedPartyName, party.getName());
+            assertEquals(PARTY_IDENTIFIER, party.getIdentifiers().getFirst().getPartyId());
         } finally {
             ex.shutdownNow();
         }
@@ -101,14 +108,14 @@ public class DynamicDiscoveryPModeProviderIT {
      * When fetched DDC metadata will be cached in concurrent safe way - this test must be also updated/removed
      */
     @Test
-    public void test_UpdateConfigurationParty_FindPartyName() {
+    public void test_UpdateConfigurationParty_FindPartyName() throws Exception {
         ReflectionTestUtils.setField(dynamicDiscoveryPModeProvider, "configuration", getConfiguration());
 
-        final String partyName = "PIT000158";
+        final String partyIdentifier = "PIT000158";
         final String partyType = "urn:fdc:peppol.eu:2017:identifiers:ap";
         final String partyUrl = "https://notier.regione.emilia-romagna.it/oxalis/as4";
         PartyId partyId = new PartyId();
-        partyId.setValue(partyName);
+        partyId.setValue(partyIdentifier);
         partyId.setType(partyType);
 
         Callable<Party> updateConfigPartyTask = () -> {
@@ -118,7 +125,7 @@ public class DynamicDiscoveryPModeProviderIT {
             LOG.info("test_UpdateConfigurationParty_FindPartyName -> Sleep first=[{}]", sleepTime);
             sleepNicely(sleepTime);
             LOG.info("test_UpdateConfigurationParty_FindPartyName -> Start Thread updateConfigurationParty " + Thread.currentThread().getName());
-            Party party = dynamicDiscoveryPModeProvider.createOrUpdateParty(partyName, partyType, partyUrl, "rsa");
+            Party party = dynamicDiscoveryPModeProvider.createOrUpdateParty(partyIdentifier, partyType, partyUrl, "rsa");
             LOG.info("test_UpdateConfigurationParty_FindPartyName -> End Thread updateConfigurationParty " + Thread.currentThread().getName());
             return party;
         };
@@ -130,25 +137,21 @@ public class DynamicDiscoveryPModeProviderIT {
             tasksList.add(updateConfigPartyTask);
         }
 
-        //update here
         try {
-            executorUpdate.invokeAll(tasksList);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            LOG.info("InterruptedException during invokeAll");
-        }
-
-        //read here
-        do {
-            try {
-                cachingPModeProvider.findPartyName(partyId);
-                Assertions.fail("Exception expected");
-            } catch (Exception e) {
-                LOG.error("exception thrown", e);
-                Assertions.assertTrue(e instanceof EbMS3Exception);
-                Assertions.assertTrue(e.getMessage().contains("No matching party found"));
+            final List<Future<Party>> results = executorUpdate.invokeAll(tasksList);
+            final Party registered = results.getFirst().get(10, TimeUnit.SECONDS);
+            assertEquals(new DynamicPartyNameGenerator(securityProviderService).generatePartyName(partyIdentifier, partyType), registered.getName());
+            for (Future<Party> result : results) {
+                assertSame(registered, result.get(10, TimeUnit.SECONDS),
+                        "Concurrent registration within one provider must reuse the same party");
             }
-        } while (executorUpdate.isTerminated());
+            assertEquals(4, dynamicDiscoveryPModeProvider.getConfiguration().getBusinessProcesses().getParties().size());
+            final EbMS3Exception missingOnOtherProvider = assertThrows(EbMS3Exception.class,
+                    () -> cachingPModeProvider.findPartyName(partyId));
+            assertTrue(missingOnOtherProvider.getMessage().contains("No matching party found"));
+        } finally {
+            executorUpdate.shutdownNow();
+        }
     }
 
 

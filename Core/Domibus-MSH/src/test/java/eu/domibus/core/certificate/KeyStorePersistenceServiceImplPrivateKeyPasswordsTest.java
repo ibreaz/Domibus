@@ -5,7 +5,7 @@ import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.pki.KeyStoreContentInfo;
 import eu.domibus.api.pki.KeystorePersistenceInfo;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.api.property.encryption.PasswordDecryptionService;
 import eu.domibus.core.property.DomibusRawPropertyProvider;
 import eu.domibus.core.util.backup.BackupService;
@@ -81,7 +81,7 @@ class KeyStorePersistenceServiceImplPrivateKeyPasswordsTest {
     private DomainContextProvider domainContextProvider;
 
     @Mock
-    private DomibusPropertyProvider domibusPropertyProvider;
+    private DomibusPropertyManager domibusPropertyProvider;
 
     @Mock
     private KeystorePersistenceInfo persistenceInfo;
@@ -197,7 +197,7 @@ class KeyStorePersistenceServiceImplPrivateKeyPasswordsTest {
         private byte[] storeFileContent;
 
         InMemoryKeyStorePersistenceService(PasswordDecryptionService passwordDecryptionService, DomainContextProvider domainContextProvider,
-                                           DomibusPropertyProvider domibusPropertyProvider, byte[] storeFileContent) {
+                                           DomibusPropertyManager domibusPropertyProvider, byte[] storeFileContent) {
             super(new CertificateHelper(), passwordDecryptionService, domainContextProvider, domibusPropertyProvider,
                     mock(DomibusRawPropertyProvider.class), mock(BackupService.class));
             this.storeFileContent = storeFileContent;

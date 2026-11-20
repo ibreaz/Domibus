@@ -35,6 +35,9 @@ public interface SignalService {
      */
     void signalDeleteFinalRecipientCache(List<String> finalRecipients);
 
+    /** Signals clearing of cached discovery endpoint metadata after manual dynamic-party removal. */
+    void signalClearDynamicDiscoveryEndpointCache();
+
     /**
      * signals Logging set level to other servers in the cluster
      *
@@ -52,6 +55,16 @@ public interface SignalService {
      * signals domibus property changed to other servers in the cluster
      */
     void signalDomibusPropertyChange(String domainCode, String propertyName, String propertyValue);
+
+    /**
+     * signals domibus property added to other servers in the cluster
+     */
+    void signalDomibusPropertyAdd(String domainCode, String propertyName, String propertyValue);
+
+    /**
+     * signals domibus property deleted to other servers in the cluster
+     */
+    void signalDomibusPropertyDelete(String domainCode, String propertyName);
 
     void sendMessage(Map<String, String> commandProperties);
 

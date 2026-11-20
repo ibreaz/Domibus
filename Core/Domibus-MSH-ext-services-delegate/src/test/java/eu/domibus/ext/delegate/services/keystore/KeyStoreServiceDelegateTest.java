@@ -1,5 +1,6 @@
 package eu.domibus.ext.delegate.services.keystore;
 
+import eu.domibus.api.crypto.SecurityProviderService;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.pki.CertificateService;
@@ -55,6 +56,9 @@ class KeyStoreServiceDelegateTest {
 
     @Mock
     private KeystorePersistenceInfo keystorePersistenceInfo;
+
+    @Mock
+    private SecurityProviderService securityProviderService;
 
     @Captor
     private ArgumentCaptor<PrivateKeyPasswordProvider> privateKeyPasswordProviderCaptor;

@@ -12,6 +12,8 @@ import java.util.List;
 @Table(name = "TB_PM_PARTY")
 @NamedQueries({
         @NamedQuery(name = "DynamicParty.findAll", query = "select p from DynamicParty p where p.isDynamic = true"),
+        @NamedQuery(name = "DynamicParty.findNames", query = "select p.name from DynamicParty p where p.isDynamic = true"),
+        @NamedQuery(name = "DynamicParty.countByName", query = "select count(p) from DynamicParty p where p.isDynamic = true and p.name = :NAME"),
         @NamedQuery(name = "DynamicParty.deleteByName", query = "delete from DynamicParty p where p.isDynamic = true and p.name = :NAME"),
         @NamedQuery(name = "DynamicParty.findByName", query = "select p from DynamicParty p where p.isDynamic = true and p.name = :NAME"),
         @NamedQuery(name = "DynamicParty.findAnyByName", query = "select p from DynamicParty p where p.name = :NAME")

@@ -27,6 +27,7 @@ import eu.domibus.core.message.UserMessageLogDefaultService;
 import eu.domibus.core.message.nonrepudiation.UserMessageRawEnvelopeDao;
 import eu.domibus.core.message.reliability.ReliabilityChecker;
 import eu.domibus.core.message.retention.MessageRetentionDefaultService;
+import eu.domibus.core.message.signal.SignalMessageDao;
 import eu.domibus.core.message.splitandjoin.MessageGroupService;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.core.pulling.PullRequest;
@@ -93,6 +94,9 @@ public class PullMessageServiceImpl implements PullMessageService {
 
     @Autowired
     private ResponseHandler responseHandler;
+
+    @Autowired
+    private SignalMessageDao signalMessageDao;
 
     @Autowired
     private UpdateRetryLoggingService updateRetryLoggingService;
@@ -187,6 +191,18 @@ public class PullMessageServiceImpl implements PullMessageService {
         }
     }
 
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    public boolean hasReceipt(long userMessageEntityId) {
+        SignalMessage receipt = signalMessageDao.findByUserMessageEntityId(userMessageEntityId);
+        if (receipt == null) {
+            return false;
+        }
+        LOG.debug("Accepting duplicate incoming pull receipt for message [{}] with entity id [{}]; stored receipt [{}]",
+                receipt.getRefToMessageId(), userMessageEntityId, receipt.getSignalMessageId());
+        return true;
+    }
+
     /**
      * {@inheritDoc}
      */
@@ -216,6 +232,7 @@ public class PullMessageServiceImpl implements PullMessageService {
                         userMessageLogService.setMessageAsAcknowledged(userMessage, userMessageLog);
                         if (userMessage.isMessageFragment()) {
                             String groupId = messageGroupService.findGroupIdByFragmentUserMessage(userMessage);
+                            signalMessageDao.flush(); // Detect duplicate receipts before the fragment counter commits independently.
                             messageGroupService.incrementSentFragments(groupId);
                             LOG.debug("[PULL_RECEIPT]:Message fragment:[{}] of group [{}] acknowledged.", messageId, groupId);
                         } else {

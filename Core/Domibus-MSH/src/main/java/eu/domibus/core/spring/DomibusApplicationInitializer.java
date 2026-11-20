@@ -65,6 +65,13 @@ public class DomibusApplicationInitializer implements WebApplicationInitializer 
         sessionTrackingModes.add(SessionTrackingMode.COOKIE);
         servletContext.setSessionTrackingModes(sessionTrackingModes);
 
+        // Use the Spring shutdown filter to reject new HTTP requests with 503 when Tomcat starts stopping.
+        // This includes /services/msh probes so load balancers can stop routing traffic to this node.
+        FilterRegistration.Dynamic shutdownFilter = servletContext.addFilter("domibusShutdownFilter", DelegatingFilterProxy.class);
+        // Check only incoming requests; internal forwards and error dispatches of accepted work must continue.
+        EnumSet<DispatcherType> shutdownDispatcherTypes = EnumSet.of(REQUEST);
+        shutdownFilter.addMappingForUrlPatterns(shutdownDispatcherTypes, false, "/*");
+
         FilterRegistration.Dynamic contextPathFilter = servletContext.addFilter("contextPathFilter", ContextPathFilter.class);
         contextPathFilter.addMappingForUrlPatterns(null, false, "/*");
 

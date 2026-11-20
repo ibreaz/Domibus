@@ -144,6 +144,11 @@ public class SignalServiceImpl implements SignalService {
     }
 
     @Override
+    public void signalClearDynamicDiscoveryEndpointCache() {
+        signalOperation(domainContextProvider.getCurrentDomain().getCode(), Command.CLEAR_DYNAMIC_DISCOVERY_ENDPOINT_CACHE);
+    }
+
+    @Override
     public void signalLoggingSetLevel(String name, String level) {
 
         Map<String, String> commandProperties = new HashMap<>();
@@ -171,6 +176,29 @@ public class SignalServiceImpl implements SignalService {
         commandProperties.put(MessageConstants.DOMAIN, domainCode);
         commandProperties.put(CommandProperty.PROPERTY_NAME, propertyName);
         commandProperties.put(CommandProperty.PROPERTY_VALUE, propertyValue);
+
+        sendMessage(commandProperties);
+    }
+
+    @Override
+    public void signalDomibusPropertyAdd(String domainCode, String propertyName, String propertyValue) {
+        LOG.debug("Signaling [{}] property addition on [{}] domain", propertyName, domainCode);
+        Map<String, String> commandProperties = new HashMap<>();
+        commandProperties.put(Command.COMMAND, Command.DOMIBUS_PROPERTY_ADD);
+        commandProperties.put(MessageConstants.DOMAIN, domainCode);
+        commandProperties.put(CommandProperty.PROPERTY_NAME, propertyName);
+        commandProperties.put(CommandProperty.PROPERTY_VALUE, propertyValue);
+
+        sendMessage(commandProperties);
+    }
+
+    @Override
+    public void signalDomibusPropertyDelete(String domainCode, String propertyName) {
+        LOG.debug("Signaling [{}] property deletion on [{}] domain", propertyName, domainCode);
+        Map<String, String> commandProperties = new HashMap<>();
+        commandProperties.put(Command.COMMAND, Command.DOMIBUS_PROPERTY_DELETE);
+        commandProperties.put(MessageConstants.DOMAIN, domainCode);
+        commandProperties.put(CommandProperty.PROPERTY_NAME, propertyName);
 
         sendMessage(commandProperties);
     }

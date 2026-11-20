@@ -1,33 +1,68 @@
 package eu.domibus.core.pmode.provider.dynamicdiscovery;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import ch.qos.logback.core.AppenderBase;
+import org.slf4j.LoggerFactory;
 import com.fasterxml.jackson.core.type.TypeReference;
 import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.cache.DomibusLocalCacheService;
 import eu.domibus.api.cluster.Command;
+import eu.domibus.api.cluster.CommandProperty;
 import eu.domibus.api.cluster.SignalService;
 import eu.domibus.api.crypto.SameResourceCryptoException;
 import eu.domibus.api.dynamicdyscovery.DynamicDiscoveryLookupEntity;
 import eu.domibus.api.exceptions.DomibusCoreException;
+import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.jms.JmsMessage;
 import eu.domibus.api.model.*;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomainService;
+import eu.domibus.api.multitenancy.ExecutorWaitPolicy;
 import eu.domibus.api.party.PartyService;
 import eu.domibus.api.pki.MultiDomainCryptoService;
 import eu.domibus.api.pki.KeyStoreContentInfo;
+import eu.domibus.api.pki.KeystorePersistenceInfo;
+import eu.domibus.api.pki.KeystorePersistenceService;
+import eu.domibus.api.pki.SecurityProfileService;
 import eu.domibus.api.pmode.PModeArchiveInfo;
+import eu.domibus.api.pmode.PModeException;
 import eu.domibus.api.pmode.PModeService;
+import eu.domibus.api.pmode.PModeValidationException;
+import eu.domibus.api.pmode.ValidationIssue;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
+import eu.domibus.api.scheduler.DomibusQuartzStatusService;
 import eu.domibus.api.security.AuthenticationException;
+import eu.domibus.api.security.CertificatePurpose;
+import eu.domibus.api.security.SecurityProfileConfiguration;
+import eu.domibus.api.security.SecurityProfileException;
 import eu.domibus.api.security.StoreEntry;
+import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.Configuration;
 import eu.domibus.common.model.configuration.Identifier;
+import eu.domibus.common.model.configuration.LegConfiguration;
+import eu.domibus.common.model.configuration.Security;
 import eu.domibus.common.model.configuration.Party;
+import eu.domibus.core.exception.ConfigurationException;
 import eu.domibus.common.model.configuration.Process;
+import eu.domibus.common.model.parties.DynamicIdentifier;
 import eu.domibus.common.model.parties.DynamicParty;
+import eu.domibus.configuration.spi.DomibusConfigurationManagerSpi;
+import eu.domibus.configuration.spi.DomibusConfigurationManagerSpiException;
 import eu.domibus.core.certificate.CertificateTestUtils;
+import eu.domibus.core.configuration.DomibusConfigurationManagerSpiProvider;
+import eu.domibus.core.crypto.DomainCryptoServiceFactory;
+import eu.domibus.core.crypto.DomainCryptoServiceImpl;
+import eu.domibus.core.crypto.ReloadTruststoreCommandTask;
+import eu.domibus.core.crypto.SecurityProfileProviderImpl;
+import eu.domibus.core.crypto.spi.DefaultAuthorizationServiceSpiImpl;
+import eu.domibus.core.crypto.spi.model.AuthorizationException;
+import eu.domibus.core.crypto.spi.model.UserMessagePmodeData;
+import eu.domibus.test.common.MessageTestUtility;
 import eu.domibus.core.crypto.spi.CryptoSpiException;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.sender.MessageSenderErrorHandler;
@@ -38,17 +73,21 @@ import eu.domibus.core.message.dictionary.NotificationStatusDao;
 import eu.domibus.core.party.DynamicPartyDao;
 import eu.domibus.core.party.PartyResponseRo;
 import eu.domibus.core.pmode.multitenancy.MultiDomainPModeProvider;
+import eu.domibus.core.pmode.provider.ConfigurationLockContainer;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.pmode.provider.PModeProviderFactoryImpl;
 import eu.domibus.core.util.DateUtilImpl;
+import eu.domibus.ext.exceptions.PartyExtServiceException;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import eu.domibus.messaging.MessageConstants;
 import eu.domibus.messaging.XmlProcessingException;
 import eu.domibus.test.common.PKIUtil;
 import eu.domibus.web.rest.ResourceTestingHelper;
 import eu.europa.ec.dynamicdiscovery.core.extension.IExtension;
 import eu.europa.ec.dynamicdiscovery.core.extension.impl.oasis10.OasisSMP10Extension;
 import eu.europa.ec.dynamicdiscovery.core.extension.impl.oasis20.OasisSMP20Extension;
+import eu.europa.ec.dynamicdiscovery.core.extension.impl.oasis20.OasisSMP20ServiceMetadataReader;
 import eu.europa.ec.dynamicdiscovery.core.extension.impl.peppol.PeppolSMPExtension;
 import eu.europa.ec.dynamicdiscovery.core.fetcher.IDocumentFetcher;
 import eu.europa.ec.dynamicdiscovery.core.fetcher.impl.DefaultURLFetcher;
@@ -57,44 +96,79 @@ import eu.europa.ec.dynamicdiscovery.core.locator.PublisherLookupResult;
 import eu.europa.ec.dynamicdiscovery.core.locator.impl.DefaultBDXRLocator;
 import eu.europa.ec.dynamicdiscovery.core.locator.impl.StaticMapMetadataLocator;
 import eu.europa.ec.dynamicdiscovery.exception.TechnicalException;
+import eu.europa.ec.dynamicdiscovery.model.SMPEndpoint;
 import eu.europa.ec.dynamicdiscovery.model.identifiers.SMPProcessIdentifier;
 import eu.europa.ec.dynamicdiscovery.service.impl.DynamicDiscoveryService;
+import jakarta.jms.Connection;
+import jakarta.jms.JMSException;
+import jakarta.jms.Message;
+import jakarta.jms.MessageConsumer;
+import jakarta.jms.Session;
 import jakarta.jms.Topic;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.RandomUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.apache.commons.lang3.time.DateUtils;
 import org.hamcrest.MatcherAssert;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.Mockito;
+import org.mockito.MockedStatic;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.ApplicationContext;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jms.core.JmsTemplate;
+import org.springframework.orm.jpa.JpaTransactionManager;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.util.AopTestUtils;
 import org.springframework.test.web.servlet.MvcResult;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import javax.sql.DataSource;
+import java.lang.management.ManagementFactory;
+import java.lang.management.ThreadInfo;
 import java.math.BigInteger;
+import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
+import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.security.cert.X509Certificate;
+import java.security.interfaces.RSAPublicKey;
 import java.time.OffsetDateTime;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryServicePEPPOLConfigurationMockup.*;
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -130,10 +204,31 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     protected DomainContextProvider domainContextProvider;
 
     @Autowired
-    DomibusPropertyProvider domibusPropertyProvider;
+    DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     MultiDomainCryptoService multiDomainCertificateProvider;
+
+    @Autowired
+    KeystorePersistenceService keystorePersistenceService;
+
+    @Autowired
+    SecurityProfileProviderImpl securityProfileProvider;
+
+    @Autowired
+    DefaultAuthorizationServiceSpiImpl authorizationService;
+
+    @Autowired
+    DynamicPartyNameGenerator dynamicPartyNameGenerator;
+
+    @Autowired
+    SecurityProfileService securityProfileService;
+
+    @Autowired
+    DynamicDiscoveryCertificateResolver certificateResolver;
+
+    @Autowired
+    DynamicDiscoveryEndpointValidator endpointValidator;
 
     @Autowired
     DynamicDiscoveryLookupDao dynamicDiscoveryLookupDao;
@@ -142,10 +237,16 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     DynamicDiscoveryLookupService dynamicDiscoveryLookupService;
 
     @Autowired
+    DynamicDiscoveryCertificateCleanupService dynamicDiscoveryCertificateCleanupService;
+
+    @Autowired
     DynamicDiscoveryDeleteFinalRecipientsFromCacheCommandTask dynamicDiscoveryDeleteFinalRecipientsFromCacheCommandTask;
 
     @Autowired
     DynamicDiscoveryDeletePmodePartiesCommandTask dynamicDiscoveryDeletePmodePartiesCommandTask;
+
+    @Autowired
+    DynamicDiscoveryClearEndpointCacheCommandTask dynamicDiscoveryClearEndpointCacheCommandTask;
 
     @Autowired
     DynamicDiscoveryAssertionUtil dynamicDiscoveryAssertionUtil;
@@ -195,6 +296,23 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     @Autowired
     DataSource dataSource;
 
+    @Autowired
+    ApplicationContext applicationContext;
+
+    @Autowired
+    TruststoreReferenceReporter truststoreReferenceReporter;
+
+    @Autowired
+    @Qualifier("transactionManager")
+    PlatformTransactionManager partyRemovalTransactionManager;
+
+    @Autowired
+    @Qualifier("jmsSender")
+    JmsTemplate clusterJmsSender;
+
+    @Autowired
+    Topic clusterCommandTopic;
+
     private Map<Domain, byte[]> originalPmodeByDomain;
     private KeyStoreContentInfo originalRedKeystore;
     private KeyStoreContentInfo originalDefaultTruststore;
@@ -219,6 +337,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 
     @AfterEach
     public void clean() {
+        // MockMvc clears request authentication; restore the test administrator for PMode cleanup.
+        setAuth();
         try {
             domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_CLIENT_SPECIFICATION, DynamicDiscoveryClientSpecification.OASIS.getName());
             domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, false);
@@ -231,8 +351,133 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 
     //start tests
 
+    /** Real domain stores and DDC registration; this tests reporting, not historical orphan provenance. */
+    @ParameterizedTest
+    @CsvSource({"false", "true"})
+    public void startupTruststoreReportPreservesEntriesAndSeparatesDomains(boolean profilesActive) throws Exception {
+        final Domain red = new Domain("red", "red");
+        final String finalRecipient = "0208:step14-reference-report";
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN, red));
+        originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
+        originalDefaultTruststore.setFileName("gateway_truststore.p12");
+        domainContextProvider.setCurrentDomain(red);
+        final KeyStoreContentInfo redTruststore = multiDomainCertificateProvider.getTrustStoreContent(red);
+        redTruststore.setFileName("gateway_truststore.p12");
+        domainContextProvider.setCurrentDomain(DOMAIN);
+        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        final String defaultAlias = "reference_report_default";
+        final String redAlias = "reference_report_red";
+        final Logger logger = (Logger) LoggerFactory.getLogger(TruststoreReferenceReporter.class);
+        final Level originalLevel = logger.getLevel();
+        final ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.setLevel(Level.INFO);
+        logger.addAppender(appender);
+        try {
+            domainContextProvider.setCurrentDomain(red);
+            uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
+                    Map.of("blue_gw", "red_gw"));
+            domainContextProvider.setCurrentDomain(DOMAIN);
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            cleanBeforeLookup();
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, profilesActive);
+            final String transportProfile = profilesActive ? "bdxr-transport-ebms3-as4-v1p0" : TRANSPORT_PROFILE;
+            addParticipantConfiguration(finalRecipient, PARTY_NAME_20, transportProfile, PROCESS_IDENTIFIER,
+                    participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint().getCertificates());
+            doLookupForFinalRecipient(finalRecipient);
+
+            final X509Certificate certificate = pkiUtil.createCertificateWithSubject(
+                    BigInteger.valueOf(1739214), "CN=reference-report,OU=Domibus,O=eDelivery,C=EU");
+            // Equal certificate bytes under separate aliases are not a reason to delete either entry.
+            multiDomainCertificateProvider.addCertificateToTrustStore(DOMAIN, certificate, defaultAlias, true);
+            final List<StoreEntry> defaultEntries = multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN);
+            domainContextProvider.setCurrentDomain(red);
+            multiDomainCertificateProvider.addCertificateToTrustStore(red, certificate, redAlias, true);
+            final List<StoreEntry> redEntries = multiDomainCertificateProvider.getTrustStoreEntries(red);
+            domainContextProvider.setCurrentDomain(DOMAIN);
+            final Map<Domain, byte[]> pmodesBefore = captureCurrentPmodes(List.of(DOMAIN, red));
+            final DynamicDiscoveryLookupEntity lookupBefore = dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient);
+            assertNotNull(lookupBefore);
+            final String partyName = lookupBefore.getPartyName();
+            assertNotNull(dynamicPartyDao.findDynamicParty(partyName));
+            final Set<String> protectedAliases = applicationContext.getBean(DynamicPartyCertificateAliases.class)
+                    .getProtectedAliases(Collections.emptySet());
+            final SecurityProfileConfiguration profile = profilesActive
+                    ? securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault("rsa") : null;
+            for (String alias : applicationContext.getBean(DynamicPartyCertificateAliases.class).getAliasesForProfile(partyName, profile)) {
+                assertTrue(protectedAliases.contains(alias));
+                assertNotNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, alias));
+            }
+
+            truststoreReferenceReporter.reportAtStartup();
+
+            assertEquals(DOMAIN, domainContextProvider.getCurrentDomain(), "Domain fan-out must preserve caller context");
+            assertReferenceReportEntry(appender.list, defaultEntries, defaultAlias, DOMAIN);
+            assertReferenceReportEntry(appender.list, redEntries, redAlias, red);
+            for (ILoggingEvent event : appender.list) {
+                final String message = event.getFormattedMessage();
+                if (message.startsWith("AS4 truststore alias [") && message.contains("domain [" + DOMAIN + "]")) {
+                    for (String protectedAlias : protectedAliases) {
+                        assertFalse(message.startsWith("AS4 truststore alias [" + protectedAlias + "]"), message);
+                    }
+                }
+            }
+            assertEquals(new HashSet<>(defaultEntries), new HashSet<>(multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN)));
+            domainContextProvider.setCurrentDomain(red);
+            assertEquals(new HashSet<>(redEntries), new HashSet<>(multiDomainCertificateProvider.getTrustStoreEntries(red)));
+            final Map<Domain, byte[]> pmodesAfter = captureCurrentPmodes(List.of(DOMAIN, red));
+            for (Domain domain : List.of(DOMAIN, red)) {
+                assertArrayEquals(pmodesBefore.get(domain), pmodesAfter.get(domain));
+            }
+            assertEquals(partyName, dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient).getPartyName());
+            assertNotNull(dynamicPartyDao.findDynamicParty(partyName));
+        } finally {
+            logger.detachAppender(appender);
+            logger.setLevel(originalLevel);
+            appender.stop();
+            domainContextProvider.setCurrentDomain(DOMAIN);
+            try {
+                deleteAllFinalRecipients();
+                multiDomainPModeProvider.removePartiesAndPersist(List.of(expectedDynamicPartyName(PARTY_NAME_20)));
+                domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT,
+                        getFinalRecipientCacheKey(finalRecipient));
+                lookupCounter.remove(finalRecipient);
+                participantConfigurations.remove(finalRecipient);
+            } finally {
+                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+                try {
+                    domainContextProvider.setCurrentDomain(red);
+                    multiDomainCertificateProvider.replaceTrustStore(red, redTruststore);
+                } catch (SameResourceCryptoException ex) {
+                    LOG.info("Red truststore already matches its reference-report test backup", ex);
+                } finally {
+                    domainContextProvider.setCurrentDomain(DOMAIN);
+                }
+            }
+        }
+    }
+
+    private void assertReferenceReportEntry(List<ILoggingEvent> events, List<StoreEntry> entries,
+                                            String alias, Domain domain) {
+        final StoreEntry entry = entries.stream().filter(candidate -> alias.equals(candidate.getName())).findFirst().orElseThrow();
+        int reports = 0;
+        for (ILoggingEvent event : events) {
+            final String message = event.getFormattedMessage();
+            if (!message.startsWith("AS4 truststore alias [" + alias + "]")) {
+                continue;
+            }
+            reports++;
+            assertEquals(Level.INFO, event.getLevel());
+            assertTrue(message.contains("SHA-256 [" + entry.getFingerprints() + "]"), message);
+            assertTrue(message.contains("domain [" + domain + "]"), message);
+            assertTrue(message.contains("DDC origin is not established. No changes made."), message);
+        }
+        assertEquals(1, reports, "Expected one domain-specific report for " + alias);
+    }
+
     @Test
     public void lookupFinalRecipientRegisteredOnTheSameAccessPointAsTheSender() throws EbMS3Exception, XmlProcessingException, IOException {
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
         initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
 
         certificateTestUtils.resetTruststore(KEYSTORES_GATEWAY_TRUSTSTORE_DYN_DISC_PKCS12, KEYSTORES_GATEWAY_TRUSTSTORE_DYN_DISC_PKCS12_PASSWORD);
@@ -240,50 +485,90 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         //clean up
         cleanBeforeLookup();
 
+        // Accepted static reuse requires the configured URL to match the discovered URL.
+        uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
+                Map.of("http://localhost:8080/domibus/services/msh",
+                        participantConfigurations.get(FINAL_RECIPIENT10).getEndpoint().getAddress()));
+
         //get the party identifying our Access Point
         final Party gatewayParty = multiDomainPModeProvider.getGatewayParty();
         final String gatewayPartyName = gatewayParty.getName();
         String expectedGatewayParty = "blue_gw";
         assertEquals(expectedGatewayParty, gatewayPartyName);
+        final long gatewayPartyId = gatewayParty.getEntityId();
+        final String gatewayEndpoint = gatewayParty.getEndpoint();
+        final List<String> gatewayIdentifiers = gatewayParty.getIdentifiers().stream()
+                .map(identifier -> identifier.getPartyId()).sorted().toList();
+        final List<Map<String, Object>> gatewayRows = readPartyRows("test_domain1", expectedGatewayParty);
+        final Map<String, List<String>> associationsBefore = captureProcessPartyAssociations();
+        final List<StoreEntry> certificatesBefore = new ArrayList<>(multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
 
         final String finalRecipient1PartyName = DynamicDiscoveryServicePEPPOLConfigurationMockup.participantConfigurations.get(FINAL_RECIPIENT10).getPartyName();
         LOG.info("---first lookup for final recipient [{}] and party [{}]", FINAL_RECIPIENT10, finalRecipient1PartyName);
         //we expect the party blue_gw certificate is not added in the truststore because it already exists
-        //we expect the blue_gw is added in the Pmode responder parties
-        doLookupForFinalRecipient(FINAL_RECIPIENT10, finalRecipient1PartyName, 2, 1, 1, 1);
+        // The static gateway keeps its associations; the process permits a dynamic responder.
+        final UserMessage discoveredMessage = buildUserMessage(FINAL_RECIPIENT10);
+        final DynamicDiscoveryPModeProvider provider =
+                (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
+        provider.lookupAndUpdateConfigurationForToPartyId(getFinalRecipientCacheKey(FINAL_RECIPIENT10),
+                discoveredMessage, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+        assertEquals(associationsBefore, captureProcessPartyAssociations(),
+                "Fresh FINAL_RECIPIENT discovery must not change static receiver associations");
+        assertEquals(certificatesBefore, multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
+        assertEquals(finalRecipient1PartyName, discoveredMessage.getPartyInfo().getToParty());
+        assertEquals(AP_PARTY_ID_TYPE, discoveredMessage.getPartyInfo().getTo().getToPartyId().getType());
+        dynamicDiscoveryAssertionUtil.verifyNumberOfEntriesInTheTruststore(2);
+        dynamicDiscoveryAssertionUtil.verifyIfPartyIsPresentInTheListOfPartiesFromPmode(1, expectedGatewayParty);
+        dynamicDiscoveryAssertionUtil.verifyThatDynamicDiscoveryLookupWasAddedInTheDatabase(1, FINAL_RECIPIENT10, finalRecipient1PartyName);
+        final MessageExchangeConfiguration exchange = multiDomainPModeProvider.findUserMessageExchangeContext(
+                buildUserMessage(FINAL_RECIPIENT10), MSHRole.SENDING, ProcessingType.PUSH, null,
+                DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+        assertEquals(expectedGatewayParty, exchange.getReceiverParty());
+        assertEquals(associationsBefore, captureProcessPartyAssociations(),
+                "Cached FINAL_RECIPIENT PUSH resolution must not change static receiver associations");
+        assertTrue(multiDomainPModeProvider.findAllProcesses().stream()
+                .allMatch(process -> process.getResponderParties().isEmpty()),
+                "Static reuse must resolve the exchange without adding responder associations");
 
         final List<DynamicDiscoveryLookupEntity> dynamicDiscoveryLookupEntries = dynamicDiscoveryLookupDao.findAll();
         assertEquals(1, dynamicDiscoveryLookupEntries.size());
         final DynamicDiscoveryLookupEntity dynamicDiscoveryLookupEntity = dynamicDiscoveryLookupEntries.get(0);
         assertEquals(expectedGatewayParty, dynamicDiscoveryLookupEntity.getPartyName());
 
-        //check that the Access Point party is in the Pmode(was added by dynamic discovery lookup)
-        assertPartyIsConfiguredInPmode(expectedGatewayParty);
+        // Discovery reuses the configured static gateway without changing it.
+        assertStaticParty(gatewayPartyId, expectedGatewayParty, gatewayEndpoint, gatewayIdentifiers);
+        assertEquals(gatewayRows, readPartyRows("test_domain1", expectedGatewayParty));
 
         //we create a date in the future so that the call below deletes all entries
         Date dateLimit = DateUtils.addHours(new Date(), 1);
         dynamicDiscoveryLookupService.deleteDDCLookupEntriesNotDiscoveredInTheLastPeriod(dateLimit, () -> false);
 
-        //we expect that the cleanup did not delete the Access Point party from the Pmode
-        assertPartyIsConfiguredInPmode(expectedGatewayParty);
+        // Cleanup preserves the static gateway without adding responder associations.
+        assertStaticParty(gatewayPartyId, expectedGatewayParty, gatewayEndpoint, gatewayIdentifiers);
+        assertEquals(gatewayRows, readPartyRows("test_domain1", expectedGatewayParty));
+        assertTrue(multiDomainPModeProvider.findAllProcesses().stream()
+                .allMatch(process -> process.getResponderParties().isEmpty()),
+                "Cleanup must preserve the static gateway's configured process associations");
+        assertEquals(associationsBefore, captureProcessPartyAssociations());
+        assertEquals(certificatesBefore, multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
 
     }
 
     /**
-     * EDELIVERY-17331: document the remaining 5.2.2 defect after discovery cleanup.
-     * The static gateway row survives, but its certificate alias is removed.
+     * EDELIVERY-17392: discovery cleanup must preserve a static gateway and its certificate alias.
      * Only the remote SMP lookup is replaced; no AS4 message is transmitted.
      */
     @Test
-    public void lookupFinalRecipientInAnotherDomainWithSharedCertificateCleanupRemovesStaticCertificate() throws Exception {
+    public void lookupFinalRecipientInAnotherDomainWithSharedCertificateCleanupPreservesStaticCertificate() throws Exception {
         final Domain red = new Domain("red", "red");
         final String finalRecipient = "0208:17331";
         final String secondFinalRecipient = "0208:17335";
         final String partyName = "blue_gw";
         final String senderIdentifier = "domibus-blue";
         final String partnerIdentifier = "domibus-red";
-        final String blueEndpoint = "http://localhost:8080/domibus/services/msh?domain=default";
         final String redEndpoint = "http://localhost:8080/domibus/services/msh?domain=red";
+        // The local static definition must agree with SMP before cleanup is exercised.
+        final String blueEndpoint = redEndpoint;
         originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN, red));
         originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
         originalDefaultTruststore.setFileName("gateway_truststore.p12");
@@ -357,8 +642,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             assertNotNull(lookup);
             assertEquals(partyName, lookup.getPartyName());
             assertEquals(redEndpoint, lookup.getFinalRecipientUrl());
-            assertEquals(redEndpoint, pModeService.getReceiverPartyEndpoint(partyName, blueEndpoint,
-                    finalRecipient, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
+            assertEquals(redEndpoint, pModeService.getReceiverPartyEndpoint(partyName, blueEndpoint, false,
+                    buildUserMessage(finalRecipient), DynamicDiscoveryValueSource.FINAL_RECIPIENT));
             assertStaticSharedCertificateParty(bluePartyId, blueEndpoint, List.of(partyName, senderIdentifier));
             assertEquals(blueRows, readSharedCertificatePartyRows("test_domain1"));
             assertOnlyStaticPartyHasIdentifier("test_domain1", partyName, partyName);
@@ -377,13 +662,18 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             resetLookupCounter(secondFinalRecipient);
             final UserMessage secondMessage = buildUserMessage(secondFinalRecipient);
             secondMessage.getPartyInfo().getFrom().getFromPartyId().setValue(senderIdentifier);
-            assertNotNull(multiDomainPModeProvider.findUserMessageExchangeContext(secondMessage, MSHRole.SENDING,
-                    ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
+            final EbMS3Exception conflict = assertThrows(EbMS3Exception.class,
+                    () -> multiDomainPModeProvider.findUserMessageExchangeContext(secondMessage, MSHRole.SENDING,
+                            ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
+            LOG.info("Expected rejection for a second final recipient whose URL conflicts with the static party", conflict);
+            assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0010, conflict.getEbMS3ErrorCode());
+            assertEquals(secondMessage.getMessageId(), conflict.getRefToMessageId());
+            assertTrue(conflict.getMessage().contains("URL"));
             assertEquals(1, getLookupCounter(secondFinalRecipient));
-            assertEquals(redEndpoint, pModeService.getReceiverPartyEndpoint(partyName, blueEndpoint,
-                    finalRecipient, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
-            assertEquals(secondRedEndpoint, pModeService.getReceiverPartyEndpoint(partyName, blueEndpoint,
-                    secondFinalRecipient, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
+            assertEquals(redEndpoint, pModeService.getReceiverPartyEndpoint(partyName, blueEndpoint, false,
+                    buildUserMessage(finalRecipient), DynamicDiscoveryValueSource.FINAL_RECIPIENT));
+            assertNull(dynamicDiscoveryLookupDao.findByFinalRecipient(secondFinalRecipient),
+                    "Rejected discovery must not register the conflicting destination URL");
 
             // An incoming exchange addressed to the original static identifier must still resolve as well.
             final UserMessage incomingMessage = buildStaticUserMessage(finalRecipient, partnerIdentifier, senderIdentifier);
@@ -402,9 +692,26 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             assertNull(dynamicDiscoveryLookupDao.findByFinalRecipient(secondFinalRecipient));
             assertStaticSharedCertificateParty(bluePartyId, blueEndpoint, List.of(partyName, senderIdentifier));
             assertEquals(blueRows, readSharedCertificatePartyRows("test_domain1"));
-            assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, partyName),
-                    "Cleanup incorrectly removes the static gateway's truststore alias");
+            assertEquals(sharedCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, partyName),
+                    "Cleanup must preserve the static gateway's truststore alias");
             assertOnlyStaticPartyHasIdentifier("test_domain1", partyName, partyName);
+
+            refreshPmode();
+            assertStaticSharedCertificateParty(bluePartyId, blueEndpoint, List.of(partyName, senderIdentifier));
+            assertEquals(blueRows, readSharedCertificatePartyRows("test_domain1"));
+            assertEquals(sharedCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, partyName));
+            assertOnlyStaticPartyHasIdentifier("test_domain1", partyName, partyName);
+
+            // A repeated cleanup attempt must be idempotent for the static configuration.
+            dynamicDiscoveryLookupService.deleteDDCLookupEntriesNotDiscoveredInTheLastPeriod(
+                    DateUtils.addHours(new Date(), 1), () -> false);
+            assertStaticSharedCertificateParty(bluePartyId, blueEndpoint, List.of(partyName, senderIdentifier));
+            assertEquals(blueRows, readSharedCertificatePartyRows("test_domain1"));
+            assertEquals(sharedCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, partyName));
+
+            final UserMessage postCleanupIncomingMessage = buildStaticUserMessage(finalRecipient, partnerIdentifier, senderIdentifier);
+            assertNotNull(multiDomainPModeProvider.findUserMessageExchangeContext(postCleanupIncomingMessage, MSHRole.RECEIVING,
+                    ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO));
 
             domainContextProvider.setCurrentDomain(red);
             assertStaticSharedCertificateParty(redPartyId, redEndpoint, List.of(partyName));
@@ -427,18 +734,18 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     }
 
     /**
-     * EDELIVERY-17331: document the remaining 5.2.2 defect for a static receiver.
-     * Discovery preserves it, but cleanup removes it from the active PMode and truststore.
+     * EDELIVERY-17392: discovery cleanup must preserve a static receiver in the active PMode
+     * and preserve its certificate alias.
      */
     @Test
-    public void lookupFinalRecipientInAnotherDomainWithSharedCertificateCleanupRemovesStaticReceiver() throws Exception {
+    public void lookupFinalRecipientInAnotherDomainWithSharedCertificateCleanupPreservesStaticReceiver() throws Exception {
         final Domain red = new Domain("red", "red");
         final String finalRecipient = "0208:17332";
         final String senderIdentifier = "domibus-blue";
         final String receiverPartyName = "red_gw";
         final String receiverIdentifier = "domibus-red";
-        final String staticReceiverEndpoint = "http://static-red.example.test/domibus/services/msh";
         final String discoveredReceiverEndpoint = "http://localhost:8080/domibus/services/msh?domain=red";
+        final String staticReceiverEndpoint = discoveredReceiverEndpoint;
         originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN, red));
         originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
         originalDefaultTruststore.setFileName("gateway_truststore.p12");
@@ -499,7 +806,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             assertEquals(1, getLookupCounter(finalRecipient), "The outgoing flow must execute the SMP lookup");
             assertEquals(receiverPartyName, discoveredMessage.getPartyInfo().getToParty());
             assertEquals(discoveredReceiverEndpoint, pModeService.getReceiverPartyEndpoint(receiverPartyName,
-                    staticReceiverEndpoint, finalRecipient, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
+                    staticReceiverEndpoint, false, buildUserMessage(finalRecipient), DynamicDiscoveryValueSource.FINAL_RECIPIENT));
 
             // This is the user-visible impact check: the receiver's original static alias must still work.
             final UserMessage staticMessage = buildStaticUserMessage(finalRecipient, senderIdentifier, receiverIdentifier);
@@ -516,11 +823,29 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             dynamicDiscoveryLookupService.deleteDDCLookupEntriesNotDiscoveredInTheLastPeriod(
                     DateUtils.addHours(new Date(), 1), () -> false);
             assertNull(dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient));
-            assertNull(multiDomainPModeProvider.getCurrentPModeProvider().getPartyByName(receiverPartyName),
-                    "Cleanup incorrectly removes the static receiver from the active PMode");
+            assertStaticParty(staticReceiverId, receiverPartyName, staticReceiverEndpoint,
+                    List.of(receiverIdentifier, receiverPartyName));
             assertEquals(staticReceiverRows, readPartyRows("test_domain1", receiverPartyName));
-            assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, receiverPartyName),
-                    "Cleanup incorrectly removes the static receiver's certificate alias");
+            assertEquals(sharedReceiverCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, receiverPartyName),
+                    "Cleanup must preserve the static receiver's certificate alias");
+
+            refreshPmode();
+            assertStaticParty(staticReceiverId, receiverPartyName, staticReceiverEndpoint,
+                    List.of(receiverIdentifier, receiverPartyName));
+            assertEquals(staticReceiverRows, readPartyRows("test_domain1", receiverPartyName));
+            assertEquals(sharedReceiverCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, receiverPartyName));
+
+            // A repeated cleanup attempt must be idempotent for the static configuration.
+            dynamicDiscoveryLookupService.deleteDDCLookupEntriesNotDiscoveredInTheLastPeriod(
+                    DateUtils.addHours(new Date(), 1), () -> false);
+            assertStaticParty(staticReceiverId, receiverPartyName, staticReceiverEndpoint,
+                    List.of(receiverIdentifier, receiverPartyName));
+            assertEquals(staticReceiverRows, readPartyRows("test_domain1", receiverPartyName));
+            assertEquals(sharedReceiverCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, receiverPartyName));
+
+            final UserMessage postCleanupStaticMessage = buildStaticUserMessage(finalRecipient, senderIdentifier, receiverIdentifier);
+            assertNotNull(multiDomainPModeProvider.findUserMessageExchangeContext(postCleanupStaticMessage, MSHRole.SENDING,
+                    ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO));
 
             domainContextProvider.setCurrentDomain(red);
             assertStaticParty(redPartyId, receiverPartyName, discoveredReceiverEndpoint, List.of(receiverPartyName));
@@ -539,19 +864,19 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     }
 
     /**
-     * EDELIVERY-17331: document the remaining 5.2.2 duplicate-identifier defect.
-     * Renaming the static party avoids overwrite, but discovery creates a dynamic party
-     * with the same identifier and type as the preserved static party.
+     * EDELIVERY-17392: a renamed static party must remain the only party with its PartyId/type
+     * when dynamic discovery derives its PartyId from the certificate CN.
+     * The lookup must reference its internal name, while To retains the discovered identity.
      */
     @Test
-    public void lookupFinalRecipientWithRenamedStaticPartyDuplicatesItsIdentifier() throws Exception {
+    public void lookupFinalRecipientWithRenamedStaticPartyDoesNotDuplicateItsIdentifier() throws Exception {
         final Domain red = new Domain("red", "red");
         final String finalRecipient = "0208:17336";
         final String staticPartyName = "blue_static_gw";
         final String certificateCn = "blue_gw";
         final String senderIdentifier = "domibus-blue";
         final String staticEndpoint = "http://localhost:8080/domibus/services/msh?domain=default";
-        final String discoveredEndpoint = "http://localhost:8080/domibus/services/msh?domain=red";
+        final String discoveredEndpoint = staticEndpoint;
         originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN, red));
         originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
         originalDefaultTruststore.setFileName("gateway_truststore.p12");
@@ -593,35 +918,526 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             final X509Certificate sharedCertificate = multiDomainCertificateProvider.getCertificateFromKeystore(DOMAIN, certificateCn);
             assertNotNull(sharedCertificate);
             assertEquals(sharedCertificate, multiDomainCertificateProvider.getCertificateFromKeystore(red, certificateCn));
+            final SecurityProfileConfiguration configuration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(null);
+            assertNotNull(configuration);
+            assertTrue(configuration.isLegacyConfiguration(), "This fixture isolates internal-name persistence in legacy mode");
+            final String staticCertificateAlias = securityProfileService.getCertificateAliasForPurpose(
+                    staticPartyName, configuration, CertificatePurpose.SIGN);
+            multiDomainCertificateProvider.addCertificateToTrustStore(DOMAIN, sharedCertificate, staticCertificateAlias, true);
+            assertEquals(sharedCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, staticCertificateAlias));
             participantConfigurations.put(finalRecipient, new FinalRecipientConfiguration(sharedCertificate,
                     DynamicDiscoveryFactoryTest.buildEndpoint(PROCESS_IDENTIFIER, TRANSPORT_PROFILE,
                             discoveredEndpoint, sharedCertificate), certificateCn));
             resetLookupCounter(finalRecipient);
 
-            doLookupForFinalRecipient(finalRecipient);
+            final DynamicDiscoveryPModeProvider provider = (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
+            final UserMessage lookupMessage = buildUserMessage(finalRecipient);
+            final String lookupCacheKey = dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(
+                    lookupMessage, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+            provider.lookupAndUpdateConfigurationForToPartyId(lookupCacheKey, lookupMessage, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
             assertEquals(1, getLookupCounter(finalRecipient));
             final DynamicDiscoveryLookupEntity lookup = dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient);
             assertNotNull(lookup);
-            assertEquals(certificateCn, lookup.getPartyName());
+            assertEquals(staticPartyName, lookup.getPartyName(),
+                    "DDC lookup cleanup uses the resolved internal PMode name, not the discovered PartyId/CN");
+            assertEquals(certificateCn, lookupMessage.getPartyInfo().getTo().getToPartyId().getValue());
+            assertEquals(AP_PARTY_ID_TYPE, lookupMessage.getPartyInfo().getTo().getToPartyId().getType());
             assertEquals(discoveredEndpoint, lookup.getFinalRecipientUrl());
-            assertEquals(discoveredEndpoint, pModeService.getReceiverPartyEndpoint(certificateCn, staticEndpoint,
-                    finalRecipient, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
+            assertEquals(discoveredEndpoint, pModeService.getReceiverPartyEndpoint(staticPartyName, staticEndpoint, false,
+                    buildUserMessage(finalRecipient), DynamicDiscoveryValueSource.FINAL_RECIPIENT));
             assertStaticParty(staticPartyId, staticPartyName, staticEndpoint,
                     List.of(certificateCn, senderIdentifier));
             assertEquals(staticPartyRows, readPartyRows("test_domain1", staticPartyName));
-            assertPartyNamesWithIdentifier("test_domain1", certificateCn,
-                    List.of(certificateCn, staticPartyName));
+            assertOnlyStaticPartyHasIdentifier("test_domain1", certificateCn, staticPartyName);
+
+            final UserMessage cachedMessage = buildUserMessage(finalRecipient);
+            final DynamicDiscoveryCheckResult cachedResult = provider.checkIfDynamicDiscoveryShouldBePerformed(
+                    cachedMessage, provider.findDynamicCandidateProcesses(cachedMessage, ProcessingType.PUSH, MSHRole.SENDING),
+                    DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+            assertNotNull(cachedResult.getEndpointInfo(), "This assertion must exercise an actual endpoint cache hit");
+            assertFalse(cachedResult.isPerformDynamicDiscovery(),
+                    "A cached receiving identity must resolve its static party despite a different internal name");
+            assertEquals(staticPartyName, cachedResult.getPmodeReceiverParty().getName());
+            final MessageExchangeConfiguration cachedExchange = multiDomainPModeProvider.findUserMessageExchangeContext(
+                    cachedMessage, MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+            assertEquals(staticPartyName, cachedExchange.getReceiverParty());
+            assertEquals(certificateCn, cachedMessage.getPartyInfo().getTo().getToPartyId().getValue(),
+                    "Cache reuse must retain the discovered PartyId, not substitute the internal static name");
+            assertEquals(AP_PARTY_ID_TYPE, cachedMessage.getPartyInfo().getTo().getToPartyId().getType());
+            assertEquals(1, getLookupCounter(finalRecipient), "Cache reuse must not repeat the SMP call");
 
             refreshPmode();
             assertStaticParty(staticPartyId, staticPartyName, staticEndpoint,
                     List.of(certificateCn, senderIdentifier));
-            assertPartyNamesWithIdentifier("test_domain1", certificateCn,
-                    List.of(certificateCn, staticPartyName));
+            assertOnlyStaticPartyHasIdentifier("test_domain1", certificateCn, staticPartyName);
+            assertEquals(sharedCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, staticCertificateAlias));
+
+            dynamicDiscoveryLookupService.deleteDDCLookupEntriesNotDiscoveredInTheLastPeriod(
+                    DateUtils.addHours(new Date(), 1), () -> false);
+            assertNull(dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient));
+            assertStaticParty(staticPartyId, staticPartyName, staticEndpoint,
+                    List.of(certificateCn, senderIdentifier));
+            assertEquals(staticPartyRows, readPartyRows("test_domain1", staticPartyName));
+            assertEquals(sharedCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, certificateCn),
+                    "A CN in a static-party lookup does not establish dynamic ownership of a local-key alias");
+            assertEquals(sharedCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, staticCertificateAlias),
+                    "Cleanup must preserve the certificate required by the resolved static party");
+
+            refreshPmode();
+            assertStaticParty(staticPartyId, staticPartyName, staticEndpoint,
+                    List.of(certificateCn, senderIdentifier));
+            assertOnlyStaticPartyHasIdentifier("test_domain1", certificateCn, staticPartyName);
+
+            // Retry discovery after cleanup and reload. The SMP endpoint cache is still valid, so the remote lookup
+            // is not repeated; the cached endpoint must recreate the DDC row with the internal name
+            // without duplicating the static identity or replacing its required certificate.
+            provider.lookupAndUpdateConfigurationForToPartyId(lookupCacheKey, buildUserMessage(finalRecipient), DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+            assertEquals(1, getLookupCounter(finalRecipient));
+            assertNotNull(dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient));
+            assertEquals(staticPartyName, dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient).getPartyName());
+            assertStaticParty(staticPartyId, staticPartyName, staticEndpoint,
+                    List.of(certificateCn, senderIdentifier));
+            assertEquals(staticPartyRows, readPartyRows("test_domain1", staticPartyName));
+            assertEquals(sharedCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, staticCertificateAlias));
+            assertOnlyStaticPartyHasIdentifier("test_domain1", certificateCn, staticPartyName);
         } finally {
             participantConfigurations.remove(finalRecipient);
             lookupCounter.remove(finalRecipient);
             domainContextProvider.setCurrentDomain(DOMAIN);
             deleteAllFinalRecipients();
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource(value = {
+            "domibus-red|urn:fdc:peppol.eu:2017:identifiers:ap|true",
+            "DOMIBUS-RED|URN:FDC:PEPPOL.EU:2017:IDENTIFIERS:AP|true",
+            "red-secondary|urn:fdc:peppol.eu:2017:identifiers:ap|true",
+            "domibus-red|urn:example:wrong-type|false",
+            "domibus-red|<null>|false",
+            "red_internal|urn:fdc:peppol.eu:2017:identifiers:ap|false",
+            "urn:example:untyped-red|<null>|true",
+            "urn:example:untyped-red|''|true"
+    }, delimiter = '|', nullValues = "<null>")
+    public void partyIdentityResolutionPreservesIdentifierAndTypeSemantics(String identifier, String type, boolean matches) throws Exception {
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+        uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
+                Map.of("</parties>", """
+                        <party name="red_internal" endpoint="http://red.example.test/msh" allowChunking="false">
+                            <identifier partyId="domibus-red" partyIdType="partyTypeUrn"/>
+                            <identifier partyId="red-secondary" partyIdType="partyTypeUrn"/>
+                            <identifier partyId="urn:example:untyped-red"/>
+                        </party></parties>
+                        """));
+
+        if (matches) {
+            assertEquals("red_internal", multiDomainPModeProvider.findPartyName(identifier, type));
+        } else {
+            final EbMS3Exception error = assertThrows(EbMS3Exception.class,
+                    () -> multiDomainPModeProvider.findPartyName(identifier, type));
+            LOG.info("Identity [{}] with type [{}] correctly rejected without a name or value-only fallback", identifier, type, error);
+            assertEquals(ErrorCode.EBMS_0003, error.getErrorCodeObject());
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"false", "true"})
+    public void staticPartyToResolutionPreservesProcessRestrictionsWithoutSmp(boolean restrictiveProcess) throws Exception {
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+        final Map<String, String> replacements = new HashMap<>();
+        replacements.put("</parties>", """
+                <party name="red_internal" endpoint="http://red.example.test/msh" allowChunking="false">
+                    <identifier partyId="domibus-red" partyIdType="partyTypeUrn"/>
+                </party></parties>
+                """);
+        if (restrictiveProcess) {
+            replacements.put("</initiatorParties>", """
+                    </initiatorParties>
+                    <responderParties><responderParty name="blue_gw"/></responderParties>
+                    """);
+        }
+        uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION, replacements);
+        final Map<String, Integer> countersBefore = new HashMap<>(lookupCounter);
+        final Party receiver = multiDomainPModeProvider.getPartyByName("red_internal");
+        final List<Map<String, Object>> rowsBefore = readPartyRows("test_domain1", "red_internal");
+        final Map<String, List<String>> associationsBefore = captureProcessPartyAssociations();
+        final List<StoreEntry> certificatesBefore = new ArrayList<>(multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
+        final String profileBefore = receiver.getSecurityProfile();
+        final String userNameBefore = receiver.getUserName();
+        final String passwordBefore = receiver.getPassword();
+        assertTrue(multiDomainPModeProvider.findAllProcesses().stream()
+                .flatMap(process -> process.getResponderParties().stream())
+                .noneMatch(party -> party.getName().equals("red_internal")));
+        final UserMessage message = buildStaticUserMessage(null, "blue_gw", "domibus-red");
+        if (restrictiveProcess) {
+            final EbMS3Exception error = assertThrows(EbMS3Exception.class,
+                    () -> multiDomainPModeProvider.findUserMessageExchangeContext(message, MSHRole.SENDING,
+                            ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO));
+            LOG.info("Known static receiver correctly rejected by the restrictive process without SMP lookup", error);
+        } else {
+            final MessageExchangeConfiguration exchange = multiDomainPModeProvider.findUserMessageExchangeContext(
+                    message, MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO);
+            assertEquals("red_internal", exchange.getReceiverParty());
+            assertEquals(receiver.getEndpoint(), pModeService.getReceiverPartyEndpoint(receiver.getName(),
+                    receiver.getEndpoint(), receiver.isDynamic(), message, DynamicDiscoveryValueSource.PARTY_TO));
+        }
+        assertEquals(countersBefore, lookupCounter, "Known static PARTY_TO must not trigger any SMP lookup");
+        assertStaticParty(receiver.getEntityId(), "red_internal", "http://red.example.test/msh", List.of("domibus-red"));
+        assertEquals(rowsBefore, readPartyRows("test_domain1", "red_internal"));
+        assertEquals("domibus-red", message.getPartyInfo().getTo().getToPartyId().getValue());
+        assertEquals(AP_PARTY_ID_TYPE, message.getPartyInfo().getTo().getToPartyId().getType());
+        assertEquals(associationsBefore, captureProcessPartyAssociations(),
+                "Accepted or rejected static PARTY_TO PUSH must retain all initiator/responder associations");
+        assertEquals(certificatesBefore, multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
+        final Party receiverAfter = multiDomainPModeProvider.getPartyByName("red_internal");
+        assertEquals(profileBefore, receiverAfter.getSecurityProfile());
+        assertEquals(userNameBefore, receiverAfter.getUserName());
+        assertEquals(passwordBefore, receiverAfter.getPassword());
+    }
+
+    /** Captures party names, not mutable party lists, to detect association changes after resolution. */
+    private Map<String, List<String>> captureProcessPartyAssociations() {
+        final Map<String, List<String>> associations = new TreeMap<>();
+        for (Process process : multiDomainPModeProvider.findAllProcesses()) {
+            associations.put(process.getName() + "/initiators",
+                    process.getInitiatorParties().stream().map(Party::getName).sorted().toList());
+            associations.put(process.getName() + "/responders",
+                    process.getResponderParties().stream().map(Party::getName).sorted().toList());
+        }
+        return associations;
+    }
+
+    @Test
+    public void incomingDynamicNameCollisionPreservesExistingIdentity() throws Exception {
+        final String senderId = "yellow_step5";
+        final String senderName = dynamicPartyNameGenerator.generatePartyName(senderId, AP_PARTY_ID_TYPE);
+        final String otherType = "urn:example:other-ap-type";
+        final String otherSenderName = dynamicPartyNameGenerator.generatePartyName(senderId, otherType);
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+        uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
+                Map.of("<initiatorParties>", "<responderParties>",
+                        "</initiatorParties>", "</responderParties>",
+                        "<initiatorParty name=\"blue_gw\"/>", "<responderParty name=\"blue_gw\"/>"));
+        final Map<String, Integer> countersBefore = new HashMap<>(lookupCounter);
+        try {
+            final UserMessage firstMessage = buildStaticUserMessage(null, senderId, "blue_gw");
+            final MessageExchangeConfiguration firstExchange = multiDomainPModeProvider.findUserMessageExchangeContext(
+                    firstMessage, MSHRole.RECEIVING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO);
+            assertEquals(senderName, firstExchange.getSenderParty());
+            final Party sender = multiDomainPModeProvider.getPartyByName(senderName);
+            assertTrue(sender.isDynamic());
+            final List<Map<String, Object>> rowsBefore = readPartyRows("test_domain1", senderName);
+            assertEquals(1, rowsBefore.size(), "Receiving must persist the dynamic identity through the normal service flow");
+
+            final UserMessage conflictingMessage = buildStaticUserMessage(null, senderId, "blue_gw");
+            conflictingMessage.setMessageId("incoming-name-collision-step5@domibus.eu");
+            conflictingMessage.getPartyInfo().getFrom().getFromPartyId().setType(otherType);
+            final MessageExchangeConfiguration secondExchange = multiDomainPModeProvider.findUserMessageExchangeContext(
+                    conflictingMessage, MSHRole.RECEIVING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO);
+            assertEquals(otherSenderName, secondExchange.getSenderParty());
+            assertNotEquals(senderName, otherSenderName);
+            assertEquals(senderId, conflictingMessage.getPartyInfo().getFrom().getFromPartyId().getValue());
+            final Party otherSender = multiDomainPModeProvider.getPartyByName(otherSenderName);
+            assertEquals(otherType, otherSender.getIdentifiers().getFirst().getPartyIdType().getValue());
+            assertEquals(rowsBefore, readPartyRows("test_domain1", senderName));
+            final Party preservedSender = multiDomainPModeProvider.getPartyByName(senderName);
+            assertTrue(preservedSender.isDynamic());
+            assertEquals(sender.getEntityId(), preservedSender.getEntityId());
+            assertEquals(senderId, preservedSender.getIdentifiers().getFirst().getPartyId());
+            assertEquals(AP_PARTY_ID_TYPE, preservedSender.getIdentifiers().getFirst().getPartyIdType().getValue());
+            assertEquals(countersBefore, lookupCounter, "Neither receiving request may perform an SMP lookup");
+            assertEquals(senderName, multiDomainPModeProvider.findUserMessageExchangeContext(
+                    buildStaticUserMessage(null, senderId, "blue_gw"), MSHRole.RECEIVING,
+                    ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO).getSenderParty());
+        } finally {
+            multiDomainPModeProvider.removePartiesAndPersist(List.of(senderName, otherSenderName));
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"false", "true"})
+    public void incomingGeneratedNameRejectsPersistedStaticOwner(boolean staleLocalPmode) throws Exception {
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+        final String senderIdentifier = "persisted-name-owner-step12";
+        final String generatedName = dynamicPartyNameGenerator.generatePartyName(senderIdentifier, AP_PARTY_ID_TYPE);
+        uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
+                Map.of("<initiatorParties>", "<responderParties>",
+                        "</initiatorParties>", "</responderParties>",
+                        "<initiatorParty name=\"blue_gw\"/>", "<responderParty name=\"blue_gw\"/>",
+                        "</parties>", "<party name=\"" + generatedName + "\" endpoint=\"http://static.example.test/msh\">"
+                                + "<identifier partyId=\"persisted-static-owner\" partyIdType=\"partyTypeUrn\"/></party></parties>"));
+        final Party staticOwner = multiDomainPModeProvider.getPartyByName(generatedName);
+        assertNotNull(staticOwner);
+        assertFalse(staticOwner.isDynamic());
+        final List<Map<String, Object>> rowsBefore = readPartyRows("test_domain1", generatedName);
+        assertEquals(1, rowsBefore.size());
+        final Map<String, Integer> countersBefore = new HashMap<>(lookupCounter);
+        final DynamicDiscoveryPModeProvider provider = (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
+        final Configuration configuration = provider.getConfiguration();
+        if (staleLocalPmode) {
+            // Model a node whose local party list has not yet received the persisted configuration.
+            // The database fixture is created by the real PMode upload, not by direct DAO inserts.
+            configuration.getBusinessProcesses().removeParty(staticOwner);
+            assertNull(multiDomainPModeProvider.getPartyByName(generatedName));
+            assertEquals(rowsBefore, readPartyRows("test_domain1", generatedName));
+        }
+        final UserMessage message = buildStaticUserMessage(null, senderIdentifier, "blue_gw");
+        message.setMessageId("persisted-name-owner-" + staleLocalPmode + "@domibus.eu");
+        try {
+            final EbMS3Exception error = assertThrows(EbMS3Exception.class,
+                    () -> multiDomainPModeProvider.findUserMessageExchangeContext(message, MSHRole.RECEIVING,
+                            ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO));
+            LOG.info("Incoming generated-name collision rejected; stale local PMode [{}]", staleLocalPmode, error);
+            assertEquals(ErrorCode.EBMS_0003, error.getErrorCodeObject());
+            assertEquals(message.getMessageId(), error.getRefToMessageId());
+            assertTrue(error.getMessage().contains(generatedName));
+            assertEquals(rowsBefore, readPartyRows("test_domain1", generatedName));
+            assertNull(dynamicPartyDao.findDynamicParty(generatedName));
+            for (Party party : provider.findAllParties()) {
+                for (Identifier identifier : party.getIdentifiers()) {
+                    assertNotEquals(senderIdentifier, identifier.getPartyId(), "Rejected sender must not be registered locally");
+                }
+            }
+            assertEquals(countersBefore, lookupCounter, "Receiving must not perform an SMP lookup");
+        } finally {
+            // Discard any incorrectly registered local party without deleting the persisted static party.
+            final Party localOwner = multiDomainPModeProvider.getPartyByName(generatedName);
+            if (localOwner != null && localOwner != staticOwner) {
+                configuration.getBusinessProcesses().removeParty(localOwner);
+                for (Process process : configuration.getBusinessProcesses().getProcesses()) {
+                    process.getInitiatorParties().remove(localOwner);
+                    process.getResponderParties().remove(localOwner);
+                }
+            }
+            if (!configuration.getBusinessProcesses().getParties().contains(staticOwner)) {
+                configuration.getBusinessProcesses().addParty(staticOwner);
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true", "false"})
+    public void incomingGeneratedNameChecksPersistedDynamicIdentity(boolean sameIdentity) throws Exception {
+        capturePartyToLookupTestState();
+        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        final String senderIdentifier = "persisted-dynamic-step12";
+        final String generatedName = dynamicPartyNameGenerator.generatePartyName(senderIdentifier, AP_PARTY_ID_TYPE);
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
+                    Map.of("<initiatorParties>", "<responderParties>", "</initiatorParties>", "</responderParties>",
+                            "<initiatorParty name=\"blue_gw\"/>", "<responderParty name=\"blue_gw\"/>"));
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
+            final DynamicDiscoveryPModeProvider provider = (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
+            final Party originalParty = provider.createOrUpdateParty(senderIdentifier, AP_PARTY_ID_TYPE, "https://persisted.example.test/msh", "rsa");
+            originalParty.setUserName("persisted-user");
+            originalParty.setPassword("persisted-test-password");
+            if (!sameIdentity) {
+                originalParty.getIdentifiers().getFirst().setPartyId("different-persisted-identity");
+            }
+            provider.updateInitiatorPartiesInPmode(provider.findAllProcesses(), originalParty);
+            provider.persistAndSignal(originalParty);
+            final List<Map<String, Object>> rowsBefore = readPartyRows("test_domain1", generatedName);
+            final SecurityProfileConfiguration profile = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault("rsa");
+            final String signAlias = securityProfileService.getCertificateAliasForPurpose(generatedName, profile, CertificatePurpose.SIGN);
+            final String encryptAlias = securityProfileService.getCertificateAliasForPurpose(generatedName, profile, CertificatePurpose.ENCRYPT);
+            final Map<String, X509Certificate> certificates = participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint().getCertificates();
+            final X509Certificate signingCertificate = certificates.get("http://www.w3.org/2002/03/xkms#Signature");
+            final X509Certificate encryptionCertificate = certificates.get("http://www.w3.org/2002/03/xkms#Encryption");
+            assertNotNull(signingCertificate);
+            assertNotNull(encryptionCertificate);
+            assertNotEquals(signingCertificate, encryptionCertificate);
+            multiDomainCertificateProvider.addCertificateToTrustStore(DOMAIN, signingCertificate, signAlias, true);
+            multiDomainCertificateProvider.addCertificateToTrustStore(DOMAIN, encryptionCertificate, encryptAlias, true);
+
+            provider.removeParties(List.of(generatedName)); // Simulate a node that has not received the registration signal.
+            assertNull(provider.getPartyByName(generatedName));
+            assertEquals(rowsBefore, readPartyRows("test_domain1", generatedName));
+            final Map<String, Integer> countersBefore = new HashMap<>(lookupCounter);
+            final UserMessage message = buildStaticUserMessage(null, senderIdentifier, "blue_gw");
+            if (sameIdentity) {
+                final MessageExchangeConfiguration exchange = multiDomainPModeProvider.findUserMessageExchangeContext(
+                        message, MSHRole.RECEIVING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO);
+                assertEquals(generatedName, exchange.getSenderParty());
+                final Party restored = provider.getPartyByName(generatedName);
+                assertEquals("rsa", restored.getSecurityProfile());
+                assertEquals(originalParty.getEndpoint(), restored.getEndpoint());
+                assertEquals(originalParty.getUserName(), restored.getUserName());
+                assertEquals(originalParty.getPassword(), restored.getPassword());
+                assertTrue(provider.findAllProcesses().stream().allMatch(process -> process.getInitiatorParties().contains(restored)));
+            } else {
+                final EbMS3Exception error = assertThrows(EbMS3Exception.class,
+                        () -> multiDomainPModeProvider.findUserMessageExchangeContext(message, MSHRole.RECEIVING,
+                                ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO));
+                LOG.info("Persisted dynamic name owner with a different identity correctly rejected", error);
+                assertEquals(ErrorCode.EBMS_0003, error.getErrorCodeObject());
+                assertEquals(message.getMessageId(), error.getRefToMessageId());
+                assertNull(provider.getPartyByName(generatedName));
+            }
+            assertEquals(rowsBefore, readPartyRows("test_domain1", generatedName));
+            assertEquals(signingCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, signAlias));
+            assertEquals(encryptionCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, encryptAlias));
+            assertEquals(countersBefore, lookupCounter, "Incoming restoration must not perform SMP lookup");
+        } finally {
+            multiDomainPModeProvider.removePartiesAndPersist(List.of(generatedName));
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+        }
+    }
+
+    @Test
+    public void incomingUnknownSenderIsRejectedByRestrictiveProcessWithoutSmp() throws Exception {
+        final String senderId = "unknown_step5";
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+        uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
+                Map.of("</parties>", """
+                                <party name="red_internal" endpoint="http://red.example.test/msh" allowChunking="false">
+                                    <identifier partyId="domibus-red" partyIdType="partyTypeUrn"/>
+                                </party></parties>
+                                """,
+                        "<initiatorParty name=\"blue_gw\"/>", "<initiatorParty name=\"red_internal\"/>",
+                        "</initiatorParties>", "</initiatorParties><responderParties><responderParty name=\"blue_gw\"/></responderParties>"));
+        final Map<String, Integer> countersBefore = new HashMap<>(lookupCounter);
+        final List<Map<String, Object>> staticRowsBefore = readPartyRows("test_domain1", "red_internal");
+        final UserMessage message = buildStaticUserMessage(null, senderId, "blue_gw");
+        final EbMS3Exception error = assertThrows(EbMS3Exception.class,
+                () -> multiDomainPModeProvider.findUserMessageExchangeContext(message, MSHRole.RECEIVING,
+                        ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO));
+        LOG.info("Unknown incoming sender rejected by the static initiator restriction without SMP or party registration", error);
+        assertEquals(ErrorCode.EBMS_0010, error.getErrorCodeObject());
+        assertEquals("No matching dynamic discovery processes found for message.", error.getMessage());
+        assertNull(multiDomainPModeProvider.getPartyByName(expectedDynamicPartyName(senderId)));
+        assertTrue(readPartyRows("test_domain1", expectedDynamicPartyName(senderId)).isEmpty());
+        assertEquals(staticRowsBefore, readPartyRows("test_domain1", "red_internal"));
+        assertEquals(countersBefore, lookupCounter);
+        assertEquals("red_internal", multiDomainPModeProvider.findUserMessageExchangeContext(
+                buildStaticUserMessage(null, "domibus-red", "blue_gw"), MSHRole.RECEIVING,
+                ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO).getSenderParty());
+    }
+
+    @Test
+    public void pmodeUploadRejectsDuplicatePartyIdWithDifferentTypes() throws Exception {
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+        final PModeArchiveInfo activePmode = pModeService.getCurrentPMode();
+        final byte[] originalPmode = pModeService.getPModeFile(activePmode.getId());
+        final List<Map<String, Object>> rowsBefore = readPartyRows("test_domain1", "blue_gw");
+        final String duplicatePmode = new String(originalPmode, StandardCharsets.UTF_8)
+                .replace("</partyIdTypes>", "<partyIdType name=\"otherType\" value=\"urn:example:other-ap-type\"/></partyIdTypes>")
+                .replace("</parties>", """
+                        <party name="different_internal_name" endpoint="http://red.example.test/msh" allowChunking="false">
+                            <identifier partyId="blue_gw" partyIdType="otherType"/>
+                        </party></parties>
+                        """);
+        final PModeValidationException error = assertThrows(PModeValidationException.class,
+                () -> pModeService.updatePModeFile(duplicatePmode.getBytes(StandardCharsets.UTF_8), "Reject duplicate identifier with different type"));
+        LOG.info("PMode upload correctly rejects a duplicate PartyId value even when its type differs", error);
+        assertTrue(error.getIssues().stream().anyMatch(issue ->
+                issue.getMessage().equals("Duplicate party identifier [blue_gw] found.")),
+                "The rejection must identify the duplicated PartyId, not an unrelated validation failure");
+        assertEquals(activePmode.getId(), pModeService.getCurrentPMode().getId());
+        assertArrayEquals(originalPmode, pModeService.getPModeFile(activePmode.getId()));
+        assertEquals(rowsBefore, readPartyRows("test_domain1", "blue_gw"));
+        assertNull(multiDomainPModeProvider.getPartyByName("different_internal_name"));
+    }
+
+    /**
+     * A discovered CN can equal another party's profile/purpose alias. Exercise the real
+     * lookup listener, database and truststore cleanup without an AS4 exchange.
+     */
+    @ParameterizedTest
+    @CsvSource({"rsa,SIGN,false", "rsa,ENCRYPT,false", "rsa_bst,SIGN,false", "rsa_bst,ENCRYPT,false",
+            "rsa,SIGN,true", "rsa,ENCRYPT,true", "rsa_bst,SIGN,true", "rsa_bst,ENCRYPT,true"})
+    public void cleanupPreservesStaticSecurityProfileAliases(String profileCode, String purposeName,
+                                                             boolean manualRemoval) throws Exception {
+        final Domain red = new Domain("red", "red");
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN, red));
+        originalRedPrivateKeyAlias = domibusPropertyProvider.getProperty(red, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS);
+        originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
+        originalDefaultTruststore.setFileName("gateway_truststore.p12");
+        final String originalProfilesActive = domibusPropertyProvider.getProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        final String rsaBstEnabledProperty = "domibus.security.profile.rsa_bst.enabled";
+        final String originalRsaBstEnabled = domibusPropertyProvider.getProperty(DOMAIN, rsaBstEnabledProperty);
+        final String protectedRecipient = "cleanup-static-" + UUID.randomUUID();
+        final String unrelatedRecipient = "cleanup-unrelated-" + UUID.randomUUID();
+
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            // Follow the security-profile IT setup: enable profiles before activating them.
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, rsaBstEnabledProperty, true);
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
+            final SecurityProfileConfiguration configuration = securityProfileProvider.getSecurityProfileConfiguration(profileCode);
+            assertNotNull(configuration);
+            assertFalse(configuration.isLegacyConfiguration());
+            final Party staticParty = multiDomainPModeProvider.getGatewayParty();
+            assertFalse(staticParty.isDynamic());
+            final CertificatePurpose purpose = CertificatePurpose.valueOf(purposeName);
+            final String protectedAlias = securityProfileService.getCertificateAliasForPurpose(staticParty.getName(), configuration, purpose);
+            final String unrelatedAlias = securityProfileService.getCertificateAliasForPurpose("cleanup_unrelated", configuration, purpose);
+            assertEquals(staticParty.getName() + "_" + profileCode + "_" + purposeName.toLowerCase(Locale.ROOT), protectedAlias);
+
+            final X509Certificate protectedCertificate = pkiUtil.createCertificateWithSubject(
+                    BigInteger.valueOf(1739201), "CN=" + protectedAlias + ",OU=Domibus,O=eDelivery,C=EU");
+            final X509Certificate unrelatedCertificate = pkiUtil.createCertificateWithSubject(
+                    BigInteger.valueOf(1739202), "CN=" + unrelatedAlias + ",OU=Domibus,O=eDelivery,C=EU");
+            multiDomainCertificateProvider.addCertificateToTrustStore(DOMAIN, protectedCertificate, protectedAlias, true);
+            multiDomainCertificateProvider.addCertificateToTrustStore(DOMAIN, unrelatedCertificate, unrelatedAlias, true);
+            // Legacy dynamic names can coincide with another party's profile/purpose alias.
+            // Register the dynamic parties; lookup rows without corresponding parties do not authorize certificate deletion.
+            final DynamicDiscoveryPModeProvider provider = (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
+            for (String legacyPartyName : List.of(protectedAlias, unrelatedAlias)) {
+                final Party legacyParty = provider.createOrUpdateParty(legacyPartyName, AP_PARTY_ID_TYPE, staticParty.getEndpoint(), null);
+                // Preserve this historical fixture's name-equals-identifier convention; do not rename existing dynamic parties.
+                legacyParty.setName(legacyPartyName);
+                provider.persistAndSignal(legacyParty);
+            }
+            dynamicDiscoveryLookupService.afterDynamicDiscoveryLookup(protectedRecipient, staticParty.getEndpoint(),
+                    protectedAlias, AP_PARTY_ID_TYPE, List.of(), protectedAlias, protectedCertificate,
+                    DynamicDiscoveryValueSource.FINAL_RECIPIENT, null);
+            dynamicDiscoveryLookupService.afterDynamicDiscoveryLookup(unrelatedRecipient, staticParty.getEndpoint(),
+                    unrelatedAlias, AP_PARTY_ID_TYPE, List.of(), unrelatedAlias, unrelatedCertificate,
+                    DynamicDiscoveryValueSource.FINAL_RECIPIENT, null);
+            assertNotNull(dynamicDiscoveryLookupDao.findByFinalRecipient(protectedRecipient));
+            assertNotNull(dynamicDiscoveryLookupDao.findByFinalRecipient(unrelatedRecipient));
+
+            if (manualRemoval) {
+                final List<eu.domibus.api.party.Party> parties = partyService.getParties(null, null, null, null, null, 0, 1000);
+                assertTrue(parties.removeIf(party -> protectedAlias.equals(party.getName())));
+                assertTrue(parties.removeIf(party -> unrelatedAlias.equals(party.getName())));
+                partyService.updateParties(parties, new HashMap<>());
+                assertNull(dynamicPartyDao.findDynamicParty(protectedAlias));
+                assertNull(dynamicPartyDao.findDynamicParty(unrelatedAlias));
+            } else {
+                dynamicDiscoveryCertificateCleanupService.deleteFromTruststoreExpiredDdcCertificates(DateUtils.addHours(new Date(), 1));
+            }
+
+            assertEquals(protectedCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, protectedAlias),
+                    "Cleanup must preserve a static party's profile/purpose alias");
+            assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, unrelatedAlias),
+                    "A profile/purpose suffix alone must not protect an unrelated alias");
+        } finally {
+            try {
+                for (String finalRecipient : List.of(protectedRecipient, unrelatedRecipient)) {
+                    final DynamicDiscoveryLookupEntity lookup = dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient);
+                    if (lookup != null) {
+                        dynamicDiscoveryLookupDao.deleteAll(List.of(lookup));
+                    }
+                }
+                dynamicDiscoveryLookupService.deleteFinalRecipientsFromCache(List.of(protectedRecipient, unrelatedRecipient));
+                final SecurityProfileConfiguration configuration = securityProfileProvider.getSecurityProfileConfiguration(profileCode);
+                final CertificatePurpose purpose = CertificatePurpose.valueOf(purposeName);
+                multiDomainPModeProvider.removePartiesAndPersist(List.of(
+                        securityProfileService.getCertificateAliasForPurpose(multiDomainPModeProvider.getGatewayParty().getName(), configuration, purpose),
+                        securityProfileService.getCertificateAliasForPurpose("cleanup_unrelated", configuration, purpose)));
+            } finally {
+                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, false);
+                domibusPropertyProvider.setProperty(DOMAIN, rsaBstEnabledProperty, originalRsaBstEnabled);
+                domibusPropertyProvider.setProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+            }
         }
     }
 
@@ -636,41 +1452,60 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         return result;
     }
 
+    @Test
+    public void cleanupRestoresPmodeAfterTruststoreRestorationFails() throws Exception {
+        final Map<Domain, byte[]> initialPmodes = captureCurrentPmodes(List.of(DOMAIN));
+        originalPmodeByDomain = initialPmodes;
+        initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+        final Map<Domain, byte[]> savedPmodes = captureCurrentPmodes(List.of(DOMAIN));
+        final KeyStoreContentInfo savedTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
+        savedTruststore.setFileName("gateway_truststore.p12");
+        final byte[] savedStoreBytes = savedTruststore.getContent();
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            final PModeArchiveInfo changedPmode = pModeService.getCurrentPMode();
+            originalPmodeByDomain = savedPmodes;
+            originalDefaultTruststore = savedTruststore;
+            originalDefaultTruststore.setContent(new byte[]{0});
+
+            final Throwable failure = assertThrows(Throwable.class, this::restoreMultiTenantTestState);
+            LOG.info("Expected invalid truststore failure during cleanup; PMode restoration must still run", failure);
+            assertTrue(failure instanceof eu.domibus.api.crypto.CryptoException
+                    || failure instanceof org.opentest4j.MultipleFailuresError,
+                    "Cleanup must report the invalid store, not an unrelated failure: " + failure);
+            final byte[] expectedPmode = savedPmodes.get(DOMAIN);
+            if (expectedPmode == null) {
+                assertNull(pModeService.getCurrentPMode());
+            } else {
+                assertNotEquals(changedPmode.getId(), pModeService.getCurrentPMode().getId());
+                assertArrayEquals(expectedPmode, pModeService.getPModeFile(pModeService.getCurrentPMode().getId()));
+            }
+        } finally {
+            savedTruststore.setContent(savedStoreBytes);
+            originalDefaultTruststore = savedTruststore;
+            originalPmodeByDomain = savedPmodes;
+            try {
+                restoreMultiTenantTestState();
+            } finally {
+                // Property listeners in @AfterEach need a PMode before the original state is restored.
+                originalPmodeByDomain = initialPmodes;
+            }
+        }
+    }
+
     private void restoreMultiTenantTestState() {
         if (originalPmodeByDomain == null) {
             return;
         }
 
         try {
-            Domain red = new Domain("red", "red");
-            if (originalDefaultTruststore != null) {
-                domainContextProvider.setCurrentDomain(DOMAIN);
-                KeyStoreContentInfo currentTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
-                if (!Arrays.equals(originalDefaultTruststore.getContent(), currentTruststore.getContent())) {
-                    try {
-                        multiDomainCertificateProvider.replaceTrustStore(DOMAIN, originalDefaultTruststore);
-                    } catch (SameResourceCryptoException ignored) {
-                        // The store entries are already identical despite different serialized bytes.
-                    }
-                }
-            }
-            domainContextProvider.setCurrentDomain(red);
-            domibusPropertyProvider.setProperty(red, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS, originalRedPrivateKeyAlias);
-            if (redKeystoreReplaced) {
-                multiDomainCertificateProvider.replaceKeyStore(red, originalRedKeystore);
-            }
-
-            for (Map.Entry<Domain, byte[]> entry : originalPmodeByDomain.entrySet()) {
-                Domain domain = entry.getKey();
-                domainContextProvider.setCurrentDomain(domain);
-                byte[] originalPmode = entry.getValue();
-                if (originalPmode == null) {
-                    pModeTestService.deleteCurrentPMode();
-                    removeCachedPModeProvider(domain);
-                } else {
-                    pModeService.updatePModeFile(originalPmode, "Restore PMode after EDELIVERY-17331 MT test");
-                }
-            }
+            assertAll("Restore all resources even if one restoration fails",
+                    this::restoreDefaultTruststore,
+                    this::restoreRedPrivateKeyAlias,
+                    this::restoreRedKeystore,
+                    () -> assertAll("Restore PMode in every captured domain",
+                            originalPmodeByDomain.entrySet().stream()
+                                    .map(entry -> () -> restoreDomainPmode(entry.getKey(), entry.getValue()))));
         } finally {
             originalPmodeByDomain = null;
             originalRedKeystore = null;
@@ -679,6 +1514,55 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             redKeystoreReplaced = false;
             domainContextProvider.setCurrentDomain(DOMAIN);
         }
+    }
+
+    private void restoreDefaultTruststore() {
+        if (originalDefaultTruststore == null) {
+            LOG.debug("No default-domain truststore was captured; skipping its restoration");
+            return;
+        }
+        domainContextProvider.setCurrentDomain(DOMAIN);
+        final KeyStoreContentInfo currentTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
+        if (Arrays.equals(originalDefaultTruststore.getContent(), currentTruststore.getContent())) {
+            LOG.debug("Default-domain truststore content is unchanged; skipping its restoration");
+            return;
+        }
+        try {
+            multiDomainCertificateProvider.replaceTrustStore(DOMAIN, originalDefaultTruststore);
+        } catch (SameResourceCryptoException exception) {
+            LOG.debug("Default-domain truststore entries are already restored despite different serialized bytes", exception);
+        }
+    }
+
+    private void restoreRedPrivateKeyAlias() {
+        if (originalRedPrivateKeyAlias == null) {
+            LOG.debug("No red-domain private key alias was captured; skipping its restoration");
+            return;
+        }
+        final Domain red = new Domain("red", "red");
+        domainContextProvider.setCurrentDomain(red);
+        domibusPropertyProvider.setProperty(red, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS, originalRedPrivateKeyAlias);
+    }
+
+    private void restoreRedKeystore() {
+        if (!redKeystoreReplaced) {
+            LOG.debug("Red-domain keystore was not replaced; skipping its restoration");
+            return;
+        }
+        final Domain red = new Domain("red", "red");
+        domainContextProvider.setCurrentDomain(red);
+        multiDomainCertificateProvider.replaceKeyStore(red, originalRedKeystore);
+    }
+
+    private void restoreDomainPmode(Domain domain, byte[] originalPmode) {
+        domainContextProvider.setCurrentDomain(domain);
+        if (originalPmode == null) {
+            LOG.debug("Removing test PMode because domain [{}] originally had none", domain);
+            pModeTestService.deleteCurrentPMode();
+            removeCachedPModeProvider(domain);
+            return;
+        }
+        pModeService.updatePModeFile(originalPmode, "Restore PMode after dynamic discovery test");
     }
 
     @SuppressWarnings("unchecked")
@@ -749,6 +1633,56 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                 "urn:fdc:peppol.eu:2017:identifiers:ap".equals(identifier.getPartyIdType().getValue())));
     }
 
+    @Test
+    public void rejectedStaticPullReceiverPreservesProcessAssociations() throws Exception {
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        final boolean originalRolesValidation = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_PARTYINFO_ROLES_VALIDATION_ENABLED);
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION, Map.of(
+                    "binding=\"push\"", "binding=\"pull\"",
+                    "initiatorRole=\"defaultSenderRole\"", "initiatorRole=\"defaultReceiverRole\"",
+                    "responderRole=\"defaultReceiverRole\"", "responderRole=\"defaultSenderRole\"",
+                    "<initiatorParties>", "<responderParties>",
+                    "</initiatorParties>", "</responderParties>",
+                    "<initiatorParty name=\"blue_gw\"/>", "<responderParty name=\"blue_gw\"/>",
+                    "</parties>", """
+                            <party name="red_internal" endpoint="https://red.example.test/msh" allowChunking="false">
+                                <identifier partyId="domibus-red" partyIdType="partyTypeUrn"/>
+                            </party></parties>
+                            """));
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_PARTYINFO_ROLES_VALIDATION_ENABLED, true);
+            final Process process = multiDomainPModeProvider.findAllProcesses().stream()
+                    .filter(candidate -> "tc1Process".equals(candidate.getName())).findFirst().orElseThrow();
+            final Set<Party> initiatorsBefore = new HashSet<>(process.getInitiatorParties());
+            final Set<Party> respondersBefore = new HashSet<>(process.getResponderParties());
+            final List<Map<String, Object>> staticRowsBefore = readPartyRows("test_domain1", "red_internal");
+            final Map<String, Integer> countersBefore = new HashMap<>(lookupCounter);
+            final UserMessage message = buildStaticUserMessage(null, "blue_gw", "domibus-red");
+            assertEquals("red_internal", multiDomainPModeProvider.findUserMessageExchangeContext(
+                    message, MSHRole.SENDING, ProcessingType.PULL, null,
+                    DynamicDiscoveryValueSource.PARTY_TO).getReceiverParty());
+
+            // In PULL the sender is the process responder. Reject a known but incompatible sender role.
+            final PartyRole incompatibleRole = new PartyRole();
+            incompatibleRole.setValue(message.getPartyInfo().getTo().getRoleValue());
+            message.getPartyInfo().getFrom().setFromRole(incompatibleRole);
+            final EbMS3Exception error = assertThrows(EbMS3Exception.class,
+                    () -> multiDomainPModeProvider.findUserMessageExchangeContext(message, MSHRole.SENDING,
+                            ProcessingType.PULL, null, DynamicDiscoveryValueSource.PARTY_TO));
+            LOG.info("PULL message rejected for incompatible responder role; checking static receiver associations", error);
+            assertEquals(ErrorCode.EBMS_0001, error.getErrorCodeObject());
+            assertTrue(error.getMessage().contains("Process responder role"));
+            assertEquals(countersBefore, lookupCounter, "PULL must not perform SMP lookup");
+            assertEquals(staticRowsBefore, readPartyRows("test_domain1", "red_internal"));
+            assertEquals(initiatorsBefore, new HashSet<>(process.getInitiatorParties()));
+            assertEquals(respondersBefore, new HashSet<>(process.getResponderParties()),
+                    "Rejected PULL must not add the static receiver to the process responder parties");
+        } finally {
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_PARTYINFO_ROLES_VALIDATION_ENABLED, originalRolesValidation);
+        }
+    }
+
     private UserMessage buildStaticUserMessage(String finalRecipient, String fromIdentifier, String toIdentifier) {
         final UserMessage userMessage = buildUserMessage(finalRecipient);
         userMessage.setMessageId("EDELIVERY-17331-" + UUID.randomUUID());
@@ -767,10 +1701,28 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     }
 
     @Test
+    @Disabled("EDELIVERY-17392: bundled SMP parser does not retain final SMP 2.0 smb:ID; re-enable after parser compatibility is fixed")
+    public void finalSmp20SchemaServiceIdentifierMustBeParsed() throws Exception {
+        // Parser compatibility only: unsigned metadata without endpoints is allowed by the final XSD.
+        // No injected EndpointInfo, SMP HTTP, signature validation or AS4 exchange is exercised here.
+        final OasisSMP20ServiceMetadataReader metadataReader = new OasisSMP20ServiceMetadataReader();
+        try (InputStream metadataXml = getClass().getResourceAsStream("/dynamicdiscovery/smp20-final-minimal.xml")) {
+            assertNotNull(metadataXml, "Final SMP 2.0 fixture must be available");
+            final var metadata = metadataReader.parseNative(metadataXml);
+            assertNotNull(metadata.getServiceID(),
+                    "The client must retain the final SMP 2.0 smb:ID as the service identifier");
+            assertEquals("urn:edelivery:17392:document", metadata.getServiceID().getValue());
+            assertEquals("0208:17392", metadata.getParticipantID().getValue());
+        } finally {
+            metadataReader.destroyUnmarshaller();
+        }
+    }
+
+    @Test
     public void lookupFinalRecipientRegisteredOnSmp20() throws EbMS3Exception, XmlProcessingException, IOException {
         initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
 
-        domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_TRANSPORTPROFILEAS_4, "bdxr-transport-ebms3-as4-v2p0");
+        domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_TRANSPORTPROFILEAS_4, BDXR_TRANSPORT_PROFILE_AS4_20);
 
         certificateTestUtils.resetTruststore(KEYSTORES_GATEWAY_TRUSTSTORE_DYN_DISC_PKCS12, KEYSTORES_GATEWAY_TRUSTSTORE_DYN_DISC_PKCS12_PASSWORD);
 
@@ -788,6 +1740,1551 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         //we expect the party blue_gw certificate is not added in the truststore because it already exists
         //we expect the blue_gw is added in the Pmode responder parties
         doLookupForFinalRecipient(FINAL_RECIPIENT20, finalRecipient1PartyName, 3, 2, 1, 1);
+
+        final SMPEndpoint endpoint = participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint();
+        final Map<String, X509Certificate> certificates = endpoint.getCertificates();
+        final X509Certificate signatureCertificate = certificates.get("http://www.w3.org/2002/03/xkms#Signature");
+        final X509Certificate encryptionCertificate = certificates.get("http://www.w3.org/2002/03/xkms#Encryption");
+
+        assertEquals("bdxr-transport-ebms3-as4-v2p0", endpoint.getTransportProfile().getIdentifier());
+        assertEquals(Set.of("http://www.w3.org/2002/03/xkms#Signature", "http://www.w3.org/2002/03/xkms#Encryption"), certificates.keySet());
+        assertNotNull(signatureCertificate);
+        assertNotNull(encryptionCertificate);
+        assertInstanceOf(RSAPublicKey.class, signatureCertificate.getPublicKey());
+        assertInstanceOf(RSAPublicKey.class, encryptionCertificate.getPublicKey());
+        assertNotEquals(signatureCertificate.getPublicKey(), encryptionCertificate.getPublicKey());
+
+        final DynamicDiscoveryPModeProvider dynamicDiscoveryPModeProvider =
+                (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
+        assertEquals(signatureCertificate, certificateResolver.getSignatureCertificate(certificates));
+        assertEquals(encryptionCertificate, certificateResolver.getEncryptionCertificate(certificates));
+        final EndpointInfo endpointInfo = new EndpointInfo(endpoint.getTransportProfile().getIdentifier(),
+                endpoint.getAddress(), certificates);
+        assertEquals("rsa", dynamicDiscoveryPModeProvider.getPartyEndpointInfo(endpointInfo, "fixture-check").getSecurityProfile(),
+                "This IT uses the legacy security profile; the fixture does not prove AS4 2.0 dispatch");
+    }
+
+    @Test
+    public void lookupWithMissingEncryptionCertificateMustNotModifyTruststore() throws Exception {
+        final String finalRecipient = "0208:2001";
+        final String signatureTypeCode = "http://www.w3.org/2002/03/xkms#Signature";
+        final String unsupportedTypeCode = "urn:example:unsupported-certificate-purpose";
+        final String transportProfile = "bdxr-transport-ebms3-as4-v1p0";
+        final boolean originalSecurityProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
+        originalDefaultTruststore.setFileName("gateway_truststore.p12");
+
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            cleanBeforeLookup();
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
+
+            final SecurityProfileConfiguration securityProfileConfiguration =
+                    securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault("rsa");
+            assertFalse(securityProfileConfiguration.isLegacyConfiguration());
+            assertTrue(securityProfileConfiguration.isEncryptionEnabled());
+
+            final Map<String, X509Certificate> completeCertificates =
+                    participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint().getCertificates();
+            final X509Certificate signatureCertificate = completeCertificates.get(signatureTypeCode);
+            final X509Certificate additionalCertificate = completeCertificates.get("http://www.w3.org/2002/03/xkms#Encryption");
+            assertNotNull(signatureCertificate);
+            assertNotNull(additionalCertificate);
+
+            final Map<String, X509Certificate> certificatesWithoutEncryptionPurpose = Map.of(
+                    signatureTypeCode, signatureCertificate,
+                    unsupportedTypeCode, additionalCertificate);
+            addParticipantConfiguration(finalRecipient, PARTY_NAME_20, transportProfile, PROCESS_IDENTIFIER,
+                    certificatesWithoutEncryptionPurpose);
+
+            final String signatureAlias = securityProfileService.getCertificateAliasForPurpose(
+                    PARTY_NAME_20, securityProfileConfiguration, CertificatePurpose.SIGN);
+            final List<StoreEntry> truststoreEntriesBeforeLookup =
+                    new ArrayList<>(multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
+            assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, signatureAlias));
+
+            final EbMS3Exception exception = assertThrows(EbMS3Exception.class,
+                    () -> doLookupForFinalRecipient(finalRecipient));
+            LOG.info("Expected rejection of an incomplete SMP certificate bundle for final recipient [{}]",
+                    finalRecipient, exception);
+            assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0010, exception.getEbMS3ErrorCode());
+            MatcherAssert.assertThat(exception.getMessage(), containsString("Could not find the encryption certificate"));
+
+            assertEquals(truststoreEntriesBeforeLookup, multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN),
+                    "The incomplete SMP certificate bundle must not modify the truststore");
+            assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, signatureAlias),
+                    "The signature certificate must not be written before the required encryption certificate is validated");
+        } finally {
+            participantConfigurations.remove(finalRecipient);
+            lookupCounter.remove(finalRecipient);
+            domainContextProvider.setCurrentDomain(DOMAIN);
+            domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT,
+                    getFinalRecipientCacheKey(finalRecipient));
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE,
+                    originalSecurityProfilesActive);
+        }
+    }
+
+    /**
+     * Controlled endpoint-map fixtures verify certificate selection and real truststore writes,
+     * not SMP parsing or AS4 algorithm compatibility.
+     */
+    @ParameterizedTest
+    @CsvSource({
+            "http://www.w3.org/2002/03/xkms#Encryption",
+            "http://www.w3.org/2002/03/xkms#Exchange",
+            "single-certificate"
+    })
+    public void lookupWithSupportedCertificatesWritesRequiredProfileAliases(String encryptionTypeCode) throws Exception {
+        final String finalRecipient = "0208:2002";
+        final String signatureTypeCode = "http://www.w3.org/2002/03/xkms#Signature";
+        final boolean originalSecurityProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
+        originalDefaultTruststore.setFileName("gateway_truststore.p12");
+
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            cleanBeforeLookup();
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
+            final SecurityProfileConfiguration configuration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault("rsa");
+            assertFalse(configuration.isLegacyConfiguration());
+            assertTrue(configuration.isEncryptionEnabled());
+
+            final Map<String, X509Certificate> existingCertificates = participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint().getCertificates();
+            final X509Certificate signatureCertificate = existingCertificates.get(signatureTypeCode);
+            final Map<String, X509Certificate> certificates = new HashMap<>();
+            certificates.put(signatureTypeCode, signatureCertificate);
+            X509Certificate expectedEncryptionCertificate = signatureCertificate;
+            if (!"single-certificate".equals(encryptionTypeCode)) {
+                expectedEncryptionCertificate = existingCertificates.get("http://www.w3.org/2002/03/xkms#Encryption");
+                certificates.put(encryptionTypeCode, expectedEncryptionCertificate);
+            }
+            assertNotNull(signatureCertificate);
+            assertNotNull(expectedEncryptionCertificate);
+            addParticipantConfiguration(finalRecipient, PARTY_NAME_20, "bdxr-transport-ebms3-as4-v1p0", PROCESS_IDENTIFIER, certificates);
+            final int initialEntryCount = multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN).size();
+
+            doLookupForFinalRecipient(finalRecipient);
+
+            assertEquals(signatureCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN,
+                    securityProfileService.getCertificateAliasForPurpose(expectedDynamicPartyName(PARTY_NAME_20), configuration, CertificatePurpose.SIGN)));
+            assertEquals(expectedEncryptionCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN,
+                    securityProfileService.getCertificateAliasForPurpose(expectedDynamicPartyName(PARTY_NAME_20), configuration, CertificatePurpose.ENCRYPT)));
+            assertEquals(initialEntryCount + 2, multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN).size());
+        } finally {
+            participantConfigurations.remove(finalRecipient);
+            lookupCounter.remove(finalRecipient);
+            domainContextProvider.setCurrentDomain(DOMAIN);
+            domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT,
+                    getFinalRecipientCacheKey(finalRecipient));
+            try {
+                deleteAllFinalRecipients();
+            } finally {
+                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalSecurityProfilesActive);
+            }
+        }
+    }
+
+    /**
+     * Expiry must remove the aliases written by discovery, not treat the signing CN as an alias.
+     * Uses the existing endpoint fixture with real PMode registration, persistence and truststore.
+     */
+    @ParameterizedTest
+    @CsvSource({"false,false", "true,false", "false,true", "true,true"})
+    public void expiredDiscoveryRemovesActualSecurityProfileAliases(boolean sharedCertificate,
+                                                                   boolean absentFromLoadedPmode) throws Exception {
+        final String finalRecipient = "0208:step10-cleanup";
+        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        capturePartyToLookupTestState();
+
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            cleanBeforeLookup();
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
+            final SecurityProfileConfiguration configuration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault("rsa");
+            assertFalse(configuration.isLegacyConfiguration());
+            assertTrue(configuration.isEncryptionEnabled());
+
+            final Map<String, X509Certificate> existingCertificates = participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint().getCertificates();
+            final X509Certificate signatureCertificate = existingCertificates.get("http://www.w3.org/2002/03/xkms#Signature");
+            final X509Certificate encryptionCertificate = sharedCertificate ? signatureCertificate
+                    : existingCertificates.get("http://www.w3.org/2002/03/xkms#Encryption");
+            assertNotNull(signatureCertificate);
+            assertNotNull(encryptionCertificate);
+            if (!sharedCertificate) {
+                assertNotEquals(signatureCertificate, encryptionCertificate);
+            }
+            addParticipantConfiguration(finalRecipient, PARTY_NAME_20, "bdxr-transport-ebms3-as4-v1p0", PROCESS_IDENTIFIER,
+                    Map.of("http://www.w3.org/2002/03/xkms#Signature", signatureCertificate,
+                            "http://www.w3.org/2002/03/xkms#Encryption", encryptionCertificate));
+
+            doLookupForFinalRecipient(finalRecipient);
+
+            final Party dynamicParty = multiDomainPModeProvider.getPartyByName(expectedDynamicPartyName(PARTY_NAME_20));
+            assertNotNull(dynamicParty);
+            assertTrue(dynamicParty.isDynamic());
+            assertNotNull(dynamicPartyDao.findDynamicParty(dynamicParty.getName()));
+            final String signatureAlias = securityProfileService.getCertificateAliasForPurpose(dynamicParty.getName(), configuration, CertificatePurpose.SIGN);
+            final String encryptionAlias = securityProfileService.getCertificateAliasForPurpose(dynamicParty.getName(), configuration, CertificatePurpose.ENCRYPT);
+            final DynamicDiscoveryLookupEntity lookup = dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient);
+            assertNotNull(lookup);
+            assertNotEquals(lookup.getCn(), signatureAlias);
+            assertNotEquals(lookup.getCn(), encryptionAlias);
+            assertNotEquals(signatureAlias, encryptionAlias);
+            assertEquals(signatureCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, signatureAlias));
+            assertEquals(encryptionCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, encryptionAlias));
+
+            if (absentFromLoadedPmode) {
+                // Keep the real discovery record in DB but simulate a node missing the dynamic party in memory.
+                final DynamicDiscoveryPModeProvider provider = (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
+                provider.getConfiguration().getBusinessProcesses().removeParty(dynamicParty);
+                assertNull(multiDomainPModeProvider.getPartyByName(dynamicParty.getName()));
+                assertNotNull(dynamicPartyDao.findDynamicParty(dynamicParty.getName()));
+            }
+            setDynamicDiscoveryTime(finalRecipient, DateUtils.addHours(new Date(), -25));
+            dynamicDiscoveryLookupService.deleteDDCLookupEntriesNotDiscoveredInTheLastPeriod(24, () -> false);
+
+            assertAll("Expired discovery must remove its actual profile/purpose aliases and configuration",
+                    () -> assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, signatureAlias),
+                            "Expired DDC SIGN alias must be removed: " + signatureAlias),
+                    () -> assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, encryptionAlias),
+                            "Expired DDC ENCRYPT alias must be removed: " + encryptionAlias),
+                    () -> assertNull(multiDomainPModeProvider.getPartyByName(expectedDynamicPartyName(PARTY_NAME_20))),
+                    () -> assertNull(dynamicPartyDao.findDynamicParty(expectedDynamicPartyName(PARTY_NAME_20))),
+                    () -> assertNull(dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient)),
+                    () -> assertFalse(dynamicDiscoveryLookupService.getFinalRecipientAccessPointUrls().containsKey(finalRecipient)));
+        } finally {
+            participantConfigurations.remove(finalRecipient);
+            lookupCounter.remove(finalRecipient);
+            domainContextProvider.setCurrentDomain(DOMAIN);
+            domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT,
+                    getFinalRecipientCacheKey(finalRecipient));
+            try {
+                multiDomainPModeProvider.removePartiesAndPersist(List.of(expectedDynamicPartyName(PARTY_NAME_20)));
+                deleteAllFinalRecipients();
+            } finally {
+                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+            }
+        }
+    }
+
+    /**
+     * The job's receiving-side sweep must not undo the active-lookup protection of its first phase.
+     * Discovery updates the party before saving the lookup; their timestamps can straddle retention.
+     */
+    @Test
+    public void cleanupJobPreservesDynamicPartyWithActiveLookup() throws Exception {
+        final String finalRecipient = "0208:step10-active-cleanup";
+        final String originalRetention = domibusPropertyProvider.getProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_CLEAN_RETENTION_HOURS);
+        capturePartyToLookupTestState();
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            cleanBeforeLookup();
+            addParticipantConfiguration(finalRecipient, PARTY_NAME1, "peppol-transport-as4-v2_0", PROCESS_IDENTIFIER,
+                    participantConfigurations.get(FINAL_RECIPIENT1).getCertificate());
+            doLookupForFinalRecipient(finalRecipient);
+
+            // Deterministically put the two timestamps on opposite sides of the retention cutoff.
+            final Date retentionBoundary = DateUtils.addHours(new Date(), -24);
+            final Party dynamicParty = multiDomainPModeProvider.getPartyByName(expectedDynamicPartyName(PARTY_NAME1));
+            assertNotNull(dynamicParty);
+            assertTrue(dynamicParty.isDynamic());
+            dynamicParty.setModificationTime(DateUtils.addMinutes(retentionBoundary, -1));
+            setDynamicDiscoveryTime(finalRecipient, DateUtils.addMinutes(retentionBoundary, 1));
+            final DynamicDiscoveryLookupEntity lookup = dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient);
+            assertNotNull(lookup);
+            final String expectedUrl = lookup.getFinalRecipientUrl();
+            final X509Certificate expectedCertificate = multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, expectedDynamicPartyName(PARTY_NAME1));
+            assertNotNull(expectedCertificate);
+
+            domibusPropertyProvider.setProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_CLEAN_RETENTION_HOURS, "24");
+            executeDiscoveryCleanupJob();
+
+            assertAll("Both cleanup phases must preserve a party with an active lookup",
+                    () -> assertNotNull(multiDomainPModeProvider.getPartyByName(expectedDynamicPartyName(PARTY_NAME1)), "Active lookup's party must remain in PMode"),
+                    () -> assertNotNull(dynamicPartyDao.findDynamicParty(expectedDynamicPartyName(PARTY_NAME1)), "Active lookup's party must remain persisted"),
+                    () -> assertNotNull(dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient)),
+                    () -> assertEquals(expectedUrl, dynamicDiscoveryLookupService.getEndpointURL(finalRecipient)),
+                    () -> assertEquals(expectedCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, expectedDynamicPartyName(PARTY_NAME1))));
+        } finally {
+            participantConfigurations.remove(finalRecipient);
+            lookupCounter.remove(finalRecipient);
+            domainContextProvider.setCurrentDomain(DOMAIN);
+            domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT,
+                    getFinalRecipientCacheKey(finalRecipient));
+            try {
+                multiDomainPModeProvider.removePartiesAndPersist(List.of(expectedDynamicPartyName(PARTY_NAME1)));
+                deleteAllFinalRecipients();
+            } finally {
+                domibusPropertyProvider.setProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_CLEAN_RETENTION_HOURS, originalRetention);
+            }
+        }
+    }
+
+    /**
+     * Both sources share one dynamic party and its certificates but retain independent lookup URLs.
+     * Legacy PARTY_TO rows without a key still count for expiry; they are not usable URL-cache hits.
+     */
+    @ParameterizedTest(name = "expired FR={0}, profiles={1}, shared cert={2}, legacy PT row={3}")
+    @CsvSource({
+            "true, false, true, false", "false, false, true, false",
+            "true, true, true, false", "false, true, true, false",
+            "true, true, false, false", "false, true, false, false",
+            "true, false, true, true", "false, false, true, true",
+            "true, true, true, true", "false, true, true, true",
+            "true, true, false, true", "false, true, false, true"
+    })
+    public void cleanupPreservesMixedDiscoverySourcesUntilLastLookupExpires(boolean expireFinalRecipient,
+                                                                           boolean profilesActive,
+                                                                           boolean sharedCertificate,
+                                                                           boolean legacyPartyToRow) throws Exception {
+        try (MixedCleanupFixture fixture = new MixedCleanupFixture(profilesActive)) {
+            fixture.discoverBothSources(sharedCertificate);
+            fixture.ageLookups(expireFinalRecipient, legacyPartyToRow);
+            executeDiscoveryCleanupJob();
+            fixture.assertRetainedLookup(expireFinalRecipient, legacyPartyToRow);
+            refreshPmode();
+            executeDiscoveryCleanupJob();
+            fixture.assertRetainedLookup(expireFinalRecipient, legacyPartyToRow);
+            fixture.expireRemainingLookup();
+            executeDiscoveryCleanupJob();
+            fixture.assertFullyRemoved();
+        }
+    }
+
+    private void executeDiscoveryCleanupJob() throws Exception {
+        final DynamicDiscoveryPartiesCleanupJob job = applicationContext.getAutowireCapableBeanFactory()
+                .createBean(DynamicDiscoveryPartiesCleanupJob.class);
+        final DomibusQuartzStatusService quartzStatus = Mockito.mock(DomibusQuartzStatusService.class);
+        Mockito.when(quartzStatus.isSchedulerRunning(Mockito.any())).thenReturn(true);
+        ReflectionTestUtils.setField(job, "domibusQuartzStatusService", quartzStatus);
+        job.executeJob(null, DOMAIN);
+    }
+
+    @ParameterizedTest(name = "profiles={0}, shared cert={1}")
+    @CsvSource({"false, true", "true, true", "true, false"})
+    public void cleanupPreservesActivePartyToContextWhenOtherLookupsExpire(boolean profilesActive,
+                                                                         boolean sharedCertificate) throws Exception {
+        try (MixedCleanupFixture fixture = new MixedCleanupFixture(profilesActive)) {
+            fixture.discoverBothSources(sharedCertificate);
+            fixture.discoverAnotherPartyToContext();
+            fixture.expireOriginalLookups();
+            executeDiscoveryCleanupJob();
+            fixture.assertSecondPartyToContextRetained();
+            refreshPmode();
+            executeDiscoveryCleanupJob();
+            fixture.assertSecondPartyToContextRetained();
+            fixture.expireRemainingLookup();
+            executeDiscoveryCleanupJob();
+            fixture.assertFullyRemoved();
+        }
+    }
+
+    /**
+     * Defensive persisted-data case: normal discovery always writes a time, but the column is nullable.
+     * An undated reference must not be ignored when another lookup for the same party has expired.
+     */
+    @ParameterizedTest(name = "profiles={0}, shared cert={1}")
+    @CsvSource({"false, true", "true, true", "true, false"})
+    public void cleanupPreservesPartyWithUndatedLookupAndExpiredOtherSource(boolean profilesActive,
+                                                                          boolean sharedCertificate) throws Exception {
+        try (MixedCleanupFixture fixture = new MixedCleanupFixture(profilesActive)) {
+            fixture.discoverBothSources(sharedCertificate);
+            fixture.ageLookups(true, false);
+            fixture.clearPartyToLookupTime();
+            executeDiscoveryCleanupJob();
+            fixture.assertUndatedLookupResourcesRetained();
+        }
+    }
+
+    /**
+     * The sending URL must come from the message's discovery source, not the last URL written on its party.
+     * Exercises the real endpoint selector used by the PUSH sender; this is not an AS4 dispatch test.
+     */
+    @ParameterizedTest(name = "profiles={0}, shared cert={1}")
+    @CsvSource({"false, true", "true, true", "true, false"})
+    public void partyToSendingEndpointUsesItsLookupAfterFinalRecipientDiscovery(boolean profilesActive,
+                                                                              boolean sharedCertificate) throws Exception {
+        try (MixedCleanupFixture fixture = new MixedCleanupFixture(profilesActive)) {
+            fixture.discoverBothSources(sharedCertificate);
+            final UserMessage userMessage = fixture.buildPartyToMessage();
+            final MessageExchangeConfiguration exchange = multiDomainPModeProvider.findUserMessageExchangeContext(
+                    userMessage, MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO);
+            final Party receiverParty = multiDomainPModeProvider.getPartyByName(exchange.getReceiverParty());
+            assertTrue(receiverParty.isDynamic());
+            assertEquals(fixture.expectedPartyProfile, receiverParty.getSecurityProfile());
+            fixture.assertCertificatesPresent();
+            assertNotEquals(fixture.partyToUrl, receiverParty.getEndpoint(),
+                    "The fixture must distinguish the PARTY_TO lookup URL from the shared PMode endpoint");
+
+            final String receiverUrl = pModeService.getReceiverPartyEndpoint(receiverParty.getName(),
+                    receiverParty.getEndpoint(), receiverParty.isDynamic(), userMessage, DynamicDiscoveryValueSource.PARTY_TO);
+
+            assertEquals(fixture.partyToUrl, receiverUrl,
+                    "PARTY_TO sending must use its own lookup URL, not the URL last discovered through FINAL_RECIPIENT");
+        }
+    }
+
+    /** Real discovery registration and persistence; only the SMP endpoint and scheduler state are simulated. */
+    @ParameterizedTest(name = "profiles={0}, shared cert={1}, legacy row={2}, cached metadata={3}")
+    @CsvSource({"false, true, false, true", "false, true, true, false",
+            "true, true, false, true", "true, true, true, false",
+            "true, false, false, true", "true, false, true, false"})
+    public void partyToSendingRestoresMissingKeyedLookup(boolean profilesActive, boolean sharedCertificate,
+                                                        boolean legacyRow, boolean cachedMetadata) throws Exception {
+        try (MixedCleanupFixture fixture = new MixedCleanupFixture(profilesActive)) {
+            fixture.discoverBothSources(sharedCertificate);
+            final DynamicDiscoveryLookupEntity lookup = dynamicDiscoveryLookupDao.findByPartyToLookupKey(fixture.partyToLookupKey);
+            if (legacyRow) {
+                lookup.setLookupKey(null);
+                dynamicDiscoveryLookupDao.createOrUpdate(lookup);
+            } else {
+                dynamicDiscoveryLookupDao.deleteAll(List.of(lookup));
+            }
+            assertNull(dynamicDiscoveryLookupService.getPartyToEndpointURL(fixture.partyToLookupKey));
+            if (!cachedMetadata) {
+                domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, fixture.partyToLookupKey);
+            }
+            final int smpCallsBefore = getLookupCounter(fixture.partyIdentifier);
+            final UserMessage message = fixture.buildPartyToMessage();
+            final MessageExchangeConfiguration exchange = multiDomainPModeProvider.findUserMessageExchangeContext(
+                    message, MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO);
+            final Party receiver = multiDomainPModeProvider.getPartyByName(exchange.getReceiverParty());
+            assertEquals(fixture.partyToUrl, dynamicDiscoveryLookupService.getPartyToEndpointURL(fixture.partyToLookupKey));
+            assertEquals(fixture.partyToUrl, pModeService.getReceiverPartyEndpoint(receiver.getName(),
+                    receiver.getEndpoint(), receiver.isDynamic(), message, DynamicDiscoveryValueSource.PARTY_TO));
+            assertEquals(smpCallsBefore + (cachedMetadata ? 0 : 1), getLookupCounter(fixture.partyIdentifier),
+                    "Restoration must reuse cached metadata, calling SMP only on a metadata cache miss");
+            assertEquals(fixture.finalRecipientUrl, dynamicDiscoveryLookupService.getEndpointURL(fixture.finalRecipient));
+            fixture.assertCertificatesPresent();
+        }
+    }
+
+    @ParameterizedTest(name = "profiles={0}, shared cert={1}")
+    @CsvSource({"false, true", "true, true", "true, false"})
+    public void partyToSendingSelectsItsContextAfterCleanupAndReload(boolean profilesActive,
+                                                                  boolean sharedCertificate) throws Exception {
+        try (MixedCleanupFixture fixture = new MixedCleanupFixture(profilesActive)) {
+            fixture.discoverBothSources(sharedCertificate);
+            fixture.discoverAnotherPartyToContext();
+            final UserMessage firstMessage = fixture.buildPartyToMessage();
+            final UserMessage secondMessage = fixture.buildSecondPartyToMessage();
+            final Party receiver = multiDomainPModeProvider.getPartyByName(fixture.partyName);
+            assertEquals(fixture.partyToUrl, pModeService.getReceiverPartyEndpoint(receiver.getName(),
+                    receiver.getEndpoint(), receiver.isDynamic(), firstMessage, DynamicDiscoveryValueSource.PARTY_TO));
+            assertEquals(fixture.secondPartyToUrl, pModeService.getReceiverPartyEndpoint(receiver.getName(),
+                    receiver.getEndpoint(), receiver.isDynamic(), secondMessage, DynamicDiscoveryValueSource.PARTY_TO));
+            fixture.expireOriginalLookups();
+            executeDiscoveryCleanupJob();
+            refreshPmode();
+            fixture.assertSecondPartyToContextRetained();
+            final Party restoredReceiver = multiDomainPModeProvider.getPartyByName(fixture.partyName);
+            assertEquals(fixture.secondPartyToUrl, pModeService.getReceiverPartyEndpoint(restoredReceiver.getName(),
+                    restoredReceiver.getEndpoint(), restoredReceiver.isDynamic(), secondMessage, DynamicDiscoveryValueSource.PARTY_TO));
+        }
+    }
+
+    /** Real discovery registration and persistence; only the SMP endpoint and scheduler state are simulated. */
+    private class MixedCleanupFixture implements AutoCloseable {
+        private final String finalRecipient = "0208:step10-mixed-cleanup";
+        private final String finalRecipientUrl = "http://localhost:9090/step10-final-recipient/msh";
+        private final String partyToUrl = "http://localhost:9090/step10-party-to/msh";
+        private final boolean profilesActive;
+        private final String partyIdentifier;
+        private final String partyName;
+        private final boolean originalProfilesActive;
+        private final String originalRetention;
+        private final FinalRecipientConfiguration originalPartyFixture;
+        private final Map<String, X509Certificate> expectedCertificates = new HashMap<>();
+        private String partyToLookupKey;
+        private String secondPartyToLookupKey;
+        private final String secondPartyToUrl = "http://localhost:9090/step10-party-to-test-service/msh";
+        private String expectedPartyProfile;
+
+        private MixedCleanupFixture(boolean profilesActive) {
+            this.profilesActive = profilesActive;
+            partyIdentifier = profilesActive ? PARTY_NAME_20 : PARTY_NAME1;
+            partyName = expectedDynamicPartyName(partyIdentifier);
+            originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+            originalRetention = domibusPropertyProvider.getProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_CLEAN_RETENTION_HOURS);
+            originalPartyFixture = participantConfigurations.get(partyIdentifier);
+            capturePartyToLookupTestState();
+        }
+
+        private void discoverBothSources(boolean sharedCertificate) throws Exception {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            cleanBeforeLookup();
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, profilesActive);
+            domibusPropertyProvider.setProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_CLEAN_RETENTION_HOURS, "24");
+            registerEndpoints(sharedCertificate);
+            final UserMessage partyToMessage = buildPartyToMessage();
+            partyToLookupKey = dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(partyToMessage, DynamicDiscoveryValueSource.PARTY_TO);
+            assertNotNull(multiDomainPModeProvider.findUserMessageExchangeContext(
+                    partyToMessage, MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO));
+            doLookupForFinalRecipient(finalRecipient);
+            assertEquals(2, dynamicDiscoveryLookupDao.findAll().size());
+            expectedPartyProfile = multiDomainPModeProvider.getPartyByName(partyName).getSecurityProfile();
+            assertEquals(partyName, dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient).getPartyName());
+            assertEquals(partyName, dynamicDiscoveryLookupDao.findByPartyToLookupKey(partyToLookupKey).getPartyName());
+            assertEquals(finalRecipientUrl, dynamicDiscoveryLookupService.getEndpointURL(finalRecipient));
+            assertEquals(partyToUrl, dynamicDiscoveryLookupService.getPartyToEndpointURL(partyToLookupKey));
+            assertCertificatesPresent();
+        }
+
+        private void registerEndpoints(boolean sharedCertificate) {
+            final X509Certificate signatureCertificate = participantConfigurations.get(profilesActive ? FINAL_RECIPIENT20 : FINAL_RECIPIENT1).getCertificate();
+            final X509Certificate encryptionCertificate = sharedCertificate ? signatureCertificate
+                    : participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint().getCertificates().get("http://www.w3.org/2002/03/xkms#Encryption");
+            final Map<String, X509Certificate> certificates = Map.of(
+                    "http://www.w3.org/2002/03/xkms#Signature", signatureCertificate,
+                    "http://www.w3.org/2002/03/xkms#Encryption", encryptionCertificate);
+            final String transportProfile = profilesActive ? "bdxr-transport-ebms3-as4-v1p0" : TRANSPORT_PROFILE;
+            participantConfigurations.put(finalRecipient, new FinalRecipientConfiguration(signatureCertificate,
+                    DynamicDiscoveryFactoryTest.buildEndpointWithMultipleCertificates(PROCESS_IDENTIFIER, transportProfile, finalRecipientUrl, certificates), partyIdentifier));
+            participantConfigurations.put(partyIdentifier, new FinalRecipientConfiguration(signatureCertificate,
+                    DynamicDiscoveryFactoryTest.buildEndpointWithMultipleCertificates(PROCESS_IDENTIFIER, transportProfile, partyToUrl, certificates), partyIdentifier));
+            final SecurityProfileConfiguration configuration = profilesActive
+                    ? securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault("rsa") : null;
+            expectedCertificates.put(securityProfileService.getCertificateAliasForPurpose(partyName, configuration, CertificatePurpose.SIGN), signatureCertificate);
+            expectedCertificates.put(securityProfileService.getCertificateAliasForPurpose(partyName, configuration, CertificatePurpose.ENCRYPT), encryptionCertificate);
+            assertEquals(profilesActive ? 2 : 1, expectedCertificates.size());
+        }
+
+        private void ageLookups(boolean expireFinalRecipient, boolean legacyPartyToRow) {
+            final Date expiredTime = DateUtils.addHours(new Date(), -25);
+            final Date activeTime = new Date();
+            setDynamicDiscoveryTime(finalRecipient, expireFinalRecipient ? expiredTime : activeTime);
+            final DynamicDiscoveryLookupEntity partyToLookup = dynamicDiscoveryLookupDao.findByPartyToLookupKey(partyToLookupKey);
+            partyToLookup.setDynamicDiscoveryTime(expireFinalRecipient ? activeTime : expiredTime);
+            if (legacyPartyToRow) {
+                // Model a pre-LOOKUP_KEY row after creating the party and lookup through discovery.
+                partyToLookup.setLookupKey(null);
+            }
+            dynamicDiscoveryLookupDao.createOrUpdate(partyToLookup);
+            multiDomainPModeProvider.getPartyByName(partyName).setModificationTime(expiredTime);
+        }
+
+        private void discoverAnotherPartyToContext() throws Exception {
+            final UserMessage message = buildSecondPartyToMessage();
+            secondPartyToLookupKey = dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(message, DynamicDiscoveryValueSource.PARTY_TO);
+            assertNotEquals(partyToLookupKey, secondPartyToLookupKey);
+            final FinalRecipientConfiguration fixture = participantConfigurations.get(partyIdentifier);
+            final String transportProfile = profilesActive ? "bdxr-transport-ebms3-as4-v1p0" : TRANSPORT_PROFILE;
+            fixture.setEndpoint(DynamicDiscoveryFactoryTest.buildEndpointWithMultipleCertificates(
+                    new SMPProcessIdentifier(message.getService().getValue(), message.getService().getType()),
+                    transportProfile, secondPartyToUrl, fixture.getEndpoint().getCertificates()));
+            // Exercise discovery registration directly; this is not proof of the send-time cache decision.
+            final DynamicDiscoveryPModeProvider provider = (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
+            provider.lookupAndUpdateConfigurationForToPartyId(secondPartyToLookupKey, message, DynamicDiscoveryValueSource.PARTY_TO);
+            assertEquals(3, dynamicDiscoveryLookupDao.findAll().size());
+            assertEquals(partyToUrl, dynamicDiscoveryLookupService.getPartyToEndpointURL(partyToLookupKey));
+            assertEquals(secondPartyToUrl, dynamicDiscoveryLookupService.getPartyToEndpointURL(secondPartyToLookupKey));
+        }
+
+        private UserMessage buildSecondPartyToMessage() {
+            final UserMessage message = buildPartyToMessage();
+            // Use the other leg already present in PModeDynamicDiscovery.xml, not an invented process.
+            message.getService().setValue("http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/service");
+            message.getService().setType(null);
+            message.getAction().setValue("http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/test");
+            return message;
+        }
+
+        private UserMessage buildPartyToMessage() {
+            final UserMessage message = buildUserMessage(null);
+            setToPartyIdentifier(message, partyIdentifier, AP_PARTY_ID_TYPE);
+            final PartyRole receiverRole = new PartyRole();
+            receiverRole.setValue("http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/receiver");
+            message.getPartyInfo().getTo().setToRole(receiverRole);
+            return message;
+        }
+
+        private void expireOriginalLookups() {
+            final Date expiredTime = DateUtils.addHours(new Date(), -25);
+            setDynamicDiscoveryTime(finalRecipient, expiredTime);
+            final DynamicDiscoveryLookupEntity firstPartyTo = dynamicDiscoveryLookupDao.findByPartyToLookupKey(partyToLookupKey);
+            firstPartyTo.setDynamicDiscoveryTime(expiredTime);
+            dynamicDiscoveryLookupDao.createOrUpdate(firstPartyTo);
+            multiDomainPModeProvider.getPartyByName(partyName).setModificationTime(expiredTime);
+        }
+
+        private void clearPartyToLookupTime() {
+            final DynamicDiscoveryLookupEntity lookup = dynamicDiscoveryLookupDao.findByPartyToLookupKey(partyToLookupKey);
+            lookup.setDynamicDiscoveryTime(null);
+            dynamicDiscoveryLookupDao.createOrUpdate(lookup);
+            assertNull(dynamicDiscoveryLookupDao.findByPartyToLookupKey(partyToLookupKey).getDynamicDiscoveryTime());
+        }
+
+        private void assertUndatedLookupResourcesRetained() {
+            assertAll("An undated reference must protect its party and required certificate aliases",
+                    () -> assertNotNull(multiDomainPModeProvider.getPartyByName(partyName), "Referenced party must remain in PMode"),
+                    () -> assertNotNull(dynamicPartyDao.findDynamicParty(partyName), "Referenced dynamic party must remain persisted"),
+                    this::assertCertificatesPresent,
+                    () -> assertEquals(1, dynamicDiscoveryLookupDao.findAll().size()),
+                    () -> assertEquals(partyToUrl, dynamicDiscoveryLookupService.getPartyToEndpointURL(partyToLookupKey)),
+                    () -> assertNull(dynamicDiscoveryLookupService.getEndpointURL(finalRecipient)));
+        }
+
+        private void assertSecondPartyToContextRetained() throws Exception {
+            assertPartyAndCertificatesPresent();
+            assertEquals(1, dynamicDiscoveryLookupDao.findAll().size());
+            assertEquals(secondPartyToLookupKey, dynamicDiscoveryLookupDao.findAll().get(0).getLookupKey());
+            assertNull(dynamicDiscoveryLookupService.getEndpointURL(finalRecipient));
+            assertNull(dynamicDiscoveryLookupService.getPartyToEndpointURL(partyToLookupKey));
+            assertEquals(secondPartyToUrl, dynamicDiscoveryLookupService.getPartyToEndpointURL(secondPartyToLookupKey));
+        }
+
+        private void assertRetainedLookup(boolean expiredFinalRecipient, boolean legacyPartyToRow) throws Exception {
+            assertPartyAndCertificatesPresent();
+            assertEquals(1, dynamicDiscoveryLookupDao.findAll().size());
+            final DynamicDiscoveryLookupEntity retained = dynamicDiscoveryLookupDao.findAll().get(0);
+            assertEquals(expiredFinalRecipient ? DynamicDiscoveryValueSource.PARTY_TO : DynamicDiscoveryValueSource.FINAL_RECIPIENT,
+                    retained.getDynamicDiscoveryValueSource());
+            assertEquals(expiredFinalRecipient ? partyToUrl : finalRecipientUrl, retained.getFinalRecipientUrl());
+            assertEquals(expiredFinalRecipient ? null : finalRecipientUrl, dynamicDiscoveryLookupService.getEndpointURL(finalRecipient));
+            assertEquals(expiredFinalRecipient && !legacyPartyToRow ? partyToUrl : null,
+                    dynamicDiscoveryLookupService.getPartyToEndpointURL(partyToLookupKey));
+        }
+
+        private void assertPartyAndCertificatesPresent() throws Exception {
+            final Party party = multiDomainPModeProvider.getPartyByName(partyName);
+            assertNotNull(party, "An active lookup must preserve the party in PMode");
+            assertTrue(party.isDynamic());
+            assertTrue(partyHasIdentifier(party, partyIdentifier));
+            assertEquals(expectedPartyProfile, party.getSecurityProfile());
+            assertNotNull(dynamicPartyDao.findDynamicParty(partyName));
+            assertCertificatesPresent();
+        }
+
+        private void assertCertificatesPresent() throws Exception {
+            for (Map.Entry<String, X509Certificate> expected : expectedCertificates.entrySet()) {
+                assertEquals(expected.getValue(), multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, expected.getKey()),
+                        "Required certificate must remain under alias " + expected.getKey());
+            }
+        }
+
+        private void expireRemainingLookup() {
+            final List<DynamicDiscoveryLookupEntity> remainingLookups = dynamicDiscoveryLookupDao.findAll();
+            assertEquals(1, remainingLookups.size());
+            final DynamicDiscoveryLookupEntity remaining = remainingLookups.get(0);
+            remaining.setDynamicDiscoveryTime(DateUtils.addHours(new Date(), -25));
+            dynamicDiscoveryLookupDao.createOrUpdate(remaining);
+        }
+
+        private void assertFullyRemoved() throws Exception {
+            assertNull(multiDomainPModeProvider.getPartyByName(partyName));
+            assertNull(dynamicPartyDao.findDynamicParty(partyName));
+            assertTrue(dynamicDiscoveryLookupDao.findAll().isEmpty());
+            assertNull(dynamicDiscoveryLookupService.getEndpointURL(finalRecipient));
+            assertNull(dynamicDiscoveryLookupService.getPartyToEndpointURL(partyToLookupKey));
+            if (secondPartyToLookupKey != null) {
+                assertNull(dynamicDiscoveryLookupService.getPartyToEndpointURL(secondPartyToLookupKey));
+            }
+            for (String alias : expectedCertificates.keySet()) {
+                assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, alias), "Expired alias must be removed: " + alias);
+            }
+        }
+
+        @Override
+        public void close() {
+            domainContextProvider.setCurrentDomain(DOMAIN);
+            participantConfigurations.remove(finalRecipient);
+            if (originalPartyFixture == null) {
+                participantConfigurations.remove(partyIdentifier);
+            } else {
+                participantConfigurations.put(partyIdentifier, originalPartyFixture);
+            }
+            lookupCounter.remove(finalRecipient);
+            lookupCounter.remove(partyIdentifier);
+            domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, getFinalRecipientCacheKey(finalRecipient));
+            if (partyToLookupKey != null) {
+                domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, partyToLookupKey);
+            }
+            if (secondPartyToLookupKey != null) {
+                domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, secondPartyToLookupKey);
+            }
+            try {
+                multiDomainPModeProvider.removePartiesAndPersist(List.of(partyName));
+                deleteAllFinalRecipients();
+            } finally {
+                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+                domibusPropertyProvider.setProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_CLEAN_RETENTION_HOURS, originalRetention);
+            }
+        }
+    }
+
+    /**
+     * DDC must use the receiving party's profile before the leg profile, as sending does.
+     * The endpoint-map fixture isolates alias selection, not SMP parsing or AS4 delivery.
+     */
+    @Test
+    public void lookupUsesDynamicPartySecurityProfileBeforeLegProfile() throws Exception {
+        final String finalRecipient = "0208:2003";
+        final String rsaBstEnabledProperty = "domibus.security.profile.rsa_bst.enabled";
+        final String originalRsaBstEnabled = domibusPropertyProvider.getProperty(DOMAIN, rsaBstEnabledProperty);
+        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
+        originalDefaultTruststore.setFileName("gateway_truststore.p12");
+
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            cleanBeforeLookup();
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, rsaBstEnabledProperty, true);
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
+            uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
+                    Map.of("profile=\"rsa\"", "profile=\"rsa_bst\""));
+
+            final SecurityProfileConfiguration partyProfile = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault("rsa");
+            final SecurityProfileConfiguration legProfile = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault("rsa_bst");
+            assertNotNull(partyProfile);
+            assertNotNull(legProfile);
+            assertFalse(partyProfile.isLegacyConfiguration());
+            assertFalse(legProfile.isLegacyConfiguration());
+            assertTrue(partyProfile.isEncryptionEnabled());
+            assertTrue(legProfile.isEncryptionEnabled());
+
+            final Map<String, X509Certificate> existingCertificates = participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint().getCertificates();
+            final X509Certificate signatureCertificate = existingCertificates.get("http://www.w3.org/2002/03/xkms#Signature");
+            final X509Certificate encryptionCertificate = existingCertificates.get("http://www.w3.org/2002/03/xkms#Encryption");
+            assertNotNull(signatureCertificate);
+            assertNotNull(encryptionCertificate);
+            assertNotEquals(signatureCertificate, encryptionCertificate);
+            addParticipantConfiguration(finalRecipient, PARTY_NAME_20, "bdxr-transport-ebms3-as4-v1p0", PROCESS_IDENTIFIER,
+                    Map.of("http://www.w3.org/2002/03/xkms#Signature", signatureCertificate,
+                            "http://www.w3.org/2002/03/xkms#Encryption", encryptionCertificate));
+
+            final String partySignAlias = securityProfileService.getCertificateAliasForPurpose(expectedDynamicPartyName(PARTY_NAME_20), partyProfile, CertificatePurpose.SIGN);
+            final String partyEncryptAlias = securityProfileService.getCertificateAliasForPurpose(expectedDynamicPartyName(PARTY_NAME_20), partyProfile, CertificatePurpose.ENCRYPT);
+            final String legSignAlias = securityProfileService.getCertificateAliasForPurpose(expectedDynamicPartyName(PARTY_NAME_20), legProfile, CertificatePurpose.SIGN);
+            final String legEncryptAlias = securityProfileService.getCertificateAliasForPurpose(expectedDynamicPartyName(PARTY_NAME_20), legProfile, CertificatePurpose.ENCRYPT);
+            for (String alias : List.of(partySignAlias, partyEncryptAlias, legSignAlias, legEncryptAlias)) {
+                assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, alias),
+                        "Fixture must start without receiver certificates under alias " + alias);
+            }
+
+            doLookupForFinalRecipient(finalRecipient);
+
+            final Party receiverParty = multiDomainPModeProvider.getPartyByName(expectedDynamicPartyName(PARTY_NAME_20));
+            assertNotNull(receiverParty);
+            assertTrue(receiverParty.isDynamic());
+            assertEquals("rsa", receiverParty.getSecurityProfile());
+            assertEquals("rsa_bst", multiDomainPModeProvider.getLegConfigurationByName("pushTestcase1tc1Action").getSecurity().getSecurityProfile());
+            assertAll("DDC certificate aliases must follow the receiver party profile, not the leg profile",
+                    () -> assertEquals(signatureCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, partySignAlias),
+                            "SIGN must use the receiver party's rsa profile"),
+                    () -> assertEquals(encryptionCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, partyEncryptAlias),
+                            "ENCRYPT must use the receiver party's rsa profile"),
+                    () -> assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, legSignAlias),
+                            "DDC must not write SIGN under the overridden leg profile"),
+                    () -> assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, legEncryptAlias),
+                            "DDC must not write ENCRYPT under the overridden leg profile"));
+        } finally {
+            participantConfigurations.remove(finalRecipient);
+            lookupCounter.remove(finalRecipient);
+            domainContextProvider.setCurrentDomain(DOMAIN);
+            domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT,
+                    getFinalRecipientCacheKey(finalRecipient));
+            try {
+                deleteAllFinalRecipients();
+            } finally {
+                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, false);
+                domibusPropertyProvider.setProperty(DOMAIN, rsaBstEnabledProperty, originalRsaBstEnabled);
+                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+            }
+        }
+    }
+
+    @Test
+    public void dynamicPartySecurityProfileIsPersistedBeforePmodeReload() throws Exception {
+        final String finalRecipient = "0208:2005";
+        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
+        originalDefaultTruststore.setFileName("gateway_truststore.p12");
+
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            cleanBeforeLookup();
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
+            final Map<String, X509Certificate> certificates = participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint().getCertificates();
+            addParticipantConfiguration(finalRecipient, PARTY_NAME_20, "bdxr-transport-ebms3-as4-v1p0", PROCESS_IDENTIFIER, certificates);
+
+            doLookupForFinalRecipient(finalRecipient);
+
+            final Party configuredParty = multiDomainPModeProvider.getPartyByName(expectedDynamicPartyName(PARTY_NAME_20));
+            assertNotNull(configuredParty);
+            assertEquals("rsa", configuredParty.getSecurityProfile(),
+                    "The discovery result must select the RSA security profile before persistence");
+
+            final DynamicParty persistedParty = dynamicPartyDao.findDynamicParty(expectedDynamicPartyName(PARTY_NAME_20));
+            assertNotNull(persistedParty);
+            assertEquals("rsa", persistedParty.getSecurityProfile(),
+                    "The selected security profile must be persisted for PMode reload and cluster propagation");
+
+            refreshPmode();
+
+            final Party reloadedParty = multiDomainPModeProvider.getPartyByName(expectedDynamicPartyName(PARTY_NAME_20));
+            assertNotNull(reloadedParty);
+            assertEquals("rsa", reloadedParty.getSecurityProfile(),
+                    "The persisted security profile must be restored into the in-memory PMode");
+        } finally {
+            participantConfigurations.remove(finalRecipient);
+            lookupCounter.remove(finalRecipient);
+            domainContextProvider.setCurrentDomain(DOMAIN);
+            domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT,
+                    getFinalRecipientCacheKey(finalRecipient));
+            try {
+                deleteAllFinalRecipients();
+            } finally {
+                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"false", "true"})
+    public void dynamicPartyInitiatorAndResponderAssociationsSurvivePmodeReload(boolean sameProcess) throws Exception {
+        final String finalRecipient = "0208:2006";
+        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
+        originalDefaultTruststore.setFileName("gateway_truststore.p12");
+
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            final Map<String, String> processChanges = Map.of("</businessProcesses>", """
+                            <process name="incomingDynamicReloadProcess" mep="oneway" binding="push"
+                                     initiatorRole="defaultSenderRole" responderRole="defaultReceiverRole">
+                                <responderParties><responderParty name="blue_gw"/></responderParties>
+                                <legs><leg name="pushTestcase1tc1Action"/></legs>
+                            </process></businessProcesses>
+                            """);
+            uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION, processChanges);
+            final byte[] uploadedPmode = pModeService.getPModeFile(pModeService.getCurrentPMode().getId());
+            cleanBeforeLookup();
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
+
+            final UserMessage incomingMessage = buildStaticUserMessage(null, PARTY_NAME_20, "blue_gw");
+            final MessageExchangeConfiguration incomingExchange = multiDomainPModeProvider.findUserMessageExchangeContext(
+                    incomingMessage, MSHRole.RECEIVING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO);
+            assertEquals(expectedDynamicPartyName(PARTY_NAME_20), incomingExchange.getSenderParty());
+
+            final Map<String, X509Certificate> certificates = participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint().getCertificates();
+            addParticipantConfiguration(finalRecipient, PARTY_NAME_20, "bdxr-transport-ebms3-as4-v1p0", PROCESS_IDENTIFIER, certificates);
+            doLookupForFinalRecipient(finalRecipient);
+
+            final Party configuredParty = multiDomainPModeProvider.getPartyByName(expectedDynamicPartyName(PARTY_NAME_20));
+            assertNotNull(configuredParty);
+            assertTrue(configuredParty.isDynamic());
+            assertEquals(PARTY_NAME_20, configuredParty.getIdentifiers().getFirst().getPartyId());
+            assertEquals(AP_PARTY_ID_TYPE, configuredParty.getIdentifiers().getFirst().getPartyIdType().getValue());
+            final Process outgoingProcess = multiDomainPModeProvider.findAllProcesses().stream()
+                    .filter(process -> "tc1Process".equals(process.getName()))
+                    .findFirst().orElseThrow();
+            if (sameProcess) {
+                // Keep the local gateway as initiator and persist an additional dynamic-party association.
+                // Reload must restore both roles even when they belong to the same process.
+                outgoingProcess.getInitiatorParties().add(configuredParty);
+                final DynamicDiscoveryPModeProvider provider =
+                        (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
+                provider.persistAndSignal(configuredParty);
+            }
+            final String incomingProcessName = sameProcess ? "tc1Process" : "incomingDynamicReloadProcess";
+            final Process incomingProcess = multiDomainPModeProvider.findAllProcesses().stream()
+                    .filter(process -> incomingProcessName.equals(process.getName()))
+                    .findFirst().orElseThrow();
+            assertTrue(outgoingProcess.getResponderParties().contains(configuredParty),
+                    "The sending flow must associate the dynamic party as responder before reload");
+            assertTrue(incomingProcess.getInitiatorParties().contains(configuredParty),
+                    "The dynamic party must be associated as initiator before reload");
+
+            // Use the production upload service, not the setup helper that deletes the existing PMode.
+            pModeService.updatePModeFile(uploadedPmode, "Restore dynamic initiator and responder associations");
+
+            final Party reloadedParty = multiDomainPModeProvider.getPartyByName(expectedDynamicPartyName(PARTY_NAME_20));
+            assertNotNull(reloadedParty);
+            assertEquals(PARTY_NAME_20, reloadedParty.getIdentifiers().getFirst().getPartyId());
+            assertEquals(AP_PARTY_ID_TYPE, reloadedParty.getIdentifiers().getFirst().getPartyIdType().getValue());
+            final Process reloadedOutgoingProcess = multiDomainPModeProvider.findAllProcesses().stream()
+                    .filter(process -> "tc1Process".equals(process.getName()))
+                    .findFirst().orElseThrow();
+            final Process reloadedIncomingProcess = multiDomainPModeProvider.findAllProcesses().stream()
+                    .filter(process -> incomingProcessName.equals(process.getName()))
+                    .findFirst().orElseThrow();
+            assertTrue(reloadedOutgoingProcess.getResponderParties().contains(reloadedParty),
+                    "PMode reload must restore the dynamic responder association");
+            assertTrue(reloadedIncomingProcess.getInitiatorParties().contains(reloadedParty),
+                    "PMode reload must restore the dynamic initiator association");
+        } finally {
+            participantConfigurations.remove(finalRecipient);
+            lookupCounter.remove(finalRecipient);
+            domainContextProvider.setCurrentDomain(DOMAIN);
+            domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT,
+                    getFinalRecipientCacheKey(finalRecipient));
+            try {
+                deleteAllFinalRecipients();
+            } finally {
+                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+            }
+        }
+    }
+
+    @Test
+    public void incomingRejectedKnownDynamicSenderPreservesConfiguration() throws Exception {
+        final String finalRecipient = "0208:2008";
+        final String secondaryPartyIdentifier = "incoming-existing-sender-secondary";
+        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        final boolean originalRolesValidation = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_PARTYINFO_ROLES_VALIDATION_ENABLED);
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
+        originalDefaultTruststore.setFileName("gateway_truststore.p12");
+
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
+                    Map.of("</businessProcesses>", """
+                            <process name="incomingDynamicPreservationProcess" mep="oneway" binding="push"
+                                     initiatorRole="defaultSenderRole" responderRole="defaultReceiverRole">
+                                <responderParties><responderParty name="blue_gw"/></responderParties>
+                                <legs><leg name="pushTestcase1tc1Action"/></legs>
+                            </process></businessProcesses>
+                            """));
+            cleanBeforeLookup();
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_PARTYINFO_ROLES_VALIDATION_ENABLED, true);
+
+            // Use real discovery registration and persistence; only the external SMP result is simulated.
+            final Map<String, X509Certificate> certificates = participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint().getCertificates();
+            addParticipantConfiguration(finalRecipient, PARTY_NAME_20, "bdxr-transport-ebms3-as4-v1p0", PROCESS_IDENTIFIER, certificates);
+            doLookupForFinalRecipient(finalRecipient);
+            final DynamicDiscoveryPModeProvider provider =
+                    (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
+            final Party sender = provider.getPartyByName(expectedDynamicPartyName(PARTY_NAME_20));
+            assertTrue(sender.isDynamic());
+            assertEquals("rsa", sender.getSecurityProfile());
+            final Identifier secondaryIdentifier = new Identifier();
+            secondaryIdentifier.setPartyId(secondaryPartyIdentifier);
+            secondaryIdentifier.setPartyIdType(sender.getIdentifiers().getFirst().getPartyIdType());
+            sender.getIdentifiers().add(secondaryIdentifier);
+            provider.persistAndSignal(sender);
+
+            final List<Identifier> identifiersBefore = new ArrayList<>(sender.getIdentifiers());
+            final String endpointBefore = sender.getEndpoint();
+            final DynamicParty persistedBefore = dynamicPartyDao.findDynamicParty(expectedDynamicPartyName(PARTY_NAME_20));
+            assertEquals("rsa", persistedBefore.getSecurityProfile());
+            assertEquals(2, persistedBefore.getIdentifiers().size());
+            final List<DynamicIdentifier> persistedIdentifiersBefore = new ArrayList<>(persistedBefore.getIdentifiers());
+            final Process incomingProcess = provider.findAllProcesses().stream()
+                    .filter(process -> "incomingDynamicPreservationProcess".equals(process.getName()))
+                    .findFirst().orElseThrow();
+            assertFalse(incomingProcess.getInitiatorParties().contains(sender));
+            assertFalse(persistedBefore.isInitiatorForProcess(incomingProcess));
+
+            final SecurityProfileConfiguration configuration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault("rsa");
+            final String signAlias = securityProfileService.getCertificateAliasForPurpose(sender.getName(), configuration, CertificatePurpose.SIGN);
+            final String encryptAlias = securityProfileService.getCertificateAliasForPurpose(sender.getName(), configuration, CertificatePurpose.ENCRYPT);
+            final X509Certificate signingCertificate = multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, signAlias);
+            final X509Certificate encryptionCertificate = multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, encryptAlias);
+            assertNotNull(signingCertificate);
+            assertNotNull(encryptionCertificate);
+            assertNotEquals(signingCertificate, encryptionCertificate);
+            final Map<String, Integer> countersBefore = new HashMap<>(lookupCounter);
+
+            // A known sender already matches a dynamic-initiator process without adding explicit membership.
+            final UserMessage incomingMessage = buildStaticUserMessage(null, PARTY_NAME_20, "blue_gw");
+            assertEquals(expectedDynamicPartyName(PARTY_NAME_20), multiDomainPModeProvider.findUserMessageExchangeContext(
+                    incomingMessage, MSHRole.RECEIVING, ProcessingType.PUSH, null,
+                    DynamicDiscoveryValueSource.PARTY_TO).getSenderParty());
+            assertEquals(identifiersBefore, sender.getIdentifiers());
+            assertEquals("rsa", sender.getSecurityProfile());
+
+            // Change only the From role to a known but incompatible role: fallback must not damage the sender.
+            final PartyRole incompatibleRole = new PartyRole();
+            incompatibleRole.setValue(incomingMessage.getPartyInfo().getTo().getRoleValue());
+            incomingMessage.getPartyInfo().getFrom().setFromRole(incompatibleRole);
+            final EbMS3Exception error = assertThrows(EbMS3Exception.class,
+                    () -> multiDomainPModeProvider.findUserMessageExchangeContext(incomingMessage, MSHRole.RECEIVING,
+                            ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO));
+            LOG.info("Incoming message [{}] rejected for an incompatible initiator role; checking existing sender preservation",
+                    incomingMessage.getMessageId(), error);
+            assertEquals(ErrorCode.EBMS_0001, error.getErrorCodeObject());
+            assertEquals(incomingMessage.getMessageId(), error.getRefToMessageId());
+            assertTrue(error.getMessage().contains("Process initiator role:[defaultSenderRole] does not match [defaultReceiverRole]"));
+
+            final Party preservedSender = provider.getPartyByName(expectedDynamicPartyName(PARTY_NAME_20));
+            final DynamicParty persistedAfter = dynamicPartyDao.findDynamicParty(expectedDynamicPartyName(PARTY_NAME_20));
+            assertNotNull(persistedAfter);
+            assertAll("Rejected incoming message must preserve the existing dynamic sender",
+                    () -> assertEquals("rsa", preservedSender.getSecurityProfile(), "Incoming must preserve the outbound security profile"),
+                    () -> assertEquals(identifiersBefore, preservedSender.getIdentifiers(), "Incoming must preserve all PartyId/type pairs"),
+                    () -> assertEquals(endpointBefore, preservedSender.getEndpoint()),
+                    () -> assertTrue(preservedSender.isDynamic()),
+                    () -> assertEquals("rsa", persistedAfter.getSecurityProfile(), "Persisted security profile must remain unchanged"),
+                    () -> assertEquals(persistedIdentifiersBefore, persistedAfter.getIdentifiers(), "Persisted identities must remain unchanged"),
+                    () -> assertEquals(endpointBefore, persistedAfter.getEndpoint()),
+                    () -> assertFalse(incomingProcess.getInitiatorParties().contains(preservedSender), "Rejected message must not add an ineligible process association"),
+                    () -> assertFalse(persistedAfter.isInitiatorForProcess(incomingProcess), "Rejected association must not be persisted"),
+                    () -> assertEquals(signingCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, signAlias)),
+                    () -> assertEquals(encryptionCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, encryptAlias)),
+                    () -> assertEquals(countersBefore, lookupCounter, "Receiving must not perform an SMP lookup"));
+        } finally {
+            participantConfigurations.remove(finalRecipient);
+            lookupCounter.remove(finalRecipient);
+            domainContextProvider.setCurrentDomain(DOMAIN);
+            try {
+                domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT,
+                        getFinalRecipientCacheKey(finalRecipient));
+                deleteAllFinalRecipients();
+                multiDomainPModeProvider.removePartiesAndPersist(List.of(expectedDynamicPartyName(PARTY_NAME_20)));
+            } finally {
+                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_PARTYINFO_ROLES_VALIDATION_ENABLED, originalRolesValidation);
+            }
+        }
+    }
+
+    @Test
+    public void dynamicPartyInternalNameAndIdentifierRemainDistinctAfterPmodeReload() throws Exception {
+        final String partyIdentifier = "reload-party-id";
+        final String secondaryPartyIdentifier = "reload-party-secondary-id";
+        final String internalPartyName = "dyn_disc_reload_party_0123456789abcdef";
+        final String endpoint = "https://reload.example.test/domibus/services/msh";
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+
+        initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+        cleanBeforeLookup();
+        domainContextProvider.setCurrentDomain(DOMAIN);
+        final DynamicDiscoveryPModeProvider provider =
+                (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
+
+        try {
+            final Party dynamicParty = provider.createOrUpdateParty(
+                    partyIdentifier, AP_PARTY_ID_TYPE, endpoint, "rsa");
+            dynamicParty.setName(internalPartyName);
+            final Identifier secondaryIdentifier = new Identifier();
+            secondaryIdentifier.setPartyId(secondaryPartyIdentifier);
+            secondaryIdentifier.setPartyIdType(dynamicParty.getIdentifiers().getFirst().getPartyIdType());
+            dynamicParty.getIdentifiers().add(secondaryIdentifier);
+            provider.persistAndSignal(dynamicParty);
+
+            final DynamicParty persistedParty = dynamicPartyDao.findDynamicParty(internalPartyName);
+            assertNotNull(persistedParty);
+            assertEquals(internalPartyName, persistedParty.getName());
+            assertEquals(partyIdentifier, persistedParty.getIdentifiers().getFirst().getPartyId());
+            assertEquals(AP_PARTY_ID_TYPE, persistedParty.getIdentifiers().getFirst().getPartyIdTypeValue());
+            assertTrue(persistedParty.getIdentifiers().stream()
+                    .anyMatch(identifier -> secondaryPartyIdentifier.equals(identifier.getPartyId())
+                            && AP_PARTY_ID_TYPE.equals(identifier.getPartyIdTypeValue())));
+            assertEquals("rsa", persistedParty.getSecurityProfile());
+
+            try (InputStream pMode = new ClassPathResource(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION).getInputStream()) {
+                pModeService.updatePModeFile(IOUtils.toByteArray(pMode), "Reload dynamic party with distinct internal name");
+            }
+
+            final Party reloadedParty = multiDomainPModeProvider.getPartyByName(internalPartyName);
+            assertNotNull(reloadedParty);
+            assertEquals(internalPartyName, reloadedParty.getName());
+            assertEquals(partyIdentifier, reloadedParty.getIdentifiers().getFirst().getPartyId(),
+                    "Reload must not replace the wire PartyId with the internal PMode party name");
+            assertEquals(AP_PARTY_ID_TYPE, reloadedParty.getIdentifiers().getFirst().getPartyIdType().getValue());
+            assertTrue(reloadedParty.getIdentifiers().stream()
+                    .anyMatch(identifier -> secondaryPartyIdentifier.equals(identifier.getPartyId())
+                            && AP_PARTY_ID_TYPE.equals(identifier.getPartyIdType().getValue())),
+                    "Reload must preserve every persisted PartyId and type");
+            assertEquals(endpoint, reloadedParty.getEndpoint());
+            assertEquals("rsa", reloadedParty.getSecurityProfile());
+        } finally {
+            provider.removePartiesAndPersist(List.of(internalPartyName, partyIdentifier));
+        }
+    }
+
+    @Test
+    public void rejectedDynamicPartyReloadPreservesDatabaseAndInMemoryPmode() throws Exception {
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+        final DynamicDiscoveryPModeProvider provider =
+                (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
+        final String partyIdentifier = "reload-conflict-primary";
+        final String secondaryPartyIdentifier = "reload-conflict-secondary";
+        final String dynamicPartyName = expectedDynamicPartyName(partyIdentifier);
+        try {
+            final Party dynamicParty = provider.createOrUpdateParty(
+                    partyIdentifier, AP_PARTY_ID_TYPE, "https://reload.example.test/msh", "rsa");
+            final Identifier secondaryIdentifier = new Identifier();
+            secondaryIdentifier.setPartyId(secondaryPartyIdentifier);
+            secondaryIdentifier.setPartyIdType(dynamicParty.getIdentifiers().getFirst().getPartyIdType());
+            dynamicParty.getIdentifiers().add(secondaryIdentifier);
+            provider.persistAndSignal(dynamicParty);
+
+            final PModeArchiveInfo activePmode = pModeService.getCurrentPMode();
+            final byte[] originalPmode = pModeService.getPModeFile(activePmode.getId());
+            final List<Map<String, Object>> dynamicRowsBefore = readPartyRows("test_domain1", dynamicPartyName);
+            final String conflictingPmode = new String(originalPmode, StandardCharsets.UTF_8)
+                    .replace("</parties>", """
+                            <party name="reload_static_first" endpoint="https://first.example.test/msh" allowChunking="false">
+                                <identifier partyId="reload-conflict-primary" partyIdType="partyTypeUrn"/>
+                            </party>
+                            <party name="reload_static_second" endpoint="https://second.example.test/msh" allowChunking="false">
+                                <identifier partyId="reload-conflict-secondary" partyIdType="partyTypeUrn"/>
+                            </party></parties>
+                            """);
+            final ConfigurationException error = assertThrows(ConfigurationException.class,
+                    () -> pModeService.updatePModeFile(conflictingPmode.getBytes(StandardCharsets.UTF_8),
+                            "Reject persisted identifiers resolving to different static parties"));
+            LOG.info("PMode reload rejected conflicting persisted dynamic identifiers", error);
+            assertTrue(error.getMessage().contains("persisted identifiers resolve to different parties"));
+
+            assertAll("Rejected upload must preserve both persisted and in-memory PMode",
+                    () -> assertEquals(activePmode.getId(), pModeService.getCurrentPMode().getId()),
+                    () -> assertArrayEquals(originalPmode, pModeService.getPModeFile(activePmode.getId())),
+                    () -> assertEquals(dynamicRowsBefore, readPartyRows("test_domain1", dynamicPartyName)),
+                    () -> assertNotNull(provider.getPartyByName(dynamicPartyName), "Original dynamic party must remain in memory"),
+                    () -> assertNull(provider.getPartyByName("reload_static_first"), "Rejected static party must not remain in memory"),
+                    () -> assertNull(provider.getPartyByName("reload_static_second"), "Rejected static party must not remain in memory"));
+        } finally {
+            provider.removePartiesAndPersist(List.of(dynamicPartyName));
+        }
+    }
+
+    @Test
+    public void duplicatePersistedDynamicPartiesAreRejectedBeforePmodeReplacement() throws Exception {
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+        final DynamicDiscoveryPModeProvider provider =
+                (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
+        final String firstIdentifier = "reload-first-dynamic";
+        final String secondIdentifier = "reload-second-dynamic";
+        final String firstName = expectedDynamicPartyName(firstIdentifier);
+        final String secondName = expectedDynamicPartyName(secondIdentifier);
+        try {
+            final Party first = provider.createOrUpdateParty(firstIdentifier, AP_PARTY_ID_TYPE,
+                    "https://first.example.test/msh", "rsa");
+            provider.persistAndSignal(first);
+            final Party second = provider.createOrUpdateParty(secondIdentifier, AP_PARTY_ID_TYPE,
+                    "https://second.example.test/msh", "rsa");
+            // Model historical conflicting data through the existing persistence service,
+            // as in the neighboring persisted-identifiers reload test; do not insert DAO graphs.
+            final Identifier duplicateIdentifier = new Identifier();
+            duplicateIdentifier.setPartyId(firstIdentifier);
+            duplicateIdentifier.setPartyIdType(first.getIdentifiers().getFirst().getPartyIdType());
+            second.getIdentifiers().add(duplicateIdentifier);
+            provider.persistAndSignal(second);
+            final PModeArchiveInfo activePmode = pModeService.getCurrentPMode();
+            final byte[] originalPmode = pModeService.getPModeFile(activePmode.getId());
+            final List<Map<String, Object>> firstRows = readPartyRows("test_domain1", firstName);
+            final List<Map<String, Object>> secondRows = readPartyRows("test_domain1", secondName);
+            final List<StoreEntry> certificates = new ArrayList<>(multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
+
+            final ConfigurationException error = assertThrows(ConfigurationException.class,
+                    () -> pModeService.updatePModeFile(originalPmode, "Reject duplicate persisted dynamic parties"));
+            LOG.info("Reload rejected two persisted dynamic parties sharing PartyId/type; checking database and memory", error);
+            assertTrue(error.getMessage().contains(firstName));
+            assertTrue(error.getMessage().contains(secondName));
+            assertAll("Reject before replacing the active PMode or any persisted dynamic party",
+                    () -> assertEquals(activePmode.getId(), pModeService.getCurrentPMode().getId()),
+                    () -> assertArrayEquals(originalPmode, pModeService.getPModeFile(activePmode.getId())),
+                    () -> assertEquals(firstRows, readPartyRows("test_domain1", firstName)),
+                    () -> assertEquals(secondRows, readPartyRows("test_domain1", secondName)),
+                    () -> assertSame(first, provider.getPartyByName(firstName)),
+                    () -> assertSame(second, provider.getPartyByName(secondName)),
+                    () -> assertEquals(certificates, multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN)));
+        } finally {
+            provider.removePartiesAndPersist(List.of(firstName, secondName));
+        }
+    }
+
+    @Test
+    public void missingSecurityProfileIsMappedToEbmsErrorBeforeCertificateWrite() throws Exception {
+        final String missingProfile = "missing-ddc-test-profile";
+        final String finalRecipient = "0208:2004";
+        String lookupCacheKey = null;
+        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
+        originalDefaultTruststore.setFileName("gateway_truststore.p12");
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            cleanBeforeLookup();
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
+            final Map<String, X509Certificate> certificates = participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint().getCertificates();
+            addParticipantConfiguration(finalRecipient, PARTY_NAME_20, "bdxr-transport-ebms3-as4-v1p0", PROCESS_IDENTIFIER, certificates);
+            final UserMessage userMessage = buildUserMessage(finalRecipient);
+            final DynamicDiscoveryPModeProvider provider =
+                    AopTestUtils.getUltimateTargetObject(multiDomainPModeProvider.getCurrentPModeProvider());
+            lookupCacheKey = dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(userMessage,
+                    DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+            provider.lookupAndUpdateConfigurationForToPartyId(lookupCacheKey,
+                    userMessage, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+            final Party receiverParty = provider.getPartyByName(expectedDynamicPartyName(PARTY_NAME_20));
+            assertNotNull(receiverParty);
+            assertTrue(receiverParty.isDynamic());
+            assertNull(securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(missingProfile));
+            final String originalProfile = receiverParty.getSecurityProfile();
+            final MessageExchangeConfiguration exchange = new MessageExchangeConfiguration("", "blue_gw",
+                    receiverParty.getName(), "testService", "tc1Action", "pushTestcase1tc1Action");
+            final List<StoreEntry> originalEntries = new ArrayList<>(multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
+            assertNotNull(domibusLocalCacheService.getEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT,
+                    lookupCacheKey), "The first lookup must populate the SMP metadata cache");
+            final int lookupCountBeforeMissingProfile = getLookupCounter(finalRecipient);
+            try {
+                // Simulate a profile reference whose configuration is no longer available.
+                receiverParty.setSecurityProfile(missingProfile);
+                final EbMS3Exception verificationError = assertThrows(EbMS3Exception.class,
+                        () -> provider.verifyIfReceiverPublicCertificateIsInTheTruststore(userMessage, exchange));
+                assertMissingProfileError(verificationError, missingProfile);
+
+                // A new FINAL_RECIPIENT submission reuses the cached SMP result. Profile resolution
+                // must fail before discovery can restore configuration or write certificates.
+                final UserMessage subsequentMessage = buildUserMessage(finalRecipient);
+                final EbMS3Exception discoveryError = assertThrows(EbMS3Exception.class,
+                        () -> multiDomainPModeProvider.findUserMessageExchangeContext(subsequentMessage,
+                                MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
+                assertMissingProfileError(discoveryError, missingProfile);
+                assertEquals(lookupCountBeforeMissingProfile, getLookupCounter(finalRecipient),
+                        "The missing profile must be detected while checking the cached SMP result");
+                assertEquals(missingProfile, receiverParty.getSecurityProfile(),
+                        "Discovery must reject the missing profile before replacing the party configuration");
+                assertEquals(originalEntries, multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN),
+                        "Missing profile must be rejected before any certificate write");
+            } finally {
+                receiverParty.setSecurityProfile(originalProfile);
+            }
+        } finally {
+            participantConfigurations.remove(finalRecipient);
+            lookupCounter.remove(finalRecipient);
+            domainContextProvider.setCurrentDomain(DOMAIN);
+            if (lookupCacheKey != null) {
+                domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT,
+                        lookupCacheKey);
+            }
+            try {
+                deleteAllFinalRecipients();
+            } finally {
+                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+            }
+        }
+    }
+
+    private void assertMissingProfileError(EbMS3Exception error, String missingProfile) {
+        LOG.info("Expected missing security profile [{}] to be mapped to EBMS:0010", missingProfile, error);
+        assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0010, error.getEbMS3ErrorCode());
+        assertEquals("No security configuration found", error.getMessage());
+        final SecurityProfileException cause = assertInstanceOf(SecurityProfileException.class, error.getCause());
+        assertEquals("[DOM_013]:Security Profile configuration was not found for security profile: " + missingProfile, cause.getMessage());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"receiver", "leg", "legSecurity"})
+    public void sendingProfileRejectsMissingPmodeConfiguration(String missingConfiguration) throws Exception {
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+        final Party receiver = multiDomainPModeProvider.getPartyByName("blue_gw");
+        final LegConfiguration leg = multiDomainPModeProvider.getLegConfigurationByName("pushTestcase1tc1Action");
+        final String originalProfile = receiver.getSecurityProfile();
+        final Security originalSecurity = leg.getSecurity();
+        try {
+            receiver.setSecurityProfile(null);
+            if ("legSecurity".equals(missingConfiguration)) {
+                leg.setSecurity(null);
+            }
+            final SecurityProfileException error = assertThrows(SecurityProfileException.class,
+                    () -> securityProfileProvider.getSecurityProfileConfigurationForSending(
+                            "leg".equals(missingConfiguration) ? null : leg,
+                            "receiver".equals(missingConfiguration) ? null : receiver));
+            LOG.info("Expected missing PMode configuration [{}] to produce a security-profile error", missingConfiguration, error);
+            assertTrue(error.getMessage().contains("receiver".equals(missingConfiguration) ? "Receiver party" : "PMode leg"));
+        } finally {
+            receiver.setSecurityProfile(originalProfile);
+            leg.setSecurity(originalSecurity);
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"false,SIGN", "true,SIGN", "true,ENCRYPT"})
+    public void cachedProfileCertificatesAreCheckedByPurpose(boolean removeRequiredCertificate,
+                                                              CertificatePurpose certificatePurpose) throws Exception {
+        final String finalRecipient = "0208:2005";
+        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
+        originalDefaultTruststore.setFileName("gateway_truststore.p12");
+        String lookupCacheKey = null;
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            cleanBeforeLookup();
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
+            final SecurityProfileConfiguration configuration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault("rsa");
+            assertFalse(configuration.isLegacyConfiguration());
+            assertTrue(configuration.isEncryptionEnabled());
+            final Map<String, X509Certificate> certificates = participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint().getCertificates();
+            final X509Certificate signatureCertificate = certificates.get("http://www.w3.org/2002/03/xkms#Signature");
+            final X509Certificate encryptionCertificate = certificates.get("http://www.w3.org/2002/03/xkms#Encryption");
+            assertNotNull(signatureCertificate);
+            assertNotNull(encryptionCertificate);
+            assertNotEquals(signatureCertificate, encryptionCertificate);
+            addParticipantConfiguration(finalRecipient, PARTY_NAME_20, "bdxr-transport-ebms3-as4-v1p0", PROCESS_IDENTIFIER, certificates);
+
+            final DynamicDiscoveryPModeProvider provider = AopTestUtils.getUltimateTargetObject(multiDomainPModeProvider.getCurrentPModeProvider());
+            final UserMessage userMessage = buildUserMessage(finalRecipient);
+            lookupCacheKey = dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(userMessage, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+            provider.lookupAndUpdateConfigurationForToPartyId(lookupCacheKey, userMessage, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+            final Party receiverParty = provider.getPartyByName(expectedDynamicPartyName(PARTY_NAME_20));
+            assertNotNull(receiverParty);
+            assertEquals("rsa", receiverParty.getSecurityProfile());
+            final String signAlias = securityProfileService.getCertificateAliasForPurpose(receiverParty.getName(), configuration, CertificatePurpose.SIGN);
+            final String encryptAlias = securityProfileService.getCertificateAliasForPurpose(receiverParty.getName(), configuration, CertificatePurpose.ENCRYPT);
+            assertEquals(signatureCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, signAlias));
+            assertEquals(encryptionCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, encryptAlias));
+            assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, receiverParty.getName()));
+
+            if (removeRequiredCertificate) {
+                final String requiredAlias = securityProfileService.getCertificateAliasForPurpose(receiverParty.getName(), configuration, certificatePurpose);
+                multiDomainCertificateProvider.removeCertificateFromTrustStore(DOMAIN, requiredAlias);
+                multiDomainCertificateProvider.addCertificateToTrustStore(DOMAIN, signatureCertificate, receiverParty.getName(), true);
+                assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, requiredAlias));
+            }
+            final List<StoreEntry> entriesBeforeChecks = new ArrayList<>(multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
+            final UserMessage cachedMessage = buildUserMessage(finalRecipient);
+            final DynamicDiscoveryCheckResult cachedResult = provider.checkIfDynamicDiscoveryShouldBePerformed(cachedMessage,
+                    provider.findDynamicCandidateProcesses(cachedMessage, ProcessingType.PUSH, MSHRole.SENDING),
+                    DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+            assertNotNull(cachedResult.getEndpointInfo(), "Must exercise cached metadata, not a cache miss");
+            assertNotNull(cachedResult.getPmodeReceiverParty());
+            final MessageExchangeConfiguration exchange = new MessageExchangeConfiguration("", "blue_gw",
+                    receiverParty.getName(), "testService", "tc1Action", "pushTestcase1tc1Action");
+            assertAll("Both DDC certificate checks must use profile/purpose aliases",
+                    () -> assertEquals(removeRequiredCertificate, cachedResult.isPerformDynamicDiscovery(),
+                            "Only missing required profile certificates should trigger local restoration"),
+                    () -> {
+                        if (removeRequiredCertificate) {
+                            final EbMS3Exception error = assertThrows(EbMS3Exception.class,
+                                    () -> provider.verifyIfReceiverPublicCertificateIsInTheTruststore(userMessage, exchange));
+                            LOG.info("Expected rejection of missing [{}] certificate for dynamic receiver [{}]", certificatePurpose, receiverParty.getName(), error);
+                            assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0003, error.getEbMS3ErrorCode());
+                            assertEquals(userMessage.getMessageId(), error.getRefToMessageId());
+                        } else {
+                            assertDoesNotThrow(() -> provider.verifyIfReceiverPublicCertificateIsInTheTruststore(userMessage, exchange));
+                        }
+                    },
+                    () -> assertEquals(entriesBeforeChecks, multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN),
+                            "Availability checks must not write certificates"));
+
+            final DynamicDiscoveryLookupEntity lookupBeforeResolution = dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient);
+            assertNotNull(lookupBeforeResolution);
+            final Date discoveryTimeBeforeResolution = lookupBeforeResolution.getDynamicDiscoveryTime();
+            final MessageExchangeConfiguration resolvedExchange = multiDomainPModeProvider.findUserMessageExchangeContext(
+                    cachedMessage, MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+            assertEquals(receiverParty.getName(), resolvedExchange.getReceiverParty());
+            assertEquals(PARTY_NAME_20, cachedMessage.getPartyInfo().getTo().getToPartyId().getValue());
+            assertEquals(AP_PARTY_ID_TYPE, cachedMessage.getPartyInfo().getTo().getToPartyId().getType());
+            assertEquals(signatureCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, signAlias));
+            assertEquals(encryptionCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, encryptAlias));
+            assertEquals(1, getLookupCounter(finalRecipient), "Reuse or local restoration must not require another SMP call");
+            if (!removeRequiredCertificate) {
+                assertEquals(discoveryTimeBeforeResolution, dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient).getDynamicDiscoveryTime(),
+                        "Complete profile aliases must not trigger another registration");
+                assertEquals(entriesBeforeChecks, multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
+            }
+        } finally {
+            participantConfigurations.remove(finalRecipient);
+            lookupCounter.remove(finalRecipient);
+            domainContextProvider.setCurrentDomain(DOMAIN);
+            if (lookupCacheKey != null) {
+                domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, lookupCacheKey);
+            }
+            try {
+                deleteAllFinalRecipients();
+            } finally {
+                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+            }
+        }
+    }
+
+    /** Uses the real static-party validator and truststore; only the per-call security flags vary. */
+    @ParameterizedTest
+    @CsvSource({
+            "true,true,true",
+            "true,true,false",
+            "true,false,true",
+            "true,false,false",
+            "false,true,true",
+            "false,true,false",
+            "false,false,false"
+    })
+    public void legacyStaticCertificateComparisonUsesEnabledPurposes(boolean signatureEnabled,
+            boolean encryptionEnabled, boolean sameCertificate) throws Exception {
+        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, false);
+            final SecurityProfileConfiguration configuration = securityProfileProvider
+                    .getSecurityProfileConfigurationWithRSAAsDefault(null).copy()
+                    .signatureEnabled(signatureEnabled).encryptionEnabled(encryptionEnabled);
+            assertTrue(configuration.isLegacyConfiguration());
+            final Party staticParty = multiDomainPModeProvider.getPartyByName("blue_gw");
+            assertFalse(staticParty.isDynamic());
+            final String signAlias = securityProfileService.getCertificateAliasForPurpose(staticParty.getName(), configuration, CertificatePurpose.SIGN);
+            assertEquals(signAlias, securityProfileService.getCertificateAliasForPurpose(staticParty.getName(), configuration, CertificatePurpose.ENCRYPT));
+            final X509Certificate staticCertificate = multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, signAlias);
+            final X509Certificate differentCertificate = certificateResolver.getSignatureCertificate(
+                    participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint().getCertificates());
+            assertNotNull(staticCertificate);
+            assertNotNull(differentCertificate);
+            assertNotEquals(staticCertificate, differentCertificate);
+            final X509Certificate discoveredCertificate = sameCertificate ? staticCertificate : differentCertificate;
+            final EndpointInfo endpoint = new EndpointInfo(TRANSPORT_PROFILE, staticParty.getEndpoint(),
+                    Map.of("http://www.w3.org/2002/03/xkms#Signature", discoveredCertificate));
+            final PartyEndpointInfo partyEndpoint = new PartyEndpointInfo(staticParty.getName(), discoveredCertificate,
+                    staticParty.getEndpoint(), null);
+            final List<StoreEntry> originalCertificates = new ArrayList<>(multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
+            final String messageId = "legacy-static-comparison-" + UUID.randomUUID() + "@domibus.eu";
+
+            if (sameCertificate || (!signatureEnabled && !encryptionEnabled)) {
+                assertDoesNotThrow(() -> endpointValidator.validateStaticReceiver(staticParty, endpoint, partyEndpoint,
+                        configuration, messageId));
+            } else {
+                final EbMS3Exception error = assertThrows(EbMS3Exception.class,
+                        () -> endpointValidator.validateStaticReceiver(staticParty, endpoint, partyEndpoint, configuration, messageId));
+                LOG.info("Expected legacy static certificate mismatch with signature [{}] and encryption [{}]", signatureEnabled, encryptionEnabled, error);
+                assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0010, error.getEbMS3ErrorCode());
+                assertEquals(messageId, error.getRefToMessageId());
+                assertEquals(1, StringUtils.countMatches(error.getMessage(), "certificate differs or is missing"),
+                        "The shared legacy certificate must be compared once, not once per purpose");
+                assertTrue(error.getMessage().contains((signatureEnabled ? "SIGN" : "ENCRYPT") + " certificate"));
+            }
+            assertEquals(originalCertificates, multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
+        } finally {
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "false,true,true,true,true,true,IDENTICAL",
+            "true,true,true,true,true,true,IDENTICAL",
+            "false,false,true,true,true,true,URL",
+            "true,false,true,true,true,true,URL",
+            "false,true,false,true,true,true,SIGN",
+            "true,true,false,true,true,true,SIGN",
+            "false,true,true,false,true,true,ENCRYPT",
+            "true,true,true,false,true,true,ENCRYPT",
+            "false,true,true,true,false,true,SIGN",
+            "true,true,true,true,false,true,SIGN",
+            "false,true,true,true,true,false,ENCRYPT",
+            "true,true,true,true,true,false,ENCRYPT",
+            "false,false,false,false,true,true,URL",
+            "true,false,false,false,true,true,URL"
+    })
+    public void staticFinalRecipientMustMatchBeforeConfigurationChanges(boolean cachedEndpoint,
+            boolean sameUrl, boolean sameSignature, boolean sameEncryption,
+            boolean signaturePresent, boolean encryptionPresent, String expectedDifference) throws Exception {
+        final String finalRecipient = "0208:2006";
+        final String staticPartyName = "static_twenty";
+        final String discoveredUrl = DynamicDiscoveryFactoryTest.getAccessPointUrl(PARTY_NAME_20);
+        final String staticUrl = sameUrl ? discoveredUrl : "http://static.example.test/other-msh";
+        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
+        originalDefaultTruststore.setFileName("gateway_truststore.p12");
+        String lookupCacheKey = null;
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            cleanBeforeLookup();
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
+            uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
+                    Map.of("</parties>", "<party name=\"" + staticPartyName + "\" endpoint=\"" + staticUrl + "\" allowChunking=\"false\">"
+                            + "<identifier partyId=\"" + PARTY_NAME_20 + "\" partyIdType=\"partyTypeUrn\"/>"
+                            + "</party></parties>"));
+            final SecurityProfileConfiguration configuration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault("rsa");
+            assertFalse(configuration.isLegacyConfiguration());
+            assertTrue(configuration.isSignatureEnabled());
+            assertTrue(configuration.isEncryptionEnabled());
+            final Map<String, X509Certificate> certificates = participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint().getCertificates();
+            final X509Certificate discoveredSign = certificates.get("http://www.w3.org/2002/03/xkms#Signature");
+            final X509Certificate discoveredEncrypt = certificates.get("http://www.w3.org/2002/03/xkms#Encryption");
+            final X509Certificate differentCertificate = multiDomainCertificateProvider.getCertificateFromKeystore(DOMAIN, "blue_gw");
+            assertNotNull(discoveredSign);
+            assertNotNull(discoveredEncrypt);
+            assertNotEquals(discoveredSign, discoveredEncrypt,
+                    "Static comparison must exercise separate SIGN and ENCRYPT certificates");
+            assertFalse(Arrays.equals(discoveredSign.getPublicKey().getEncoded(), discoveredEncrypt.getPublicKey().getEncoded()),
+                    "Separate certificate purposes must use different public keys in this fixture");
+            assertNotNull(differentCertificate);
+            assertNotEquals(discoveredSign, differentCertificate);
+            assertNotEquals(discoveredEncrypt, differentCertificate);
+            final String signAlias = securityProfileService.getCertificateAliasForPurpose(staticPartyName, configuration, CertificatePurpose.SIGN);
+            final String encryptAlias = securityProfileService.getCertificateAliasForPurpose(staticPartyName, configuration, CertificatePurpose.ENCRYPT);
+            if (signaturePresent) {
+                multiDomainCertificateProvider.addCertificateToTrustStore(DOMAIN, sameSignature ? discoveredSign : differentCertificate, signAlias, true);
+            }
+            if (encryptionPresent) {
+                multiDomainCertificateProvider.addCertificateToTrustStore(DOMAIN, sameEncryption ? discoveredEncrypt : differentCertificate, encryptAlias, true);
+            }
+            addParticipantConfiguration(finalRecipient, PARTY_NAME_20, "bdxr-transport-ebms3-as4-v1p0", PROCESS_IDENTIFIER, certificates);
+            final DynamicDiscoveryPModeProvider provider = AopTestUtils.getUltimateTargetObject(multiDomainPModeProvider.getCurrentPModeProvider());
+            final Party staticParty = provider.getPartyByName(staticPartyName);
+            assertNotNull(staticParty);
+            final long staticPartyId = staticParty.getEntityId();
+            final List<Map<String, Object>> originalPartyRows = readPartyRows("test_domain1", staticPartyName);
+            final List<StoreEntry> originalCertificates = new ArrayList<>(multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
+            assertFalse(isPartyPresentInTheResponderParties(staticPartyName));
+            final UserMessage userMessage = buildUserMessage(finalRecipient);
+            userMessage.setMessageId("static-comparison-" + UUID.randomUUID() + "@domibus.eu");
+            lookupCacheKey = dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(userMessage, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+            if (cachedEndpoint) {
+                provider.performSmpLookup(lookupCacheKey, userMessage, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+                assertNotNull(domibusLocalCacheService.getEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, lookupCacheKey));
+            }
+
+            EbMS3Exception resolutionError = null;
+            MessageExchangeConfiguration exchange = null;
+            try {
+                exchange = multiDomainPModeProvider.findUserMessageExchangeContext(userMessage,
+                        MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+            } catch (EbMS3Exception error) {
+                LOG.info("Static FINAL_RECIPIENT comparison result for difference [{}], cached [{}]", expectedDifference, cachedEndpoint, error);
+                resolutionError = error;
+            }
+            final EbMS3Exception capturedError = resolutionError;
+            if ("IDENTICAL".equals(expectedDifference)) {
+                assertNull(capturedError);
+                assertNotNull(exchange);
+                assertEquals(staticPartyName, exchange.getReceiverParty());
+                assertEquals(PARTY_NAME_20, userMessage.getPartyInfo().getTo().getToPartyId().getValue());
+                assertEquals(AP_PARTY_ID_TYPE, userMessage.getPartyInfo().getTo().getToPartyId().getType());
+            } else {
+                assertAll("Reject static conflicts before mutations",
+                        () -> {
+                            assertNotNull(capturedError, "Static/SMP difference must reject, not send with static or discovered data");
+                            assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0010, capturedError.getEbMS3ErrorCode());
+                            assertEquals(userMessage.getMessageId(), capturedError.getRefToMessageId());
+                            assertTrue(capturedError.getMessage().contains(expectedDifference), "Report the differing URL or certificate purpose");
+                        },
+                        () -> assertFalse(isPartyPresentInTheResponderParties(staticPartyName), "Rejection must not associate the static party"),
+                        () -> assertNull(dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient), "Rejection must not persist a destination lookup"),
+                        () -> assertEquals(originalCertificates, multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN), "Rejection must preserve all certificate aliases"));
+            }
+            assertStaticParty(staticPartyId, staticPartyName, staticUrl, List.of(PARTY_NAME_20));
+            assertEquals(originalPartyRows, readPartyRows("test_domain1", staticPartyName));
+            assertEquals(originalCertificates, multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
+            assertEquals(1, getLookupCounter(finalRecipient));
+        } finally {
+            participantConfigurations.remove(finalRecipient);
+            lookupCounter.remove(finalRecipient);
+            domainContextProvider.setCurrentDomain(DOMAIN);
+            if (lookupCacheKey != null) {
+                domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, lookupCacheKey);
+            }
+            try {
+                deleteAllFinalRecipients();
+            } finally {
+                domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+            }
+        }
     }
 
     protected void assertPartyIsConfiguredInPmode(String expectedGatewayParty) {
@@ -946,8 +3443,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             final String partyName = String.format(PARTY_NAME_MULTIPLE_THREADS_FORMAT, index);
 
             //we expect 21 parties in the Pmode list(equal to the number of unique lookups + 1(the initial blue_gw party)) and 20 in the responder parties for the unique lookups
-            dynamicDiscoveryAssertionUtil.verifyIfPartyIsPresentInTheListOfPartiesFromPmode(numberOfThreads + 1, partyName);
-            dynamicDiscoveryAssertionUtil.verifyIfPartyIsPresentInTheResponderPartiesForAllProcesses(numberOfThreads, partyName);
+            dynamicDiscoveryAssertionUtil.verifyIfPartyIsPresentInTheListOfPartiesFromPmode(numberOfThreads + 1, expectedDynamicPartyName(partyName));
+            dynamicDiscoveryAssertionUtil.verifyIfPartyIsPresentInTheResponderPartiesForAllProcesses(numberOfThreads, expectedDynamicPartyName(partyName));
 
             //we verify if the final recipient was added in the database
             dynamicDiscoveryAssertionUtil.verifyThatDynamicDiscoveryLookupWasAddedInTheDatabase(numberOfThreads, finalRecipient, partyName);
@@ -1040,6 +3537,149 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     }
 
     @Test
+    public void partyToLookupWithoutFinalRecipientPersistsDiscoveredUrl() throws Exception {
+        capturePartyToLookupTestState();
+        final String partyIdentifier = "step9-party-to-persistence";
+        addParticipantConfiguration(partyIdentifier, partyIdentifier, "peppol-transport-as4-v2_0",
+                PROCESS_IDENTIFIER, participantConfigurations.get(PARTY_NAME6).getCertificate());
+        final UserMessage userMessage = buildUserMessage(null);
+        setToPartyIdentifier(userMessage, partyIdentifier, AP_PARTY_ID_TYPE);
+        final PartyRole receiverRole = new PartyRole();
+        receiverRole.setValue("http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/receiver");
+        userMessage.getPartyInfo().getTo().setToRole(receiverRole);
+        final String lookupKey = dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(
+                userMessage, DynamicDiscoveryValueSource.PARTY_TO);
+
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            cleanBeforeLookup();
+            assertNotNull(multiDomainPModeProvider.findUserMessageExchangeContext(
+                    userMessage, MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO));
+
+            final String discoveredUrl = participantConfigurations.get(partyIdentifier).getEndpoint().getAddress();
+            final List<DynamicDiscoveryLookupEntity> lookupEntries = dynamicDiscoveryLookupDao.findAll();
+            assertEquals(1, lookupEntries.size(), "PARTY_TO discovery must persist one destination lookup");
+
+            final DynamicDiscoveryLookupEntity lookupEntry = lookupEntries.get(0);
+            assertNull(lookupEntry.getFinalRecipientValue());
+            assertEquals(DynamicDiscoveryValueSource.PARTY_TO, lookupEntry.getDynamicDiscoveryValueSource());
+            assertEquals(lookupKey, lookupEntry.getLookupKey());
+            assertEquals(expectedDynamicPartyName(partyIdentifier), lookupEntry.getPartyName());
+            assertEquals(AP_PARTY_ID_TYPE, lookupEntry.getPartyType());
+            assertEquals(discoveredUrl, lookupEntry.getFinalRecipientUrl());
+            assertEquals(discoveredUrl, dynamicDiscoveryLookupService.getPartyToEndpointURL(lookupKey));
+            refreshPmode();
+            assertEquals(discoveredUrl, dynamicDiscoveryLookupService.getPartyToEndpointURL(lookupKey),
+                    "PMode reload must preserve the persisted PARTY_TO URL");
+        } finally {
+            multiDomainPModeProvider.removePartiesAndPersist(List.of(expectedDynamicPartyName(partyIdentifier)));
+            deleteAllFinalRecipients();
+            domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, lookupKey);
+            participantConfigurations.remove(partyIdentifier);
+            lookupCounter.remove(partyIdentifier);
+        }
+    }
+
+    @Test
+    public void partyToEndpointCacheIsReusedOnlyForTheSameIdentifierAndType() throws Exception {
+        capturePartyToLookupTestState();
+        initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+        cleanBeforeLookup();
+
+        final String partyIdentifier = PARTY_NAME6;
+        final String firstPartyType = AP_PARTY_ID_TYPE;
+        final String secondPartyType = AP_PARTY_ID_TYPE + ":different";
+        final UserMessage firstMessage = buildUserMessage(null);
+        setToPartyIdentifier(firstMessage, partyIdentifier, firstPartyType);
+        final String firstLookupKey = dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(
+                firstMessage, DynamicDiscoveryValueSource.PARTY_TO);
+
+        final UserMessage secondMessage = buildUserMessage(null);
+        setToPartyIdentifier(secondMessage, partyIdentifier, secondPartyType);
+        final String secondLookupKey = dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(
+                secondMessage, DynamicDiscoveryValueSource.PARTY_TO);
+
+        assertEquals(firstLookupKey, dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(
+                firstMessage, DynamicDiscoveryValueSource.PARTY_TO),
+                "The same PARTY_TO request must have a stable cache key");
+        assertNotEquals(firstLookupKey, secondLookupKey,
+                "A PartyId with a different type must not reuse another type's SMP result");
+
+        DynamicDiscoveryServicePEPPOLConfigurationMockup.resetLookupCounter(partyIdentifier);
+        domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, firstLookupKey);
+        domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, secondLookupKey);
+        try {
+            final SMPEndpoint expectedEndpoint = participantConfigurations.get(partyIdentifier).getEndpoint();
+            final String action = firstMessage.getActionValue();
+            final String service = firstMessage.getService().getValue();
+            final String serviceType = firstMessage.getService().getType();
+
+            assertEquals(expectedEndpoint.getAddress(), dynamicDiscoveryService.lookupInformation(
+                    firstLookupKey, partyIdentifier, firstPartyType, action, service, serviceType).getAddress());
+            assertEquals(expectedEndpoint.getAddress(), dynamicDiscoveryService.lookupInformation(
+                    firstLookupKey, partyIdentifier, firstPartyType, action, service, serviceType).getAddress());
+            assertEquals(1, DynamicDiscoveryServicePEPPOLConfigurationMockup.getLookupCounter(partyIdentifier),
+                    "An identical PARTY_TO lookup must reuse its cached SMP endpoint");
+
+            assertEquals(expectedEndpoint.getAddress(), dynamicDiscoveryService.lookupInformation(
+                    secondLookupKey, partyIdentifier, secondPartyType, action, service, serviceType).getAddress());
+            assertEquals(2, DynamicDiscoveryServicePEPPOLConfigurationMockup.getLookupCounter(partyIdentifier),
+                    "A different PartyId type must cause an independent SMP lookup");
+        } finally {
+            domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, firstLookupKey);
+            domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, secondLookupKey);
+            lookupCounter.remove(partyIdentifier);
+        }
+    }
+
+    private void capturePartyToLookupTestState() {
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
+        originalDefaultTruststore.setFileName("gateway_truststore.p12");
+    }
+
+    @Test
+    public void partyToLookupKeySeparatesAllRequestInputsAndDomains() {
+        final UserMessage first = buildUserMessage(null);
+        setToPartyIdentifier(first, PARTY_NAME6, AP_PARTY_ID_TYPE);
+        final String initialKey = dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(first, DynamicDiscoveryValueSource.PARTY_TO);
+        final Set<String> keys = new HashSet<>();
+        keys.add(initialKey);
+
+        final UserMessage otherIdentifier = buildUserMessage(null);
+        setToPartyIdentifier(otherIdentifier, PARTY_NAME6 + "-other", AP_PARTY_ID_TYPE);
+        assertTrue(keys.add(dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(otherIdentifier, DynamicDiscoveryValueSource.PARTY_TO)));
+        final UserMessage otherAction = buildUserMessage(null);
+        setToPartyIdentifier(otherAction, PARTY_NAME6, AP_PARTY_ID_TYPE);
+        otherAction.getAction().setValue("other-action");
+        assertTrue(keys.add(dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(otherAction, DynamicDiscoveryValueSource.PARTY_TO)));
+        final UserMessage otherService = buildUserMessage(null);
+        setToPartyIdentifier(otherService, PARTY_NAME6, AP_PARTY_ID_TYPE);
+        otherService.getService().setValue("other-service");
+        assertTrue(keys.add(dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(otherService, DynamicDiscoveryValueSource.PARTY_TO)));
+        otherService.getService().setType("other-service-type");
+        assertTrue(keys.add(dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(otherService, DynamicDiscoveryValueSource.PARTY_TO)));
+
+        final Domain originalDomain = domainContextProvider.getCurrentDomain();
+        try {
+            domainContextProvider.setCurrentDomain(new Domain("red", "red"));
+            assertTrue(keys.add(dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(first, DynamicDiscoveryValueSource.PARTY_TO)),
+                    "The same lookup in another domain must have its own key");
+        } finally {
+            domainContextProvider.setCurrentDomain(originalDomain);
+        }
+        assertEquals(initialKey, dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(first, DynamicDiscoveryValueSource.PARTY_TO));
+        assertEquals(64, initialKey.length());
+    }
+
+    private void setToPartyIdentifier(UserMessage userMessage, String partyIdentifier, String partyType) {
+        final PartyId toPartyId = new PartyId();
+        toPartyId.setValue(partyIdentifier);
+        toPartyId.setType(partyType);
+        userMessage.getPartyInfo().getTo().setToPartyId(toPartyId);
+    }
+
+    @Test
     void noPartyTo() throws Exception {
         initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
 
@@ -1057,6 +3697,25 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 
         assertEquals("Dynamic discovery process found and lookup source is set to [PARTY_TO] but PartyTo is missing.", ebMS3Exception.getMessage());
 
+    }
+
+    @Test
+    void partyToMissingIdentifierIsMappedToEbmsErrorThroughExchangeResolution() throws Exception {
+        capturePartyToLookupTestState();
+        initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+        final UserMessage userMessage = buildUserMessage(null);
+        userMessage.getPartyInfo().getTo().setToPartyId(null);
+        final Map<String, Integer> countersBefore = new HashMap<>(lookupCounter);
+
+        final EbMS3Exception error = assertThrows(EbMS3Exception.class,
+                () -> multiDomainPModeProvider.findUserMessageExchangeContext(userMessage,
+                        MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO));
+        LOG.info("PARTY_TO exchange resolution rejected the missing To PartyId", error);
+        assertEquals(ErrorCode.EBMS_0010, error.getErrorCodeObject());
+        assertEquals("Dynamic discovery process found and lookup source is set to [PARTY_TO] but PartyTo is missing.",
+                error.getMessage());
+        assertEquals(userMessage.getMessageId(), error.getRefToMessageId());
+        assertEquals(countersBefore, lookupCounter, "Missing To PartyId must be rejected before SMP lookup");
     }
 
     private void doDynamicDiscoveryBasedOnPartyToInSMPTriggeredOnce_clearPmode_secondTimeDynamicDiscoveryIsTriggeredAgain(String partyName) throws IOException, EbMS3Exception {
@@ -1107,11 +3766,20 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         doDynamicDiscoveryBasedOnPartyToInSMPTriggeredOnce_clearPmode_secondTimeDynamicDiscoveryIsTriggeredAgain(PARTY_NAME7);
     }
 
-    @Test
-    public void lookupByPartyToWithCertificateCnDifferentFromStaticPartyNamePreservesStaticReceiver() throws Exception {
-        final String staticPartyName = PARTY_NAME7;
+    @ParameterizedTest
+    @CsvSource({"PARTY_TO", "FINAL_RECIPIENT"})
+    public void lookupNameOnlyCollisionPreservesStaticReceiver(DynamicDiscoveryValueSource source) throws Exception {
+        final String staticPartyName = source == DynamicDiscoveryValueSource.PARTY_TO
+                ? PARTY_NAME7 : "domibus-dyn-disc-party-with-different-cn";
+        final String lookupValue = source == DynamicDiscoveryValueSource.PARTY_TO
+                ? staticPartyName : "0208:step12-name-collision";
+        // Fixed vector: SHA-256 of length-prefixed, lowercase PartyId and type; first 16 hex characters.
+        final String expectedDynamicPartyName = source == DynamicDiscoveryValueSource.PARTY_TO
+                ? "dyn_disc_domibus-dyn-disc-party-w_a5acfd6a876487d9"
+                : "dyn_disc_domibus-dyn-disc-party-w_1b28df956981d568";
         final String originalStaticIdentifier = "static-seven";
         final String staticEndpoint = "http://static-seven.example.test/domibus/services/msh";
+        String lookupKey = null;
         originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
         originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
         originalDefaultTruststore.setFileName("gateway_truststore.p12");
@@ -1132,27 +3800,64 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             assertStaticParty(staticPartyId, staticPartyName, staticEndpoint,
                     List.of(originalStaticIdentifier));
 
-            final X509Certificate discoveredCertificate = participantConfigurations.get(staticPartyName).getCertificate();
+            final X509Certificate discoveredCertificate = participantConfigurations.get(PARTY_NAME7).getCertificate();
             assertTrue(discoveredCertificate.getSubjectX500Principal().getName().contains("CN=domibus-dyn-disc-party-with-different-cn"));
             assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, staticPartyName));
-            resetLookupCounter(staticPartyName);
+            assertFalse(isPartyPresentInTheResponderParties(staticPartyName),
+                    "The unrelated static party must not initially belong to a dynamic responder process");
+            if (source == DynamicDiscoveryValueSource.FINAL_RECIPIENT) {
+                addParticipantConfiguration(lookupValue, staticPartyName, "peppol-transport-as4-v2_0",
+                        PROCESS_IDENTIFIER, discoveredCertificate);
+            }
+            resetLookupCounter(lookupValue);
 
-            final UserMessage discoveredMessage = buildStaticUserMessage(null, "blue_gw", staticPartyName);
-            // The current 5.2.2 implementation cannot resolve this To PartyId after preserving
-            // the static party. A future routing fix may allow this exchange to succeed.
-            EbMS3Exception resolutionError = null;
-            try {
-                multiDomainPModeProvider.findUserMessageExchangeContext(discoveredMessage, MSHRole.SENDING,
-                        ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO);
-            } catch (EbMS3Exception e) {
-                LOG.info("PMode resolution failed after PARTY_TO discovery; verifying static receiver preservation", e);
-                resolutionError = e;
+            final UserMessage discoveredMessage = source == DynamicDiscoveryValueSource.PARTY_TO
+                    ? buildStaticUserMessage(null, "blue_gw", staticPartyName) : buildUserMessage(lookupValue);
+            discoveredMessage.setMessageId("outgoing-name-collision-step12@domibus.eu");
+            lookupKey = dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(
+                    discoveredMessage, source);
+            final MessageExchangeConfiguration exchange = assertDoesNotThrow(
+                    () -> multiDomainPModeProvider.findUserMessageExchangeContext(discoveredMessage, MSHRole.SENDING,
+                            ProcessingType.PUSH, null, source),
+                    "A name-only collision must resolve to a separately named dynamic party");
+            assertEquals(1, getLookupCounter(lookupValue), "The outgoing flow must execute the SMP lookup");
+            assertNotNull(exchange);
+            assertEquals(expectedDynamicPartyName, exchange.getReceiverParty());
+            final Party dynamicReceiver = multiDomainPModeProvider.getPartyByName(expectedDynamicPartyName);
+            assertNotNull(dynamicReceiver);
+            assertTrue(dynamicReceiver.isDynamic());
+            assertEquals(1, dynamicReceiver.getIdentifiers().size());
+            assertEquals(staticPartyName, dynamicReceiver.getIdentifiers().getFirst().getPartyId());
+            assertEquals(AP_PARTY_ID_TYPE, dynamicReceiver.getIdentifiers().getFirst().getPartyIdType().getValue());
+            assertEquals(staticPartyName, discoveredMessage.getPartyInfo().getTo().getToPartyId().getValue(),
+                    "AS4 To must retain the resolved PartyId, independently of the internal name");
+            assertEquals(AP_PARTY_ID_TYPE, discoveredMessage.getPartyInfo().getTo().getToPartyId().getType());
+            final String discoveredUrl = participantConfigurations.get(lookupValue).getEndpoint().getAddress();
+            assertEquals(discoveredUrl, dynamicReceiver.getEndpoint());
+            assertTrue(isPartyPresentInTheResponderParties(expectedDynamicPartyName));
+            assertNotNull(dynamicPartyDao.findDynamicParty(expectedDynamicPartyName));
+            final DynamicDiscoveryLookupEntity lookup = source == DynamicDiscoveryValueSource.PARTY_TO
+                    ? dynamicDiscoveryLookupDao.findByPartyToLookupKey(lookupKey)
+                    : dynamicDiscoveryLookupDao.findByFinalRecipient(lookupValue);
+            assertNotNull(lookup);
+            assertEquals(expectedDynamicPartyName, lookup.getPartyName());
+            assertEquals(discoveredUrl, dynamicDiscoveryLookupService.getEndpointURL(
+                    discoveredMessage, expectedDynamicPartyName, source));
+            final SecurityProfileConfiguration profile = securityProfileProvider.getSecurityProfileConfigurationForSending(
+                    multiDomainPModeProvider.getLegConfigurationByName(exchange.getLeg()), dynamicReceiver);
+            final String signatureAlias = securityProfileService.getCertificateAliasForPurpose(
+                    expectedDynamicPartyName, profile, CertificatePurpose.SIGN);
+            assertEquals(discoveredCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, signatureAlias));
+            if (profile.isEncryptionEnabled()) {
+                final String encryptionAlias = securityProfileService.getCertificateAliasForPurpose(
+                        expectedDynamicPartyName, profile, CertificatePurpose.ENCRYPT);
+                assertEquals(discoveredCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, encryptionAlias));
             }
-            assertEquals(1, getLookupCounter(staticPartyName), "The outgoing flow must execute the SMP lookup");
-            if (resolutionError != null) {
-                assertTrue(StringUtils.contains(resolutionError.getMessage(), "No matching party found"),
-                        "Only the known post-discovery To PartyId mismatch is expected");
-            }
+            assertAll(
+                    () -> assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, staticPartyName),
+                            "Discovery must not write its certificate under the unrelated static party name"),
+                    () -> assertFalse(isPartyPresentInTheResponderParties(staticPartyName),
+                            "A name-only collision must not associate the unrelated static party with a dynamic responder process"));
 
             assertStaticParty(staticPartyId, staticPartyName, staticEndpoint,
                     List.of(originalStaticIdentifier));
@@ -1163,9 +3868,108 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                     ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO));
             assertEquals(staticPartyName, pModeService.findPartyName(originalStaticIdentifier, AP_PARTY_ID_TYPE));
         } finally {
-            lookupCounter.remove(staticPartyName);
+            lookupCounter.remove(lookupValue);
+            if (source == DynamicDiscoveryValueSource.FINAL_RECIPIENT) {
+                participantConfigurations.remove(lookupValue);
+            }
             domainContextProvider.setCurrentDomain(DOMAIN);
+            final Party createdParty = multiDomainPModeProvider.getPartyByName(expectedDynamicPartyName);
+            if (createdParty != null && createdParty.isDynamic()) {
+                multiDomainPModeProvider.removePartiesAndPersist(List.of(expectedDynamicPartyName));
+            }
             deleteAllFinalRecipients();
+            if (lookupKey != null) {
+                domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, lookupKey);
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"party", "alias", "orphan"})
+    public void generatedDynamicNameAndAliasOccupancyIsRejectedBeforeMutation(String occupiedResource) throws Exception {
+        capturePartyToLookupTestState();
+        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        final String partyIdentifier = "step12-occupied-destination";
+        final String generatedName = dynamicPartyNameGenerator.generatePartyName(partyIdentifier, AP_PARTY_ID_TYPE);
+        final String occupiedName = "party".equals(occupiedResource) ? generatedName : generatedName + "_rsa_encrypt";
+        final X509Certificate certificate = participantConfigurations.get(PARTY_NAME7).getCertificate();
+        String lookupKey = null;
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            cleanBeforeLookup();
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
+            addParticipantConfiguration(partyIdentifier, partyIdentifier, "bdxr-transport-ebms3-as4-v1p0", PROCESS_IDENTIFIER, certificate);
+            if (!"orphan".equals(occupiedResource)) {
+                uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
+                        Map.of("</parties>", "<party name=\"" + occupiedName + "\" endpoint=\"http://static.example.test/msh\">"
+                                + "<identifier partyId=\"occupied-static-identity\" partyIdType=\"partyTypeUrn\"/></party></parties>"));
+            }
+            multiDomainCertificateProvider.addCertificateToTrustStore(DOMAIN, certificate, occupiedName, true);
+            final List<Map<String, Object>> occupiedRows = readPartyRows("test_domain1", occupiedName);
+            final int partyCount = multiDomainPModeProvider.findAllParties().size();
+            final UserMessage message = buildStaticUserMessage(null, "blue_gw", partyIdentifier);
+            message.setMessageId("occupied-" + occupiedResource + "-step12@domibus.eu");
+            lookupKey = dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(message, DynamicDiscoveryValueSource.PARTY_TO);
+            final EbMS3Exception error = assertThrows(EbMS3Exception.class,
+                    () -> multiDomainPModeProvider.findUserMessageExchangeContext(message, MSHRole.SENDING,
+                            ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO));
+            LOG.info("Discovery rejected occupied [{}] before party/certificate mutation", occupiedResource, error);
+            assertEquals(ErrorCode.EBMS_0003, error.getErrorCodeObject());
+            assertEquals(message.getMessageId(), error.getRefToMessageId());
+            assertTrue(error.getMessage().contains(occupiedName));
+            assertEquals(partyCount, multiDomainPModeProvider.findAllParties().size());
+            assertEquals(occupiedRows, readPartyRows("test_domain1", occupiedName));
+            assertNull(dynamicPartyDao.findDynamicParty(generatedName));
+            assertNull(dynamicDiscoveryLookupDao.findByPartyToLookupKey(lookupKey));
+            assertEquals(certificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, occupiedName));
+            assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, generatedName + "_rsa_sign"));
+        } finally {
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+            if (lookupKey != null) {
+                domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, lookupKey);
+            }
+            lookupCounter.remove(partyIdentifier);
+            participantConfigurations.remove(partyIdentifier);
+            deleteAllFinalRecipients();
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"false", "true"})
+    public void generatedIncomingNamePreservesEnabledCertificateSubjectCheck(boolean profilesActive) throws Exception {
+        capturePartyToLookupTestState();
+        final boolean originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        final boolean originalSubjectCheck = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SENDER_CERTIFICATE_SUBJECT_CHECK);
+        final String senderIdentifier = "sender-subject-step12";
+        final String generatedName = dynamicPartyNameGenerator.generatePartyName(senderIdentifier, AP_PARTY_ID_TYPE);
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
+                    Map.of("<initiatorParties>", "<responderParties>", "</initiatorParties>", "</responderParties>",
+                            "<initiatorParty name=\"blue_gw\"/>", "<responderParty name=\"blue_gw\"/>"));
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, profilesActive);
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SENDER_CERTIFICATE_SUBJECT_CHECK, true);
+            final Map<String, Integer> countersBefore = new HashMap<>(lookupCounter);
+            final UserMessage message = buildStaticUserMessage(null, senderIdentifier, "blue_gw");
+            final MessageExchangeConfiguration exchange = multiDomainPModeProvider.findUserMessageExchangeContext(
+                    message, MSHRole.RECEIVING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO);
+            assertEquals(generatedName, exchange.getSenderParty());
+            assertEquals(senderIdentifier, message.getPartyInfo().getFrom().getFromPartyId().getValue());
+            final UserMessagePmodeData pmodeData = new UserMessagePmodeData(exchange.getService(), exchange.getAction(), generatedName);
+            final X509Certificate matchingCertificate = pkiUtil.createCertificateWithSubject(BigInteger.valueOf(12001), "CN=" + senderIdentifier + ",O=eDelivery,C=EU");
+            final X509Certificate unrelatedCertificate = pkiUtil.createCertificateWithSubject(BigInteger.valueOf(12002), "CN=unrelated-sender,O=eDelivery,C=EU");
+            assertDoesNotThrow(() -> authorizationService.authorize(null, matchingCertificate,
+                    (eu.domibus.ext.domain.UserMessageDTO) null, MessageTestUtility.SECURITY_PROFILE_DTO_RSA, pmodeData));
+            final AuthorizationException error = assertThrows(AuthorizationException.class,
+                    () -> authorizationService.authorize(null, unrelatedCertificate,
+                            (eu.domibus.ext.domain.UserMessageDTO) null, MessageTestUtility.SECURITY_PROFILE_DTO_RSA, pmodeData));
+            LOG.info("Unrelated certificate still rejected with subject check enabled for generated dynamic sender [{}]", generatedName, error);
+            assertTrue(error.getMessage().contains("Sender alias verification failed"));
+            assertEquals(countersBefore, lookupCounter, "Incoming registration and authorization must not query SMP");
+        } finally {
+            multiDomainPModeProvider.removePartiesAndPersist(List.of(generatedName));
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive);
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SENDER_CERTIFICATE_SUBJECT_CHECK, originalSubjectCheck);
         }
     }
 
@@ -1186,7 +3990,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         List<PartyResponseRo> partyResponseRoList = getPartyList();
         Assertions.assertEquals(2, partyResponseRoList.size());
 
-        PartyResponseRo party1 = partyResponseRoList.stream().filter(party -> party.getName().equals("party1")).findFirst().orElse(null);
+        PartyResponseRo party1 = partyResponseRoList.stream().filter(party -> party.getName().equals(expectedDynamicPartyName(PARTY_NAME1))).findFirst().orElse(null);
         Assertions.assertNotNull(party1);
         Assertions.assertNotNull(party1.getModificationTime());
 
@@ -1322,14 +4126,14 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         final String finalRecipient3 = FINAL_RECIPIENT3;//party2
         //we skip finalRecipient4 because it's configured with party3 which has an expired certificate
         final String finalRecipient5 = FINAL_RECIPIENT5;//party4
-        String partyName1 = PARTY_NAME1;
-        String partyName2 = PARTY_NAME2;
-        String partyName4 = PARTY_NAME4;
+        String partyName1 = expectedDynamicPartyName(PARTY_NAME1);
+        String partyName2 = expectedDynamicPartyName(PARTY_NAME2);
+        String partyName4 = expectedDynamicPartyName(PARTY_NAME4);
 
         //---finalRecipient1, party1, certificate1
 
         //we expect the party and the certificate are added in the PMode and truststore
-        doLookupForFinalRecipient(finalRecipient1, partyName1, 3, 2, 1, 1);
+        doLookupForFinalRecipient(finalRecipient1, PARTY_NAME1, 3, 2, 1, 1);
 
         //we set the DDC time for the finalRecipient1 to 25h ago
         Date ddcTimeFinalRecipient1 = DateUtils.addHours(new Date(), 25 * -1);
@@ -1337,21 +4141,21 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 
         //---finalRecipient2, party1, certificate1
         //we expect the party and the certificate are not added in the PMode and truststore
-        doLookupForFinalRecipient(finalRecipient2, partyName1, 3, 2, 1, 2);
+        doLookupForFinalRecipient(finalRecipient2, PARTY_NAME1, 3, 2, 1, 2);
         //we set the DDC time for the finalRecipient2 to 2h ago
         Date ddcTimeFinalRecipient2 = DateUtils.addHours(new Date(), 2 * -1);
         setDynamicDiscoveryTime(finalRecipient2, ddcTimeFinalRecipient2);
 
         //finalRecipient3, party2, certificate2
         //we expect the party and the certificate are added in the PMode and truststore
-        doLookupForFinalRecipient(finalRecipient3, partyName2, 4, 3, 2, 3);
+        doLookupForFinalRecipient(finalRecipient3, PARTY_NAME2, 4, 3, 2, 3);
         //we set the DDC time for the finalRecipient3 to 4h ago
         Date ddcTimeFinalRecipient3 = DateUtils.addHours(new Date(), 4 * -1);
         setDynamicDiscoveryTime(finalRecipient3, ddcTimeFinalRecipient3);
 
         //finalRecipient5, party4, certificate4
         //we expect the party and the certificate are added in the PMode and truststore
-        doLookupForFinalRecipient(finalRecipient5, partyName4, 5, 4, 3, 4);
+        doLookupForFinalRecipient(finalRecipient5, PARTY_NAME4, 5, 4, 3, 4);
         //we keep the final recipient5 discovery time to the current time
 
         //we expect 5 entries in the truststore and 4 entries the Pmode
@@ -1410,13 +4214,13 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         cleanBeforeLookup();
 
         final String finalRecipient1 = FINAL_RECIPIENT1;//party1
-        String partyName1 = PARTY_NAME1;
+        String partyName1 = expectedDynamicPartyName(PARTY_NAME1);
 
         dynamicDiscoveryAssertionUtil.verifyListOfPartiesFromPmodeSize(1);
 
         //---finalRecipient1, party1, certificate1
         //we expect the party and the certificate are added in the PMode and truststore
-        doLookupForFinalRecipient(finalRecipient1, partyName1, 3, 2, 1, 1);
+        doLookupForFinalRecipient(finalRecipient1, PARTY_NAME1, 3, 2, 1, 1);
         //we set the DDC time for the finalRecipient1 to 25h ago
         Date ddcTimeFinalRecipient1 = DateUtils.addHours(new Date(), 25 * -1);
         setDynamicDiscoveryTime(finalRecipient1, ddcTimeFinalRecipient1);
@@ -1488,6 +4292,10 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         certificateTestUtils.resetTruststore("keystores/gateway_truststore_dyn_disc.p12", "test123");
     }
 
+    private String expectedDynamicPartyName(String partyIdentifier) {
+        return dynamicPartyNameGenerator.generatePartyName(partyIdentifier, AP_PARTY_ID_TYPE);
+    }
+
     private void doLookupForFinalRecipient(String finalRecipient) throws EbMS3Exception {
         domainContextProvider.setCurrentDomain(DOMAIN);
         final UserMessage userMessage = buildUserMessage(finalRecipient);
@@ -1498,7 +4306,19 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     }
 
     private void doLookupForFinalRecipient(String finalRecipient,
-                                           String partyNameAccessPointForFinalRecipient,
+                                           String partyIdentifier,
+                                           int expectedTruststoreEntriesAfterLookup,
+                                           int expectedPmodePartiesAfterLookup,
+                                           int expectedResponderPartiesAfterLookup,
+                                           int expectedDDCLookupEntriesInDatabase) throws EbMS3Exception {
+        doLookupForFinalRecipient(finalRecipient, partyIdentifier, expectedDynamicPartyName(partyIdentifier),
+                expectedTruststoreEntriesAfterLookup, expectedPmodePartiesAfterLookup,
+                expectedResponderPartiesAfterLookup, expectedDDCLookupEntriesInDatabase);
+    }
+
+    private void doLookupForFinalRecipient(String finalRecipient,
+                                           String partyIdentifier,
+                                           String partyName,
                                            int expectedTruststoreEntriesAfterLookup,
                                            int expectedPmodePartiesAfterLookup,
                                            int expectedResponderPartiesAfterLookup,
@@ -1511,19 +4331,20 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 
         //verify that the party to was added in the UserMessage
         final String toParty = userMessage.getPartyInfo().getToParty();
-        assertEquals(partyNameAccessPointForFinalRecipient, toParty);
-
+        assertEquals(partyIdentifier, toParty);
+        assertEquals(AP_PARTY_ID_TYPE, userMessage.getPartyInfo().getTo().getToPartyId().getType());
         //verify that the party certificate was added in the truststore
         dynamicDiscoveryAssertionUtil.verifyNumberOfEntriesInTheTruststore(expectedTruststoreEntriesAfterLookup);
 
         //verify that the party was added in the list of available parties in the Pmode
-        dynamicDiscoveryAssertionUtil.verifyIfPartyIsPresentInTheListOfPartiesFromPmode(expectedPmodePartiesAfterLookup, partyNameAccessPointForFinalRecipient);
+        dynamicDiscoveryAssertionUtil.verifyIfPartyIsPresentInTheListOfPartiesFromPmode(expectedPmodePartiesAfterLookup, partyName);
 
         //verify that the party was added in the responder parties for all process
-        dynamicDiscoveryAssertionUtil.verifyIfPartyIsPresentInTheResponderPartiesForAllProcesses(expectedResponderPartiesAfterLookup, partyNameAccessPointForFinalRecipient);
+        dynamicDiscoveryAssertionUtil.verifyIfPartyIsPresentInTheResponderPartiesForAllProcesses(expectedResponderPartiesAfterLookup, partyName);
 
         //verify that the final recipient was added in the database
-        dynamicDiscoveryAssertionUtil.verifyThatDynamicDiscoveryLookupWasAddedInTheDatabase(expectedDDCLookupEntriesInDatabase, finalRecipient, partyNameAccessPointForFinalRecipient);
+        dynamicDiscoveryAssertionUtil.verifyThatDynamicDiscoveryLookupWasAddedInTheDatabase(expectedDDCLookupEntriesInDatabase, finalRecipient, partyIdentifier);
+        assertEquals(partyName, dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient).getPartyName());
     }
 
 
@@ -1891,7 +4712,6 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_SERVER_URL, "http://localhost:8080/auth");
         domibusPropertyProvider.setBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_MTLS_ACTIVE, true);
 
-
         try {
             final DynamicDiscoveryService dynamicDiscoveryClient = dynamicDiscoveryServiceRealInstance.createDynamicDiscoveryClient();
             final IDocumentFetcher documentFetcher = dynamicDiscoveryClient.getDocumentFetcher();
@@ -2007,11 +4827,11 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         //we prove it is not lost
         final DynamicDiscoveryPModeProvider dynamicDiscoveryPModeProvider = (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
         Boolean exists = dynamicDiscoveryPModeProvider.getConfiguration().getBusinessProcesses().getParties().stream()
-                .anyMatch(party -> party.getName().equals("party1"));
+                .anyMatch(party -> party.getName().equals(expectedDynamicPartyName(PARTY_NAME1)));
         assertTrue(exists);
 
         //double-check it is in db
-        DynamicParty dynamicParty = dynamicPartyDao.findDynamicParty("party1");
+        DynamicParty dynamicParty = dynamicPartyDao.findDynamicParty(expectedDynamicPartyName(PARTY_NAME1));
         assertNotNull(dynamicParty);
     }
 
@@ -2024,7 +4844,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         cleanBeforeLookup();
 
         //check dynamic party is added in db
-        DynamicParty dynamicParty1 = dynamicPartyDao.findDynamicParty("party1");
+        DynamicParty dynamicParty1 = dynamicPartyDao.findDynamicParty(expectedDynamicPartyName(PARTY_NAME1));
         assertNull(dynamicParty1);
 
         final UserMessage userMessage = buildUserMessage(FINAL_RECIPIENT1);
@@ -2033,7 +4853,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         assertNotNull(multiDomainPModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
 
         //check dynamic party is added in db
-        dynamicParty1 = dynamicPartyDao.findDynamicParty("party1");
+        dynamicParty1 = dynamicPartyDao.findDynamicParty(expectedDynamicPartyName(PARTY_NAME1));
         assertNotNull(dynamicParty1);
 
         //we upload pmode again
@@ -2041,16 +4861,1664 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         pModeService.updatePModeFile(IOUtils.toByteArray(inputStream), "PModeTemplate.xml");
 
         //verify that the dynamic party is still in the db
-        dynamicParty1 = dynamicPartyDao.findDynamicParty("party1");
+        dynamicParty1 = dynamicPartyDao.findDynamicParty(expectedDynamicPartyName(PARTY_NAME1));
         assertNotNull(dynamicParty1);
 
         refreshPmode();
         //we prove it is not lost
         final DynamicDiscoveryPModeProvider dynamicDiscoveryPModeProvider = (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
         Boolean exists = dynamicDiscoveryPModeProvider.getConfiguration().getBusinessProcesses().getParties().stream()
-                .anyMatch(party -> party.getName().equals("party1"));
+                .anyMatch(party -> party.getName().equals(expectedDynamicPartyName(PARTY_NAME1)));
         assertTrue(exists);
 
+    }
+
+    /**
+     * Creates a dynamic receiver through FINAL_RECIPIENT discovery and restores its temporary party, lookup and
+     * endpoint-cache entries. The existing test teardown restores the captured PMode and truststore after close.
+     * Setup runs inside the try-with-resources scope so partial discovery failures also restore changed properties.
+     */
+    private class ManualPartyRemovalFixture implements AutoCloseable {
+        private final String finalRecipient;
+        private final String partyName = expectedDynamicPartyName(PARTY_NAME_20);
+        private final boolean profilesActive;
+        private final boolean originalProfilesActive;
+        private String lookupCacheKey;
+        private SecurityProfileConfiguration configuration;
+        private Map<String, X509Certificate> certificates;
+        private String signAlias;
+        private String encryptAlias;
+        private X509Certificate signCertificate;
+        private X509Certificate encryptCertificate;
+        private byte[] uploadedPmode;
+
+        private ManualPartyRemovalFixture(String finalRecipient, boolean profilesActive) {
+            capturePartyToLookupTestState();
+            this.finalRecipient = finalRecipient;
+            this.profilesActive = profilesActive;
+            originalProfilesActive = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE);
+        }
+
+        /** Registers the SMP endpoint fixture and uses the real sending PMode resolution to persist the receiver. */
+        private void discoverReceiver() throws Exception {
+            configureEndpointCertificates();
+            final UserMessage message = buildUserMessage(finalRecipient);
+            message.setMessageId(UUID.randomUUID() + "@domibus.eu");
+            lookupCacheKey = dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(message, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+            final MessageExchangeConfiguration exchange = multiDomainPModeProvider.findUserMessageExchangeContext(
+                    message, MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+            assertNotNull(exchange);
+            assertEquals(partyName, exchange.getReceiverParty());
+            assertNotNull(dynamicPartyDao.findDynamicParty(partyName));
+            assertEquals(signCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, signAlias));
+            assertEquals(encryptCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, encryptAlias));
+        }
+
+        /** Selects legacy aliases or distinct RSA SIGN/ENCRYPT aliases before the first discovery lookup. */
+        private void configureEndpointCertificates() throws Exception {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            cleanBeforeLookup();
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, profilesActive);
+            uploadedPmode = pModeService.getPModeFile(pModeService.getCurrentPMode().getId());
+            configuration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault("rsa");
+            assertEquals(!profilesActive, configuration.isLegacyConfiguration());
+            certificates = participantConfigurations.get(FINAL_RECIPIENT20).getEndpoint().getCertificates();
+            addParticipantConfiguration(finalRecipient, PARTY_NAME_20, configuration.getTransportProfile(), PROCESS_IDENTIFIER, certificates);
+            resetLookupCounter(finalRecipient);
+            signAlias = securityProfileService.getCertificateAliasForPurpose(partyName, configuration, CertificatePurpose.SIGN);
+            encryptAlias = securityProfileService.getCertificateAliasForPurpose(partyName, configuration, CertificatePurpose.ENCRYPT);
+            signCertificate = certificates.get("http://www.w3.org/2002/03/xkms#Signature");
+            encryptCertificate = profilesActive ? certificates.get("http://www.w3.org/2002/03/xkms#Encryption") : signCertificate;
+            if (profilesActive) {
+                assertNotEquals(signAlias, encryptAlias);
+                assertNotEquals(signCertificate, encryptCertificate);
+            }
+        }
+
+        /** Builds the same retained-party list submitted by Admin Console Parties Save. */
+        private List<eu.domibus.api.party.Party> retainedParties() {
+            final List<eu.domibus.api.party.Party> parties = partyService.getParties(null, null, null, null, null, 0, 1000);
+            assertTrue(parties.removeIf(party -> partyName.equals(party.getName())));
+            return parties;
+        }
+
+        /** Reads cache contents directly so URL lookup cannot hide missing publication by loading from the DB. */
+        private void assertDiscoveryMetadataPresent(int expectedSmpLookups) {
+            final DynamicDiscoveryLookupEntity lookup = dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient);
+            assertNotNull(lookup, "The discovered receiver must have a persisted lookup");
+            final EndpointInfo endpoint = assertInstanceOf(EndpointInfo.class,
+                    domibusLocalCacheService.getEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, lookupCacheKey));
+            assertAll("Persisted and cached discovery metadata must agree with the receiver",
+                    () -> assertEquals(partyName, lookup.getPartyName()),
+                    () -> assertEquals(DynamicDiscoveryValueSource.FINAL_RECIPIENT, lookup.getDynamicDiscoveryValueSource()),
+                    () -> assertEquals(finalRecipient, lookup.getFinalRecipientValue()),
+                    () -> assertEquals(endpoint.getAddress(), lookup.getFinalRecipientUrl()),
+                    () -> assertEquals(lookup.getFinalRecipientUrl(), dynamicDiscoveryLookupService.getFinalRecipientAccessPointUrls().get(finalRecipient)),
+                    () -> assertEquals(certificates, endpoint.getCertificates(), "Cached SIGN/ENCRYPT metadata must match the SMP fixture"),
+                    () -> assertEquals(expectedSmpLookups, getLookupCounter(finalRecipient), "Unexpected number of SMP lookups"));
+        }
+
+        private void assertDiscoveryMetadataRemoved() {
+            assertAll("Committed removal must leave no lookup or cached discovery metadata",
+                    () -> assertNull(dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient), "The removed receiver's lookup must be deleted"),
+                    () -> assertFalse(dynamicDiscoveryLookupService.getFinalRecipientAccessPointUrls().containsKey(finalRecipient), "The removed receiver's URL must be evicted"),
+                    () -> assertNull(domibusLocalCacheService.getEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, lookupCacheKey),
+                            "The removed receiver's endpoint metadata must be evicted"));
+        }
+
+        @Override
+        public void close() {
+            assertAll("Restore manual party-removal test state",
+                    () -> multiDomainPModeProvider.removePartiesAndPersist(List.of(partyName)),
+                    DynamicDiscoveryServiceTestIT.this::deleteAllFinalRecipients,
+                    () -> {
+                        if (lookupCacheKey != null) {
+                            domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, lookupCacheKey);
+                        }
+                    },
+                    () -> domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_PROFILES_ACTIVE, originalProfilesActive),
+                    () -> participantConfigurations.remove(finalRecipient),
+                    () -> lookupCounter.remove(finalRecipient));
+        }
+    }
+
+    /**
+     * Resolves a sending UserMessage after Parties Save or a PMode upload. Parties Save removes the dynamic
+     * receiver and its certificates; uploading raw PMode XML preserves the separately persisted dynamic party.
+     * Parties Save must invalidate discovery metadata itself and force a fresh SMP lookup; PMode upload reuses it.
+     */
+    @ParameterizedTest
+    @CsvSource({"true,false", "true,true", "false,false", "false,true"})
+    public void rediscoveryAfterManualPartyRemoval(boolean removeThroughPartyList, boolean profilesActive) throws Exception {
+        try (ManualPartyRemovalFixture fixture = new ManualPartyRemovalFixture("0208:manual-party-removal", profilesActive)) {
+            fixture.discoverReceiver();
+            assertEquals(1, getLookupCounter(fixture.finalRecipient), "Initial discovery must execute one SMP lookup");
+            assertNotNull(dynamicDiscoveryLookupDao.findByFinalRecipient(fixture.finalRecipient));
+            assertTrue(dynamicDiscoveryLookupService.getFinalRecipientAccessPointUrls().containsKey(fixture.finalRecipient));
+            assertNotNull(domibusLocalCacheService.getEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, fixture.lookupCacheKey));
+            final List<StoreEntry> entriesBeforeRemoval = new ArrayList<>(multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
+
+            if (removeThroughPartyList) {
+                // Admin Console saves the party list after the user removes the dynamic receiver.
+                final List<eu.domibus.api.party.Party> parties = partyService.getParties(null, null, null, null, null, 0, 1000);
+                assertTrue(parties.removeIf(party -> fixture.partyName.equals(party.getName())));
+                partyService.updateParties(parties, new HashMap<>());
+                assertNull(dynamicPartyDao.findDynamicParty(fixture.partyName), "The removed dynamic party must no longer be persisted");
+                assertNull(multiDomainPModeProvider.getPartyByName(fixture.partyName), "The removed dynamic party must no longer be in PMode");
+                assertAll("Parties Save must remove discovery metadata without manual cache eviction; profiles active: " + profilesActive,
+                        () -> assertNull(dynamicDiscoveryLookupDao.findByFinalRecipient(fixture.finalRecipient),
+                                "The removed dynamic party's lookup must no longer be persisted"),
+                        () -> assertFalse(dynamicDiscoveryLookupService.getFinalRecipientAccessPointUrls().containsKey(fixture.finalRecipient),
+                                "The removed dynamic party's final-recipient URL must no longer be cached"),
+                        () -> assertNull(domibusLocalCacheService.getEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, fixture.lookupCacheKey),
+                                "The removed dynamic party's endpoint metadata must no longer be cached"));
+            } else {
+                // A raw PMode file omits discovered parties; upload must retain their persisted configuration.
+                pModeService.updatePModeFile(fixture.uploadedPmode, "Upload PMode without explicitly listing the discovered party");
+                assertNotNull(dynamicPartyDao.findDynamicParty(fixture.partyName));
+                assertNotNull(multiDomainPModeProvider.getPartyByName(fixture.partyName));
+                assertEquals(entriesBeforeRemoval, multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
+            }
+            LOG.info("After party-list removal [{}], profiles active [{}]: SIGN alias [{}] present [{}], ENCRYPT alias [{}] present [{}], lookup present [{}]",
+                    removeThroughPartyList, profilesActive,
+                    fixture.signAlias, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.signAlias) != null,
+                    fixture.encryptAlias, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.encryptAlias) != null,
+                    dynamicDiscoveryLookupDao.findByFinalRecipient(fixture.finalRecipient) != null);
+
+            final UserMessage nextMessage = buildUserMessage(fixture.finalRecipient);
+            nextMessage.setMessageId(UUID.randomUUID() + "@domibus.eu");
+            final MessageExchangeConfiguration nextExchange;
+            try {
+                nextExchange = multiDomainPModeProvider.findUserMessageExchangeContext(
+                        nextMessage, MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+            } catch (EbMS3Exception exception) {
+                LOG.info("Rediscovery failed after party-list removal [{}], profiles active [{}]",
+                        removeThroughPartyList, profilesActive, exception);
+                throw exception;
+            }
+            assertEquals(fixture.partyName, nextExchange.getReceiverParty());
+            assertEquals(PARTY_NAME_20, nextMessage.getPartyInfo().getTo().getToPartyId().getValue());
+            assertNotNull(dynamicPartyDao.findDynamicParty(fixture.partyName));
+            assertEquals(fixture.signCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.signAlias));
+            assertEquals(fixture.encryptCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.encryptAlias));
+            assertEquals(fixture.partyName, dynamicDiscoveryLookupDao.findByFinalRecipient(fixture.finalRecipient).getPartyName());
+            assertEquals(removeThroughPartyList ? 2 : 1, getLookupCounter(fixture.finalRecipient),
+                    "Parties Save must force a fresh SMP lookup; a PMode upload must reuse discovery metadata");
+        }
+    }
+
+    /** Reuses the mixed-source discovery fixture to remove every lookup of one party through Parties Save. */
+    @ParameterizedTest
+    @CsvSource({"false", "true"})
+    public void manualPartyRemovalDeletesBothLookupSources(boolean profilesActive) throws Exception {
+        try (MixedCleanupFixture fixture = new MixedCleanupFixture(profilesActive)) {
+            fixture.discoverBothSources(!profilesActive);
+            final int lookupCount = getLookupCounter(fixture.partyIdentifier);
+            final List<eu.domibus.api.party.Party> parties = partyService.getParties(null, null, null, null, null, 0, 1000);
+            assertTrue(parties.removeIf(party -> fixture.partyName.equals(party.getName())));
+
+            partyService.updateParties(parties, new HashMap<>());
+
+            assertNull(dynamicPartyDao.findDynamicParty(fixture.partyName));
+            assertNull(dynamicDiscoveryLookupDao.findByFinalRecipient(fixture.finalRecipient));
+            assertNull(dynamicDiscoveryLookupDao.findByPartyToLookupKey(fixture.partyToLookupKey));
+            assertNull(dynamicDiscoveryLookupService.getEndpointURL(fixture.finalRecipient));
+            assertNull(domibusLocalCacheService.getEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, fixture.partyToLookupKey));
+            final MessageExchangeConfiguration exchange = multiDomainPModeProvider.findUserMessageExchangeContext(
+                    fixture.buildPartyToMessage(), MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO);
+            assertEquals(fixture.partyName, exchange.getReceiverParty());
+            assertEquals(lookupCount + 1, getLookupCounter(fixture.partyIdentifier));
+            assertEquals(fixture.partyToUrl, dynamicDiscoveryLookupService.getPartyToEndpointURL(fixture.partyToLookupKey));
+            fixture.assertCertificatesPresent();
+        }
+    }
+
+    /** Real broker emission and local execution of the peer handlers; this does not start a second node. */
+    @ParameterizedTest
+    @CsvSource({"false", "true"})
+    public void manualPartyRemovalSignalsDiscoveryCacheInvalidation(boolean profilesActive) throws Exception {
+        try (ManualPartyRemovalFixture fixture = new ManualPartyRemovalFixture("0208:manual-removal-cache-signal", profilesActive)) {
+            fixture.discoverReceiver();
+            assertTrue(domibusPropertyProvider.getBooleanProperty(DOMIBUS_DEPLOYMENT_CLUSTERED));
+            final Object endpoint = domibusLocalCacheService.getEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, fixture.lookupCacheKey);
+            final String url = dynamicDiscoveryLookupService.getEndpointURL(fixture.finalRecipient);
+            final List<eu.domibus.api.party.Party> parties = fixture.retainedParties();
+            final String selector = Command.COMMAND + " IN ('" + Command.DELETE_FINAL_RECIPIENTS_CACHE + "', '"
+                    + Command.CLEAR_DYNAMIC_DISCOVERY_ENDPOINT_CACHE + "')";
+            try (Connection connection = clusterJmsSender.getConnectionFactory().createConnection();
+                 Session session = connection.createSession(false, Session.AUTO_ACKNOWLEDGE);
+                 MessageConsumer consumer = session.createConsumer(clusterCommandTopic, selector)) {
+                connection.start();
+                final TransactionTemplate transaction = new TransactionTemplate(partyRemovalTransactionManager);
+                transaction.executeWithoutResult(status -> {
+                    partyService.updateParties(parties, new HashMap<>());
+                    try {
+                        assertNull(consumer.receive(500), "Cache invalidation must not be broker-visible before database commit");
+                    } catch (JMSException exception) {
+                        throw new AssertionError("Cannot observe discovery invalidation before commit", exception);
+                    }
+                });
+                assertNull(dynamicDiscoveryLookupDao.findByFinalRecipient(fixture.finalRecipient));
+                // Seed the stale state a peer still holds, then execute the actual emitted commands against it.
+                dynamicDiscoveryLookupService.getFinalRecipientAccessPointUrls().put(fixture.finalRecipient, url);
+                domibusLocalCacheService.addEntryInCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, fixture.lookupCacheKey, endpoint);
+                final Set<String> receivedCommands = new HashSet<>();
+                for (int index = 0; index < 2; index++) {
+                    final Message message = consumer.receive(5000);
+                    assertNotNull(message, "Both discovery cache commands must be published after commit");
+                    assertEquals(DOMAIN.getCode(), message.getStringProperty(MessageConstants.DOMAIN));
+                    final String command = message.getStringProperty(Command.COMMAND);
+                    assertTrue(receivedCommands.add(command), "Each invalidation command must be sent once");
+                    if (dynamicDiscoveryDeleteFinalRecipientsFromCacheCommandTask.canHandle(command)) {
+                        final String finalRecipients = message.getStringProperty(CommandProperty.FINAL_RECIPIENTS);
+                        assertEquals(fixture.finalRecipient, finalRecipients);
+                        dynamicDiscoveryDeleteFinalRecipientsFromCacheCommandTask.execute(Map.of(CommandProperty.FINAL_RECIPIENTS, finalRecipients));
+                    } else {
+                        assertTrue(dynamicDiscoveryClearEndpointCacheCommandTask.canHandle(command));
+                        dynamicDiscoveryClearEndpointCacheCommandTask.execute(Map.of());
+                    }
+                }
+                assertEquals(Set.of(Command.DELETE_FINAL_RECIPIENTS_CACHE, Command.CLEAR_DYNAMIC_DISCOVERY_ENDPOINT_CACHE), receivedCommands);
+                assertFalse(dynamicDiscoveryLookupService.getFinalRecipientAccessPointUrls().containsKey(fixture.finalRecipient));
+                assertNull(domibusLocalCacheService.getEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, fixture.lookupCacheKey));
+                assertNull(consumer.receive(500), "Peer handlers must not rebroadcast invalidation");
+            }
+        }
+    }
+
+    /**
+     * Rejects the first truststore persistence call while keeping discovery and the party-list transaction real.
+     * Checks process-cache recovery before any getter can reload the PMode, then verifies unchanged certificates,
+     * successful retry and rediscovery after endpoint-cache eviction.
+     */
+    @ParameterizedTest
+    @CsvSource({"false", "true"})
+    public void manualPartyRemovalPreservesStateWhenTruststoreWriteFails(boolean profilesActive) throws Exception {
+        try (ManualPartyRemovalFixture fixture = new ManualPartyRemovalFixture("0208:manual-removal-truststore-write-failure", profilesActive)) {
+            fixture.discoverReceiver();
+            final List<StoreEntry> entriesBeforeRemoval = new ArrayList<>(multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
+            final KeystorePersistenceInfo truststoreInfo = keystorePersistenceService.getTrustStorePersistenceInfo();
+            final byte[] persistedTruststore = keystorePersistenceService.loadStore(truststoreInfo).getContent();
+            final PModeArchiveInfo pmodeBeforeRemoval = pModeService.getCurrentPMode();
+            final List<eu.domibus.api.party.Party> parties = fixture.retainedParties();
+
+            final DomibusConfigurationManagerSpi configurationProvider = Mockito.spy(DomibusConfigurationManagerSpiProvider.getConfigurationProvider());
+            final IOException writeFailure = new IOException("EDELIVERY-17569: injected truststore write failure");
+            Mockito.doThrow(new DomibusConfigurationManagerSpiException("Could not write truststore", writeFailure))
+                    .when(configurationProvider).storeResource(Mockito.argThat(resource -> truststoreInfo.getFileLocation().equals(resource.getLocation())));
+            // Fail only the file write; discovery, database transactions and the PMode update remain real.
+            try (MockedStatic<DomibusConfigurationManagerSpiProvider> provider = Mockito.mockStatic(DomibusConfigurationManagerSpiProvider.class, Mockito.CALLS_REAL_METHODS)) {
+                provider.when(DomibusConfigurationManagerSpiProvider::getConfigurationProvider).thenReturn(configurationProvider);
+                final RuntimeException error = assertThrows(RuntimeException.class,
+                        () -> partyService.updateParties(parties, new HashMap<>()));
+                LOG.info("Expected truststore write failure during manual party removal; profiles active [{}]", profilesActive, error);
+                assertSame(writeFailure, ExceptionUtils.throwableOfType(error, IOException.class),
+                        "The rejection must originate from the injected truststore write failure");
+                Mockito.verify(configurationProvider).storeResource(Mockito.argThat(resource -> truststoreInfo.getFileLocation().equals(resource.getLocation())));
+            }
+
+            assertTrue(isPartyPresentInTheResponderParties(fixture.partyName),
+                    "Dynamic process caches must recover before any party lookup reloads the PMode");
+            assertAll("A failed party-list save must retain the party owning the unchanged certificates",
+                    () -> assertNotNull(dynamicPartyDao.findDynamicParty(fixture.partyName), "The dynamic party must remain persisted"),
+                    () -> assertNotNull(multiDomainPModeProvider.getPartyByName(fixture.partyName), "The dynamic party must remain in the loaded PMode"),
+                    () -> assertEquals(pmodeBeforeRemoval.getId(), pModeService.getCurrentPMode().getId(), "The failed save must not publish a new PMode version"),
+                    () -> assertEquals(entriesBeforeRemoval, multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN), "In-memory certificates must remain unchanged"),
+                    () -> assertArrayEquals(persistedTruststore, keystorePersistenceService.loadStore(truststoreInfo).getContent(), "Persisted certificates must remain unchanged"),
+                    () -> assertEquals(fixture.partyName, dynamicDiscoveryLookupDao.findByFinalRecipient(fixture.finalRecipient).getPartyName()));
+
+            final List<eu.domibus.api.party.Party> retryParties = fixture.retainedParties();
+            partyService.updateParties(retryParties, new HashMap<>());
+            assertNull(dynamicPartyDao.findDynamicParty(fixture.partyName));
+            assertNull(multiDomainPModeProvider.getPartyByName(fixture.partyName));
+            assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.signAlias));
+            assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.encryptAlias));
+
+            domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, fixture.lookupCacheKey);
+            dynamicDiscoveryLookupService.clearFinalRecipientAccessPointUrlsCache();
+            final UserMessage nextMessage = buildUserMessage(fixture.finalRecipient);
+            nextMessage.setMessageId(UUID.randomUUID() + "@domibus.eu");
+            final MessageExchangeConfiguration nextExchange = multiDomainPModeProvider.findUserMessageExchangeContext(
+                    nextMessage, MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+            assertEquals(fixture.partyName, nextExchange.getReceiverParty());
+            assertNotNull(dynamicPartyDao.findDynamicParty(fixture.partyName));
+            assertEquals(fixture.signCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.signAlias));
+            assertEquals(fixture.encryptCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.encryptAlias));
+        }
+    }
+
+    /**
+     * Rejects commit after the truststore write succeeds. The explicit party-save transaction must report this
+     * failure before releasing the domain's PMode lock and invalidate the uncommitted configuration. Checks cache
+     * recovery before another getter can reload it; file-backed certificate restoration remains outside this contract.
+     */
+    @ParameterizedTest
+    @CsvSource({"false", "true"})
+    public void manualPartyRemovalRecoversPmodeCachesWhenCommitFails(boolean profilesActive) throws Exception {
+        try (ManualPartyRemovalFixture fixture = new ManualPartyRemovalFixture("0208:manual-removal-commit-failure", profilesActive)) {
+            fixture.discoverReceiver();
+            final KeystorePersistenceInfo truststoreInfo = keystorePersistenceService.getTrustStorePersistenceInfo();
+            final PModeArchiveInfo pmodeBeforeRemoval = pModeService.getCurrentPMode();
+            final List<eu.domibus.api.party.Party> parties = fixture.retainedParties();
+
+            final DomibusConfigurationManagerSpi configurationProvider = Mockito.spy(DomibusConfigurationManagerSpiProvider.getConfigurationProvider());
+            final IllegalStateException commitFailure = new IllegalStateException("EDELIVERY-17569: injected commit failure");
+            // The truststore write succeeds inside the party-save transaction; the transaction then fails before commit,
+            // after the transactional callback has completed but before updateParties returns.
+            Mockito.doAnswer(invocation -> {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void beforeCommit(boolean readOnly) {
+                        throw commitFailure;
+                    }
+                });
+                return invocation.callRealMethod();
+            }).when(configurationProvider).storeResource(Mockito.argThat(resource -> truststoreInfo.getFileLocation().equals(resource.getLocation())));
+            try (MockedStatic<DomibusConfigurationManagerSpiProvider> provider = Mockito.mockStatic(DomibusConfigurationManagerSpiProvider.class, Mockito.CALLS_REAL_METHODS)) {
+                provider.when(DomibusConfigurationManagerSpiProvider::getConfigurationProvider).thenReturn(configurationProvider);
+                final RuntimeException error = assertThrows(RuntimeException.class,
+                        () -> partyService.updateParties(parties, new HashMap<>()));
+                LOG.info("Expected commit failure during manual party removal; profiles active [{}]", profilesActive, error);
+                assertSame(commitFailure, ExceptionUtils.throwableOfType(error, IllegalStateException.class),
+                        "The rejection must originate from the injected commit failure");
+                Mockito.verify(configurationProvider, Mockito.atLeastOnce()).storeResource(Mockito.argThat(resource -> truststoreInfo.getFileLocation().equals(resource.getLocation())));
+            }
+
+            // The truststore file was already written, so certificate state is not asserted here.
+            assertTrue(isPartyPresentInTheResponderParties(fixture.partyName),
+                    "Dynamic process caches must recover after a commit failure, before any party lookup reloads the PMode");
+            assertAll("A save whose commit failed must retain the rolled-back party in the database and the loaded PMode",
+                    () -> assertNotNull(dynamicPartyDao.findDynamicParty(fixture.partyName), "The dynamic party must remain persisted"),
+                    () -> assertNotNull(multiDomainPModeProvider.getPartyByName(fixture.partyName), "The dynamic party must remain in the loaded PMode"),
+                    () -> assertEquals(pmodeBeforeRemoval.getId(), pModeService.getCurrentPMode().getId(), "The failed save must not publish a new PMode version"),
+                    () -> assertEquals(fixture.partyName, dynamicDiscoveryLookupDao.findByFinalRecipient(fixture.finalRecipient).getPartyName()));
+
+            final List<eu.domibus.api.party.Party> retryParties = fixture.retainedParties();
+            partyService.updateParties(retryParties, new HashMap<>());
+            assertNull(dynamicPartyDao.findDynamicParty(fixture.partyName));
+            assertNull(multiDomainPModeProvider.getPartyByName(fixture.partyName));
+        }
+    }
+
+    /**
+     * Saves a static-party certificate upload together with dynamic-party removal. The variants allow both writes
+     * or fail the upload/cleanup write, preserving the distinction between database rollback and completed file writes.
+     * A successful retry must permit rediscovery with the original SIGN/ENCRYPT certificates.
+     */
+    @ParameterizedTest
+    @CsvSource({"false,0", "true,0", "false,1", "true,1", "false,2", "true,2"})
+    public void manualPartyRemovalOrdersUploadsBeforeDynamicCertificateCleanup(boolean profilesActive, int failingWrite) throws Exception {
+        try (ManualPartyRemovalFixture fixture = new ManualPartyRemovalFixture("0208:manual-removal-second-truststore-write-failure", profilesActive)) {
+            fixture.discoverReceiver();
+            final PartyCertificateUpdateScenario scenario = new PartyCertificateUpdateScenario(fixture);
+            scenario.saveWithFailureAtWrite(failingWrite);
+            scenario.assertUploadPrecedesCleanup();
+            if (failingWrite > 0) {
+                scenario.assertRolledBackPartyAndCertificates();
+                scenario.assertTruststoreAfterFailure(failingWrite);
+                partyService.updateParties(fixture.retainedParties(), scenario.uploadedCertificates);
+            }
+            scenario.assertSuccessfulRemoval();
+            scenario.assertRediscoveryAfterCacheEviction();
+        }
+    }
+
+    /**
+     * Observes the real truststore writes of one Parties Save that uploads a static-party certificate and removes a
+     * dynamic party. Keeping snapshots in this scenario makes the upload, cleanup, rollback and retry checks explicit.
+     */
+    private class PartyCertificateUpdateScenario {
+        private final ManualPartyRemovalFixture fixture;
+        private final List<StoreEntry> entriesBeforeRemoval;
+        private final KeystorePersistenceInfo truststoreInfo;
+        private final byte[] persistedTruststore;
+        private final PModeArchiveInfo pmodeBeforeRemoval;
+        private final byte[] persistedPmode;
+        private final List<eu.domibus.api.party.Party> parties;
+        private final X509Certificate uploadedCertificate;
+        private final Map<String, String> uploadedCertificates;
+        private final AtomicInteger truststoreWrites = new AtomicInteger();
+        private final List<byte[]> completedWrites = new ArrayList<>();
+
+        private PartyCertificateUpdateScenario(ManualPartyRemovalFixture fixture) throws Exception {
+            this.fixture = fixture;
+            entriesBeforeRemoval = new ArrayList<>(multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
+            truststoreInfo = keystorePersistenceService.getTrustStorePersistenceInfo();
+            persistedTruststore = keystorePersistenceService.loadStore(truststoreInfo).getContent();
+            pmodeBeforeRemoval = pModeService.getCurrentPMode();
+            persistedPmode = pModeService.getPModeFile(pmodeBeforeRemoval.getId());
+            parties = partyService.getParties(null, null, null, null, null, 0, 1000);
+            assertTrue(parties.removeIf(party -> fixture.partyName.equals(party.getName())));
+
+            assertTrue(parties.stream().anyMatch(party -> "blue_gw".equals(party.getName()) && !party.isDynamic()));
+            uploadedCertificate = pkiUtil.createCertificateWithSubject(
+                    BigInteger.valueOf(1756902), "CN=blue_gw,O=eDelivery,C=EU");
+            uploadedCertificates = Map.of("blue_gw",
+                    Base64.getEncoder().encodeToString(uploadedCertificate.getEncoded()));
+            assertNotEquals(uploadedCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, "blue_gw"));
+        }
+
+        /** Fails only the selected persistence call; earlier truststore writes really complete. */
+        private void saveWithFailureAtWrite(int failingWrite) throws Exception {
+            final DomibusConfigurationManagerSpi configurationProvider = Mockito.spy(DomibusConfigurationManagerSpiProvider.getConfigurationProvider());
+            final IOException writeFailure = new IOException("EDELIVERY-17569: injected truststore failure at write " + failingWrite);
+            // Keep real file writes before the selected failure: upload first, dynamic cleanup second.
+            Mockito.doAnswer(invocation -> {
+                if (truststoreWrites.incrementAndGet() == failingWrite) {
+                    throw new DomibusConfigurationManagerSpiException("Could not persist truststore changes at write " + failingWrite, writeFailure);
+                }
+                final Object result = invocation.callRealMethod();
+                completedWrites.add(keystorePersistenceService.loadStore(truststoreInfo).getContent());
+                return result;
+            }).when(configurationProvider).storeResource(Mockito.argThat(resource -> truststoreInfo.getFileLocation().equals(resource.getLocation())));
+            try (MockedStatic<DomibusConfigurationManagerSpiProvider> provider = Mockito.mockStatic(DomibusConfigurationManagerSpiProvider.class, Mockito.CALLS_REAL_METHODS)) {
+                provider.when(DomibusConfigurationManagerSpiProvider::getConfigurationProvider).thenReturn(configurationProvider);
+                if (failingWrite > 0) {
+                    final RuntimeException error = assertThrows(RuntimeException.class,
+                            () -> partyService.updateParties(parties, uploadedCertificates));
+                    LOG.info("Expected truststore failure during manual party removal; profiles [{}], failed write [{}]", fixture.profilesActive, failingWrite, error);
+                    assertSame(writeFailure, ExceptionUtils.throwableOfType(error, IOException.class),
+                            "The rejection must originate from the injected truststore write failure");
+                } else {
+                    partyService.updateParties(parties, uploadedCertificates);
+                }
+                Mockito.verify(configurationProvider, Mockito.times(failingWrite > 0 ? failingWrite : 2)).storeResource(Mockito.argThat(resource -> truststoreInfo.getFileLocation().equals(resource.getLocation())));
+            }
+            assertEquals(failingWrite > 0 ? failingWrite : 2, truststoreWrites.get());
+            assertEquals(failingWrite > 0 ? failingWrite - 1 : 2, completedWrites.size());
+        }
+
+        /** Checks that the uploaded static-party certificate is persisted before either dynamic certificate is removed. */
+        private void assertUploadPrecedesCleanup() throws Exception {
+            if (!completedWrites.isEmpty()) {
+                final KeyStore storeAfterUpload = KeyStore.getInstance(truststoreInfo.getType());
+                try (InputStream content = new ByteArrayInputStream(completedWrites.get(0))) {
+                    storeAfterUpload.load(content, truststoreInfo.getPassword().toCharArray());
+                }
+                assertEquals(uploadedCertificate, storeAfterUpload.getCertificate("blue_gw"));
+                assertEquals(fixture.signCertificate, storeAfterUpload.getCertificate(fixture.signAlias), "The upload must finish before SIGN cleanup");
+                assertEquals(fixture.encryptCertificate, storeAfterUpload.getCertificate(fixture.encryptAlias), "The upload must finish before ENCRYPT cleanup");
+            }
+        }
+
+        /** Checks the process cache before a PMode getter can hide stale references by reloading configuration. */
+        private void assertRolledBackPartyAndCertificates() throws Exception {
+            assertTrue(isPartyPresentInTheResponderParties(fixture.partyName),
+                    "Dynamic process caches must recover before any party lookup reloads the PMode");
+            assertAll("A failed upload or cleanup must retain the dynamic party and its certificates",
+                    () -> assertNotNull(dynamicPartyDao.findDynamicParty(fixture.partyName)),
+                    () -> assertNotNull(multiDomainPModeProvider.getPartyByName(fixture.partyName)),
+                    () -> assertEquals(pmodeBeforeRemoval.getId(), pModeService.getCurrentPMode().getId()),
+                    () -> assertArrayEquals(persistedPmode, pModeService.getPModeFile(pmodeBeforeRemoval.getId())),
+                    () -> assertEquals(fixture.signCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.signAlias)),
+                    () -> assertEquals(fixture.encryptCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.encryptAlias)),
+                    () -> assertEquals(fixture.partyName, dynamicDiscoveryLookupDao.findByFinalRecipient(fixture.finalRecipient).getPartyName()));
+        }
+
+        /** Distinguishes an unchanged truststore from the accepted case where an earlier upload survives database rollback. */
+        private void assertTruststoreAfterFailure(int failingWrite) throws Exception {
+            final byte[] truststoreAfterFailure = keystorePersistenceService.loadStore(truststoreInfo).getContent();
+            final KeyStore persistedAfterFailure = KeyStore.getInstance(truststoreInfo.getType());
+            try (InputStream content = new ByteArrayInputStream(truststoreAfterFailure)) {
+                persistedAfterFailure.load(content, truststoreInfo.getPassword().toCharArray());
+            }
+            assertEquals(fixture.signCertificate, persistedAfterFailure.getCertificate(fixture.signAlias));
+            assertEquals(fixture.encryptCertificate, persistedAfterFailure.getCertificate(fixture.encryptAlias));
+            if (failingWrite == 1) {
+                assertEquals(entriesBeforeRemoval, multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
+                assertArrayEquals(persistedTruststore, truststoreAfterFailure);
+            } else {
+                // Accepted release limit: DB rollback does not undo the completed upload.
+                assertEquals(uploadedCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, "blue_gw"));
+                assertEquals(uploadedCertificate, persistedAfterFailure.getCertificate("blue_gw"));
+                assertArrayEquals(completedWrites.get(0), truststoreAfterFailure);
+                assertEquals(entriesBeforeRemoval.stream().filter(entry -> !"blue_gw".equals(entry.getName())).collect(Collectors.toList()),
+                        multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN).stream()
+                                .filter(entry -> !"blue_gw".equals(entry.getName())).collect(Collectors.toList()));
+            }
+        }
+
+        /** Checks the saved PMode and both the in-memory and persisted certificate stores after success or retry. */
+        private void assertSuccessfulRemoval() throws Exception {
+            assertNull(dynamicPartyDao.findDynamicParty(fixture.partyName));
+            assertNull(multiDomainPModeProvider.getPartyByName(fixture.partyName));
+            assertNotEquals(pmodeBeforeRemoval.getId(), pModeService.getCurrentPMode().getId());
+            assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.signAlias));
+            assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.encryptAlias));
+            assertEquals(uploadedCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, "blue_gw"));
+            final KeyStore persistedStore = KeyStore.getInstance(truststoreInfo.getType());
+            try (InputStream content = new ByteArrayInputStream(keystorePersistenceService.loadStore(truststoreInfo).getContent())) {
+                persistedStore.load(content, truststoreInfo.getPassword().toCharArray());
+            }
+            assertNull(persistedStore.getCertificate(fixture.signAlias));
+            assertNull(persistedStore.getCertificate(fixture.encryptAlias));
+            assertEquals(uploadedCertificate, persistedStore.getCertificate("blue_gw"));
+        }
+
+        /** Forces a new endpoint lookup and verifies recreation of the dynamic SIGN/ENCRYPT certificates. */
+        private void assertRediscoveryAfterCacheEviction() throws Exception {
+            domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, fixture.lookupCacheKey);
+            dynamicDiscoveryLookupService.clearFinalRecipientAccessPointUrlsCache();
+            final UserMessage nextMessage = buildUserMessage(fixture.finalRecipient);
+            nextMessage.setMessageId(UUID.randomUUID() + "@domibus.eu");
+            assertEquals(fixture.partyName, multiDomainPModeProvider.findUserMessageExchangeContext(nextMessage, MSHRole.SENDING,
+                    ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT).getReceiverParty());
+            assertEquals(fixture.signCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.signAlias));
+            assertEquals(fixture.encryptCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.encryptAlias));
+            assertEquals(uploadedCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, "blue_gw"));
+        }
+
+    }
+
+    /**
+     * Removes the discovery lookup or replaces SIGN before Parties Save. Existing aliases must block deletion;
+     * absent aliases must permit removal and rediscovery. Rejection preserves PMode, party and truststore state.
+     */
+    @ParameterizedTest
+    @CsvSource({"false,false,false", "false,true,false", "true,false,false", "true,true,false",
+            "false,false,true", "false,true,true", "true,false,true", "true,true,true"})
+    public void manualPartyRemovalRequiresEvidenceForPresentCertificates(boolean profilesActive,
+                                                                         boolean removeLookup,
+                                                                         boolean certificatesAbsent) throws Exception {
+        try (ManualPartyRemovalFixture fixture = new ManualPartyRemovalFixture("0208:manual-removal-unverified-certificate", profilesActive)) {
+            fixture.discoverReceiver();
+            if (removeLookup) {
+                deleteAllFinalRecipients();
+            } else {
+                final X509Certificate replacement = pkiUtil.createCertificateWithSubject(
+                        BigInteger.valueOf(1739203), "CN=manually-replaced,O=eDelivery,C=EU");
+                multiDomainCertificateProvider.addCertificateToTrustStore(DOMAIN, replacement, fixture.signAlias, true);
+            }
+            if (certificatesAbsent) {
+                multiDomainCertificateProvider.removeCertificatesFromTrustStore(DOMAIN,
+                        profilesActive ? List.of(fixture.signAlias, fixture.encryptAlias) : List.of(fixture.signAlias));
+                assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.signAlias));
+                assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.encryptAlias));
+            }
+            final List<StoreEntry> entriesBeforeRemoval = new ArrayList<>(multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
+            final KeystorePersistenceInfo truststoreInfo = keystorePersistenceService.getTrustStorePersistenceInfo();
+            final byte[] persistedTruststore = keystorePersistenceService.loadStore(truststoreInfo).getContent();
+            final PModeArchiveInfo pmodeBeforeRemoval = pModeService.getCurrentPMode();
+            final byte[] persistedPmode = pModeService.getPModeFile(pmodeBeforeRemoval.getId());
+            final DynamicDiscoveryLookupEntity lookupBeforeRemoval = dynamicDiscoveryLookupDao.findByFinalRecipient(fixture.finalRecipient);
+            final List<eu.domibus.api.party.Party> parties = fixture.retainedParties();
+            if (certificatesAbsent) {
+                partyService.updateParties(parties, new HashMap<>());
+                assertNull(dynamicPartyDao.findDynamicParty(fixture.partyName));
+                assertNull(multiDomainPModeProvider.getPartyByName(fixture.partyName));
+                assertEquals(entriesBeforeRemoval, multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
+
+                final UserMessage nextMessage = buildUserMessage(fixture.finalRecipient);
+                nextMessage.setMessageId(UUID.randomUUID() + "@domibus.eu");
+                assertEquals(fixture.partyName, multiDomainPModeProvider.findUserMessageExchangeContext(nextMessage, MSHRole.SENDING,
+                        ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT).getReceiverParty());
+                assertNotNull(dynamicPartyDao.findDynamicParty(fixture.partyName));
+                assertEquals(fixture.signCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.signAlias));
+                assertEquals(fixture.encryptCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.encryptAlias));
+            } else {
+                final PModeValidationException error = assertThrows(PModeValidationException.class,
+                        () -> partyService.updateParties(parties, new HashMap<>()));
+                LOG.info("Expected rejection of party removal with unverified certificates; profiles [{}], lookup removed [{}]",
+                        profilesActive, removeLookup, error);
+                final String issues = error.getIssues().stream().map(issue -> issue.getMessage()).collect(Collectors.joining("\n"));
+                assertTrue(issues.contains("Cannot delete dynamic party [" + fixture.partyName + "]"), issues);
+                assertTrue(issues.contains(fixture.signAlias), issues);
+                assertTrue(issues.contains(fixture.encryptAlias), issues);
+                assertTrue(issues.contains(removeLookup ? "no recorded dynamic-discovery SIGN fingerprint"
+                        : "does not match any recorded dynamic-discovery SIGN fingerprint"), issues);
+                assertTrue(error.getMessage().contains("No changes were saved"), error.getMessage());
+                assertTrue(isPartyPresentInTheResponderParties(fixture.partyName));
+                assertAll("Rejected deletion must preserve party, PMode, discovery evidence and certificates",
+                        () -> assertNotNull(dynamicPartyDao.findDynamicParty(fixture.partyName)),
+                        () -> assertNotNull(multiDomainPModeProvider.getPartyByName(fixture.partyName)),
+                        () -> assertEquals(pmodeBeforeRemoval.getId(), pModeService.getCurrentPMode().getId()),
+                        () -> assertArrayEquals(persistedPmode, pModeService.getPModeFile(pmodeBeforeRemoval.getId())),
+                        () -> assertEquals(entriesBeforeRemoval, multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN)),
+                        () -> assertArrayEquals(persistedTruststore, keystorePersistenceService.loadStore(truststoreInfo).getContent()));
+                final DynamicDiscoveryLookupEntity lookupAfterRemoval = dynamicDiscoveryLookupDao.findByFinalRecipient(fixture.finalRecipient);
+                if (removeLookup) {
+                    assertNull(lookupAfterRemoval);
+                } else {
+                    assertNotNull(lookupAfterRemoval);
+                    assertEquals(lookupBeforeRemoval.getFingerprint(), lookupAfterRemoval.getFingerprint());
+                    assertEquals(fixture.partyName, lookupAfterRemoval.getPartyName());
+                }
+            }
+        }
+    }
+
+    @Test
+    public void manualPartyRemovalRejectsReplacedSignCertificate() throws Exception {
+        assertManualPartyRemovalRejectsReplacedPurposeCertificate(CertificatePurpose.SIGN);
+    }
+
+    @Test
+    @Disabled("EDELIVERY-17618 (deferred from EDELIVERY-17569): independent ENCRYPT ownership evidence; retain deletion with distinct SIGN/ENCRYPT")
+    public void manualPartyRemovalRejectsReplacedEncryptCertificate() throws Exception {
+        assertManualPartyRemovalRejectsReplacedPurposeCertificate(CertificatePurpose.ENCRYPT);
+    }
+
+    /**
+     * Replaces exactly one security-profile certificate after discovery without changing the recorded SIGN fingerprint.
+     * The SIGN control remains active; the ENCRYPT case documents a deferred restriction. Both retain the desired
+     * rejection and unchanged-state assertions instead of accepting deletion of the replacement certificate.
+     */
+    private void assertManualPartyRemovalRejectsReplacedPurposeCertificate(CertificatePurpose replacedPurpose) throws Exception {
+        try (ManualPartyRemovalFixture fixture = new ManualPartyRemovalFixture("0208:manual-removal-replaced-purpose", true)) {
+            fixture.discoverReceiver();
+            final DynamicDiscoveryLookupEntity lookupBeforeRemoval = dynamicDiscoveryLookupDao.findByFinalRecipient(fixture.finalRecipient);
+            assertNotNull(lookupBeforeRemoval);
+            final String recordedFingerprint = lookupBeforeRemoval.getFingerprint();
+            final String replacedAlias = securityProfileService.getCertificateAliasForPurpose(fixture.partyName, fixture.configuration, replacedPurpose);
+            final X509Certificate replacement = pkiUtil.createCertificateWithSubject(
+                    BigInteger.valueOf(1756904), "CN=manually-replaced-purpose,O=eDelivery,C=EU");
+            assertNotEquals(fixture.signCertificate, replacement);
+            assertNotEquals(fixture.encryptCertificate, replacement);
+            multiDomainCertificateProvider.addCertificateToTrustStore(DOMAIN, replacement, replacedAlias, true);
+            final X509Certificate expectedSign = replacedPurpose == CertificatePurpose.SIGN ? replacement : fixture.signCertificate;
+            final X509Certificate expectedEncrypt = replacedPurpose == CertificatePurpose.ENCRYPT ? replacement : fixture.encryptCertificate;
+            assertEquals(expectedSign, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.signAlias));
+            assertEquals(expectedEncrypt, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.encryptAlias));
+            assertEquals(recordedFingerprint, dynamicDiscoveryLookupDao.findByFinalRecipient(fixture.finalRecipient).getFingerprint());
+
+            final List<StoreEntry> entriesBeforeRemoval = new ArrayList<>(multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
+            final KeystorePersistenceInfo truststoreInfo = keystorePersistenceService.getTrustStorePersistenceInfo();
+            final byte[] persistedTruststore = keystorePersistenceService.loadStore(truststoreInfo).getContent();
+            final PModeArchiveInfo pmodeBeforeRemoval = pModeService.getCurrentPMode();
+            final byte[] persistedPmode = pModeService.getPModeFile(pmodeBeforeRemoval.getId());
+            final List<eu.domibus.api.party.Party> parties = fixture.retainedParties();
+
+            PModeValidationException rejection = null;
+            try {
+                partyService.updateParties(parties, new HashMap<>());
+            } catch (PModeValidationException error) {
+                LOG.info("Expected rejection after replacing discovery certificate purpose [{}], alias [{}]", replacedPurpose, replacedAlias, error);
+                rejection = error;
+                final String issues = error.getIssues().stream().map(issue -> issue.getMessage()).collect(Collectors.joining("\n"));
+                assertTrue(issues.contains("Cannot delete dynamic party [" + fixture.partyName + "]"), issues);
+                assertTrue(issues.contains(replacedAlias), issues);
+                assertTrue(error.getMessage().contains("No changes were saved"), error.getMessage());
+            }
+            final PModeValidationException actualRejection = rejection;
+            LOG.info("Removal after replacing purpose [{}]: rejected [{}], dynamic party persisted [{}], SIGN present [{}], ENCRYPT present [{}]",
+                    replacedPurpose, actualRejection != null, dynamicPartyDao.findDynamicParty(fixture.partyName) != null,
+                    multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.signAlias) != null,
+                    multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.encryptAlias) != null);
+            assertAll("Replacing either discovery certificate purpose must reject deletion without changing state",
+                    () -> assertNotNull(actualRejection, "Deletion must reject the manually replaced " + replacedPurpose + " certificate"),
+                    () -> assertTrue(isPartyPresentInTheResponderParties(fixture.partyName), "Dynamic process membership must remain unchanged"),
+                    () -> assertNotNull(dynamicPartyDao.findDynamicParty(fixture.partyName), "The dynamic party must remain persisted"),
+                    () -> assertNotNull(multiDomainPModeProvider.getPartyByName(fixture.partyName)),
+                    () -> assertEquals(pmodeBeforeRemoval.getId(), pModeService.getCurrentPMode().getId(), "No new PMode must be saved"),
+                    () -> assertArrayEquals(persistedPmode, pModeService.getPModeFile(pmodeBeforeRemoval.getId())),
+                    () -> assertEquals(expectedSign, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.signAlias)),
+                    () -> assertEquals(expectedEncrypt, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.encryptAlias)),
+                    () -> assertEquals(entriesBeforeRemoval, multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN)),
+                    () -> assertArrayEquals(persistedTruststore, keystorePersistenceService.loadStore(truststoreInfo).getContent()),
+                    () -> assertEquals(recordedFingerprint, dynamicDiscoveryLookupDao.findByFinalRecipient(fixture.finalRecipient).getFingerprint()));
+        }
+    }
+
+    /**
+     * Exercises the ext API boundary for a persisted dynamic party. Rejection must explain the Parties Save path
+     * and preserve the party, PMode, process associations, discovery record and both certificate-store representations.
+     */
+    @ParameterizedTest
+    @CsvSource({"false", "true"})
+    public void extApiRejectsDynamicPartyRemovalWithoutChangingState(boolean profilesActive) throws Exception {
+        try (ManualPartyRemovalFixture fixture = new ManualPartyRemovalFixture("0208:ext-api-removal", profilesActive)) {
+            fixture.discoverReceiver();
+            final DynamicParty partyBeforeRemoval = dynamicPartyDao.findDynamicParty(fixture.partyName);
+            assertNotNull(partyBeforeRemoval);
+            final List<Map<String, Object>> partyRows = readPartyRows("test_domain1", fixture.partyName);
+            final Map<String, List<String>> processAssociations = captureProcessPartyAssociations();
+            final List<StoreEntry> entriesBeforeRemoval = new ArrayList<>(multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
+            final KeystorePersistenceInfo truststoreInfo = keystorePersistenceService.getTrustStorePersistenceInfo();
+            final byte[] persistedTruststore = keystorePersistenceService.loadStore(truststoreInfo).getContent();
+            final PModeArchiveInfo pmodeBeforeRemoval = pModeService.getCurrentPMode();
+            final byte[] persistedPmode = pModeService.getPModeFile(pmodeBeforeRemoval.getId());
+            final DynamicDiscoveryLookupEntity lookupBeforeRemoval = dynamicDiscoveryLookupDao.findByFinalRecipient(fixture.finalRecipient);
+            assertNotNull(lookupBeforeRemoval);
+
+            final MvcResult result = resourceTestingHelper.getMockMvc().perform(delete("/ext/party")
+                            .param("partyName", fixture.partyName)
+                            .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
+                            .with(csrfCookie()))
+                    .andExpect(status().isBadRequest())
+                    .andReturn();
+            final PartyExtServiceException error = assertInstanceOf(PartyExtServiceException.class, result.getResolvedException());
+            final PModeException cause = assertInstanceOf(PModeException.class, error.getCause());
+            LOG.info("Expected ext API rejection of dynamic party removal; profiles [{}]", profilesActive, error);
+            assertEquals(DomibusCoreErrorCode.DOM_003, cause.getError());
+            for (String rejectionMessage : List.of(cause.getMessage(), result.getResponse().getContentAsString())) {
+                assertTrue(rejectionMessage.contains(fixture.partyName), rejectionMessage);
+                assertTrue(rejectionMessage.toLowerCase(Locale.ROOT).contains("dynamic party"), rejectionMessage);
+                assertTrue(rejectionMessage.contains("Parties"), rejectionMessage);
+                assertTrue(rejectionMessage.contains("Save"), rejectionMessage);
+                assertFalse(rejectionMessage.toLowerCase(Locale.ROOT).contains("not found"), rejectionMessage);
+            }
+
+            assertTrue(isPartyPresentInTheResponderParties(fixture.partyName));
+            final DynamicParty partyAfterRemoval = dynamicPartyDao.findDynamicParty(fixture.partyName);
+            assertNotNull(partyAfterRemoval);
+            assertAll("Ext API rejection must preserve party, PMode and certificates",
+                    () -> assertEquals(partyBeforeRemoval.getEntityId(), partyAfterRemoval.getEntityId()),
+                    () -> assertEquals(partyBeforeRemoval.getEndpoint(), partyAfterRemoval.getEndpoint()),
+                    () -> assertEquals(partyBeforeRemoval.getSecurityProfile(), partyAfterRemoval.getSecurityProfile()),
+                    () -> assertEquals(partyRows, readPartyRows("test_domain1", fixture.partyName)),
+                    () -> assertEquals(processAssociations, captureProcessPartyAssociations()),
+                    () -> assertNotNull(multiDomainPModeProvider.getPartyByName(fixture.partyName)),
+                    () -> assertEquals(pmodeBeforeRemoval.getId(), pModeService.getCurrentPMode().getId()),
+                    () -> assertArrayEquals(persistedPmode, pModeService.getPModeFile(pmodeBeforeRemoval.getId())),
+                    () -> assertEquals(entriesBeforeRemoval, multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN)),
+                    () -> assertEquals(fixture.signCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.signAlias)),
+                    () -> assertEquals(fixture.encryptCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.encryptAlias)),
+                    () -> assertArrayEquals(persistedTruststore, keystorePersistenceService.loadStore(truststoreInfo).getContent()));
+            final DynamicDiscoveryLookupEntity lookupAfterRemoval = dynamicDiscoveryLookupDao.findByFinalRecipient(fixture.finalRecipient);
+            assertNotNull(lookupAfterRemoval);
+            assertEquals(lookupBeforeRemoval.getFingerprint(), lookupAfterRemoval.getFingerprint());
+            assertEquals(fixture.partyName, lookupAfterRemoval.getPartyName());
+        }
+    }
+
+    /**
+     * Observes RELOAD_PMODE through a separate consumer on the real local broker while an independent database
+     * transaction reads the party and PMode. The observation occurs at the truststore-write boundary before the
+     * party-list transaction completes; this covers local Tomcat transaction wiring, not a deployed cluster.
+     */
+    @ParameterizedTest
+    @CsvSource({"false", "true"})
+    public void manualPartyRemovalPublishesReloadOnlyAfterCommit(boolean profilesActive) throws Exception {
+        try (ManualPartyRemovalFixture fixture = new ManualPartyRemovalFixture("0208:party-removal-cluster-commit", profilesActive)) {
+            fixture.discoverReceiver();
+            assertTrue(domibusPropertyProvider.getBooleanProperty(DOMIBUS_DEPLOYMENT_CLUSTERED));
+            assertInstanceOf(JpaTransactionManager.class, partyRemovalTransactionManager);
+            assertTrue(clusterJmsSender.isSessionTransacted());
+            final long originalPmodeId = pModeService.getCurrentPMode().getId();
+            final KeystorePersistenceInfo truststoreInfo = keystorePersistenceService.getTrustStorePersistenceInfo();
+            final List<eu.domibus.api.party.Party> parties = fixture.retainedParties();
+            final TransactionTemplate independentTransaction = new TransactionTemplate(partyRemovalTransactionManager);
+            independentTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+            independentTransaction.setReadOnly(true);
+            record RemovalObservation(boolean transactionActive, boolean jmsResourceBound,
+                                      boolean partyPresent, long pmodeId, Message signal) { }
+            final List<RemovalObservation> observations = new ArrayList<>();
+            final DomibusConfigurationManagerSpi configurationProvider = Mockito.spy(DomibusConfigurationManagerSpiProvider.getConfigurationProvider());
+
+            // Subscribe after setup. Use the real broker and a separate non-transacted consumer session.
+            try (Connection connection = clusterJmsSender.getConnectionFactory().createConnection();
+                 Session session = connection.createSession(false, Session.AUTO_ACKNOWLEDGE);
+                 MessageConsumer consumer = session.createConsumer(clusterCommandTopic,
+                         Command.COMMAND + " = '" + Command.RELOAD_PMODE + "'");
+                 MockedStatic<DomibusConfigurationManagerSpiProvider> provider = Mockito.mockStatic(
+                         DomibusConfigurationManagerSpiProvider.class, Mockito.CALLS_REAL_METHODS)) {
+                connection.start();
+                provider.when(DomibusConfigurationManagerSpiProvider::getConfigurationProvider).thenReturn(configurationProvider);
+                // This file boundary follows signalPModeUpdate but precedes the party-save commit.
+                Mockito.doAnswer(invocation -> {
+                    final boolean transactionActive = TransactionSynchronizationManager.isActualTransactionActive();
+                    final boolean jmsResourceBound = TransactionSynchronizationManager.hasResource(clusterJmsSender.getConnectionFactory());
+                    final Message earlySignal = consumer.receive(500);
+                    final RemovalObservation observation = independentTransaction.execute(status -> new RemovalObservation(
+                            transactionActive, jmsResourceBound, dynamicPartyDao.findDynamicParty(fixture.partyName) != null,
+                            pModeService.getCurrentPMode().getId(), earlySignal));
+                    observations.add(observation);
+                    LOG.info("Party removal before truststore write; profiles [{}], observation [{}]", profilesActive, observation);
+                    return invocation.callRealMethod();
+                }).when(configurationProvider).storeResource(Mockito.argThat(resource -> truststoreInfo.getFileLocation().equals(resource.getLocation())));
+
+                partyService.updateParties(parties, new HashMap<>());
+
+                assertEquals(1, observations.size(), "The probe must run at the actual truststore write");
+                final RemovalObservation beforeCommit = observations.getFirst();
+                assertTrue(beforeCommit.transactionActive(), "The probe must observe the open party-save transaction");
+                assertTrue(beforeCommit.partyPresent(), "An independent transaction must still see the uncommitted deletion's original party");
+                assertEquals(originalPmodeId, beforeCommit.pmodeId(), "An independent transaction must still see the committed old PMode");
+                assertNull(beforeCommit.signal(), "RELOAD_PMODE must not be broker-visible while peers can still read the old party and PMode");
+                final Message committedSignal = consumer.receive(5000);
+                assertNotNull(committedSignal, "The real broker must deliver RELOAD_PMODE after successful save");
+                assertEquals(Command.RELOAD_PMODE, committedSignal.getStringProperty(Command.COMMAND));
+                independentTransaction.executeWithoutResult(status -> {
+                    assertNull(dynamicPartyDao.findDynamicParty(fixture.partyName), "A peer transaction after notification must see the deleted party");
+                    assertNotEquals(originalPmodeId, pModeService.getCurrentPMode().getId());
+                });
+                assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.signAlias));
+                assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.encryptAlias));
+                LOG.info("Received RELOAD_PMODE after party-save commit; profiles [{}], JMS resource bound before commit [{}]",
+                        profilesActive, beforeCommit.jmsResourceBound());
+            }
+        }
+    }
+
+    /**
+     * Overlaps two Parties Save commands for the same dynamic receiver. The first command has refreshed the
+     * shared PMode from uncommitted changes and then fails before writing the truststore. A second successful
+     * command must still remove the receiver and its certificates after the first transaction rolls back.
+     */
+    @ParameterizedTest
+    @CsvSource({"false", "true"})
+    public void concurrentPartyRemovalMustNotUseAnotherSavesUncommittedPmode(boolean profilesActive) throws Exception {
+        try (ManualPartyRemovalFixture fixture = new ManualPartyRemovalFixture("0208:concurrent-party-removal", profilesActive)) {
+            fixture.discoverReceiver();
+            fixture.assertDiscoveryMetadataPresent(1);
+            final List<eu.domibus.api.party.Party> firstParties = fixture.retainedParties();
+            final List<eu.domibus.api.party.Party> secondParties = fixture.retainedParties();
+            final long originalPmodeId = pModeService.getCurrentPMode().getId();
+            final KeystorePersistenceInfo truststoreInfo = keystorePersistenceService.getTrustStorePersistenceInfo();
+            try (ConcurrentPartyRemovalProbe probe = new ConcurrentPartyRemovalProbe(truststoreInfo.getFileLocation())) {
+                final CompletableFuture<RuntimeException> firstSave = submitConcurrentPartyOperation(() -> probe.failFirstSave(firstParties));
+                CompletableFuture<List<ValidationIssue>> secondSave = null;
+                try {
+                    assertTrue(probe.firstWriteReached.await(30, TimeUnit.SECONDS), "First save must reach the real truststore write boundary");
+                    assertNotNull(dynamicPartyDao.findDynamicParty(fixture.partyName), "Another transaction still sees the committed party");
+                    assertEquals(originalPmodeId, pModeService.getCurrentPMode().getId());
+                    secondSave = probe.submitCompetingOperation(() -> partyService.updateParties(secondParties, new HashMap<>()));
+                    probe.awaitCompetingOperationBlocked();
+                    probe.releaseFirstWrite.countDown();
+                    final RuntimeException firstFailure = firstSave.get(30, TimeUnit.SECONDS);
+                    assertSame(probe.writeFailure, ExceptionUtils.throwableOfType(firstFailure, IOException.class));
+                    secondSave.get(30, TimeUnit.SECONDS);
+                    assertNotEquals(originalPmodeId, pModeService.getCurrentPMode().getId(), "The second save must really commit");
+                    fixture.assertDiscoveryMetadataRemoved();
+
+                    final boolean cachedPartyPresent = isPartyPresentInTheResponderParties(fixture.partyName);
+                    LOG.info("Concurrent Parties Save after rollback; profiles [{}], cached receiver remains [{}], persisted party remains [{}]",
+                            profilesActive, cachedPartyPresent,
+                            dynamicPartyDao.findDynamicParty(fixture.partyName) != null);
+                    assertAll("A successful concurrent Parties Save must remove the requested dynamic receiver",
+                            () -> assertFalse(cachedPartyPresent, "Dynamic process cache must not retain the removed receiver"),
+                            () -> assertNull(dynamicPartyDao.findDynamicParty(fixture.partyName), "Committed dynamic party must be removed"),
+                            () -> assertNull(multiDomainPModeProvider.getPartyByName(fixture.partyName), "Loaded PMode must not retain the receiver"),
+                            () -> assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.signAlias), "SIGN certificate must be removed"),
+                            () -> assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.encryptAlias), "ENCRYPT certificate must be removed"));
+                } finally {
+                    probe.releaseFirstWrite.countDown();
+                    firstSave.get(30, TimeUnit.SECONDS);
+                    if (secondSave != null) {
+                        secondSave.get(30, TimeUnit.SECONDS);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Overlaps two requests to remove the same dynamic receiver while the first save is still uncommitted.
+     * The second command must wait on the domain's PMode lock and then commit without undoing the first removal
+     * in the PMode, dynamic-party table, process cache or persisted truststore.
+     */
+    @ParameterizedTest
+    @CsvSource({"false", "true"})
+    public void concurrentSuccessfulPartyRemovalKeepsCommittedState(boolean profilesActive) throws Exception {
+        try (ManualPartyRemovalFixture fixture = new ManualPartyRemovalFixture("0208:concurrent-successful-removal", profilesActive)) {
+            fixture.discoverReceiver();
+            fixture.assertDiscoveryMetadataPresent(1);
+            final List<eu.domibus.api.party.Party> firstParties = fixture.retainedParties();
+            final List<eu.domibus.api.party.Party> secondParties = fixture.retainedParties();
+            final long originalPmodeId = pModeService.getCurrentPMode().getId();
+            final KeystorePersistenceInfo truststoreInfo = keystorePersistenceService.getTrustStorePersistenceInfo();
+            try (ConcurrentPartyRemovalProbe probe = new ConcurrentPartyRemovalProbe(truststoreInfo.getFileLocation(), false)) {
+                final CompletableFuture<List<ValidationIssue>> firstSave = submitConcurrentPartyOperation(() -> probe.saveFirst(firstParties));
+                CompletableFuture<List<ValidationIssue>> secondSave = null;
+                try {
+                    assertTrue(probe.firstWriteReached.await(30, TimeUnit.SECONDS), "First save must pause before the physical truststore write");
+                    secondSave = probe.submitCompetingOperation(() -> partyService.updateParties(secondParties, new HashMap<>()));
+                    probe.awaitCompetingOperationBlocked();
+                } finally {
+                    probe.releaseFirstWrite.countDown();
+                    firstSave.get(30, TimeUnit.SECONDS);
+                    if (secondSave != null) {
+                        secondSave.get(30, TimeUnit.SECONDS);
+                        LOG.info("Concurrent removals; profiles [{}], both saves committed after serialization", profilesActive);
+                    }
+                }
+
+                fixture.assertDiscoveryMetadataRemoved();
+                assertNotEquals(originalPmodeId, pModeService.getCurrentPMode().getId());
+                assertFalse(isPartyPresentInTheResponderParties(fixture.partyName), "Process cache must reflect the committed removal before any PMode reload");
+                assertNull(dynamicPartyDao.findDynamicParty(fixture.partyName));
+                assertNull(multiDomainPModeProvider.getPartyByName(fixture.partyName));
+                assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.signAlias));
+                assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.encryptAlias));
+                multiDomainCertificateProvider.resetTrustStore(DOMAIN);
+                assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.signAlias), "Persisted SIGN certificate must be removed");
+                assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.encryptAlias), "Persisted ENCRYPT certificate must be removed");
+            }
+        }
+    }
+
+    /**
+     * Starts sending PMode resolution while Parties Save has removed the receiver only in its transaction/cache.
+     * Registration must wait on the same domain lock until the save commits, then retain a usable receiver and
+     * purpose certificates. The original interleaving failed at a PartyIdType foreign key and left a cached ghost.
+     * Endpoint metadata starts warm or explicitly evicted; Parties Save must force a fresh lookup in either case.
+     */
+    @ParameterizedTest
+    @CsvSource({"false,false", "false,true", "true,false", "true,true"})
+    public void concurrentDiscoveryAndPartyRemovalKeepConsistentReceiver(boolean profilesActive, boolean evictCache) throws Exception {
+        try (ManualPartyRemovalFixture fixture = new ManualPartyRemovalFixture("0208:concurrent-removal-discovery", profilesActive)) {
+            fixture.discoverReceiver();
+            fixture.assertDiscoveryMetadataPresent(1);
+            final long originalLookupId = dynamicDiscoveryLookupDao.findByFinalRecipient(fixture.finalRecipient).getEntityId();
+            final List<eu.domibus.api.party.Party> parties = fixture.retainedParties();
+            if (evictCache) {
+                domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, fixture.lookupCacheKey);
+                dynamicDiscoveryLookupService.clearFinalRecipientAccessPointUrlsCache();
+            }
+            final UserMessage message = buildUserMessage(fixture.finalRecipient);
+            message.setMessageId(UUID.randomUUID() + "@domibus.eu");
+            final KeystorePersistenceInfo truststoreInfo = keystorePersistenceService.getTrustStorePersistenceInfo();
+            try (ConcurrentPartyRemovalProbe probe = new ConcurrentPartyRemovalProbe(truststoreInfo.getFileLocation(), false)) {
+                final CompletableFuture<List<ValidationIssue>> save = submitConcurrentPartyOperation(() -> probe.saveFirst(parties));
+                CompletableFuture<ConcurrentDiscoveryOutcome> discovery = null;
+                try {
+                    assertTrue(probe.firstWriteReached.await(30, TimeUnit.SECONDS), "Save must pause before writing the truststore");
+                    discovery = probe.submitCompetingOperation(() -> resolveConcurrentMessage(message));
+                    probe.awaitCompetingOperationBlocked();
+                } finally {
+                    probe.releaseFirstWrite.countDown();
+                    save.get(30, TimeUnit.SECONDS);
+                    if (discovery != null) {
+                        final ConcurrentDiscoveryOutcome outcome = discovery.get(30, TimeUnit.SECONDS);
+                        assertConcurrentDiscoveryState(fixture, outcome, profilesActive, evictCache);
+                        assertNotEquals(originalLookupId, dynamicDiscoveryLookupDao.findByFinalRecipient(fixture.finalRecipient).getEntityId(),
+                                "Discovery after committed removal must create a new lookup row");
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Replaces a certificate while manual cleanup is paused after its final fingerprint check. An unprotected
+     * writer completes before deletion resumes and exposes the regression; a protected writer waits for deletion
+     * and then persists the replacement. Covers legacy/profile aliases with both Java and database crypto locks.
+     */
+    @ParameterizedTest
+    @CsvSource({"false,SIGN,false", "true,SIGN,false", "true,ENCRYPT,false", "false,SIGN,true", "true,SIGN,true", "true,ENCRYPT,true"})
+    public void manualPartyRemovalPreservesCertificateReplacedAfterFingerprintCheck(boolean profilesActive,
+                                                                                  CertificatePurpose replacedPurpose,
+                                                                                  boolean clustered) throws Exception {
+        assertConcurrentCertificateReplacement(profilesActive, replacedPurpose, clustered, true);
+    }
+
+    /** A replacement completed after initial capture must be detected by the final check and retained. */
+    @ParameterizedTest
+    @CsvSource({"false,SIGN,false", "true,SIGN,false", "true,ENCRYPT,false", "false,SIGN,true", "true,SIGN,true", "true,ENCRYPT,true"})
+    public void manualPartyRemovalPreservesCertificateReplacedBeforeFinalCheck(boolean profilesActive,
+                                                                             CertificatePurpose replacedPurpose,
+                                                                             boolean clustered) throws Exception {
+        assertConcurrentCertificateReplacement(profilesActive, replacedPurpose, clustered, false);
+    }
+
+    /** Uses real domain transactions and crypto persistence; only the interleaving is controlled. */
+    private void assertConcurrentCertificateReplacement(boolean profilesActive, CertificatePurpose replacedPurpose,
+                                                        boolean clustered, boolean afterFinalCheck) throws Exception {
+        try (ManualPartyRemovalFixture fixture = new ManualPartyRemovalFixture("0208:concurrent-certificate-replacement", profilesActive)) {
+            fixture.discoverReceiver();
+            final List<eu.domibus.api.party.Party> parties = fixture.retainedParties();
+            final long originalPmodeId = pModeService.getCurrentPMode().getId();
+            final String replacedAlias = securityProfileService.getCertificateAliasForPurpose(fixture.partyName, fixture.configuration, replacedPurpose);
+            final X509Certificate replacement = pkiUtil.createCertificateWithSubject(
+                    BigInteger.valueOf(1756905), "CN=concurrent-replacement,O=eDelivery,C=EU");
+            assertNotEquals(fixture.signCertificate, replacement);
+            assertNotEquals(fixture.encryptCertificate, replacement);
+            final KeystorePersistenceInfo truststoreInfo = keystorePersistenceService.getTrustStorePersistenceInfo();
+
+            try (VerifiedCertificateRemovalProbe probe = new VerifiedCertificateRemovalProbe(replacedAlias, clustered, afterFinalCheck)) {
+                final CompletableFuture<List<ValidationIssue>> save = submitConcurrentPartyOperation(() -> probe.saveParties(parties));
+                CompletableFuture<Boolean> upload = null;
+                try {
+                    assertTrue(probe.checkReached.await(30, TimeUnit.SECONDS), "Save must reach the requested fingerprint-check boundary");
+                    upload = probe.replaceCertificate(replacement, replacedAlias);
+                    probe.awaitUploadCompletedOrBlocked(upload);
+                    if (!afterFinalCheck) {
+                        assertTrue(upload.isDone(), "The replacement must complete before the final fingerprint check");
+                    }
+                    if (upload.isDone()) {
+                        assertTrue(upload.get(30, TimeUnit.SECONDS));
+                        assertEquals(replacement, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, replacedAlias));
+                        assertEquals(replacement, readPersistedPartyRemovalTruststore(truststoreInfo).getCertificate(replacedAlias),
+                                "The replacement must really reach the truststore file before deletion resumes");
+                    }
+                } finally {
+                    probe.resumeDeletion.countDown();
+                    save.get(30, TimeUnit.SECONDS);
+                    if (upload != null) {
+                        assertTrue(upload.get(30, TimeUnit.SECONDS));
+                    }
+                }
+                assertEquals(1, probe.observations.get(), "The probe must pause exactly one certificate check");
+            }
+
+            final boolean cachedReceiverPresent = isPartyPresentInTheResponderParties(fixture.partyName);
+            final X509Certificate certificateAfterRemoval = multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, replacedAlias);
+            final KeyStore persistedTruststore = readPersistedPartyRemovalTruststore(truststoreInfo);
+            LOG.info("Concurrent certificate replacement; profiles [{}], purpose [{}], clustered [{}], after final check [{}], alias [{}], present in memory [{}], present on disk [{}], party persisted [{}]",
+                    profilesActive, replacedPurpose, clustered, afterFinalCheck, replacedAlias, certificateAfterRemoval != null,
+                    persistedTruststore.containsAlias(replacedAlias), dynamicPartyDao.findDynamicParty(fixture.partyName) != null);
+            assertAll("Successful party removal must preserve the concurrently replaced certificate",
+                    () -> assertEquals(replacement, certificateAfterRemoval, "The replacement must remain in the loaded truststore"),
+                    () -> assertEquals(replacement, persistedTruststore.getCertificate(replacedAlias), "The replacement must remain in the persisted truststore"),
+                    () -> assertFalse(cachedReceiverPresent),
+                    () -> assertNull(dynamicPartyDao.findDynamicParty(fixture.partyName)),
+                    () -> assertNull(multiDomainPModeProvider.getPartyByName(fixture.partyName)),
+                    () -> assertNotEquals(originalPmodeId, pModeService.getCurrentPMode().getId()));
+        }
+    }
+
+    /**
+     * A peer commits a replacement to the shared truststore while Parties Save still sees the old certificate.
+     * Two real crypto instances have independent Merlin stores; the received RELOAD_TRUSTSTORE command is held
+     * until after Save. This isolates delayed cache refresh without overlapping writes or two deployed servers.
+     */
+    @ParameterizedTest
+    @CsvSource({"false,SIGN", "true,SIGN", "true,ENCRYPT"})
+    public void manualPartyRemovalPreservesPeerReplacementBeforeTruststoreReload(boolean profilesActive,
+                                                                                CertificatePurpose replacedPurpose) throws Exception {
+        try (ManualPartyRemovalFixture fixture = new ManualPartyRemovalFixture("0208:peer-truststore-replacement", profilesActive)) {
+            fixture.discoverReceiver();
+            assertTrue(domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_DEPLOYMENT_CLUSTERED));
+            final List<eu.domibus.api.party.Party> parties = fixture.retainedParties();
+            final String replacedAlias = securityProfileService.getCertificateAliasForPurpose(fixture.partyName, fixture.configuration, replacedPurpose);
+            final X509Certificate original = replacedPurpose == CertificatePurpose.SIGN ? fixture.signCertificate : fixture.encryptCertificate;
+            final X509Certificate replacement = pkiUtil.createCertificateWithSubject(
+                    BigInteger.valueOf(1756906), "CN=peer-replacement,O=eDelivery,C=EU");
+            assertNotEquals(original, replacement);
+            final KeystorePersistenceInfo truststoreInfo = keystorePersistenceService.getTrustStorePersistenceInfo();
+            final DomainCryptoServiceImpl nodeA = applicationContext.getBean(DomainCryptoServiceFactory.class).domainCryptoService(DOMAIN);
+            assertNotSame(nodeA.getTrustStore(), multiDomainCertificateProvider.getTrustStore(DOMAIN),
+                    "The peer and saving node must have independent in-memory truststores");
+            assertEquals(original, nodeA.getTrustStore().getCertificate(replacedAlias));
+
+            final Message delayedReload = replacePeerCertificateWithoutDeliveringReload(nodeA, replacement, replacedAlias);
+            assertFalse(TransactionSynchronizationManager.isActualTransactionActive(), "Peer replacement must commit before Save starts");
+            assertEquals(replacement, nodeA.getTrustStore().getCertificate(replacedAlias));
+            assertEquals(replacement, readPersistedPartyRemovalTruststore(truststoreInfo).getCertificate(replacedAlias));
+            assertEquals(original, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, replacedAlias),
+                    "Node B must still hold the old certificate before processing the delayed reload");
+
+            // Only remove the dynamic receiver: no uploads or static-party removals may refresh B before cleanup.
+            partyService.updateParties(parties, new HashMap<>());
+            final KeyStore persistedAfterSave = readPersistedPartyRemovalTruststore(truststoreInfo);
+            final ReloadTruststoreCommandTask reload = applicationContext.getBean(ReloadTruststoreCommandTask.class);
+            assertTrue(reload.canHandle(delayedReload.getStringProperty(Command.COMMAND)));
+            reload.execute(Map.of(MessageConstants.DOMAIN, delayedReload.getStringProperty(MessageConstants.DOMAIN)));
+            final X509Certificate certificateAfterReload = multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, replacedAlias);
+            LOG.info("Delayed peer truststore reload; profiles [{}], purpose [{}], replacement retained on disk [{}], retained on B [{}]",
+                    profilesActive, replacedPurpose, replacement.equals(persistedAfterSave.getCertificate(replacedAlias)),
+                    replacement.equals(certificateAfterReload));
+            assertAll("Parties Save on a stale peer must preserve the already committed replacement",
+                    () -> assertEquals(replacement, persistedAfterSave.getCertificate(replacedAlias), "Save must retain A's replacement in the shared truststore"),
+                    () -> assertEquals(replacement, certificateAfterReload, "Delayed reload must retain A's replacement on B"),
+                    () -> assertNull(dynamicPartyDao.findDynamicParty(fixture.partyName)),
+                    () -> assertNull(multiDomainPModeProvider.getPartyByName(fixture.partyName)));
+        }
+    }
+
+    /**
+     * Uses the existing transactional crypto writer and real broker, returning the notification without invoking
+     * B's reload handler. The caller delivers it after Parties Save, so publication and cache application differ.
+     */
+    private Message replacePeerCertificateWithoutDeliveringReload(DomainCryptoServiceImpl peer,
+                                                                  X509Certificate replacement, String alias) throws Exception {
+        try (Connection connection = clusterJmsSender.getConnectionFactory().createConnection();
+             Session session = connection.createSession(false, Session.AUTO_ACKNOWLEDGE);
+             MessageConsumer consumer = session.createConsumer(clusterCommandTopic,
+                     Command.COMMAND + " = '" + Command.RELOAD_TRUSTSTORE + "'")) {
+            connection.start();
+            final Boolean changed = new TransactionTemplate(partyRemovalTransactionManager)
+                    .execute(status -> peer.addCertificateToTrustStore(replacement, alias, true));
+            assertEquals(Boolean.TRUE, changed, "Node A must persist the replacement through the real crypto writer");
+            final Message notification = consumer.receive(5000);
+            assertNotNull(notification, "The committed peer replacement must publish RELOAD_TRUSTSTORE");
+            assertEquals(DOMAIN.getCode(), notification.getStringProperty(MessageConstants.DOMAIN));
+            return notification;
+        }
+    }
+
+    /** Reads the physical domain truststore without reloading or changing the crypto service's cached copy. */
+    private KeyStore readPersistedPartyRemovalTruststore(KeystorePersistenceInfo truststoreInfo) throws Exception {
+        final KeyStore persistedStore = KeyStore.getInstance(truststoreInfo.getType());
+        try (InputStream content = new ByteArrayInputStream(keystorePersistenceService.loadStore(truststoreInfo).getContent())) {
+            persistedStore.load(content, truststoreInfo.getPassword().toCharArray());
+        }
+        return persistedStore;
+    }
+
+    /**
+     * Pauses at existing fingerprint/cleanup log boundaries. Observes real Java-monitor or H2 row-lock contention,
+     * so a timeout is never accepted as proof of serialization. Each upload owns an independent domain transaction.
+     */
+    private class VerifiedCertificateRemovalProbe implements AutoCloseable {
+        private final CountDownLatch checkReached = new CountDownLatch(1);
+        private final CountDownLatch resumeDeletion = new CountDownLatch(1);
+        private final AtomicInteger observations = new AtomicInteger();
+        private final Logger logger = (Logger) LoggerFactory.getLogger(DynamicDiscoveryCertificateCleanupService.class);
+        private final Level originalLevel = logger.getLevel();
+        private final AppenderBase<ILoggingEvent> appender;
+        private final JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
+        private final AtomicReference<Thread> uploadingThread = new AtomicReference<>();
+        private final AtomicReference<Integer> uploadSession = new AtomicReference<>();
+        private final boolean clustered;
+        private final boolean originalClustered;
+        private Thread savingThread;
+        private Integer saveSession;
+
+        private VerifiedCertificateRemovalProbe(String replacedAlias, boolean clustered, boolean afterFinalCheck) {
+            this.clustered = clustered;
+            originalClustered = domibusPropertyProvider.getBooleanProperty(DOMAIN, DOMIBUS_DEPLOYMENT_CLUSTERED);
+            setClusteredProperty(clustered);
+            appender = new AppenderBase<>() {
+                @Override
+                protected void append(ILoggingEvent event) {
+                    final boolean finalCheck = "Deleting discovery certificate aliases [{}] for manually removed dynamic parties".equals(event.getMessage())
+                            && event.getFormattedMessage().contains(replacedAlias);
+                    final boolean initialCheck = event.getMessage().startsWith("SIGN certificate alias")
+                            && event.getMessage().contains("matches a recorded discovery fingerprint");
+                    if (Thread.currentThread() == savingThread && (afterFinalCheck ? finalCheck : initialCheck)
+                            && observations.compareAndSet(0, 1)) {
+                        pauseBeforeDeletion();
+                    }
+                }
+            };
+            appender.start();
+            logger.setLevel(Level.DEBUG);
+            logger.addAppender(appender);
+        }
+
+        private void pauseBeforeDeletion() {
+            assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
+            saveSession = jdbcTemplate.queryForObject("SELECT SESSION_ID()", Integer.class);
+            checkReached.countDown();
+            try {
+                assertTrue(resumeDeletion.await(30, TimeUnit.SECONDS), "The test must resume certificate deletion");
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError("Interrupted while waiting for the concurrent certificate replacement", exception);
+            }
+        }
+
+        private CompletableFuture<Boolean> replaceCertificate(X509Certificate replacement, String alias) {
+            return submitConcurrentPartyOperation(() -> new TransactionTemplate(partyRemovalTransactionManager).execute(status -> {
+                uploadingThread.set(Thread.currentThread());
+                uploadSession.set(jdbcTemplate.queryForObject("SELECT SESSION_ID()", Integer.class));
+                return multiDomainCertificateProvider.addCertificateToTrustStore(DOMAIN, replacement, alias, true);
+            }));
+        }
+
+        /** Allows the original unprotected interleaving, or verifies the writer really waits on cleanup's lock. */
+        private void awaitUploadCompletedOrBlocked(CompletableFuture<Boolean> upload) {
+            await().atMost(10, TimeUnit.SECONDS).pollInterval(10, TimeUnit.MILLISECONDS)
+                    .until(() -> upload.isDone() || isUploadBlockedByCleanup());
+            LOG.info("Concurrent certificate upload; clustered [{}], completed before cleanup resumed [{}]", clustered, upload.isDone());
+        }
+
+        private boolean isUploadBlockedByCleanup() {
+            if (uploadSession.get() == null) {
+                return false;
+            }
+            if (clustered) {
+                // Test-only H2 diagnostics identify this upload's session and the saving transaction that blocks it.
+                return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM INFORMATION_SCHEMA.SESSIONS "
+                                + "WHERE SESSION_ID = ? AND BLOCKER_ID = ? AND UPPER(EXECUTING_STATEMENT) LIKE '%TB_LOCK%'",
+                        Integer.class, uploadSession.get(), saveSession) == 1;
+            }
+            final ThreadInfo info = ManagementFactory.getThreadMXBean().getThreadInfo(uploadingThread.get().getId(), 30);
+            return info != null && info.getThreadState() == Thread.State.BLOCKED
+                    && info.getLockOwnerId() == savingThread.getId()
+                    && Arrays.stream(info.getStackTrace()).anyMatch(frame ->
+                    frame.getClassName().equals("eu.domibus.core.multitenancy.lock.SynchronizationService"));
+        }
+
+        private List<ValidationIssue> saveParties(List<eu.domibus.api.party.Party> parties) {
+            savingThread = Thread.currentThread();
+            return partyService.updateParties(parties, new HashMap<>());
+        }
+
+        @Override
+        public void close() {
+            resumeDeletion.countDown();
+            logger.detachAppender(appender);
+            logger.setLevel(originalLevel);
+            appender.stop();
+            setClusteredProperty(originalClustered);
+        }
+    }
+
+    /**
+     * Reads sending processes while invalidation or a normal PMode refresh clears their cached references.
+     * Real discovery supplies the processes and distinct SIGN/ENCRYPT certificates; the probe only controls
+     * the interleaving after the reader has observed a nonempty collection and before it selects that collection.
+     */
+    @ParameterizedTest
+    @CsvSource({"false,false,false", "false,false,true", "false,true,false", "false,true,true",
+            "true,false,false", "true,false,true", "true,true,false", "true,true,true"})
+    public void dynamicProcessReadSurvivesConcurrentCacheClear(boolean profilesActive, boolean filtered,
+                                                               boolean refresh) throws Exception {
+        try (ManualPartyRemovalFixture fixture = new ManualPartyRemovalFixture("0208:concurrent-process-cache", profilesActive)) {
+            fixture.discoverReceiver();
+            final DynamicDiscoveryPModeProvider provider =
+                    (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
+            final List<String> expectedNames = readSendingProcesses(provider, filtered).stream()
+                    .map(Process::getName).sorted().collect(Collectors.toList());
+            assertFalse(expectedNames.isEmpty(), "The real sending PMode must supply dynamic processes");
+            try (DynamicProcessCacheProbe probe = new DynamicProcessCacheProbe(provider)) {
+                final CompletableFuture<Collection<Process>> read = submitConcurrentPartyOperation(() -> {
+                    probe.readerThread = Thread.currentThread();
+                    return readSendingProcesses(provider, filtered);
+                });
+                CompletableFuture<Void> clear = null;
+                try {
+                    assertTrue(probe.nonemptyCheckReached.await(30, TimeUnit.SECONDS), "The reader must observe the populated cache");
+                    clear = submitConcurrentPartyOperation(() -> {
+                        probe.writerThread.set(Thread.currentThread());
+                        if (refresh) {
+                            provider.refresh();
+                        } else {
+                            provider.invalidateConfiguration();
+                        }
+                        return null;
+                    });
+                    probe.awaitClearOrLockContention(clear);
+                    LOG.info("Concurrent dynamic-process read; profiles [{}], filtered [{}], refresh [{}], responder cache null [{}]",
+                            profilesActive, filtered, refresh, probe.target.dynamicResponderProcesses == null);
+                    probe.resumeRead.countDown();
+                    final Collection<Process> processes = assertDoesNotThrow(() -> read.get(30, TimeUnit.SECONDS),
+                            "Concurrent cache clearing must not fail dynamic-process selection");
+                    assertNotNull(processes, "Concurrent cache clearing must not return null dynamic processes");
+                    assertEquals(expectedNames, processes.stream().map(Process::getName).sorted().collect(Collectors.toList()));
+                } finally {
+                    probe.resumeRead.countDown();
+                    probe.resumeReload.countDown();
+                    if (clear != null) {
+                        clear.get(30, TimeUnit.SECONDS);
+                    }
+                    // Join even a failed reader before restoring shared PMode state; the assertion above reports its cause.
+                    read.handle((result, failure) -> null).get(30, TimeUnit.SECONDS);
+                }
+            }
+            assertTrue(isPartyPresentInTheResponderParties(fixture.partyName));
+            assertNotNull(dynamicPartyDao.findDynamicParty(fixture.partyName));
+            assertEquals(fixture.signCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.signAlias));
+            assertEquals(fixture.encryptCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.encryptAlias));
+        }
+    }
+
+    /** Exercises both public process-selection methods used by dynamic-discovery consumers. */
+    private Collection<Process> readSendingProcesses(DynamicDiscoveryPModeProvider provider, boolean filtered) {
+        return filtered ? provider.getDynamicProcesses(ProcessingType.PUSH, MSHRole.SENDING)
+                : provider.getDynamicProcesses(MSHRole.SENDING);
+    }
+
+    /**
+     * Preserves the real process objects and isEmpty result, pausing only the first reader's completed check.
+     * Normal refresh is paused at its existing load log, after clearing caches and before rebuilding them.
+     * Monitor ownership is observed directly so the same test can validate a reader protected by the PMode lock.
+     */
+    private class DynamicProcessCacheProbe implements AutoCloseable {
+        private final CountDownLatch nonemptyCheckReached = new CountDownLatch(1);
+        private final CountDownLatch resumeRead = new CountDownLatch(1);
+        private final CountDownLatch reloadReached = new CountDownLatch(1);
+        private final CountDownLatch resumeReload = new CountDownLatch(1);
+        private final AtomicReference<Thread> writerThread = new AtomicReference<>();
+        private final Object configurationLock = ConfigurationLockContainer.getForDomain(DOMAIN);
+        private final DynamicDiscoveryPModeProvider provider;
+        private final DynamicDiscoveryPModeProvider target;
+        private final Logger logger = (Logger) LoggerFactory.getLogger(DynamicDiscoveryPModeProvider.class);
+        private final Level originalLevel = logger.getLevel();
+        private final AppenderBase<ILoggingEvent> appender;
+        private Thread readerThread;
+
+        private DynamicProcessCacheProbe(DynamicDiscoveryPModeProvider provider) {
+            this.provider = provider;
+            target = AopTestUtils.getUltimateTargetObject(provider);
+            final Collection<Process> originalProcesses = target.dynamicResponderProcesses;
+            assertNotNull(originalProcesses);
+            assertFalse(originalProcesses.isEmpty());
+            target.dynamicResponderProcesses = new ArrayList<>(originalProcesses) {
+                @Override
+                public boolean isEmpty() {
+                    final boolean empty = super.isEmpty();
+                    if (Thread.currentThread() == readerThread && nonemptyCheckReached.getCount() > 0) {
+                        nonemptyCheckReached.countDown();
+                        awaitResume(resumeRead, "dynamic-process reader");
+                    }
+                    return empty;
+                }
+            };
+            appender = new AppenderBase<>() {
+                @Override
+                protected void append(ILoggingEvent event) {
+                    if (Thread.currentThread() == writerThread.get()
+                            && "Initialising the dynamic discovery configuration.".equals(event.getMessage())) {
+                        reloadReached.countDown();
+                        awaitResume(resumeReload, "PMode reload");
+                    }
+                }
+            };
+            appender.start();
+            logger.setLevel(Level.DEBUG);
+            logger.addAppender(appender);
+        }
+
+        private void awaitResume(CountDownLatch latch, String operation) {
+            try {
+                assertTrue(latch.await(30, TimeUnit.SECONDS), "The test must resume " + operation);
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError("Interrupted while waiting to resume " + operation, exception);
+            }
+        }
+
+        /** Accepts an actual clear/load boundary or verifies the writer waits on the reader's domain monitor. */
+        private void awaitClearOrLockContention(CompletableFuture<Void> clear) {
+            await().atMost(10, TimeUnit.SECONDS).pollInterval(10, TimeUnit.MILLISECONDS)
+                    .until(() -> clear.isDone() || reloadReached.getCount() == 0 || isWriterBlockedByReader());
+            if (clear.isDone()) {
+                clear.join();
+            }
+        }
+
+        private boolean isWriterBlockedByReader() {
+            final Thread writer = writerThread.get();
+            if (writer == null) {
+                return false;
+            }
+            final ThreadInfo info = ManagementFactory.getThreadMXBean().getThreadInfo(writer.getId());
+            return info != null && info.getThreadState() == Thread.State.BLOCKED && info.getLockInfo() != null
+                    && info.getLockInfo().getIdentityHashCode() == System.identityHashCode(configurationLock)
+                    && info.getLockOwnerId() == readerThread.getId();
+        }
+
+        @Override
+        public void close() {
+            resumeRead.countDown();
+            resumeReload.countDown();
+            logger.detachAppender(appender);
+            logger.setLevel(originalLevel);
+            appender.stop();
+            provider.refresh();
+        }
+    }
+
+    /**
+     * Keeps discovery's flushed party update in an outer transaction, then starts Parties Save on another worker.
+     * The probe verifies the real database row wait before allowing discovery to select process candidates again.
+     * Both commands must finish successfully, including when the receiver has distinct SIGN/ENCRYPT certificates.
+     */
+    @ParameterizedTest
+    @CsvSource({"false", "true"})
+    public void discoveryWithOuterTransactionDoesNotDeadlockPartyRemoval(boolean profilesActive) throws Exception {
+        try (ManualPartyRemovalFixture fixture = new ManualPartyRemovalFixture("0208:discovery-save-lock-order", profilesActive)) {
+            fixture.discoverReceiver();
+            fixture.assertDiscoveryMetadataPresent(1);
+            final List<eu.domibus.api.party.Party> parties = fixture.retainedParties();
+            final DynamicDiscoveryPModeProvider provider =
+                    (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
+            final UserMessage message = buildUserMessage(fixture.finalRecipient);
+            message.setMessageId(UUID.randomUUID() + "@domibus.eu");
+            try (DiscoveryPartyRowLockProbe probe = new DiscoveryPartyRowLockProbe(fixture.partyName)) {
+                final CompletableFuture<Void> discovery = submitConcurrentPartyOperation(() ->
+                        new TransactionTemplate(partyRemovalTransactionManager).execute(status -> {
+                            probe.discoveryThread = Thread.currentThread();
+                            probe.discoverySession = probe.jdbc.queryForObject("SELECT SESSION_ID()", Integer.class);
+                            try {
+                                provider.lookupAndUpdateConfigurationForToPartyId(fixture.lookupCacheKey, message,
+                                        DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+                            } catch (EbMS3Exception exception) {
+                                throw new IllegalStateException("Discovery failed inside its outer transaction", exception);
+                            }
+                            return null;
+                        }));
+                CompletableFuture<List<ValidationIssue>> save = null;
+                try {
+                    assertTrue(probe.partyFlushed.await(30, TimeUnit.SECONDS), "Discovery must flush its receiver and release the PMode monitor");
+                    save = submitConcurrentPartyOperation(() ->
+                            new TransactionTemplate(partyRemovalTransactionManager).execute(status -> {
+                                probe.savingThread.set(Thread.currentThread());
+                                probe.saveSession.set(probe.jdbc.queryForObject("SELECT SESSION_ID()", Integer.class));
+                                // Bound the deliberately reproduced DB wait, allowing time to inspect both lock owners.
+                                probe.jdbc.execute("SET LOCK_TIMEOUT 10000");
+                                try {
+                                    return partyService.updateParties(parties, new HashMap<>());
+                                } finally {
+                                    probe.jdbc.execute("SET LOCK_TIMEOUT 3000");
+                                }
+                            }));
+                    probe.awaitSaveWaitingOnDiscovery();
+                    probe.resumeDiscovery.countDown();
+                    await().atMost(5, TimeUnit.SECONDS).pollInterval(10, TimeUnit.MILLISECONDS)
+                            .until(() -> discovery.isDone() || probe.discoveryWaitsOnSave());
+                    LOG.info("Discovery/Parties Save lock order; profiles [{}], discovery waits on save monitor [{}], save waits on discovery row [{}]",
+                            profilesActive, probe.discoveryWaitsOnSave(), probe.saveWaitsOnDiscoveryRow());
+                } finally {
+                    probe.resumeDiscovery.countDown();
+                    // Join both real transactions before restoring the shared PMode, even if either command fails.
+                    if (save != null) {
+                        save.handle((result, failure) -> {
+                            if (failure != null) {
+                                LOG.info("Parties Save failed during the discovery row-lock overlap", failure);
+                            }
+                            return null;
+                        }).get(30, TimeUnit.SECONDS);
+                    }
+                    discovery.handle((result, failure) -> {
+                        if (failure != null) {
+                            LOG.info("Discovery failed during the Parties Save lock overlap", failure);
+                        }
+                        return null;
+                    }).get(30, TimeUnit.SECONDS);
+                }
+                assertNotNull(save);
+                final CompletableFuture<List<ValidationIssue>> completedSave = save;
+                assertAll("Discovery and Parties Save must complete without a row-lock timeout",
+                        () -> assertDoesNotThrow(() -> discovery.get(1, TimeUnit.SECONDS)),
+                        () -> assertDoesNotThrow(() -> completedSave.get(1, TimeUnit.SECONDS)));
+                assertEquals(0, probe.countOrphanedPartyChildRows(),
+                        "Deleting the party while discovery replaces its identifiers must not leave identifiers or process associations without a party");
+            }
+            fixture.assertDiscoveryMetadataRemoved();
+            assertNull(dynamicPartyDao.findDynamicParty(fixture.partyName));
+            assertNull(multiDomainPModeProvider.getPartyByName(fixture.partyName));
+            assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.signAlias));
+            assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.encryptAlias));
+        }
+    }
+
+    /** Controls only the interleaving; persistence, row locks and domain-monitor ownership remain real. */
+    private class DiscoveryPartyRowLockProbe implements AutoCloseable {
+        private final CountDownLatch partyFlushed = new CountDownLatch(1);
+        private final CountDownLatch resumeDiscovery = new CountDownLatch(1);
+        private final JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+        private final AtomicReference<Thread> savingThread = new AtomicReference<>();
+        private final AtomicReference<Integer> saveSession = new AtomicReference<>();
+        private final Object configurationLock = ConfigurationLockContainer.getForDomain(DOMAIN);
+        private final Logger logger = (Logger) LoggerFactory.getLogger(DynamicDiscoveryPModeProvider.class);
+        private final Level originalLevel = logger.getLevel();
+        private final AppenderBase<ILoggingEvent> appender;
+        private Thread discoveryThread;
+        private Integer discoverySession;
+
+        private final String partyName;
+
+        private DiscoveryPartyRowLockProbe(String partyName) {
+            this.partyName = partyName;
+            appender = new AppenderBase<>() {
+                @Override
+                protected void append(ILoggingEvent event) {
+                    if (Thread.currentThread() == discoveryThread
+                            && event.getMessage().startsWith("Using resolved PMode receiver name")
+                            && event.getFormattedMessage().contains(partyName)) {
+                        assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
+                        assertFalse(Thread.holdsLock(configurationLock), "Registration has released its Java lock while the outer transaction retains DB locks");
+                        partyFlushed.countDown();
+                        try {
+                            assertTrue(resumeDiscovery.await(30, TimeUnit.SECONDS), "The test must resume discovery");
+                        } catch (InterruptedException exception) {
+                            Thread.currentThread().interrupt();
+                            throw new AssertionError("Interrupted while discovery retains its party row lock", exception);
+                        }
+                    }
+                }
+            };
+            appender.start();
+            logger.setLevel(Level.DEBUG);
+            logger.addAppender(appender);
+        }
+
+        /**
+         * Counts committed party child rows (identifiers and process associations) without a parent party;
+         * a concurrent deletion must not leave any. Runs in a transaction so the connection uses the domain schema.
+         */
+        private int countOrphanedPartyChildRows() {
+            return new TransactionTemplate(partyRemovalTransactionManager).execute(status ->
+                    jdbc.queryForObject("SELECT COUNT(*) FROM TB_PM_PARTY_IDENTIFIER i "
+                            + "LEFT JOIN TB_PM_PARTY p ON p.ID_PK = i.FK_PARTY WHERE p.ID_PK IS NULL", Integer.class)
+                    + jdbc.queryForObject("SELECT COUNT(*) FROM TB_PM_JOIN_PROCESS_INIT_PARTY j "
+                            + "LEFT JOIN TB_PM_PARTY p ON p.ID_PK = j.PARTY_FK WHERE p.ID_PK IS NULL", Integer.class)
+                    + jdbc.queryForObject("SELECT COUNT(*) FROM TB_PM_JOIN_PROCESS_RESP_PARTY j "
+                            + "LEFT JOIN TB_PM_PARTY p ON p.ID_PK = j.PARTY_FK WHERE p.ID_PK IS NULL", Integer.class));
+        }
+
+        private void awaitSaveWaitingOnDiscovery() {
+            await().atMost(5, TimeUnit.SECONDS).pollInterval(10, TimeUnit.MILLISECONDS).until(this::saveWaitsOnDiscoveryRow);
+        }
+
+        private boolean saveWaitsOnDiscoveryRow() {
+            if (saveSession.get() == null) {
+                return false;
+            }
+            return jdbc.queryForObject("SELECT COUNT(*) FROM INFORMATION_SCHEMA.SESSIONS "
+                            + "WHERE SESSION_ID = ? AND BLOCKER_ID = ? AND UPPER(EXECUTING_STATEMENT) LIKE '%TB_PM_PARTY%'",
+                    Integer.class, saveSession.get(), discoverySession) == 1;
+        }
+
+        private boolean discoveryWaitsOnSave() {
+            final Thread saver = savingThread.get();
+            final ThreadInfo info = ManagementFactory.getThreadMXBean().getThreadInfo(discoveryThread.getId());
+            return saver != null && info != null && info.getThreadState() == Thread.State.BLOCKED
+                    && info.getLockInfo() != null
+                    && info.getLockInfo().getIdentityHashCode() == System.identityHashCode(configurationLock)
+                    && info.getLockOwnerId() == saver.getId();
+        }
+
+        @Override
+        public void close() {
+            resumeDiscovery.countDown();
+            logger.detachAppender(appender);
+            logger.setLevel(originalLevel);
+            appender.stop();
+        }
+    }
+
+    private record ConcurrentDiscoveryOutcome(MessageExchangeConfiguration exchange, Exception failure) { }
+
+    /** Resolves through the real sending path and preserves a concurrent rejection for state verification. */
+    private ConcurrentDiscoveryOutcome resolveConcurrentMessage(UserMessage message) {
+        try {
+            return new ConcurrentDiscoveryOutcome(multiDomainPModeProvider.findUserMessageExchangeContext(
+                    message, MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT), null);
+        } catch (Exception exception) {
+            LOG.info("Concurrent discovery rejected while Parties Save commits; checking resulting receiver state", exception);
+            return new ConcurrentDiscoveryOutcome(null, exception);
+        }
+    }
+
+    /** Checks the cached consumer before a PMode getter can hide an inconsistent receiver by reloading it. */
+    private void assertConcurrentDiscoveryState(ManualPartyRemovalFixture fixture, ConcurrentDiscoveryOutcome outcome,
+                                                boolean profilesActive, boolean evictCache) throws Exception {
+        final boolean cachedPartyPresent = isPartyPresentInTheResponderParties(fixture.partyName);
+        final boolean persistedPartyPresent = dynamicPartyDao.findDynamicParty(fixture.partyName) != null;
+        LOG.info("Concurrent discovery/removal; profiles [{}], evicted [{}], discovery succeeded [{}], cached receiver [{}], persisted receiver [{}]",
+                profilesActive, evictCache, outcome.failure() == null, cachedPartyPresent, persistedPartyPresent);
+        assertEquals(persistedPartyPresent, cachedPartyPresent, "Process cache must agree with the committed dynamic receiver");
+        assertNull(outcome.failure(), "Discovery must succeed after waiting for Parties Save to commit");
+        assertNotNull(outcome.exchange());
+        assertEquals(fixture.partyName, outcome.exchange().getReceiverParty());
+        assertTrue(persistedPartyPresent, "Successful discovery must persist its receiver");
+        fixture.assertDiscoveryMetadataPresent(2);
+        assertEquals(fixture.signCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.signAlias));
+        assertEquals(fixture.encryptCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, fixture.encryptAlias));
+    }
+
+    /** Runs an independent command through the existing executor's domain and authentication propagation. */
+    private <T> CompletableFuture<T> submitConcurrentPartyOperation(Callable<T> operation) {
+        final Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        return CompletableFuture.supplyAsync(() -> domainTaskExecutor.submitCallable(
+                operation, DOMAIN, authentication, ExecutorWaitPolicy.WAIT, 30L, TimeUnit.SECONDS, null));
+    }
+
+    /** Pauses the real truststore write and observes competing workers waiting on the domain's PMode monitor. */
+    private class ConcurrentPartyRemovalProbe implements AutoCloseable {
+        private final CountDownLatch firstWriteReached = new CountDownLatch(1);
+        private final CountDownLatch releaseFirstWrite = new CountDownLatch(1);
+        private final AtomicReference<Thread> competingThread = new AtomicReference<>();
+        private final Object configurationLock = ConfigurationLockContainer.getForDomain(DOMAIN);
+        private final IOException writeFailure = new IOException("EDELIVERY-17569: concurrent first-save truststore failure");
+        private final DomibusConfigurationManagerSpi configurationProvider;
+        private Thread savingThread;
+
+        private ConcurrentPartyRemovalProbe(String truststoreLocation) {
+            this(truststoreLocation, true);
+        }
+
+        private ConcurrentPartyRemovalProbe(String truststoreLocation, boolean failWrite) {
+            configurationProvider = Mockito.spy(DomibusConfigurationManagerSpiProvider.getConfigurationProvider());
+            Mockito.doAnswer(invocation -> {
+                assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
+                assertTrue(Thread.holdsLock(configurationLock), "The save must hold the PMode lock while its transaction is open");
+                savingThread = Thread.currentThread();
+                firstWriteReached.countDown();
+                assertTrue(releaseFirstWrite.await(30, TimeUnit.SECONDS), "The test must release the first write");
+                if (failWrite) {
+                    throw new DomibusConfigurationManagerSpiException("Could not write truststore", writeFailure);
+                }
+                return invocation.callRealMethod();
+            }).when(configurationProvider).storeResource(Mockito.argThat(resource -> truststoreLocation.equals(resource.getLocation())));
+        }
+
+        /** Captures the real domain executor worker, without changing the command's transaction or locks. */
+        private <T> CompletableFuture<T> submitCompetingOperation(Callable<T> operation) {
+            return submitConcurrentPartyOperation(() -> {
+                competingThread.set(Thread.currentThread());
+                return operation.call();
+            });
+        }
+
+        /** Observes monitor ownership directly; elapsed time alone is not evidence that the command was serialized. */
+        private void awaitCompetingOperationBlocked() {
+            await().atMost(10, TimeUnit.SECONDS).pollInterval(10, TimeUnit.MILLISECONDS).untilAsserted(() -> {
+                final Thread worker = competingThread.get();
+                assertNotNull(worker, "The competing domain executor worker must start");
+                final ThreadInfo info = ManagementFactory.getThreadMXBean().getThreadInfo(worker.getId());
+                assertNotNull(info);
+                assertEquals(Thread.State.BLOCKED, info.getThreadState());
+                assertNotNull(info.getLockInfo());
+                assertEquals(System.identityHashCode(configurationLock), info.getLockInfo().getIdentityHashCode());
+                assertEquals(savingThread.getId(), info.getLockOwnerId(), "The competing worker must wait for the actual saving thread");
+            });
+        }
+
+        private RuntimeException failFirstSave(List<eu.domibus.api.party.Party> parties) {
+            final RuntimeException error = assertThrows(RuntimeException.class, () -> saveFirst(parties));
+            LOG.info("Expected first concurrent party-save failure before truststore write", error);
+            return error;
+        }
+
+        private List<ValidationIssue> saveFirst(List<eu.domibus.api.party.Party> parties) {
+            // Mockito's static scope belongs to this worker; the probe controls only its physical truststore write.
+            try (MockedStatic<DomibusConfigurationManagerSpiProvider> provider = Mockito.mockStatic(
+                    DomibusConfigurationManagerSpiProvider.class, Mockito.CALLS_REAL_METHODS)) {
+                provider.when(DomibusConfigurationManagerSpiProvider::getConfigurationProvider).thenReturn(configurationProvider);
+                return partyService.updateParties(parties, new HashMap<>());
+            }
+        }
+
+        @Override
+        public void close() {
+            releaseFirstWrite.countDown();
+        }
     }
 
     @Test
@@ -2064,7 +6532,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         cleanBeforeLookup();
 
         //check dynamic party is added in db
-        DynamicParty dynamicParty1 = dynamicPartyDao.findDynamicParty("party1");
+        DynamicParty dynamicParty1 = dynamicPartyDao.findDynamicParty(expectedDynamicPartyName(PARTY_NAME1));
         assertNull(dynamicParty1);
 
         final UserMessage userMessage = buildUserMessage(FINAL_RECIPIENT1);
@@ -2076,23 +6544,23 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         Assertions.assertEquals(2, all.size());
 
         //check dynamic party is added in db
-        dynamicParty1 = dynamicPartyDao.findDynamicParty("party1");
+        dynamicParty1 = dynamicPartyDao.findDynamicParty(expectedDynamicPartyName(PARTY_NAME1));
         assertNotNull(dynamicParty1);
 
         //remove the dynamic party and update the parties
         List<eu.domibus.api.party.Party> parties = partyService.getParties(null, null, null, null, null, 0, 1000);
-        parties.removeIf(party -> party.getName().equals("party1"));
+        parties.removeIf(party -> party.getName().equals(expectedDynamicPartyName(PARTY_NAME1)));
         partyService.updateParties(parties, new HashMap<>());
 
         //verify that the dynamic party is removed from the db
-        dynamicParty1 = dynamicPartyDao.findDynamicParty("party1");
+        dynamicParty1 = dynamicPartyDao.findDynamicParty(expectedDynamicPartyName(PARTY_NAME1));
         assertNull(dynamicParty1);
 
         refreshPmode();
         //double check
         DynamicDiscoveryPModeProvider dynamicDiscoveryPModeProvider = (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
         Boolean exists = dynamicDiscoveryPModeProvider.getConfiguration().getBusinessProcesses().getParties().stream()
-                .anyMatch(party -> party.getName().equals("party1"));
+                .anyMatch(party -> party.getName().equals(expectedDynamicPartyName(PARTY_NAME1)));
         assertFalse(exists);
     }
 
@@ -2112,14 +6580,14 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         final String finalRecipient3 = FINAL_RECIPIENT3;//party2
         //we skip finalRecipient4 because it's configured with party3 which has an expired certificate
         final String finalRecipient5 = FINAL_RECIPIENT5;//party4
-        String partyName1 = PARTY_NAME1;
-        String partyName2 = PARTY_NAME2;
-        String partyName4 = PARTY_NAME4;
+        String partyName1 = expectedDynamicPartyName(PARTY_NAME1);
+        String partyName2 = expectedDynamicPartyName(PARTY_NAME2);
+        String partyName4 = expectedDynamicPartyName(PARTY_NAME4);
 
         //---finalRecipient1, party1, certificate1
 
         //we expect the party and the certificate are added in the PMode and truststore
-        doLookupForFinalRecipient(finalRecipient1, partyName1, 3, 2, 1, 1);
+        doLookupForFinalRecipient(finalRecipient1, PARTY_NAME1, 3, 2, 1, 1);
 
         //we set the DDC time for the finalRecipient1 to 25h ago
         Date ddcTimeFinalRecipient1 = DateUtils.addHours(new Date(), 25 * -1);
@@ -2127,21 +6595,21 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 
         //---finalRecipient2, party1, certificate1
         //we expect the party and the certificate are not added in the PMode and truststore
-        doLookupForFinalRecipient(finalRecipient2, partyName1, 3, 2, 1, 2);
+        doLookupForFinalRecipient(finalRecipient2, PARTY_NAME1, 3, 2, 1, 2);
         //we set the DDC time for the finalRecipient2 to 2h ago
         Date ddcTimeFinalRecipient2 = DateUtils.addHours(new Date(), 2 * -1);
         setDynamicDiscoveryTime(finalRecipient2, ddcTimeFinalRecipient2);
 
         //finalRecipient3, party2, certificate2
         //we expect the party and the certificate are added in the PMode and truststore
-        doLookupForFinalRecipient(finalRecipient3, partyName2, 4, 3, 2, 3);
+        doLookupForFinalRecipient(finalRecipient3, PARTY_NAME2, 4, 3, 2, 3);
         //we set the DDC time for the finalRecipient3 to 4h ago
         Date ddcTimeFinalRecipient3 = DateUtils.addHours(new Date(), 4 * -1);
         setDynamicDiscoveryTime(finalRecipient3, ddcTimeFinalRecipient3);
 
         //finalRecipient5, party4, certificate4
         //we expect the party and the certificate are added in the PMode and truststore
-        doLookupForFinalRecipient(finalRecipient5, partyName4, 5, 4, 3, 4);
+        doLookupForFinalRecipient(finalRecipient5, PARTY_NAME4, 5, 4, 3, 4);
         //we keep the final recipient5 discovery time to the current time
 
         //we expect 5 entries in the truststore and 4 entries the Pmode
@@ -2201,7 +6669,12 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         dynamicParty.setDynamic(true);
         dynamicParty.setBusinessProcess(configuration.getBusinessProcesses().getEntityId());
 
-        dynamicPartyDao.addIdentifiers(party, dynamicParty);
+        final Identifier referenceIdentifier = party.getIdentifiers().getFirst();
+        final DynamicIdentifier dynamicIdentifier = new DynamicIdentifier();
+        dynamicIdentifier.setPartyId(partyName);
+        dynamicIdentifier.setPartyIdType(referenceIdentifier.getPartyIdType().getEntityId());
+        dynamicIdentifier.setPartyIdTypeValue(referenceIdentifier.getPartyIdType().getValue());
+        dynamicParty.getIdentifiers().add(dynamicIdentifier);
 
         for (Process process : configuration.getBusinessProcesses().getProcesses()) {
             dynamicPartyDao.addInitiatorParties(party, dynamicParty, process);
@@ -2222,7 +6695,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         //id adds in the PMode the discovered party and it adds in the truststore the certificate of the discovered party
         assertNotNull(multiDomainPModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
 
-        String partyName = "party1";
+        String partyName = expectedDynamicPartyName(PARTY_NAME1);
         List<DynamicParty> all = dynamicPartyDao.findAll();
         Assertions.assertEquals(2, all.size());
         //check dynamic party is added in db
@@ -2303,8 +6776,9 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 
         // Configure the system to return the first certificate when doLookupForFinalRecipient is called
         String finalRecipient = "testRecipient";
-        String partyName = "party1";
-        DynamicDiscoveryServicePEPPOLConfigurationMockup.addParticipantConfiguration(finalRecipient, partyName,
+        String partyIdentifier = PARTY_NAME1;
+        String partyName = expectedDynamicPartyName(partyIdentifier);
+        DynamicDiscoveryServicePEPPOLConfigurationMockup.addParticipantConfiguration(finalRecipient, partyIdentifier,
                 "peppol-transport-as4-v2_0", new SMPProcessIdentifier("bdx:noprocess", "tc1"), cert1);
 
         // Call doLookupForFinalRecipient with the specific finalRecipient
@@ -2316,14 +6790,18 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         assertEquals(cert1.getSerialNumber(), storedCert.getSerialNumber(),
                 "The stored certificate should be the first certificate");
 
-        // reset all, but keep the truststore
-        initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+        // Rotate an existing party's certificate. uploadPMode would delete the party and
+        // leave an orphan alias, which is intentionally protected against reassignment.
+        final DynamicParty persistedOwner = dynamicPartyDao.findDynamicParty(partyName);
+        assertNotNull(persistedOwner);
         deleteAllFinalRecipients();
         refreshPmode();
         domibusLocalCacheService.clearAllCaches(false);
+        assertEquals(persistedOwner.getEntityId(), dynamicPartyDao.findDynamicParty(partyName).getEntityId());
+        assertNotNull(multiDomainPModeProvider.getPartyByName(partyName));
 
         // Configure the system to return the second certificate when doLookupForFinalRecipient is called
-        DynamicDiscoveryServicePEPPOLConfigurationMockup.addParticipantConfiguration(finalRecipient, partyName,
+        DynamicDiscoveryServicePEPPOLConfigurationMockup.addParticipantConfiguration(finalRecipient, partyIdentifier,
                 "peppol-transport-as4-v2_0", new SMPProcessIdentifier("bdx:noprocess", "tc1"), cert2);
 
         // Call doLookupForFinalRecipient again with the same finalRecipient
@@ -2334,5 +6812,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         assertNotNull(storedCert, "Certificate should be in the truststore");
         assertEquals(cert2.getSerialNumber(), storedCert.getSerialNumber(),
                 "The stored certificate should be the second certificate");
+        assertEquals(persistedOwner.getEntityId(), dynamicPartyDao.findDynamicParty(partyName).getEntityId(),
+                "Certificate rotation must update the same dynamic party");
     }
 }

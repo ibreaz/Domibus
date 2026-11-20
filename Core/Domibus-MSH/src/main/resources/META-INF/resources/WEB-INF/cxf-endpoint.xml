@@ -9,6 +9,7 @@
     <!--MSH Webservice client-->
     <jaxws:client id="{http://domibus.eu}msh-dispatch" name="{http://domibus.eu}msh-dispatch" createdFromAPI="true">
         <jaxws:outInterceptors>
+            <ref bean="as4SecurityProviderInterceptor"/>
             <ref bean="setPolicyOutInterceptor"/>
             <ref bean="httpHeaderOutInterceptor"/>
             <ref bean="messageOutgoingInterceptor"/>
@@ -17,12 +18,19 @@
             <ref bean="wss4JOutInterceptor"/>
         </jaxws:outInterceptors>
         <jaxws:inInterceptors>
+            <ref bean="as4SecurityProviderInterceptor"/>
             <ref bean="setSignatureAlgorithmInInterceptor"/>
             <ref bean="setPolicyInInterceptorClient"/>
             <ref bean="httpHeaderInInterceptor"/>
             <ref bean="propertyValueExchangeInterceptor"/>
             <ref bean="trustSenderInterceptor"/>
         </jaxws:inInterceptors>
+        <jaxws:inFaultInterceptors>
+            <ref bean="as4SecurityProviderInterceptor"/>
+        </jaxws:inFaultInterceptors>
+        <jaxws:outFaultInterceptors>
+            <ref bean="as4SecurityProviderInterceptor"/>
+        </jaxws:outFaultInterceptors>
         <jaxws:handlers>
             <ref bean="faultOutHandler"/>
         </jaxws:handlers>

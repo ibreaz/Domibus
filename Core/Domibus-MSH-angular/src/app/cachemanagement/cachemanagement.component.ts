@@ -5,7 +5,8 @@ import {
   Component,
   OnInit,
   TemplateRef,
-  ViewChild
+  ViewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import {ComponentName} from '../common/component-name-decorator';
 import mix from '../common/mixins/mixin.utils';
@@ -26,7 +27,9 @@ import {Server} from '../security/Server';
 @Component({
   templateUrl: './cachemanagement.component.html',
   styleUrls: ['./cachemanagement.component.css'],
-  providers: []
+  providers: [],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false
 })
 @ComponentName('Cache Management')
 export class CacheManagementComponent extends mix(BaseListComponent)

@@ -11,6 +11,7 @@ import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.security.KeyStore;
 import java.util.Collections;
+import java.security.Provider;
 
 public class KeyStoreContentInfo {
 
@@ -147,7 +148,19 @@ public class KeyStoreContentInfo {
                 '}';
     }
 
+    /** Loads store content using the existing default-provider and BC fallback behavior. */
     public KeyStore loadKeyStore() {
         return certificateHelper.getNewKeystore(type, getContent(), getPassword(), privateKeyPasswordProvider);
+    }
+
+    /**
+     * Loads store content with the caller's provider when it supports the type,
+     * without retrying another implementation after a load failure.
+     *
+     * @param provider the non-null provider selected for this application operation
+     * @return the loaded store; unsupported types retain normal JCA selection
+     */
+    public KeyStore loadKeyStore(Provider provider) {
+        return certificateHelper.getNewKeystore(getType(), getContent(), getPassword(), provider);
     }
 }

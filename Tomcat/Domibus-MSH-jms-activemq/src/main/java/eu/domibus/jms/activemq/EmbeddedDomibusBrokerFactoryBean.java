@@ -38,6 +38,12 @@ public class EmbeddedDomibusBrokerFactoryBean extends BrokerFactoryBean {
     public void afterPropertiesSet() throws Exception {
         super.afterPropertiesSet();
         BrokerService broker = getBroker();
+        if (broker.isUseShutdownHook()) {
+            LOGGER.warn("Embedded ActiveMQ broker [{}] has an independent JVM shutdown hook. " +
+                            "Set useShutdownHook=\"false\" on the broker in custom activemq.xml: " +
+                            "otherwise it can stop before Domibus finishes accepted work during Tomcat shutdown",
+                    broker.getBrokerName());
+        }
         if (broker.isStartAsync()) {
             // ActiveMQ records async startup exceptions instead of throwing them to Spring.
             // Release any acquired store lock on failure so another candidate can take over.

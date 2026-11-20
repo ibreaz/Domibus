@@ -6,7 +6,7 @@
 
     <groupId>eu.domibus</groupId>
     <artifactId>domibus</artifactId>
-    <version>5.2.4-JEE10-SNAPSHOT</version>
+    <version>6.0-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>Domibus MSH</name>
     <modules>
@@ -15,7 +15,7 @@
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!--!!Important!! Please update also the WSS4J, XmlSec and Saaj version in case you update the CXF version -->
-        <cxf.version>4.1.8</cxf.version>
+        <cxf.version>4.1.9</cxf.version>
         <jaxws-rt.version>4.0.3</jaxws-rt.version>
         <wss4j-ws-security.version>4.0.1-hsm.3</wss4j-ws-security.version>                    <!-- Fork location: https://ec.europa.eu/digital-building-blocks/code/scm/edelivery/domibus-custom-wss4j.git -->
         <xmlsec.version>4.0.4</xmlsec.version>
@@ -33,7 +33,7 @@
         <activemq.version>6.3.1</activemq.version>
         <aspectj.version>1.9.25.1</aspectj.version>
         <slf4j.version>2.0.17</slf4j.version>
-        <logback.version>1.5.38</logback.version>
+        <logback.version>1.6.5</logback.version>
         <angus-mail.version>2.0.5</angus-mail.version>
         <httpclient.version>4.5.14</httpclient.version>
         <httpclient5.version>5.6.4</httpclient5.version>
@@ -43,11 +43,11 @@
         <commons-collections4.version>4.5.0</commons-collections4.version>
         <commons-beanutils.version>1.11.0</commons-beanutils.version>
         <commons-codec.version>1.22.0</commons-codec.version>
-        <bouncycastle.version>1.85</bouncycastle.version>
+        <bouncycastle.version>1.86</bouncycastle.version>
         <quartz.version>2.5.2</quartz.version>
         <org.mapstruct.version>1.6.3</org.mapstruct.version>
         <jackson.version>2.21.7</jackson.version>
-        <jackson-databind.version>2.21.7</jackson-databind.version>
+        <jackson-databind.version>2.21.8</jackson-databind.version>
         <commons-test.version>4.3</commons-test.version>
         <freemarker.version>2.3.35</freemarker.version>
         <jakarta.mail.version>2.1.5</jakarta.mail.version>
@@ -71,7 +71,7 @@
         <hikaricp.version>7.0.2</hikaricp.version>
 
         <tomcat-embed.version>10.1.60</tomcat-embed.version>
-        <json-smart.version>2.6.0</json-smart.version>
+        <json-smart.version>2.6.1</json-smart.version>
         <xbean-spring.version>4.30</xbean-spring.version> <!-- see ticket EDELIVERY-10294 -->
 
         <maven-jar-plugin.version>3.5.0</maven-jar-plugin.version>
@@ -140,7 +140,7 @@
         <!--Uumds properties-->
         <maven-compiler-plugin.version>3.15.0</maven-compiler-plugin.version>
         <java-uuid-generator.version>5.2.0</java-uuid-generator.version>
-        <guava.version>33.6.0-jre</guava.version>
+        <guava.version>33.7.2-jre</guava.version>
         <opencsv.version>5.12.0</opencsv.version>
         <awaitility.version>4.3.0</awaitility.version>
         <org.reflections.version>0.10.2</org.reflections.version>
@@ -191,6 +191,7 @@
         <maven-release-plugin.version>3.3.1</maven-release-plugin.version>
         <junit.version>5.14.4</junit.version>
         <mockito.version>5.23.0</mockito.version>
+        <objenesis.version>3.6</objenesis.version>
         <maven-resources-plugin.version>3.5.0</maven-resources-plugin.version>
         <exec-maven-plugin.version>3.5.0</exec-maven-plugin.version>
         <hypersistence-tsid.version>2.1.4</hypersistence-tsid.version>
@@ -1309,6 +1310,12 @@
                 <version>${mockito.version}</version>
                 <scope>test</scope>
             </dependency>
+            <!-- CVE-2026-116486: objenesis < 3.6 (transitive via mockito-core) -->
+            <dependency>
+                <groupId>org.objenesis</groupId>
+                <artifactId>objenesis</artifactId>
+                <version>${objenesis.version}</version>
+            </dependency>
             <dependency>
                 <groupId>com.h2database</groupId>
                 <artifactId>h2</artifactId>
@@ -1352,6 +1359,17 @@
                 <artifactId>wiremock</artifactId>
                 <version>${wiremock.version}</version>
                 <scope>test</scope>
+            </dependency>
+            <!-- CVE-2026-113602: json-smart <= 2.6.0 (transitive via wiremock -> json-path) -->
+            <dependency>
+                <groupId>net.minidev</groupId>
+                <artifactId>json-smart</artifactId>
+                <version>${json-smart.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>net.minidev</groupId>
+                <artifactId>accessors-smart</artifactId>
+                <version>${json-smart.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.github.jknack</groupId>

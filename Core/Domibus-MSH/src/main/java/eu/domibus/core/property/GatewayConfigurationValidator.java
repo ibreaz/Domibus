@@ -1,5 +1,6 @@
 package eu.domibus.core.property;
 
+import eu.domibus.api.crypto.SecurityProviderService;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.multitenancy.DomibusTaskExecutor;
@@ -16,7 +17,6 @@ import eu.domibus.core.spring.DomibusResourceUtil;
 import eu.domibus.core.util.WarningUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.lang3.Strings;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -58,6 +58,13 @@ public class GatewayConfigurationValidator implements DomainsAware {
 
     @Autowired
     protected DomibusTaskExecutor domibusTaskExecutor;
+
+    private final SecurityProviderService securityProviderService;
+
+    /** Uses the configured provider selection when checking the sample configuration hash. */
+    public GatewayConfigurationValidator(SecurityProviderService securityProviderService) {
+        this.securityProviderService = securityProviderService;
+    }
 
     public void validateConfiguration() {
         LOG.info("Checking Domibus configuration");
@@ -167,13 +174,14 @@ public class GatewayConfigurationValidator implements DomainsAware {
         }
     }
 
+    /** Compares configuration content with the sample hash using the configured digest provider. */
     private void validateFileHash(String filename, String expectedHash) throws IOException {
         final DomibusConfigurationManagerSpi configurationProvider = DomibusConfigurationManagerSpiProvider.getConfigurationProvider();
         try {
             final DomibusResource resource = configurationProvider.getResource(filename, DomibusResourceType.DOMIBUS_PROPERTIES_FILE);
             final byte[] domibusPropertiesByteArray = new DomibusResourceUtil().domibusResourceToByteArray(resource);
 
-            String hash = DigestUtils.sha256Hex(domibusPropertiesByteArray);
+            String hash = securityProviderService.sha256Hex(domibusPropertiesByteArray);
             LOG.debug("Hash for [{}]: [{}]", filename, hash);
             if (hash.compareTo(expectedHash) == 0) {
                 warnOutput("SAMPLE CONFIGURATION FILE IS BEING USED - NOT FOR PRODUCTION USAGE " + filename);

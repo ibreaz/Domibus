@@ -20,6 +20,7 @@ import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
 import java.security.NoSuchProviderException;
 import java.security.UnrecoverableKeyException;
+import java.security.Provider;
 import java.security.cert.CertificateEncodingException;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
@@ -110,6 +111,52 @@ public class CertificateHelper {
 
     public KeyStore getNewKeystore(String type, String provider) throws KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException {
         return getNewKeystoreInternally(type, provider, null, null);
+    }
+
+    /**
+     * Creates an empty store with the supplied provider when it supports the type.
+     * Unsupported types, including JKS for BC, retain normal JCA selection.
+     *
+     * @param provider the non-null provider selected by the caller
+     * @return an initialized, empty store without changing the JVM provider list
+     */
+    public KeyStore getNewKeystore(String type, Provider provider) throws KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException {
+        return loadKeyStoreWithProvider(type, provider, null, null);
+    }
+
+    /**
+     * Loads content with the supplied provider when it supports the store type.
+     * Provider selection is final before loading: a wrong password, corrupt store
+     * or incompatible encoding fails instead of retrying with another provider.
+     *
+     * @param provider the non-null provider selected by the caller
+     * @return the loaded store; unsupported types retain normal JCA selection
+     * @throws CryptoException if the selected implementation cannot load the store
+     */
+    public KeyStore getNewKeystore(String type, byte[] content, String storePassword, Provider provider) {
+        try (InputStream stream = new ByteArrayInputStream(content)) {
+            return loadKeyStoreWithProvider(type, provider, stream, storePassword);
+        } catch (KeyStoreException | CertificateException | IOException | NoSuchAlgorithmException e) {
+            throw new CryptoException("Could not load store having type " + type, e);
+        }
+    }
+
+    /**
+     * Selects one implementation before loading; the caller owns and closes the
+     * input stream. A null stream creates an empty store.
+     */
+    private KeyStore loadKeyStoreWithProvider(String type, Provider provider, InputStream content, String storePassword) throws KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException {
+        KeyStore instance;
+        if (provider.getService("KeyStore", type) != null) {
+            instance = KeyStore.getInstance(type, provider);
+        } else {
+            LOG.debug("Provider [{}] does not support keystore type [{}], using the default provider", provider.getName(), type);
+            instance = KeyStore.getInstance(type);
+        }
+        // The JDK PKCS12 implementation requires an empty password instead of null.
+        char[] storePasswordChars = storePassword == null ? new char[0] : storePassword.toCharArray();
+        instance.load(content, storePasswordChars);
+        return instance;
     }
 
     private KeyStore loadWithFallbackToBouncyCastle(String type, byte[] content, String storePassword) {

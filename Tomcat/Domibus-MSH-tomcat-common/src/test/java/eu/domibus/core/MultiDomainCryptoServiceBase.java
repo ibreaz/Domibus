@@ -7,7 +7,7 @@ import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.pki.KeyStoreContentInfo;
 import eu.domibus.api.pki.KeystorePersistenceService;
 import eu.domibus.api.property.DomibusConfigurationService;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyManager;
 import eu.domibus.core.certificate.Certificate;
 import eu.domibus.core.certificate.CertificateDaoImpl;
 import eu.domibus.core.certificate.CertificateHelper;
@@ -20,6 +20,7 @@ import eu.domibus.test.common.PKIUtil;
 import org.apache.commons.collections.EnumerationUtils;
 import org.apache.commons.lang3.time.DateUtils;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -72,7 +73,7 @@ public class MultiDomainCryptoServiceBase extends AbstractTomcatTestIT {
     KeystorePersistenceService keystorePersistenceService;
 
     @Autowired
-    DomibusPropertyProvider domibusPropertyProvider;
+    DomibusPropertyManager domibusPropertyProvider;
 
     @Autowired
     KeystorePersistenceService getKeystorePersistenceService;
@@ -83,7 +84,8 @@ public class MultiDomainCryptoServiceBase extends AbstractTomcatTestIT {
     Domain domain;
     String location, back;
 
-    String backUpTruststoreLocation;
+    private String originalTruststoreLocation;
+    private KeyStoreContentInfo originalTruststore;
 
     @BeforeEach
     public final void doBefore() {
@@ -93,17 +95,29 @@ public class MultiDomainCryptoServiceBase extends AbstractTomcatTestIT {
         final LocalDateTime offset = localDateTime.minusDays(15);
         final LocalDateTime notification = localDateTime.minusDays(7);
         domainContextProvider.setCurrentDomain(DomainService.DEFAULT_DOMAIN);
+        // Preserve the shared store, including security-profile aliases, before installing the two-certificate fixture.
+        originalTruststoreLocation = domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_LOCATION);
+        originalTruststore = multiDomainCryptoService.getTrustStoreContent(domain);
+        originalTruststore.setFileName("gateway_truststore.p12");
         List<Certificate> certs2 = certificateDao.findExpiredToNotifyAsAlert(getDate(notification), getDate(offset));
         certificateDao.deleteAll(certs2);
 
         resetInitialTruststore();
+    }
 
-        // back-up initial trust file
-        if (backUpTruststoreLocation == null) {
-            backUpTruststoreLocation = domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_TRUSTSTORE_LOCATION);
-        } else {
-            domibusPropertyProvider.setProperty(DOMIBUS_SECURITY_TRUSTSTORE_LOCATION, backUpTruststoreLocation);
+    @AfterEach
+    public final void restoreTruststore() {
+        domainContextProvider.setCurrentDomain(domain);
+        domibusPropertyProvider.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_LOCATION, originalTruststoreLocation);
+        domibusPropertyProvider.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, originalTruststore.getPassword());
+        try {
+            multiDomainCryptoService.replaceTrustStore(domain, originalTruststore);
+        } catch (SameResourceCryptoException e) {
+            LOG.debug("Truststore entries are already restored", e);
         }
+        Assertions.assertTrue(securityUtil.areKeystoresIdentical(originalTruststore.loadKeyStore(),
+                multiDomainCryptoService.getTrustStore(domain)), "Restore all original truststore entries");
+        checkDiskFileinSyncWithMemoryStore();
     }
 
     Path getPath(String newStoreName) {

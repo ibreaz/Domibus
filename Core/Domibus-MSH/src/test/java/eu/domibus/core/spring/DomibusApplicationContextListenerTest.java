@@ -12,6 +12,7 @@ import eu.domibus.core.earchive.storage.EArchiveFileStorageProvider;
 import eu.domibus.core.jms.MessageListenerContainerInitializer;
 import eu.domibus.core.message.dictionary.StaticDictionaryService;
 import eu.domibus.core.metrics.JmsQueueCountSetScheduler;
+import eu.domibus.core.multitenancy.lock.SynchronizationService;
 import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;
 import eu.domibus.core.payload.persistence.PayloadPersistence;
 import eu.domibus.core.plugin.initializer.PluginInitializerProvider;
@@ -19,6 +20,7 @@ import eu.domibus.core.plugin.routing.BackendFilterInitializerService;
 import eu.domibus.core.plugin.routing.RoutingService;
 import eu.domibus.core.property.DomibusPropertyValidatorService;
 import eu.domibus.core.property.GatewayConfigurationValidator;
+import eu.domibus.core.pmode.provider.dynamicdiscovery.TruststoreReferenceReporter;
 import eu.domibus.core.scheduler.DomibusQuartzStarter;
 import eu.domibus.core.user.multitenancy.SuperUserManagementServiceImpl;
 import eu.domibus.core.user.ui.UserManagementServiceImpl;
@@ -27,6 +29,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.InOrder;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -96,6 +100,9 @@ public class DomibusApplicationContextListenerTest {
     GatewayConfigurationValidator gatewayConfigurationValidator;
 
     @Mock
+    TruststoreReferenceReporter truststoreReferenceReporter;
+
+    @Mock
     MultiDomainCryptoService multiDomainCryptoService;
 
     @Mock
@@ -119,6 +126,9 @@ public class DomibusApplicationContextListenerTest {
     @Mock
     ClusterNodeIdentifierService clusterNodeIdentifierService;
 
+    @Spy
+    SynchronizationService synchronizationService = new SynchronizationService(null, null);
+
     @Test
     public void onApplicationEventThatShouldBeDiscarded(@Mock ContextRefreshedEvent event,
             @Mock ApplicationContext applicationContext) {
@@ -131,6 +141,23 @@ public class DomibusApplicationContextListenerTest {
         verify(encryptionService, never()).initEncryption();
 
         verify(backendFilterInitializerService, never()).updateMessageFilters();
+    }
+
+    @Test
+    void reportTruststoreReferencesBeforeStartingConsumers() {
+        domibusApplicationContextListener.executeNonSynchronized(true);
+
+        InOrder order = inOrder(truststoreReferenceReporter, messageListenerContainerInitializer, domibusQuartzStarter);
+        order.verify(truststoreReferenceReporter).reportAtStartup();
+        order.verify(messageListenerContainerInitializer).initialize();
+        order.verify(domibusQuartzStarter).initialize();
+    }
+
+    @Test
+    void lightweightTestInitializationDoesNotRunStartupReport() {
+        domibusApplicationContextListener.executeNonSynchronized(false);
+
+        verifyNoInteractions(truststoreReferenceReporter);
     }
 
 }

@@ -1,5 +1,7 @@
 package eu.domibus.core.jms.recovery;
 
+import eu.domibus.api.jms.JMSManager;
+import eu.domibus.api.jms.JmsMessage;
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.ProcessingType;
 import eu.domibus.api.model.UserMessageLog;
@@ -14,8 +16,10 @@ import eu.domibus.messaging.MessageConstants;
 import eu.domibus.plugin.BackendConnector;
 import eu.domibus.plugin.Submission;
 import eu.domibus.plugin.handler.MessageRetriever;
+import eu.domibus.plugin.handler.MessageSubmitResult;
 import eu.domibus.plugin.handler.MessageSubmitter;
 import eu.domibus.test.common.SubmissionUtil;
+import org.aopalliance.intercept.MethodInterceptor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,6 +29,9 @@ import org.quartz.JobDetail;
 import org.quartz.JobExecutionContext;
 import org.quartz.Scheduler;
 import org.quartz.SchedulerContext;
+import org.springframework.aop.Advisor;
+import org.springframework.aop.framework.Advised;
+import org.springframework.aop.support.DefaultPointcutAdvisor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.config.AutowireCapableBeanFactory;
@@ -40,6 +47,7 @@ import javax.jms.TransactionRolledBackException;
 import java.io.InputStream;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.UUID;
@@ -52,7 +60,8 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.*;
 
 /**
- * Verifies that UnsentMessageSanitizingWorker schedules a persisted UserMessage for sending after a local JMS commit failure.
+ * Verifies that a persisted UserMessage is recovered by JmsRecoveryBatchProcessor (or by UnsentMessageSanitizingWorker
+ * when JMS recovery is disabled) after a local JMS commit failure during submission.
  *
  * @author Cosmin Baciu
  * @since 5.2.2
@@ -81,6 +90,9 @@ class SubmissionJmsCommitFailureIT extends AbstractJmsRecoveryIT {
     private TsidUtil tsidUtil;
 
     @Autowired
+    private JMSManager jmsManager;
+
+    @Autowired
     @Qualifier("jmsSender")
     private JmsTemplate jmsTemplate;
 
@@ -93,6 +105,8 @@ class SubmissionJmsCommitFailureIT extends AbstractJmsRecoveryIT {
     private String queueName;
 
     private String messageId;
+
+    private final List<Advisor> persistenceAdvisors = new ArrayList<>();
 
     @BeforeEach
     void prepareSubmissionCommitFailure() throws Exception {
@@ -111,6 +125,7 @@ class SubmissionJmsCommitFailureIT extends AbstractJmsRecoveryIT {
     @AfterEach
     void restoreSubmissionState() {
         try {
+            removePersistenceObservers();
             if (jmsRecoveryBrokerFaults != null) {
                 jmsRecoveryBrokerFaults.close();
                 while (jmsRecoveryBrokerFaults.receive(queueName) != null) {
@@ -129,7 +144,99 @@ class SubmissionJmsCommitFailureIT extends AbstractJmsRecoveryIT {
     }
 
     @Test
-    void sanitizerDispatchesCommittedSubmissionAfterSynchronizedJmsCommitFails() throws Exception {
+    void jmsRecoveryReplaysCommittedSubmissionAfterSynchronizedJmsCommitFails() throws Exception {
+        Submission submission = submissionUtil.createSubmission();
+        messageId = submission.getMessageId();
+        byte[] expectedPayload = readPayload(submission);
+        jmsRecoveryBrokerFaults.setBeforeCommit(() -> {
+            assertCommittedSubmission();
+            throw new TransactionRolledBackException("Injected local JMS commit failure after submission database commit");
+        });
+
+        MessageSubmitResult submitResult = messageSubmitter.submitMessage(submission, BACKEND_CONNECTOR_NAME);
+
+        assertEquals(1, jmsRecoveryBrokerFaults.getCommitAttempts());
+        Long messageEntityId = assertCommittedSubmission();
+        assertNotNull(submitResult);
+        assertEquals(messageId, submitResult.getAs4MessageId());
+        assertEquals(messageEntityId, submitResult.getMessageEntityId());
+        assertEquals(eu.domibus.common.MessageStatus.SEND_ENQUEUED, submitResult.getMessageStatus());
+        Submission storedSubmission = messageRetriever.browseMessage(messageId, eu.domibus.common.MSHRole.SENDING);
+        byte[] storedPayload = readPayload(storedSubmission);
+        assertArrayEquals(expectedPayload, storedPayload);
+        assertNull(jmsRecoveryBrokerFaults.receive(queueName), "The failed JMS transaction must not publish dispatch");
+
+        List<JmsRecoveryBatch> batches = inRecoveryTransaction(
+                () -> em.createQuery("select b from JmsRecoveryBatch b", JmsRecoveryBatch.class).getResultList());
+        assertEquals(1, batches.size());
+        assertEquals(messageId, batches.get(0).getMessageId());
+
+        jmsRecoveryBrokerFaults.setBeforeCommit(() -> { });
+        jmsRecoveryBatchProcessor.recoverPendingBatches(domainContextProvider.getCurrentDomain());
+
+        Message recoveredDispatch = jmsRecoveryBrokerFaults.receive(queueName);
+        assertNotNull(recoveredDispatch, "JMS recovery must publish the committed submission for dispatch");
+        assertEquals(messageId, recoveredDispatch.getStringProperty(MessageConstants.MESSAGE_ID));
+        assertEquals(messageEntityId.toString(), recoveredDispatch.getStringProperty(MessageConstants.MESSAGE_ENTITY_ID));
+        assertNull(jmsRecoveryBrokerFaults.receive(queueName), "One recovery execution must publish only one dispatch");
+        assertTrue(inRecoveryTransaction(
+                () -> em.createQuery("select b from JmsRecoveryBatch b", JmsRecoveryBatch.class).getResultList()).isEmpty());
+        assertFalse(jmsRecoveryCapture.isCaptureScopeOpen());
+    }
+
+    @Test
+    void nestedSubmissionInsideBoundOuterTransactionPreservesOuterRecoveryScope() throws Exception {
+        String outerMessageId = "incoming-outer-" + UUID.randomUUID() + "@domibus.eu";
+        Submission submission = submissionUtil.createSubmission();
+        messageId = submission.getMessageId();
+        byte[] expectedPayload = readPayload(submission);
+        jmsRecoveryBrokerFaults.setBeforeCommit(() -> {
+            assertCommittedSubmission();
+            throw new TransactionRolledBackException("Injected local JMS commit failure after outer transaction database commit");
+        });
+
+        final MessageSubmitResult[] nestedResultHolder = new MessageSubmitResult[1];
+        jmsRecoveryService.executeWithJmsRecovery(outerMessageId,
+                () -> new TransactionTemplate(platformTransactionManager).executeWithoutResult(status -> {
+                    jmsRecoveryCapture.bindToCurrentTransaction();
+                    try {
+                        nestedResultHolder[0] = messageSubmitter.submitMessage(submission, BACKEND_CONNECTOR_NAME);
+                    } catch (Exception e) {
+                        throw new RuntimeException(e);
+                    }
+                }),
+                failure -> { });
+
+        assertEquals(1, jmsRecoveryBrokerFaults.getCommitAttempts());
+        Long messageEntityId = assertCommittedSubmission();
+        assertNotNull(nestedResultHolder[0]);
+        assertEquals(messageId, nestedResultHolder[0].getAs4MessageId());
+        assertEquals(messageEntityId, nestedResultHolder[0].getMessageEntityId());
+        Submission storedSubmission = messageRetriever.browseMessage(messageId, eu.domibus.common.MSHRole.SENDING);
+        assertArrayEquals(expectedPayload, readPayload(storedSubmission));
+        assertNull(jmsRecoveryBrokerFaults.receive(queueName), "The failed JMS transaction must not publish dispatch");
+
+        List<JmsRecoveryBatch> batches = inRecoveryTransaction(
+                () -> em.createQuery("select b from JmsRecoveryBatch b", JmsRecoveryBatch.class).getResultList());
+        assertEquals(1, batches.size());
+        assertEquals(outerMessageId, batches.get(0).getMessageId());
+
+        jmsRecoveryBrokerFaults.setBeforeCommit(() -> { });
+        jmsRecoveryBatchProcessor.recoverPendingBatches(domainContextProvider.getCurrentDomain());
+
+        Message recoveredDispatch = jmsRecoveryBrokerFaults.receive(queueName);
+        assertNotNull(recoveredDispatch, "Outer JMS recovery scope must publish the nested submission for dispatch");
+        assertEquals(messageId, recoveredDispatch.getStringProperty(MessageConstants.MESSAGE_ID));
+        assertEquals(messageEntityId.toString(), recoveredDispatch.getStringProperty(MessageConstants.MESSAGE_ENTITY_ID));
+        assertNull(jmsRecoveryBrokerFaults.receive(queueName));
+        assertTrue(inRecoveryTransaction(
+                () -> em.createQuery("select b from JmsRecoveryBatch b", JmsRecoveryBatch.class).getResultList()).isEmpty());
+        assertFalse(jmsRecoveryCapture.isCaptureScopeOpen());
+    }
+
+    @Test
+    void sanitizerDispatchesCommittedSubmissionAfterSynchronizedJmsCommitFailsWhenJmsRecoveryDisabled() throws Exception {
+        setRecoveryProperty(DOMIBUS_JMS_RECOVERY_ENABLED, "false");
         Submission submission = submissionUtil.createSubmission();
         messageId = submission.getMessageId();
         byte[] expectedPayload = readPayload(submission);
@@ -158,6 +265,142 @@ class SubmissionJmsCommitFailureIT extends AbstractJmsRecoveryIT {
         assertEquals(messageEntityId.toString(), recoveredDispatch.getStringProperty(MessageConstants.MESSAGE_ENTITY_ID));
         assertNull(jmsRecoveryBrokerFaults.receive(queueName), "One sanitizer execution must publish only one dispatch");
         assertFalse(jmsRecoveryCapture.isCaptureScopeOpen());
+    }
+
+    @Test
+    void rethrowsPostCommitExceptionAndRetainsSubmissionForSanitizerWhenRecoveryCannotBePersisted() throws Exception {
+        Submission submission = submissionUtil.createSubmission();
+        messageId = submission.getMessageId();
+        byte[] expectedPayload = readPayload(submission);
+        jmsRecoveryBrokerFaults.setBeforeCommit(() -> {
+            assertCommittedSubmission();
+            throw new TransactionRolledBackException("Injected local JMS commit failure after submission database commit");
+        });
+        observePersistence("saveRecoveryBatch", invocation -> {
+            throw new IllegalStateException("Simulated JMS recovery persistence failure");
+        });
+
+        JmsPostCommitException failure = assertThrows(JmsPostCommitException.class,
+                () -> messageSubmitter.submitMessage(submission, BACKEND_CONNECTOR_NAME));
+
+        assertFalse(failure.isRecoveryPersisted());
+        assertInstanceOf(SynchedLocalTransactionFailedException.class, failure.getCause());
+        assertEquals(1, failure.getCause().getSuppressed().length);
+        assertInstanceOf(IllegalStateException.class, failure.getCause().getSuppressed()[0]);
+        assertEquals(1, jmsRecoveryBrokerFaults.getCommitAttempts());
+
+        Long messageEntityId = assertCommittedSubmission();
+        Submission storedSubmission = messageRetriever.browseMessage(messageId, eu.domibus.common.MSHRole.SENDING);
+        assertArrayEquals(expectedPayload, readPayload(storedSubmission));
+        assertNull(jmsRecoveryBrokerFaults.receive(queueName), "The failed JMS transaction must not publish dispatch");
+        assertTrue(inRecoveryTransaction(
+                () -> em.createQuery("select b from JmsRecoveryBatch b", JmsRecoveryBatch.class).getResultList()).isEmpty());
+
+        jmsRecoveryBrokerFaults.setBeforeCommit(() -> { });
+        UnsentMessageSanitizingWorker unsentMessageSanitizingWorker = createSanitizerAfterEligibilityThreshold();
+        executeSanitizer(unsentMessageSanitizingWorker);
+
+        Message recoveredDispatch = jmsRecoveryBrokerFaults.receive(queueName);
+        assertNotNull(recoveredDispatch, "The sanitizer must publish the committed submission when recovery batch persistence failed");
+        assertEquals(messageId, recoveredDispatch.getStringProperty(MessageConstants.MESSAGE_ID));
+        assertEquals(messageEntityId.toString(), recoveredDispatch.getStringProperty(MessageConstants.MESSAGE_ENTITY_ID));
+        assertNull(jmsRecoveryBrokerFaults.receive(queueName));
+        assertFalse(jmsRecoveryCapture.isCaptureScopeOpen());
+    }
+
+    @Test
+    void nestedSubmissionInRequiresNewTransactionPreservesOuterRecoveryScope() throws Exception {
+        String outerMessageId = "outer-requires-new-" + UUID.randomUUID() + "@domibus.eu";
+        Submission nestedSubmission = submissionUtil.createSubmission();
+        messageId = nestedSubmission.getMessageId();
+        jmsRecoveryBrokerFaults.setBeforeCommit(() -> {
+            // Attempt 1 is the nested REQUIRES_NEW submission's JMS commit (allow it to succeed).
+            // Attempt 2 is the outer transaction's JMS commit (fail it to prove outer recovery stayed intact).
+            if (jmsRecoveryBrokerFaults.getCommitAttempts() == 2) {
+                throw new TransactionRolledBackException("Injected local JMS commit failure on outer transaction after REQUIRES_NEW submission");
+            }
+        });
+
+        TransactionTemplate outerTransaction = new TransactionTemplate(platformTransactionManager);
+        outerTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRED);
+        TransactionTemplate requiresNewTransaction = new TransactionTemplate(platformTransactionManager);
+        requiresNewTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+
+        jmsRecoveryService.executeWithJmsRecovery(outerMessageId, () -> outerTransaction.executeWithoutResult(status -> {
+            jmsRecoveryCapture.bindToCurrentTransaction();
+            JmsMessage outerBefore = new JmsMessage();
+            outerBefore.setContent("outer-before");
+            outerBefore.setProperty("messageId", "outer-before");
+            jmsManager.sendMessageToQueue(outerBefore, queueName);
+
+            requiresNewTransaction.executeWithoutResult(nestedStatus -> {
+                try {
+                    messageSubmitter.submitMessage(nestedSubmission, BACKEND_CONNECTOR_NAME);
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+            });
+
+            JmsMessage outerAfter = new JmsMessage();
+            outerAfter.setContent("outer-after");
+            outerAfter.setProperty("messageId", "outer-after");
+            jmsManager.sendMessageToQueue(outerAfter, queueName);
+        }), failure -> {
+            assertTrue(failure.isRecoveryPersisted(), "Outer transaction recovery batch must be persisted");
+        });
+
+        assertEquals(2, jmsRecoveryBrokerFaults.getCommitAttempts());
+        Long nestedEntityId = assertCommittedSubmission();
+
+        Message publishedNestedDispatch = jmsRecoveryBrokerFaults.receive(queueName);
+        assertNotNull(publishedNestedDispatch, "Nested REQUIRES_NEW submission must publish its dispatch independently");
+        assertEquals(messageId, publishedNestedDispatch.getStringProperty(MessageConstants.MESSAGE_ID));
+        assertEquals(nestedEntityId.toString(), publishedNestedDispatch.getStringProperty(MessageConstants.MESSAGE_ENTITY_ID));
+        assertNull(jmsRecoveryBrokerFaults.receive(queueName), "Outer failed JMS transaction must not publish its messages yet");
+
+        List<JmsRecoveryBatch> batches = inRecoveryTransaction(
+                () -> em.createQuery("select b from JmsRecoveryBatch b", JmsRecoveryBatch.class).getResultList());
+        assertEquals(1, batches.size(), "Outer recovery scope must not be invalidated by REQUIRES_NEW nested submission");
+        assertEquals(outerMessageId, batches.get(0).getMessageId());
+
+        jmsRecoveryBrokerFaults.setBeforeCommit(() -> { });
+        jmsRecoveryBatchProcessor.recoverPendingBatches(domainContextProvider.getCurrentDomain());
+
+        Message recoveredOuterBefore = jmsRecoveryBrokerFaults.receive(queueName);
+        assertNotNull(recoveredOuterBefore, "Outer message sent before REQUIRES_NEW must be recovered");
+        assertEquals("outer-before", recoveredOuterBefore.getStringProperty("messageId"));
+
+        Message recoveredOuterAfter = jmsRecoveryBrokerFaults.receive(queueName);
+        assertNotNull(recoveredOuterAfter, "Outer message sent after REQUIRES_NEW must be recovered");
+        assertEquals("outer-after", recoveredOuterAfter.getStringProperty("messageId"));
+
+        assertNull(jmsRecoveryBrokerFaults.receive(queueName), "REQUIRES_NEW submission message must not be replayed as part of outer batch");
+        assertFalse(jmsRecoveryCapture.isCaptureScopeOpen());
+    }
+
+    private void observePersistence(String methodName, MethodInterceptor methodInterceptor) {
+        Thread testThread = Thread.currentThread();
+        Advisor advisor = new DefaultPointcutAdvisor((MethodInterceptor) invocation -> {
+            if (Thread.currentThread() == testThread && (methodName == null || methodName.equals(invocation.getMethod().getName()))) {
+                return methodInterceptor.invoke(invocation);
+            }
+            return invocation.proceed();
+        });
+        Advised advised = assertInstanceOf(Advised.class, jmsRecoveryPersistenceService);
+        advised.addAdvisor(0, advisor);
+        persistenceAdvisors.add(advisor);
+    }
+
+    private void removePersistenceObservers() {
+        if (persistenceAdvisors.isEmpty()) {
+            return;
+        }
+        Advised advised = assertInstanceOf(Advised.class, jmsRecoveryPersistenceService);
+        for (Advisor advisor : persistenceAdvisors) {
+            boolean removed = advised.removeAdvisor(advisor);
+            assertTrue(removed);
+        }
+        persistenceAdvisors.clear();
     }
 
     private Long assertCommittedSubmission() {

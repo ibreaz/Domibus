@@ -11,7 +11,18 @@ import eu.domibus.api.jms.DomibusJMSException;
  */
 public class JmsPostCommitException extends DomibusJMSException {
 
+    private final boolean recoveryPersisted;
+
     public JmsPostCommitException(Throwable cause) {
+        this(cause, false);
+    }
+
+    public JmsPostCommitException(Throwable cause, boolean recoveryPersisted) {
         super(cause);
+        this.recoveryPersisted = recoveryPersisted;
+    }
+
+    public boolean isRecoveryPersisted() {
+        return recoveryPersisted;
     }
 }

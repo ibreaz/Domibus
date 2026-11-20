@@ -74,7 +74,7 @@ public class DomibusVersionComparator implements Comparator<String> {
         int coreComparison = compareSegments(StringUtils.substringBefore(sanitizedVersion1, QUALIFIER_SEPARATOR),
                 StringUtils.substringBefore(sanitizedVersion2, QUALIFIER_SEPARATOR), DOT_SEPARATOR_PATTERN);
         if (coreComparison != 0) {
-            LOG.trace("Numeric core comparison between [{}] and [{}] returned [{}].", version1, version2, coreComparison);
+            LOG.info("Numeric core comparison between [{}] and [{}] returned [{}].", version1, version2, coreComparison);
             return coreComparison;
         }
         return compareQualifiers(StringUtils.substringAfter(sanitizedVersion1, QUALIFIER_SEPARATOR),

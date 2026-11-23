@@ -27,7 +27,7 @@ import static org.mockito.Mockito.when;
 public class DomibusApplicationInitializerCharacterEncodingTest {
 
     @Test
-    public void configureCharacterEncoding_registersUtf8FilterOnAllRequests() throws Exception {
+    public void configureCharacterEncoding_registersUtf8FilterOnTheConsoleRestEndpointsOnly() throws Exception {
         ServletContext servletContext = mock(ServletContext.class);
         FilterRegistration.Dynamic registration = mock(FilterRegistration.Dynamic.class);
         when(servletContext.addFilter(eq(DomibusApplicationInitializer.CHARACTER_ENCODING_FILTER_NAME), any(Filter.class))).thenReturn(registration);
@@ -36,7 +36,7 @@ public class DomibusApplicationInitializerCharacterEncodingTest {
 
         ArgumentCaptor<Filter> filterCaptor = ArgumentCaptor.forClass(Filter.class);
         verify(servletContext).addFilter(eq(DomibusApplicationInitializer.CHARACTER_ENCODING_FILTER_NAME), filterCaptor.capture());
-        verify(registration).addMappingForUrlPatterns(any(), eq(false), eq("/*"));
+        verify(registration).addMappingForUrlPatterns(any(), eq(false), eq("/rest/*"));
 
         Filter filter = filterCaptor.getValue();
 
@@ -59,6 +59,6 @@ public class DomibusApplicationInitializerCharacterEncodingTest {
 
         new DomibusApplicationInitializer().configureCharacterEncoding(servletContext);
 
-        verify(registration).addMappingForUrlPatterns(eq(EnumSet.of(DispatcherType.REQUEST)), anyBoolean(), eq("/*"));
+        verify(registration).addMappingForUrlPatterns(eq(EnumSet.of(DispatcherType.REQUEST)), anyBoolean(), eq("/rest/*"));
     }
 }

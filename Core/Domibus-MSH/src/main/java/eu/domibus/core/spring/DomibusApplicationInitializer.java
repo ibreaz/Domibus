@@ -37,6 +37,8 @@ public class DomibusApplicationInitializer implements WebApplicationInitializer 
 
     protected static final String CHARACTER_ENCODING_FILTER_NAME = "characterEncodingFilter";
 
+    protected static final String CHARACTER_ENCODING_URL_PATTERN = "/rest/*";
+
     @Override
     public void onStartup(ServletContext servletContext) throws ServletException {
         // Disable logback's automatic LogbackServletContextListener so that Domibus
@@ -96,13 +98,11 @@ public class DomibusApplicationInitializer implements WebApplicationInitializer 
         configureMetrics(servletContext);
     }
 
-    /**
-     * WebLogic and WildFly decode the requests without charset as ISO-8859-1.
-     */
     protected void configureCharacterEncoding(ServletContext servletContext) {
         CharacterEncodingFilter characterEncodingFilter = new CharacterEncodingFilter(StandardCharsets.UTF_8.name());
         FilterRegistration.Dynamic registration = servletContext.addFilter(CHARACTER_ENCODING_FILTER_NAME, characterEncodingFilter);
-        registration.addMappingForUrlPatterns(EnumSet.of(REQUEST), false, "/*");
+        registration.addMappingForUrlPatterns(EnumSet.of(REQUEST), false, CHARACTER_ENCODING_URL_PATTERN);
+        LOG.info("Requests to [{}] without charset are decoded as UTF-8", CHARACTER_ENCODING_URL_PATTERN);
     }
 
     protected void configureMetrics(ServletContext servletContext) {

@@ -9,7 +9,6 @@ import org.springframework.stereotype.Service;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Service
 public class DomibusIOUtilImpl implements DomibusIOUtil {
@@ -22,9 +21,9 @@ public class DomibusIOUtilImpl implements DomibusIOUtil {
     @Override
     public List<String> readLines(InputStream inputStream, String source) {
         try {
-            return PropertiesFileDecoder.decode(inputStream, source).lines().collect(Collectors.toList());
+            return PropertiesFileDecoder.decodeLines(inputStream, source);
         } catch (IOException e) {
-            throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "Could not read input stream as lines", e);
+            throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "Could not read the lines of [" + source + "]", e);
         } finally {
             try {
                 inputStream.close();

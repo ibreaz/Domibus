@@ -165,7 +165,7 @@ public class DomibusPropertyManagerImpl extends DomibusPropertyProviderImpl impl
         final DomibusConfigurationManagerSpi configurationProvider = DomibusConfigurationManagerSpiProvider.getConfigurationProvider();
         try (DomibusResource domibusResource = configurationProvider.getResource(propertiesFilePath, propertiesFilePath);
              InputStream inputStream = domibusResource.getInputStream()) {
-            Properties properties = PropertiesFileDecoder.load(inputStream, propertiesFilePath);
+            Properties properties = PropertiesFileDecoder.load(inputStream, StringUtils.defaultIfBlank(domibusResource.getLocation(), propertiesFilePath));
             String propertySourceName = getSourceName(propertiesFilePath);
             DomibusPropertiesPropertySource newPropertySource = new DomibusPropertiesPropertySource(propertySourceName, properties);
             propertySources.addAfter(SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME, newPropertySource);

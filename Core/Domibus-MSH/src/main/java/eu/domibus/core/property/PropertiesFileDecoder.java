@@ -14,20 +14,22 @@ import java.net.SocketException;
 import java.net.UnknownHostException;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
-import java.nio.charset.CodingErrorAction;
+import java.nio.charset.CharsetDecoder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Properties;
+import java.util.stream.Collectors;
 
 /**
- * Reads properties files as UTF-8, or the whole file as ISO-8859-1 if it is not valid UTF-8 (like {@link java.util.PropertyResourceBundle}).
+ * Reads properties files line by line: each line as UTF-8, or as ISO-8859-1 if that line is not valid UTF-8.
+ * A line in one encoding therefore never changes how the other lines are read.
  *
  * @since 6.0
  */
 public final class PropertiesFileDecoder {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(PropertiesFileDecoder.class);
-
-    private static final String UTF_8_BOM = "﻿";
 
     private static final String UTF_8_BOM_AS_ISO_8859_1 = "ï»¿";
 
@@ -36,35 +38,47 @@ public final class PropertiesFileDecoder {
     private PropertiesFileDecoder() {
     }
 
-    public static String decode(byte[] content, String source) {
-        if (content == null || content.length == 0) {
-            return "";
+    /**
+     * @param source the file name, for the logs
+     * @return the lines, without their line terminators ('\n', '\r' or "\r\n", as for {@link Properties#load(java.io.Reader)})
+     */
+    public static List<String> decodeLines(InputStream inputStream, String source) throws IOException {
+        final String sourceName = StringUtils.defaultIfBlank(source, UNKNOWN_SOURCE);
+        // ISO-8859-1 maps each byte to one character: each line can be turned back into its bytes to be decoded as UTF-8
+        List<String> lines = new String(inputStream.readAllBytes(), StandardCharsets.ISO_8859_1).lines()
+                .collect(Collectors.toCollection(ArrayList::new));
+        if (!lines.isEmpty() && lines.get(0).startsWith(UTF_8_BOM_AS_ISO_8859_1)) {
+            LOG.debug("Removed the UTF-8 byte order mark at the start of the properties file [{}]", sourceName);
+            lines.set(0, lines.get(0).substring(UTF_8_BOM_AS_ISO_8859_1.length()));
         }
-        int invalidOffset = invalidUtf8Offset(content);
-        if (invalidOffset < 0) {
-            return StringUtils.removeStart(new String(content, StandardCharsets.UTF_8), UTF_8_BOM);
-        }
-        // the line content is not logged: it may be a password
-        LOG.warn("The properties file [{}] is not valid UTF-8 (first invalid byte on line [{}]): the whole file is read as ISO-8859-1. " +
-                        "Save the file as UTF-8 to make sure all the special characters are read correctly.",
-                StringUtils.defaultIfBlank(source, UNKNOWN_SOURCE), lineNumber(content, invalidOffset));
-        return StringUtils.removeStart(new String(content, StandardCharsets.ISO_8859_1), UTF_8_BOM_AS_ISO_8859_1);
-    }
 
-    public static String decode(InputStream inputStream, String source) throws IOException {
-        return decode(inputStream.readAllBytes(), source);
+        // reports the invalid input (the decoders of String replace it)
+        CharsetDecoder utf8Decoder = StandardCharsets.UTF_8.newDecoder();
+        List<String> iso88591Lines = new ArrayList<>();
+        for (int i = 0; i < lines.size(); i++) {
+            try {
+                lines.set(i, utf8Decoder.decode(ByteBuffer.wrap(lines.get(i).getBytes(StandardCharsets.ISO_8859_1))).toString());
+            } catch (CharacterCodingException e) {
+                // the line stays read as ISO-8859-1; its content is not logged: it may be a password
+                LOG.debug("Line [{}] of the properties file [{}] is not valid UTF-8: it is read as ISO-8859-1", i + 1, sourceName, e);
+                iso88591Lines.add((i + 1) + " (" + describeLine(lines, i) + ")");
+            }
+        }
+
+        if (iso88591Lines.isEmpty()) {
+            LOG.debug("Read the [{}] lines of the properties file [{}] as UTF-8", lines.size(), sourceName);
+        } else {
+            LOG.warn("The properties file [{}] is not valid UTF-8 on the lines {}: these lines are read as ISO-8859-1. " +
+                            "Save the file as UTF-8 to make sure all the special characters are read correctly.",
+                    sourceName, iso88591Lines);
+        }
+        return lines;
     }
 
     public static Properties load(InputStream inputStream, String source) throws IOException {
         Properties properties = new Properties();
-        load(properties, inputStream, source);
+        properties.load(new StringReader(String.join("\n", decodeLines(inputStream, source))));
         return properties;
-    }
-
-    private static void load(Properties properties, InputStream inputStream, String source) throws IOException {
-        try (StringReader reader = new StringReader(decode(inputStream, source))) {
-            properties.load(reader);
-        }
     }
 
     /**
@@ -74,28 +88,26 @@ public final class PropertiesFileDecoder {
         return new DecodingPropertiesFactoryBean();
     }
 
-    static int invalidUtf8Offset(byte[] content) {
-        ByteBuffer buffer = ByteBuffer.wrap(content);
-        try {
-            StandardCharsets.UTF_8.newDecoder()
-                    .onMalformedInput(CodingErrorAction.REPORT)
-                    .onUnmappableCharacter(CodingErrorAction.REPORT)
-                    .decode(buffer);
-            return -1;
-        } catch (CharacterCodingException e) {
-            // the decoder stops at the malformed sequence
-            return buffer.position();
+    /**
+     * "comment" or "property [name]", the name being found by {@link Properties#load(java.io.Reader)}
+     * from the start of the property (a line ending with an odd number of backslashes continues on the next line).
+     */
+    private static String describeLine(List<String> lines, int index) {
+        int start = index;
+        while (start > 0 && continuesOnNextLine(lines.get(start - 1))) {
+            start--;
         }
+        Properties properties = new Properties();
+        try {
+            properties.load(new StringReader(String.join("\n", lines.subList(start, index + 1))));
+        } catch (IOException | IllegalArgumentException e) {
+            LOG.trace("Could not find the property of line [{}]", index + 1, e);
+        }
+        return properties.stringPropertyNames().stream().findFirst().map(name -> "property [" + name + "]").orElse("comment");
     }
 
-    static int lineNumber(byte[] content, int offset) {
-        int line = 1;
-        for (int i = 0; i < offset && i < content.length; i++) {
-            if (content[i] == '\n') {
-                line++;
-            }
-        }
-        return line;
+    private static boolean continuesOnNextLine(String line) {
+        return (line.length() - StringUtils.stripEnd(line, "\\").length()) % 2 == 1;
     }
 
     /**
@@ -128,21 +140,23 @@ public final class PropertiesFileDecoder {
         @Override
         protected void loadProperties(Properties props) throws IOException {
             if (locations == null) {
+                LOG.debug("No properties file to load");
                 return;
             }
             for (Resource location : locations) {
-                LOG.trace("Loading properties file from [{}]", location);
                 try (InputStream inputStream = location.getInputStream()) {
                     if (StringUtils.endsWithIgnoreCase(location.getFilename(), ".xml")) {
+                        LOG.debug("Loading the XML properties file [{}]", location);
                         props.loadFromXML(inputStream);
                     } else {
-                        load(props, inputStream, location.getDescription());
+                        LOG.debug("Loading the properties file [{}]", location);
+                        props.putAll(load(inputStream, location.getDescription()));
                     }
                 } catch (FileNotFoundException | UnknownHostException | SocketException ex) {
                     if (!ignoreResourceNotFound) {
                         throw ex;
                     }
-                    LOG.debug("Properties resource not found: [{}]", ex.getMessage());
+                    LOG.debug("Properties file [{}] not found: it is ignored", location, ex);
                 }
             }
         }

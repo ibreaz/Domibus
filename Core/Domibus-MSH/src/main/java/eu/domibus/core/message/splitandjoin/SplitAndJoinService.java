@@ -22,6 +22,8 @@ public interface SplitAndJoinService {
 
     void createUserFragmentsFromSourceFile(String sourceMessageFileName, SOAPMessage sourceMessageRequest, UserMessage userMessage, String contentTypeString, boolean compression, ProcessingType processingType);
 
+    void handleSourceMessageSplitFailure(long sourceEntityId, int previousSendAttempts, Throwable failure);
+
     void sendSignalError(String messageId, String ebMS3ErrorCode, String errorDetail, MessageExchangeConfiguration exchangeConfig);
 
     /**

@@ -103,9 +103,17 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
     }
 
     public List<Long> findRetryMessages(final long minEntityId, final long maxEntityId, final int maxMessageCount) {
-        MessageStatusEntity statusEntity = messageStatusDao.findByValue(MessageStatus.WAITING_FOR_RETRY);
-
         TypedQuery<Long> query = this.em.createNamedQuery("UserMessageLog.findRetryMessages", Long.class);
+        return findRetryMessages(query, minEntityId, maxEntityId, maxMessageCount);
+    }
+
+    public List<Long> findSplitRetryMessages(long minEntityId, long maxEntityId, int maxMessageCount) {
+        TypedQuery<Long> query = em.createNamedQuery("UserMessageLog.findSplitRetryMessages", Long.class);
+        return findRetryMessages(query, minEntityId, maxEntityId, maxMessageCount);
+    }
+
+    private List<Long> findRetryMessages(TypedQuery<Long> query, long minEntityId, long maxEntityId, int maxMessageCount) {
+        MessageStatusEntity statusEntity = messageStatusDao.findByValue(MessageStatus.WAITING_FOR_RETRY);
         query.setParameter("MIN_ENTITY_ID", minEntityId);
         query.setParameter("MAX_ENTITY_ID", maxEntityId);
         query.setParameter("WAITING_FOR_RETRY_ID", statusEntity.getEntityId());

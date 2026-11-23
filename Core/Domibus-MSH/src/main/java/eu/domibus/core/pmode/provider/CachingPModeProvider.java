@@ -818,19 +818,26 @@ public abstract class CachingPModeProvider extends PModeProvider {
     }
 
     @Override
+    public List<LegConfiguration> findAllLegConfigurations() {
+        return new ArrayList<>(doGetConfiguration().getBusinessProcesses().getLegConfigurations());
+    }
+
+    @Override
     public int getMaxRetryTimeout(eu.domibus.api.model.ProcessingType processingType) {
-        final List<Process> processes = getConfiguration().getBusinessProcesses().getProcesses().stream()
+        final Configuration configuration = getConfiguration();
+
+        final List<Process> processes = configuration.getBusinessProcesses().getProcesses().stream()
                 .filter(process -> getProcessingType(process) == processingType)
-                .collect(Collectors.toList());
+                .toList();
 
         final Set<LegConfiguration> legConfigurations = new HashSet<>();
 
-        getAllLegConfigurations().values().stream().forEach(legConfigurationList -> {
-            legConfigurationList.stream().filter(legConfiguration -> {
-                // keep only leg configurations that match the selected processes
-                return processes.stream().anyMatch(process -> process.getLegs().stream()
-                        .anyMatch(leg -> StringUtils.equals(leg.getName(), legConfiguration.getName())));
-            }).forEach(legConfigurations::add);
+        // keep only leg configurations that match the selected processes
+        configuration.getBusinessProcesses().getLegConfigurations().forEach(legConfiguration -> {
+            if (processes.stream().anyMatch(process -> process.getLegs().stream()
+                    .anyMatch(leg -> StringUtils.equals(leg.getName(), legConfiguration.getName())))) {
+                legConfigurations.add(legConfiguration);
+            }
         });
 
         int maxRetry = legConfigurations.stream()

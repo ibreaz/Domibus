@@ -2,7 +2,6 @@ package eu.domibus.core.message.splitandjoin;
 
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.MessageStatus;
-import eu.domibus.api.model.MessageStatusEntity;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.model.splitandjoin.MessageGroupEntity;
 import eu.domibus.core.dao.BasicDao;
@@ -20,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.persistence.Query;
 import jakarta.persistence.TypedQuery;
+
 import java.util.Collections;
 import java.util.List;
 
@@ -86,10 +86,8 @@ public class MessageGroupDao extends BasicDao<MessageGroupEntity> {
         TypedQuery<MessageGroupEntity> query = this.em.createNamedQuery("MessageGroupEntity.findSendNonExpiredOrRejected", MessageGroupEntity.class);
         query.setParameter("MSH_ROLE", MSHRole.SENDING);
 
-        MessageStatusEntity sendEnqueuedStatusEntity = messageStatusDao.findByValue(MessageStatus.SEND_ENQUEUED);
-        MessageStatusEntity readyToPullStatusEntity = messageStatusDao.findByValue(MessageStatus.READY_TO_PULL);
-        query.setParameter("SEND_ENQUEUED_STATUS_ID", sendEnqueuedStatusEntity.getEntityId());
-        query.setParameter("READY_TO_PULL_STATUS_ID", readyToPullStatusEntity.getEntityId());
+        query.setParameter("SOURCE_STATUS_IDS", messageStatusDao.getEntityIdsOf(List.of(
+                MessageStatus.SEND_ENQUEUED, MessageStatus.READY_TO_PULL, MessageStatus.WAITING_FOR_RECEIPT)));
 
         return query.getResultList();
     }
@@ -131,6 +129,10 @@ public class MessageGroupDao extends BasicDao<MessageGroupEntity> {
         groupEntity.incrementSentFragments();
         update(groupEntity);
         return groupEntity;
+    }
+
+    public boolean hasGroupForSource(long sourceEntityId) {
+        return !findGroupIdsBySourceMessageIds(List.of(sourceEntityId)).isEmpty();
     }
 
     public List<Long> findGroupIdsBySourceMessageIds(List<Long> sourceMessageIds) {

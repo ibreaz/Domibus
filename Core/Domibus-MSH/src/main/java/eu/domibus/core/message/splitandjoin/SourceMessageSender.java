@@ -37,7 +37,6 @@ import jakarta.xml.soap.SOAPMessage;
 import jakarta.xml.ws.soap.SOAPFaultException;
 
 import java.sql.Timestamp;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
@@ -51,6 +50,7 @@ import java.util.Set;
 public class SourceMessageSender implements MessageSender {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(SourceMessageSender.class);
+    private static final Set<MessageStatus> ALLOWED_STATUSES = Set.of(MessageStatus.SEND_ENQUEUED, MessageStatus.WAITING_FOR_RETRY, MessageStatus.READY_TO_PULL);
 
     @Autowired
     private PModeProvider pModeProvider;
@@ -88,11 +88,23 @@ public class SourceMessageSender implements MessageSender {
     @Override
     public Set<MessageStatus> getAllowedStatusesForSending() {
         // Source messages are sent to the local endpoint when SEND_ENQUEUED or WAITING_FOR_RETRY as regular PUSH messages, but also when READY_TO_PULL for PULL messages
-        return EnumSet.of(MessageStatus.SEND_ENQUEUED, MessageStatus.WAITING_FOR_RETRY, MessageStatus.READY_TO_PULL);
+        return ALLOWED_STATUSES;
+    }
+
+    static boolean canSplit(UserMessageLog sourceLog) {
+        return ALLOWED_STATUSES.contains(sourceLog.getMessageStatus()) && !isRetryPending(sourceLog);
+    }
+
+    private static boolean isRetryPending(UserMessageLog sourceLog) {
+        return sourceLog.getMessageStatus() == MessageStatus.WAITING_FOR_RETRY && sourceLog.getScheduled() == null;
     }
 
     @Override
     public void sendMessage(final UserMessage userMessage, final UserMessageLog userMessageLog) {
+        if (isRetryPending(userMessageLog)) {
+            LOG.debug("Split retry for source [{}] has not been queued", userMessage.getMessageId());
+            return;
+        }
         final Domain currentDomain = domainContextProvider.getCurrentDomain();
         domainTaskExecutor.submitLongRunningTask(
                 () -> doSendMessage(userMessage, userMessageLog),

@@ -6,31 +6,29 @@ import eu.domibus.api.util.DateUtil;
 import eu.domibus.api.util.TsidUtil;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
-import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.message.UserMessageDefaultService;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.message.pull.MessagingLock;
 import eu.domibus.core.message.pull.MessagingLockDao;
 import eu.domibus.core.message.pull.PullMessageService;
+import eu.domibus.core.message.splitandjoin.MessageGroupDao;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.MDCKey;
-import org.apache.commons.lang3.BooleanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static eu.domibus.logging.DomibusLogger.*;
-import static eu.domibus.logging.DomibusLogger.MDC_CONVERSATION_ID;
 
 /**
  * @author Christian Koch, Stefan Mueller
@@ -50,6 +48,9 @@ public class RetryDefaultService implements RetryService {
 
     @Autowired
     private UserMessageLogDao userMessageLogDao;
+
+    @Autowired
+    private MessageGroupDao messageGroupDao;
 
     @Autowired
     private PullMessageService pullMessageService;
@@ -96,10 +97,7 @@ public class RetryDefaultService implements RetryService {
 
         final UserMessage userMessage = userMessageService.getMessageEntity(messageEntityId);
         UserMessageDefaultService.setMDCContext(userMessage);
-        if (userMessage.isSourceMessage()) {
-            LOG.debug("Source message [{}] not scheduled for retry.", userMessage.getMessageId());
-            return false;
-        }
+
         LOG.trace("Enqueueing message for retrial [{}]", userMessage.getMessageId());
         final UserMessageLog userMessageLog = userMessageLogDao.findByEntityId(messageEntityId);
         if (userMessageLog.getMessageStatus() != MessageStatus.WAITING_FOR_RETRY && userMessageLog.getMessageStatus() != MessageStatus.SEND_ENQUEUED) {
@@ -109,6 +107,10 @@ public class RetryDefaultService implements RetryService {
         if (userMessageLog.getScheduled() != null) {
             LOG.warn("Message [{}] with entity id [{}] was already scheduled on [{}], it will not be enqueued again.",
                     userMessage.getMessageId(), messageEntityId, userMessageLog.getScheduled());
+            return false;
+        }
+        if (userMessage.isSourceMessage() && !canRetrySplitting(userMessageLog)) {
+            LOG.debug("No split retry is due for source message [{}]", userMessage.getMessageId());
             return false;
         }
 
@@ -129,6 +131,13 @@ public class RetryDefaultService implements RetryService {
         return true;
     }
 
+    private boolean canRetrySplitting(UserMessageLog sourceLog) {
+        Date nextAttempt = sourceLog.getNextAttempt();
+        return sourceLog.getMessageStatus() == MessageStatus.WAITING_FOR_RETRY
+                && nextAttempt != null && nextAttempt.before(dateUtil.getUtcDate())
+                && !messageGroupDao.hasGroupForSource(sourceLog.getEntityId());
+    }
+
     private LegConfiguration getLegConfiguration(UserMessage userMessage, UserMessageLog userMessageLog) {
         try {
             return pModeProvider.getLegConfiguration(userMessage, MSHRole.SENDING, userMessageLog.getProcessingType());
@@ -141,8 +150,6 @@ public class RetryDefaultService implements RetryService {
     @Override
     @Transactional
     public List<Long> getMessagesNotAlreadyScheduled() {
-        List<Long> result = new ArrayList<>();
-
         int maxRetryTimeout = pModeProvider.getMaxRetryTimeout(ProcessingType.PUSH);
         int retryTimeoutDelay = domibusPropertyProvider.getIntegerProperty(DOMIBUS_MSH_RETRY_TIMEOUT_DELAY);
 
@@ -157,7 +164,6 @@ public class RetryDefaultService implements RetryService {
         final List<Long> messageEntityIdsToSend = userMessageLogDao.findRetryMessages(minEntityId, maxEntityId, maxMessageCount);
         if (messageEntityIdsToSend.isEmpty()) {
             LOG.trace("No message found to be retried between [{}] and [{}]", minEntityId, maxEntityId);
-            return result;
         }
 
         LOG.trace("Found messages to be retried [{}]", messageEntityIdsToSend);
@@ -165,7 +171,30 @@ public class RetryDefaultService implements RetryService {
             LOG.info("Found [{}] messages to retry between [{}] and [{}] for a max retry timeout of [{}] min and a delay of [{}] min", messageEntityIdsToSend.size(), minEntityId, maxEntityId, maxRetryTimeout, retryTimeoutDelay);
         }
 
+        if (messageEntityIdsToSend.size() < maxMessageCount) {
+            // find split retries for PULL legs, which can still be due outside the normal PUSH retry window
+            // NOTE: when merging SendRetryWorker optimizations here, we should consider checking this 'older' retry window first
+            int maxSplitRetryTimeout = getMaxRetryTimeoutForSplitLegs();
+            int splitTimeoutMin = maxSplitRetryTimeout + retryTimeoutDelay;
+            long minSplitEntityId = tsidUtil.createMinEntityId(splitTimeoutMin);
+            if (maxSplitRetryTimeout > maxRetryTimeout && minSplitEntityId <= minEntityId) {
+                List<Long> splitRetries = userMessageLogDao.findSplitRetryMessages(minSplitEntityId, minEntityId, maxMessageCount - messageEntityIdsToSend.size());
+                if (!splitRetries.isEmpty()) {
+                    LOG.debug("Found split retries to be retried [{}]", splitRetries);
+                    messageEntityIdsToSend.addAll(splitRetries);
+                }
+            }
+        }
+
         return messageEntityIdsToSend;
+    }
+
+    protected int getMaxRetryTimeoutForSplitLegs() {
+        return pModeProvider.findAllLegConfigurations().stream()
+                .filter(leg -> leg.getSplitting() != null && leg.getReceptionAwareness() != null)
+                .map(legConfiguration -> legConfiguration.getReceptionAwareness().getRetryTimeout())
+                .max(Comparator.naturalOrder())
+                .orElse(-1);
     }
 
     /**

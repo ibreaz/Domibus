@@ -16,6 +16,13 @@ import java.rmi.AccessException;
 import java.util.concurrent.TimeUnit;
 import java.util.function.LongSupplier;
 
+/**
+ * Shares a WebLogic Domain Runtime JMX connection across JMS queue count reads.
+ * After a transport failure, a later read reopens the connection once the retry delay has elapsed.
+ *
+ * @author Silvia Perpegel
+ * @since 5.2.3
+ */
 @Component
 class QueueCountJmxConnection {
 
@@ -55,6 +62,7 @@ class QueueCountJmxConnection {
     private Session acquire() {
         Session current = currentSession();
         if (current != null) {
+            LOG.trace("Reusing existing queue-count JMX connection");
             return current;
         }
         JMXConnector connector = null;
@@ -62,7 +70,8 @@ class QueueCountJmxConnection {
         Session opened = null;
         synchronized (openLock) {
             current = currentSession();
-            if (current != null) {
+            if (current != null) { // double-checked locking
+                LOG.trace("Reusing existing queue-count JMX connection");
                 return current;
             }
             try {
@@ -78,7 +87,9 @@ class QueueCountJmxConnection {
             } catch (RuntimeException e) {
                 synchronized (this) {
                     if (!stopped) {
+                        // the connection attempt failed - set a delay before the next attempt:
                         reconnectAfter = nanoTime.getAsLong() + RECONNECT_DELAY_NANOS;
+                        LOG.debug("Retrying queue-count JMX connection after [{}] seconds", RECONNECT_DELAY_SECONDS, e);
                     }
                 }
                 failure = e;
@@ -89,6 +100,7 @@ class QueueCountJmxConnection {
             return opened;
         }
         if (connector != null) {
+            LOG.debug("Could not open queue-count JMX connection; closing connector", failure);
             close(connector, failure);
         }
         throw failure;
@@ -137,12 +149,14 @@ class QueueCountJmxConnection {
             session = null;
         }
         if (current != null) {
+            LOG.debug("Closing queue-count JMX connection on shutdown");
             close(current.connector, null);
         }
     }
 
     private void close(JMXConnector connector, RuntimeException failure) {
         try {
+            LOG.debug("Closing queue-count JMX connection");
             connector.close();
         } catch (IOException | RuntimeException closeFailure) {
             if (failure != null && failure != closeFailure) {

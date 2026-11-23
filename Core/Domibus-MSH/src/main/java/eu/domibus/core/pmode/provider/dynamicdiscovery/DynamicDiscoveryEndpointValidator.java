@@ -11,7 +11,6 @@ import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.ebms3.ws.policy.PolicyService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
 import java.security.cert.X509Certificate;
@@ -22,7 +21,9 @@ import java.util.Set;
 
 /**
  * Validates receiver certificate availability, discovery alias writes and static FINAL_RECIPIENT equivalence.
- * The caller supplies the effective sending profile; validation never changes PMode, stores or lookup data.
+ * A static receiver resolved from a FINAL_RECIPIENT result must hold the certificates published in SMP; the
+ * published URL is not compared with the static URL, because the destination of such a message is discovered
+ * from SMP. The caller supplies the effective sending profile; validation never changes PMode, stores or lookup data.
  *
  * @author Ion Perpegel
  * @since 5.2.2
@@ -118,48 +119,71 @@ public class DynamicDiscoveryEndpointValidator {
 
     /**
      * Validates a FINAL_RECIPIENT result after its PartyId/type resolves to a static receiver.
-     * Compares the exact URL and certificates required by the effective sending profile; missing or
-     * differing values produce a correlated EBMS:0010 before the caller changes static configuration
-     * or writes certificates. Identical values are logged at INFO for reuse. This is not the normal
+     * Compares the certificates required by the effective sending profile; a missing or different
+     * certificate produces a correlated EBMS:0010 before the caller changes configuration or lookup data.
+     * The URL published in SMP is not compared with the static URL: the destination of a FINAL_RECIPIENT
+     * message is discovered from SMP, and sending uses the URL stored with the final recipient's lookup.
+     * The static URL can therefore differ, for example when the receiver changed its URL in SMP or when
+     * another tenant of a shared access point publishes its own URL under the shared certificate.
+     * A security policy without signing and encryption compares no certificate. This is not the normal
      * static PARTY_TO path, which resolves locally without SMP. The validator itself makes no writes.
      */
     public void validateStaticReceiver(Party staticReceiver, EndpointInfo endpointInfo, PartyEndpointInfo partyEndpointInfo,
                                         SecurityProfileConfiguration configuration, String messageId) throws EbMS3Exception {
-        final List<String> differences = new ArrayList<>();
-        // Compare the configured URL exactly; do not collapse distinct paths, queries or tenant endpoints.
-        if (StringUtils.isBlank(staticReceiver.getEndpoint()) || StringUtils.isBlank(endpointInfo.getAddress())
-                || !StringUtils.equals(staticReceiver.getEndpoint(), endpointInfo.getAddress())) {
-            LOG.debug("Static receiver [{}] URL [{}] differs from SMP URL [{}] or is missing",
-                    staticReceiver.getName(), staticReceiver.getEndpoint(), endpointInfo.getAddress());
-            differences.add("URL differs or is missing (static: " + staticReceiver.getEndpoint() + ", SMP: " + endpointInfo.getAddress() + ")");
-        } else {
-            LOG.debug("Static receiver [{}] URL matches the SMP URL [{}]", staticReceiver.getName(), endpointInfo.getAddress());
-        }
-        if (policyService.isNoSecurityPolicy(configuration)) {
-            LOG.debug("No certificate comparison required by the security policy for static receiver [{}]", staticReceiver.getName());
-        } else {
-            compareRequiredStaticCertificates(staticReceiver, endpointInfo, partyEndpointInfo, configuration, messageId, differences);
-        }
-        if (!differences.isEmpty()) {
-            final String reason = "SMP result conflicts with static party [" + staticReceiver.getName() + "]: " + String.join("; ", differences);
-            LOG.error("Rejecting FINAL_RECIPIENT discovery before configuration changes: [{}]", reason);
-            throw EbMS3ExceptionBuilder.getInstance()
-                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0010)
-                    .message(reason)
-                    .refToMessageId(messageId)
-                    .mshRole(MSHRole.SENDING)
-                    .build();
-        }
-        LOG.info("Reusing static receiver [{}]: SMP URL and required certificates are identical; static configuration and certificates are preserved", staticReceiver.getName());
+        final List<StaticCertificateMismatch> certificateMismatches = findStaticCertificateMismatches(staticReceiver, endpointInfo, partyEndpointInfo, configuration, messageId);
+        final List<String> differences = describeCertificateMismatches(certificateMismatches);
+        rejectDifferences(staticReceiver, differences, messageId);
+        LOG.info("Reusing static receiver [{}]: required certificates are identical to SMP; its URL [{}] is not compared with the SMP URL [{}]; static configuration and certificates are preserved",
+                staticReceiver.getName(), staticReceiver.getEndpoint(), endpointInfo.getAddress());
     }
 
     /**
-     * Collects differences only for enabled certificate purposes. Legacy SIGN and ENCRYPT use the
+     * Compares the certificates required by the effective sending profile with the static party's truststore
+     * entries and returns one mismatch per missing or different certificate. Returns an empty list when all
+     * required certificates are identical or the security policy requires none. Reads the truststore only.
+     */
+    public List<StaticCertificateMismatch> findStaticCertificateMismatches(Party staticReceiver, EndpointInfo endpointInfo, PartyEndpointInfo partyEndpointInfo,
+                                                                           SecurityProfileConfiguration configuration, String messageId) throws EbMS3Exception {
+        final List<StaticCertificateMismatch> mismatches = new ArrayList<>();
+        if (policyService.isNoSecurityPolicy(configuration)) {
+            LOG.debug("No certificate comparison required by the security policy for static receiver [{}]", staticReceiver.getName());
+            return mismatches;
+        }
+        compareRequiredStaticCertificates(staticReceiver, endpointInfo, partyEndpointInfo, configuration, messageId, mismatches);
+        return mismatches;
+    }
+
+    /** Builds the purpose/alias-specific reason reported for each certificate mismatch. */
+    private List<String> describeCertificateMismatches(List<StaticCertificateMismatch> certificateMismatches) {
+        final List<String> descriptions = new ArrayList<>();
+        for (StaticCertificateMismatch mismatch : certificateMismatches) {
+            descriptions.add(mismatch.getPurpose() + " certificate differs or is missing (static alias: " + mismatch.getAlias() + ")");
+        }
+        return descriptions;
+    }
+
+    /** Reports all detected differences as one EBMS:0010 with the triggering message ID; does nothing when there are none. */
+    private void rejectDifferences(Party staticReceiver, List<String> differences, String messageId) throws EbMS3Exception {
+        if (differences.isEmpty()) {
+            return;
+        }
+        final String reason = "SMP result conflicts with static party [" + staticReceiver.getName() + "]: " + String.join("; ", differences);
+        LOG.error("Rejecting FINAL_RECIPIENT discovery before configuration changes: [{}]", reason);
+        throw EbMS3ExceptionBuilder.getInstance()
+                .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0010)
+                .message(reason)
+                .refToMessageId(messageId)
+                .mshRole(MSHRole.SENDING)
+                .build();
+    }
+
+    /**
+     * Collects mismatches only for enabled certificate purposes. Legacy SIGN and ENCRYPT use the
      * same alias and discovered signing certificate, so compare once if either purpose is enabled.
      * Configured profiles retain separate purpose checks, matching discovery certificate installation.
      */
     private void compareRequiredStaticCertificates(Party staticReceiver, EndpointInfo endpointInfo, PartyEndpointInfo partyEndpointInfo,
-                                                   SecurityProfileConfiguration configuration, String messageId, List<String> differences) throws EbMS3Exception {
+                                                   SecurityProfileConfiguration configuration, String messageId, List<StaticCertificateMismatch> mismatches) throws EbMS3Exception {
         if (configuration.isLegacyConfiguration()) {
             if (!configuration.isSignatureEnabled() && !configuration.isEncryptionEnabled()) {
                 LOG.debug("Signature and encryption are disabled: skipping legacy static certificate comparison for [{}]", staticReceiver.getName());
@@ -167,20 +191,20 @@ public class DynamicDiscoveryEndpointValidator {
             }
             final CertificatePurpose purpose = configuration.isSignatureEnabled() ? CertificatePurpose.SIGN : CertificatePurpose.ENCRYPT;
             compareStaticCertificate(staticReceiver, configuration, purpose,
-                    partyEndpointInfo.getSignatureX509Certificate(), messageId, differences);
+                    partyEndpointInfo.getSignatureX509Certificate(), messageId, mismatches);
             LOG.debug("Legacy certificate comparison completed for [{}]; SIGN and ENCRYPT share the same alias and discovered certificate", staticReceiver.getName());
             return;
         }
         if (configuration.isSignatureEnabled()) {
             compareStaticCertificate(staticReceiver, configuration, CertificatePurpose.SIGN,
-                    partyEndpointInfo.getSignatureX509Certificate(), messageId, differences);
+                    partyEndpointInfo.getSignatureX509Certificate(), messageId, mismatches);
         } else {
             LOG.debug("Signature is disabled: skipping static SIGN certificate comparison for [{}]", staticReceiver.getName());
         }
         if (configuration.isEncryptionEnabled()) {
             final X509Certificate encryptionCertificate = certificateResolver.getEncryptionCertificate(endpointInfo.getCertificates());
             compareStaticCertificate(staticReceiver, configuration, CertificatePurpose.ENCRYPT,
-                    encryptionCertificate, messageId, differences);
+                    encryptionCertificate, messageId, mismatches);
         } else {
             LOG.debug("Encryption is disabled: skipping static ENCRYPT certificate comparison for [{}]", staticReceiver.getName());
         }
@@ -188,16 +212,17 @@ public class DynamicDiscoveryEndpointValidator {
 
     /**
      * Resolves the static party's actual profile/purpose alias and compares full certificate equality,
-     * not CN or public-key equality alone. Adds a purpose/alias-specific reason for missing or different
+     * not CN or public-key equality alone. Adds a purpose/alias-specific mismatch for missing or different
      * certificates so the caller can report all detected differences without overwriting the static entry.
      */
     private void compareStaticCertificate(Party staticReceiver, SecurityProfileConfiguration configuration, CertificatePurpose purpose,
-                                          X509Certificate discoveredCertificate, String messageId, List<String> differences) throws EbMS3Exception {
+                                          X509Certificate discoveredCertificate, String messageId, List<StaticCertificateMismatch> mismatches) throws EbMS3Exception {
         final String alias = securityProfileService.getCertificateAliasForPurpose(staticReceiver.getName(), configuration, purpose);
         final X509Certificate staticCertificate = certificateResolver.getCertificateFromTruststore(alias, messageId);
         if (staticCertificate == null || discoveredCertificate == null || !staticCertificate.equals(discoveredCertificate)) {
             LOG.debug("Static receiver [{}] required [{}] certificate at alias [{}] differs from SMP or is missing", staticReceiver.getName(), purpose, alias);
-            differences.add(purpose + " certificate differs or is missing (static alias: " + alias + ")");
+            final StaticCertificateMismatch mismatch = new StaticCertificateMismatch(purpose, alias, staticCertificate, discoveredCertificate);
+            mismatches.add(mismatch);
             return;
         }
         LOG.debug("Static receiver [{}] required [{}] certificate at alias [{}] matches SMP", staticReceiver.getName(), purpose, alias);

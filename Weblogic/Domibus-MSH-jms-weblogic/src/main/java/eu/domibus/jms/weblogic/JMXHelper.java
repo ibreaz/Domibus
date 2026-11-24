@@ -37,7 +37,7 @@ public class JMXHelper {
     private static final String DOMIBUS_JMX_URL_PROP = DOMIBUS_JMX_URL;
     private static final String DOMIBUS_JMX_USER_PROP = DOMIBUS_JMX_USER;
     private static final String DOMIBUS_JMX_PWD_PROP = DOMIBUS_JMX_PASSWORD; //NOSONAR
-    private static final long QUEUE_COUNT_REQUEST_TIMEOUT_MS = 25_000L;
+    private static final long QUEUE_COUNT_REQUEST_TIMEOUT_MS = 25_000L; // Bounded to 25s per MBean call so two sequential count reads (50s) finish before DomibusTaskExecutor's default 60s wait timeout.
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(JMXHelper.class);
 

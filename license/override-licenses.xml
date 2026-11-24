@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<licenseSummary>
+    <dependencies>
+        <!-- Correct the published POM metadata for Notice.md as well as THIRD-PARTY.txt.
+             https://github.com/spring-projects/spring-session/issues/3933 -->
+        <dependency>
+            <groupId>\Qorg.springframework.session\E</groupId>
+            <artifactId>spring-session-(core|jdbc)</artifactId>
+            <version>\Q4.0.5\E</version>
+            <matchLicenses>
+                <license>
+                    <name>\QBroadcom Foundation License\E</name>
+                </license>
+            </matchLicenses>
+            <licenses>
+                <license>
+                    <name>Apache-2.0</name>
+                    <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+                </license>
+            </licenses>
+        </dependency>
+    </dependencies>
+</licenseSummary>

@@ -1793,6 +1793,7 @@
                     <excludeTransitiveDependencies>false</excludeTransitiveDependencies>
                     <sortArtifactByName>true</sortArtifactByName>
                     <overrideUrl>${project.baseUri}license/override-THIRD-PARTY.properties</overrideUrl>
+                    <licensesConfigFile>${project.basedir}/license/override-licenses.xml</licensesConfigFile>
                     <licenseMerges>
                         <licenseMerge>
                             BSD-2-Clause

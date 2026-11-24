@@ -104,6 +104,9 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     @Autowired
     private DynamicDiscoveryHelper dynamicDiscoveryHelper;
 
+    @Autowired
+    private FinalRecipientLookupKeyProvider finalRecipientLookupKeyProvider;
+
     protected Collection<Process> dynamicResponderProcesses;
     protected Collection<Process> dynamicInitiatorProcesses;
 
@@ -627,7 +630,9 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
                     result.setPerformDynamicDiscovery(true);
                     return result;
                 }
+                LOG.debug("The truststore entries of the shared local access point [{}] are the certificates of the active local key pair: the cached lookup is kept", pmodeReceiverParty.getName());
             } else {
+                LOG.debug("Static receiver [{}] is not the local access point: validating it against the cached lookup", pmodeReceiverParty.getName());
                 endpointValidator.validateStaticReceiver(pmodeReceiverParty, endpointInfo, partyEndpointInfo, securityProfileConfiguration, userMessage.getMessageId());
             }
         }
@@ -683,7 +688,8 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
      * validated by its certificates before registration and skips certificate writes; its URL is not compared.
      * Only the shared local access point's truststore entries are replaced, when SMP publishes
      * the renewed certificate of the active local key pair. Dynamic receivers
-     * use validated profile/purpose aliases; listeners receive the real URL, internal name and source key.
+     * use validated profile/purpose aliases; listeners receive the real URL, internal name, lookup key
+     * and, for FINAL_RECIPIENT, the readable lookup context of that key.
      * This coordinates separate PMode, store and lookup operations; it does not guarantee rollback
      * of all preceding mutations if a later operation fails.
      *
@@ -757,12 +763,21 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
                     signatureX509Certificate, receiverPartyName, endpointInfo.getCertificates());
         }
 
+        // Sending reads a FINAL_RECIPIENT lookup by the key of the message's lookup context, so the lookup is saved
+        // under that context whatever cache key the caller supplied. PARTY_TO keeps the supplied key and has no
+        // readable context.
+        final boolean finalRecipientLookup = dynamicDiscoveryValueSource != null && dynamicDiscoveryValueSource.isFinalRecipientLookup();
+        final String lookupContext = finalRecipientLookup ? finalRecipientLookupKeyProvider.getLookupContext(userMessage) : null;
+        final String lookupKey = finalRecipientLookup ? finalRecipientLookupKeyProvider.getLookupKey(lookupContext) : lookupCacheKey;
+        LOG.debug("The [{}] lookup of message [{}] is saved under key [{}] with context [{}]",
+                dynamicDiscoveryValueSource, userMessage.getMessageId(), lookupKey, lookupContext);
+
         if (CollectionUtils.isNotEmpty(pModeEventListeners)) {
             //we call the PMode event listeners
             pModeEventListeners.stream().forEach(pModeEventListener -> {
                 try {
                     LOG.debug("Notifying listener [{}] for event afterDynamicDiscoveryLookup", pModeEventListener.getName());
-                    pModeEventListener.afterDynamicDiscoveryLookup(finalRecipientValue, receiverURL, receiverPartyName, partyType, partyProcessNames, certificateCn, signatureX509Certificate, dynamicDiscoveryValueSource, lookupCacheKey);
+                    pModeEventListener.afterDynamicDiscoveryLookup(finalRecipientValue, receiverURL, receiverPartyName, partyType, partyProcessNames, certificateCn, signatureX509Certificate, dynamicDiscoveryValueSource, lookupKey, lookupContext);
                 } catch (Exception e) {
                     LOG.error("Error in PMode event listener [{}]: afterDynamicDiscoveryLookup", pModeEventListener.getName(), e);
                 }
@@ -777,7 +792,9 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
      */
     private boolean isLocalAccessPoint(Party staticReceiver) {
         final String localAccessPointName = getGatewayParty().getName();
-        return StringUtils.equalsIgnoreCase(staticReceiver.getName(), localAccessPointName);
+        final boolean localAccessPoint = StringUtils.equalsIgnoreCase(staticReceiver.getName(), localAccessPointName);
+        LOG.debug("Static receiver [{}] is the local access point [{}]: [{}]", staticReceiver.getName(), localAccessPointName, localAccessPoint);
+        return localAccessPoint;
     }
 
     /**

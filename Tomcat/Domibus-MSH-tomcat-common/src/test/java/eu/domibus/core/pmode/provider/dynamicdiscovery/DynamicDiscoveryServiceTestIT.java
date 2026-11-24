@@ -1123,6 +1123,108 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         }
     }
 
+    /**
+     * EDELIVERY-17741: one final recipient can publish different URLs for different document types, for example
+     * when its invoices and its orders are hosted by different tenants of a shared access point. Each document
+     * type keeps its own lookup, stored with a readable description of its context, so a message submitted
+     * first is still sent to the URL discovered for its own
+     * document type after another document type was looked up for the same final recipient. Before, the second
+     * lookup replaced the only URL stored for the recipient, and the first message was sent to it.
+     * The SMP replacement publishes one URL per final recipient, so the URL of the second document type is
+     * published by replacing the record before that lookup. No AS4 message is transmitted.
+     */
+    @Test
+    public void finalRecipientKeepsOneUrlPerDocumentType() throws Exception {
+        final String finalRecipient = "0208:17748";
+        final String localAccessPointName = "blue_gw";
+        final String localTenantEndpoint = "http://localhost:8080/domibus/services/msh?domain=tenant-a";
+        final String otherTenantEndpoint = "http://localhost:8080/domibus/services/msh?domain=tenant-b";
+        // Neither published URL is the gateway's own URL, so a fallback to the PMode URL cannot pass for either.
+        final String thirdTenantEndpoint = "http://localhost:8080/domibus/services/msh?domain=tenant-c";
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
+        originalDefaultTruststore.setFileName("gateway_truststore.p12");
+        final UserMessage firstDocument = buildUserMessage(finalRecipient);
+        final UserMessage secondDocument = buildUserMessageForTestService(finalRecipient);
+
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
+                    Map.of("http://localhost:8080/domibus/services/msh", localTenantEndpoint));
+            deleteAllFinalRecipients();
+            refreshPmode();
+            final X509Certificate sharedCertificate = multiDomainCertificateProvider.getCertificateFromKeystore(DOMAIN, localAccessPointName);
+            assertNotNull(sharedCertificate);
+            multiDomainCertificateProvider.addCertificateToTrustStore(DOMAIN, sharedCertificate, localAccessPointName, true);
+
+            // The first document type is hosted by the other tenant.
+            publishFinalRecipient(finalRecipient, localAccessPointName, otherTenantEndpoint, sharedCertificate);
+            assertNotNull(multiDomainPModeProvider.findUserMessageExchangeContext(firstDocument, MSHRole.SENDING,
+                    ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
+            assertEquals(1, getLookupCounter(finalRecipient));
+
+            // The second document type of the same final recipient is hosted by a third tenant.
+            // It is submitted before the first message is dispatched.
+            publishFinalRecipient(finalRecipient, localAccessPointName, thirdTenantEndpoint, sharedCertificate);
+            assertNotNull(multiDomainPModeProvider.findUserMessageExchangeContext(secondDocument, MSHRole.SENDING,
+                    ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
+            assertEquals(1, getLookupCounter(finalRecipient), "Another document type is looked up in SMP on its own");
+
+            assertEquals(otherTenantEndpoint, pModeService.getReceiverPartyEndpoint(localAccessPointName, localTenantEndpoint, false,
+                    firstDocument, DynamicDiscoveryValueSource.FINAL_RECIPIENT),
+                    "The first message must be sent to the URL discovered for its own document type");
+            assertEquals(thirdTenantEndpoint, pModeService.getReceiverPartyEndpoint(localAccessPointName, localTenantEndpoint, false,
+                    secondDocument, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
+
+            // The same holds on a node that has no in-memory copy of the URLs.
+            dynamicDiscoveryLookupService.clearFinalRecipientAccessPointUrlsCache();
+            assertEquals(otherTenantEndpoint, pModeService.getReceiverPartyEndpoint(localAccessPointName, localTenantEndpoint, false,
+                    firstDocument, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
+            assertEquals(thirdTenantEndpoint, pModeService.getReceiverPartyEndpoint(localAccessPointName, localTenantEndpoint, false,
+                    secondDocument, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
+
+            // Each document type has its own lookup, stored with a readable description of its context.
+            final List<DynamicDiscoveryLookupEntity> lookups = dynamicDiscoveryLookupDao.findAll();
+            assertEquals(2, lookups.size(), "One lookup per document type of the final recipient");
+            final Map<String, String> urlByLookupContext = new HashMap<>();
+            for (DynamicDiscoveryLookupEntity lookup : lookups) {
+                assertEquals(finalRecipient, lookup.getFinalRecipientValue());
+                assertEquals(localAccessPointName, lookup.getPartyName());
+                assertEquals(64, lookup.getLookupKey().length(), "The key is the SHA-256 digest of the lookup context");
+                urlByLookupContext.put(lookup.getLookupContext(), lookup.getFinalRecipientUrl());
+            }
+            assertEquals(otherTenantEndpoint, urlByLookupContext.get(
+                    "FINAL_RECIPIENT | default | 0208:17748 | - | TC1Leg1 | bdx:noprocess | tc1"));
+            assertEquals(thirdTenantEndpoint, urlByLookupContext.get(
+                    "FINAL_RECIPIENT | default | 0208:17748 | - | http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/test"
+                            + " | http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/service | -"));
+        } finally {
+            participantConfigurations.remove(finalRecipient);
+            lookupCounter.remove(finalRecipient);
+            for (UserMessage document : List.of(firstDocument, secondDocument)) {
+                final String lookupCacheKey = dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(document, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+                domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, lookupCacheKey);
+            }
+            domainContextProvider.setCurrentDomain(DOMAIN);
+            deleteAllFinalRecipients();
+        }
+    }
+
+    /**
+     * Builds a message for the final recipient that uses the test service and action of the discovery PMode,
+     * a second document type handled by the same process as {@link #buildUserMessage(String)}.
+     */
+    private UserMessage buildUserMessageForTestService(String finalRecipient) {
+        final UserMessage userMessage = buildUserMessage(finalRecipient);
+        final ServiceEntity testService = new ServiceEntity();
+        testService.setValue("http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/service");
+        userMessage.setService(testService);
+        final ActionEntity testAction = new ActionEntity();
+        testAction.setValue("http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/test");
+        userMessage.setAction(testAction);
+        return userMessage;
+    }
+
     /** Publishes a final recipient in the SMP replacement with the given access point URL and certificate, and resets its lookup counter. */
     private void publishFinalRecipient(String finalRecipient, String accessPointPartyName, String accessPointUrl, X509Certificate certificate) {
         final SMPEndpoint smpEndpoint = DynamicDiscoveryFactoryTest.buildEndpoint(PROCESS_IDENTIFIER, TRANSPORT_PROFILE, accessPointUrl, certificate);
@@ -1697,10 +1799,10 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             }
             dynamicDiscoveryLookupService.afterDynamicDiscoveryLookup(protectedRecipient, staticParty.getEndpoint(),
                     protectedAlias, AP_PARTY_ID_TYPE, List.of(), protectedAlias, protectedCertificate,
-                    DynamicDiscoveryValueSource.FINAL_RECIPIENT, null);
+                    DynamicDiscoveryValueSource.FINAL_RECIPIENT, null, null);
             dynamicDiscoveryLookupService.afterDynamicDiscoveryLookup(unrelatedRecipient, staticParty.getEndpoint(),
                     unrelatedAlias, AP_PARTY_ID_TYPE, List.of(), unrelatedAlias, unrelatedCertificate,
-                    DynamicDiscoveryValueSource.FINAL_RECIPIENT, null);
+                    DynamicDiscoveryValueSource.FINAL_RECIPIENT, null, null);
             assertNotNull(dynamicDiscoveryLookupDao.findByFinalRecipient(protectedRecipient));
             assertNotNull(dynamicDiscoveryLookupDao.findByFinalRecipient(unrelatedRecipient));
 

@@ -3088,7 +3088,8 @@
                 <constraints primaryKey="true" primaryKeyName="PK_DDC_CERTIFICATE"/>
             </column>
             <column name="FINAL_RECIPIENT" type="VARCHAR(255)"/>
-            <column name="LOOKUP_KEY" type="VARCHAR(64)" remarks="SHA-256 of the complete PARTY_TO lookup context; null for legacy and FINAL_RECIPIENT rows"/>
+            <column name="LOOKUP_KEY" type="VARCHAR(64)" remarks="SHA-256 of the complete lookup context; null for rows saved before the context was kept"/>
+            <column name="LOOKUP_CONTEXT" type="VARCHAR(3000)" remarks="Readable FINAL_RECIPIENT lookup context that LOOKUP_KEY is the digest of; null for PARTY_TO rows and rows saved before the context was kept"/>
             <column name="ENDPOINT_URL" type="VARCHAR(1000)"/>
             <column name="PARTY_NAME" type="VARCHAR(255)">
                 <constraints nullable="false"/>
@@ -3128,11 +3129,11 @@
             <column name="MODIFIED_BY" type="VARCHAR(255)"/>
         </createTable>
         <!--
-        - only one entry allowed per final recipient and party name
-        - in a cluster environment, an entity associated for a final recipient and party can be created in parallel. A unique constraint is raised
+        - only one entry allowed per lookup context: a final recipient keeps one entry for each document type and process,
+            so there is no unique constraint on final recipient and party name
+        - in a cluster environment, an entity for the same lookup context can be created in parallel. A unique constraint is raised
             in case a constraint violation occurs, we don't do anything because the other node added the latest data in parallel.
         -->
-        <addUniqueConstraint columnNames="FINAL_RECIPIENT,PARTY_NAME" constraintName="UK_DDC_FINAL_RECIPIENT_PARTY" tableName="TB_DDC_LOOKUP"/>
         <addUniqueConstraint columnNames="LOOKUP_KEY" constraintName="UK_DDC_LOOKUP_KEY" tableName="TB_DDC_LOOKUP"/>
 
         <!-- we add an index for columns used for filtering entries in the table -->
@@ -3146,7 +3147,7 @@
             <column name="DDC_LOOKUP_TIME"/>
         </createIndex>
     </changeSet>
-    <changeSet dbms="mysql" author="Cosmin Baciu" id="12066-1"> <!-- oracle creates index for the unique constraint -->
+    <changeSet author="Cosmin Baciu" id="12066-1"> <!-- no unique constraint provides an index on the final recipient -->
         <createIndex indexName="IDX_DDC_FINAL_RECIPIENT" tableName="TB_DDC_LOOKUP">
             <column name="FINAL_RECIPIENT"/> <!-- We only need an index on the final_recipient, there is no query to retrieve records based on the party name -->
         </createIndex>

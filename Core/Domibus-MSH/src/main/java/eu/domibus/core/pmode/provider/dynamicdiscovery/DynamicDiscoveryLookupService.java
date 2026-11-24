@@ -44,6 +44,7 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
     protected PModeProvider pModeProvider;
     protected SignalService signalService;
     private final PartyToLookupKeyProvider partyToLookupKeyProvider;
+    private final FinalRecipientLookupKeyProvider finalRecipientLookupKeyProvider;
     private final UserMessageServiceHelper userMessageServiceHelper;
     private final DynamicDiscoveryCertificateCleanupService certificateCleanupService;
     private final DomibusLocalCacheService domibusLocalCacheService;
@@ -51,6 +52,7 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
     public DynamicDiscoveryLookupService(DynamicDiscoveryLookupDao dynamicDiscoveryLookupDao,
                                          DynamicDiscoveryLookupHelper dynamicDiscoveryLookupHelper, PModeProvider pModeProvider,
                                          SignalService signalService, PartyToLookupKeyProvider partyToLookupKeyProvider,
+                                         FinalRecipientLookupKeyProvider finalRecipientLookupKeyProvider,
                                          UserMessageServiceHelper userMessageServiceHelper,
                                          DynamicDiscoveryCertificateCleanupService certificateCleanupService,
                                          DomibusLocalCacheService domibusLocalCacheService) {
@@ -59,6 +61,7 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
         this.pModeProvider = pModeProvider;
         this.signalService = signalService;
         this.partyToLookupKeyProvider = partyToLookupKeyProvider;
+        this.finalRecipientLookupKeyProvider = finalRecipientLookupKeyProvider;
         this.userMessageServiceHelper = userMessageServiceHelper;
         this.certificateCleanupService = certificateCleanupService;
         this.domibusLocalCacheService = domibusLocalCacheService;
@@ -78,9 +81,11 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
     }
 
     /**
-     * Persist the discovered URL for either source. Only FINAL_RECIPIENT populates its URL cache.
+     * Persist the discovered URL for either source, in the lookup of its own lookup context.
      * Save the time when the DDC lookup was performed last time.
      * We use the discovered time as retention parameter to clean up using a job the dynamically discovered certificates and parties.
+     * Only FINAL_RECIPIENT populates the URL cache, which holds the most recently discovered URL of each final
+     * recipient. Sending does not read that cache: it reads the lookup of the message's own lookup context.
      */
     @Override
     public void afterDynamicDiscoveryLookup(String finalRecipientValue,
@@ -91,13 +96,14 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
                                             String certificateCn,
                                             X509Certificate x509Certificate,
                                             DynamicDiscoveryValueSource dynamicDiscoveryValueSource,
-                                            String lookupKey) {
+                                            String lookupKey,
+                                            String lookupContext) {
         if (dynamicDiscoveryValueSource != null && dynamicDiscoveryValueSource.isFinalRecipientLookup() && finalRecipientValue == null) {
             LOG.debug("Final recipient value is null for party [{}] when using Dynamic Discovery Value Source [{}]. Skipping discovered URL [{}] caching in afterDynamicDiscoveryLookup", partyName, dynamicDiscoveryValueSource, discoveredEndpointUrl);
             return;
         }
 
-        dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime(finalRecipientValue, discoveredEndpointUrl, partyName, partyType, partyProcessNames, certificateCn, x509Certificate, dynamicDiscoveryValueSource, lookupKey);
+        dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime(finalRecipientValue, discoveredEndpointUrl, partyName, partyType, partyProcessNames, certificateCn, x509Certificate, dynamicDiscoveryValueSource, lookupKey, lookupContext);
 
         if (dynamicDiscoveryValueSource != null && dynamicDiscoveryValueSource.isFinalRecipientLookup()) {
             finalRecipientAccessPointUrls.put(finalRecipientValue, discoveredEndpointUrl);
@@ -124,8 +130,8 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
 
     /**
      * Shares source-aware URL selection between discovery restoration and PUSH send/retry.
-     * PARTY_TO uses the full request key and checks the receiver's party name; other sources use the existing
-     * final-recipient cache/DB path. A missing result stays null so callers can restore or reject;
+     * PARTY_TO uses the full request key and checks the receiver's party name; FINAL_RECIPIENT uses the lookup
+     * of the message's own lookup context. A missing result stays null so callers can restore or reject;
      * this method neither consults SMP nor falls back to the PMode endpoint.
      */
     public String getEndpointURL(UserMessage userMessage, String receiverPartyName, DynamicDiscoveryValueSource source) {
@@ -134,7 +140,40 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
             return getPartyToEndpointURL(userMessage, receiverPartyName);
         }
         LOG.debug("Resolving FINAL_RECIPIENT endpoint for message [{}]", userMessage.getMessageId());
-        return getEndpointURL(userMessageServiceHelper.getFinalRecipientValue(userMessage));
+        return getFinalRecipientEndpointURL(userMessage);
+    }
+
+    /**
+     * Reads the URL discovered for the message's own lookup context: its final recipient, document type and
+     * process. One final recipient can publish a different URL for each document type, for example when its
+     * invoices and its orders are hosted by different tenants of a shared access point, so the URL of another
+     * document type is never used. When the context has no lookup, the final recipient's lookup without a key
+     * is used: it was saved before one lookup was kept per document type and is the only URL known for
+     * messages submitted then. Returns null when neither exists. Both are read from the database, so the
+     * per-recipient URL cache, which holds one URL whatever the document type, is not consulted.
+     */
+    private String getFinalRecipientEndpointURL(UserMessage userMessage) {
+        final String finalRecipientValue = userMessageServiceHelper.getFinalRecipientValue(userMessage);
+        if (finalRecipientValue == null) {
+            LOG.debug("Message [{}] has no final recipient, so it has no FINAL_RECIPIENT lookup", userMessage.getMessageId());
+            return null;
+        }
+        final String lookupContext = finalRecipientLookupKeyProvider.getLookupContext(userMessage);
+        final String lookupKey = finalRecipientLookupKeyProvider.getLookupKey(lookupContext);
+        final DynamicDiscoveryLookupEntity lookupOfContext = dynamicDiscoveryLookupDao.findByFinalRecipientLookupKey(lookupKey);
+        if (lookupOfContext != null) {
+            LOG.debug("Using FINAL_RECIPIENT lookup [{}] for message [{}]", lookupContext, userMessage.getMessageId());
+            return lookupOfContext.getFinalRecipientUrl();
+        }
+        LOG.debug("No FINAL_RECIPIENT lookup for context [{}]; checking the lookup without a key of final recipient [{}]", lookupContext, finalRecipientValue);
+        final DynamicDiscoveryLookupEntity lookupWithoutKey = dynamicDiscoveryLookupDao.findFinalRecipientLookupWithoutKey(finalRecipientValue);
+        if (lookupWithoutKey == null) {
+            LOG.debug("No FINAL_RECIPIENT lookup without a key for final recipient [{}]", finalRecipientValue);
+            return null;
+        }
+        LOG.debug("Using the FINAL_RECIPIENT lookup without a key of final recipient [{}] for message [{}]",
+                finalRecipientValue, userMessage.getMessageId());
+        return lookupWithoutKey.getFinalRecipientUrl();
     }
 
     /**
@@ -156,6 +195,12 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
         return lookup.getFinalRecipientUrl();
     }
 
+    /**
+     * Reads the most recently discovered URL of the final recipient, from the URL cache or the database.
+     * A final recipient can have one lookup per document type and process, so this is not the URL of a
+     * particular message and sending does not use it; sending reads
+     * {@link #getEndpointURL(UserMessage, String, DynamicDiscoveryValueSource)}.
+     */
     public String getEndpointURL(String finalRecipient) {
         if (finalRecipient == null) {
             LOG.debug("No final recipient provided");
@@ -293,6 +338,7 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
                 staticPartyNames.add(party.getName());
             }
         }
+        LOG.debug("Static parties of the current PMode: [{}]", staticPartyNames);
         return staticPartyNames;
     }
 

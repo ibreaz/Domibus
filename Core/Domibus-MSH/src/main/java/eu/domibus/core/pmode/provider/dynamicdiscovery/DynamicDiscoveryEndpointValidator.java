@@ -178,6 +178,7 @@ public class DynamicDiscoveryEndpointValidator {
             }
             // This runs for every message sent to the local access point, so the shared legacy pair is read once.
             final CertificatePurpose purpose = configuration.isSignatureEnabled() ? CertificatePurpose.SIGN : CertificatePurpose.ENCRYPT;
+            LOG.debug("Legacy configuration: comparing the shared certificate of the local access point [{}] once, for purpose [{}]", localAccessPoint.getName(), purpose);
             return isTruststoreEntryOutdatedForLocalKeyPair(localAccessPoint, configuration, purpose, messageId);
         }
         if (configuration.isSignatureEnabled()

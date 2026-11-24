@@ -60,6 +60,7 @@ import jakarta.xml.soap.SOAPMessage;
 
 import java.io.*;
 import java.math.BigInteger;
+import java.nio.file.Files;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -167,6 +168,22 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
 
     @Override
     public void createUserFragmentsFromSourceFile(String sourceMessageFileName, SOAPMessage sourceMessageRequest, UserMessage userMessage, String contentTypeString, boolean compression, ProcessingType processingType) {
+        try {
+            createUserFragmentsFromSourceFile(sourceMessageFileName, userMessage, contentTypeString, compression, processingType);
+        } finally {
+            try {
+                attachmentCleanupService.cleanAttachments(sourceMessageRequest);
+            } catch (RuntimeException e) {
+                LOG.warn("Could not release source message attachments for [{}]", sourceMessageFileName, e);
+            }
+            deleteTemporaryFile(new File(sourceMessageFileName));
+            if (compression) {
+                deleteTemporaryFile(new File(sourceMessageFileName + ".zip"));
+            }
+        }
+    }
+
+    private void createUserFragmentsFromSourceFile(String sourceMessageFileName, UserMessage userMessage, String contentTypeString, boolean compression, ProcessingType processingType) {
         MessageGroupEntity messageGroupEntity = new MessageGroupEntity();
 
         UserMessageDefaultService.setMDCContext(userMessage);
@@ -180,11 +197,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
         messageGroupEntity.setMessageSize(BigInteger.valueOf(sourceMessageFile.length()));
         if (compression) {
             final File compressSourceMessage = compressSourceMessage(sourceMessageFileName);
-            LOG.debug("Deleting file [{}]", sourceMessageFile);
-            final boolean sourceDeleteSuccessful = sourceMessageFile.delete();
-            if (!sourceDeleteSuccessful) {
-                LOG.warn("Could not delete uncompressed source file [{}]", sourceMessageFile);
-            }
+            deleteTemporaryFile(sourceMessageFile);
 
             LOG.debug("Using [{}] as source message file ", compressSourceMessage);
             sourceMessageFile = compressSourceMessage;
@@ -210,20 +223,6 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
             throw new SplitAndJoinException("Could not split SourceMessage " + userMessage.getMessageId() + ". Splitting configuration is missing for leg " + legConfiguration.getName());
         }
 
-        List<SplitAndJoinFragmentMetadata> fragmentFiles;
-        try {
-            fragmentFiles = splitSourceMessage(sourceMessageFile, legConfiguration.getSplitting().getFragmentSize());
-        } catch (IOException e) {
-            throw new SplitAndJoinException("Could not split SourceMessage " + sourceMessageFileName, e);
-        }
-        messageGroupEntity.setFragmentCount(Long.valueOf(fragmentFiles.size()));
-        LOG.debug("Deleting source file [{}]", sourceMessageFile);
-        final boolean deleteSuccessful = sourceMessageFile.delete();
-        if (!deleteSuccessful) {
-            LOG.warn("Could not delete source file [{}]", sourceMessageFile);
-        }
-        LOG.debug("Finished deleting source file [{}]", sourceMessageFile);
-
         final ContentType contentType = ContentType.parse(contentTypeString);
         MessageHeaderEntity messageHeaderEntity = new MessageHeaderEntity();
         messageHeaderEntity.setBoundary(contentType.getParameter(BOUNDARY));
@@ -231,11 +230,30 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
         messageHeaderEntity.setStart(StringUtils.replaceEach(start, new String[]{"<", ">"}, new String[]{"", ""}));
         messageGroupEntity.setMessageHeaderEntity(messageHeaderEntity);
 
-        splitAndJoinHelper.createMessageFragments(dbUserMessage, messageGroupEntity, fragmentFiles);
-
-        attachmentCleanupService.cleanAttachments(sourceMessageRequest);
+        List<SplitAndJoinFragmentMetadata> fragmentFiles;
+        try {
+            fragmentFiles = splitSourceMessage(sourceMessageFile, legConfiguration.getSplitting().getFragmentSize());
+        } catch (IOException e) {
+            throw new SplitAndJoinException("Could not split SourceMessage " + sourceMessageFileName, e);
+        }
+        messageGroupEntity.setFragmentCount(Long.valueOf(fragmentFiles.size()));
+        deleteTemporaryFile(sourceMessageFile);
+        try {
+            splitAndJoinHelper.createMessageFragments(dbUserMessage, messageGroupEntity, fragmentFiles);
+        } catch (RuntimeException e) {
+            deleteUncommittedFragments(fragmentFiles, messageGroupEntity.getEntityId());
+            throw e;
+        }
 
         LOG.debug("Finished processing source message file");
+    }
+
+    private void deleteTemporaryFile(File file) {
+        try {
+            Files.deleteIfExists(file.toPath());
+        } catch (IOException | RuntimeException e) {
+            LOG.warn("Could not delete temporary source file [{}]", file, e);
+        }
     }
 
     @Override
@@ -410,6 +428,37 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
     @Override
     public void setSourceMessageAsFailed(UserMessage userMessage) {
         updateRetryLoggingService.setSourceMessageAsFailed(userMessage);
+    }
+
+    @Transactional
+    @Override
+    public void handleSourceMessageSplitFailure(long sourceEntityId, int previousSendAttempts, Throwable failure) {
+        UserMessageLog sourceLog = userMessageLogDao.findByEntityId(sourceEntityId);
+        if (sourceLog == null) {
+            LOG.warn("Source message log [{}] was not found after splitting failed", sourceEntityId);
+            return;
+        }
+        if (sourceLog.getSendAttempts() != previousSendAttempts || !SourceMessageSender.canSplit(sourceLog)) {
+            LOG.debug("Ignoring stale split failure for source [{}] in status [{}] with [{}] send attempts",
+                    sourceEntityId, sourceLog.getMessageStatus(), sourceLog.getSendAttempts());
+            return;
+        }
+        if (messageGroupDao.hasGroupForSource(sourceEntityId)) {
+            LOG.debug("Fragments for source [{}] have already been committed", sourceEntityId);
+            return;
+        }
+
+        UserMessage sourceMessage = sourceLog.getUserMessage();
+        UserMessageDefaultService.setMDCContext(sourceMessage);
+        final LegConfiguration leg;
+        try {
+            leg = pModeProvider.getLegConfiguration(sourceMessage, MSHRole.SENDING, sourceLog.getProcessingType());
+        } catch (EbMS3Exception e) {
+            LOG.error("Could not resolve the sending leg for source [{}]", sourceMessage.getMessageId(), e);
+            updateRetryLoggingService.messageFailed(sourceMessage, sourceLog);
+            return;
+        }
+        updateRetryLoggingService.updatePushedMessageRetryLogging(sourceMessage, leg, null, failure);
     }
 
     @Transactional
@@ -714,25 +763,42 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
 
         int maxReadBufferSize = PayloadPersistence.DEFAULT_BUFFER_SIZE;
         try (RandomAccessFile raf = new RandomAccessFile(sourceMessageFile, "r")) {
-            for (int index = 1; index <= fragmentCount; index++) {
+            long totalFragments = fragmentCount + (remainingBytes > 0 ? 1 : 0);
+            for (long index = 1; index <= totalFragments; index++) {
                 final String fragmentFileName = getFragmentFileName(sourceMessageFile.getName(), index);
-                saveFragmentPayload(bytesPerSplit, maxReadBufferSize, raf, fragmentFileName);
-                result.add(new SplitAndJoinFragmentMetadata(fragmentFileName, bytesPerSplit));
+                final long size = index <= fragmentCount ? bytesPerSplit : remainingBytes;
+                result.add(new SplitAndJoinFragmentMetadata(fragmentFileName, size));
+                saveFragmentPayload(size, maxReadBufferSize, raf, fragmentFileName);
             }
-            if (remainingBytes > 0) {
-                final String remainingFragmentFileName = getFragmentFileName(sourceMessageFile.getName(), (fragmentCount + 1));
-                result.add(new SplitAndJoinFragmentMetadata(remainingFragmentFileName, remainingBytes));
-
-                final Domain currentDomain = domainContextProvider.getCurrentDomain();
-                final DomibusPayloadManagerSpi domibusPayloadManagerSpiForCurrentDomain = domibusPayloadManagerSpiProvider.getDomibusPayloadManagerSpiForCurrentDomain();
-
-                try (final OutputStream outputStream = domibusPayloadManagerSpiForCurrentDomain.getStreamForStoringPayload(currentDomain.getCode(), remainingFragmentFileName);
-                     final BufferedOutputStream bw = new BufferedOutputStream(outputStream)) {
-                    copyToOutputStream(raf, bw, remainingBytes);
-                }
-            }
+        } catch (IOException | RuntimeException e) {
+            deleteUncommittedFragments(result, 0);
+            throw e;
         }
         return result;
+    }
+
+    private void deleteUncommittedFragments(List<SplitAndJoinFragmentMetadata> fragments, long groupEntityId) {
+        try {
+            // A notification can fail after the database committed this attempt's group and fragments.
+            if (groupEntityId != 0 && messageGroupDao.read(groupEntityId) != null) {
+                return;
+            }
+            String domain = domainContextProvider.getCurrentDomain().getCode();
+            DomibusPayloadManagerSpi storage = domibusPayloadManagerSpiProvider.getDomibusPayloadManagerSpiForCurrentDomain();
+            if (storage.arePayloadsStoredInDomibusDatabase()) {
+                return;
+            }
+            for (SplitAndJoinFragmentMetadata fragment : fragments) {
+                try {
+                    String location = storage.getAbsolutePayloadLocation(domain, fragment.getFragmentFileName());
+                    storage.deletePayload(domain, location);
+                } catch (RuntimeException e) {
+                    LOG.warn("Could not delete provisional fragment [{}]", fragment.getFragmentFileName(), e);
+                }
+            }
+        } catch (RuntimeException e) {
+            LOG.warn("Could not clean up provisional fragments for group entity [{}]", groupEntityId, e);
+        }
     }
 
     protected void saveFragmentPayload(long bytesPerSplit, int maxReadBufferSize, RandomAccessFile raf, final String fragmentFileName) throws IOException {

@@ -175,14 +175,21 @@ public class UpdateRetryLoggingService {
         LOG.debug("Scheduled flag for message [{}] has been reset to false", userMessage);
 
         userMessageLogDao.update(userMessageLog);
-        // Restored messages that fail go directly to SEND_FAILURE.
-        // If restored messages are marked as WAITING_FOR_RETRY, they will get stuck because they are out of the window of the retry worker.
-        // The test messages fail after the first try because we are interested in a quick test.
-        // For the rest of the messages, if no attempts are left, go to SEND_FAILURE
-        if (userMessageLog.getRestored() == null && !userMessage.isTestMessage() && hasAttemptsLeft(userMessageLog, legConfiguration)) {
-            updateNextAttemptAndNotify(userMessage, legConfiguration, messageStatus, userMessageLog);
-        } else { // mark the message as ultimately failed (the message may be pushed back to the send queue by an administrator but this send completely failed)
+
+        boolean forceSendFailure =
+                // restored messages that fail go directly to SEND_FAILURE (if restored messages are marked as WAITING_FOR_RETRY, they will get stuck because they are out of the window of the retry worker):
+                userMessageLog.getRestored() != null
+                // the test messages fail after the first try because we are interested in a quick test:
+                || userMessage.isTestMessage()
+                // regular messages, if no attempts are left, go to SEND_FAILURE:
+                || !hasAttemptsLeft(userMessageLog, legConfiguration)
+                // a source message that failed due to a receipt mismatch stays failed (going back to WAITING_FOR_RETRY would make it split again, which would not work):
+                || (userMessage.isSourceMessage() && userMessageLog.getMessageStatus() == MessageStatus.WAITING_FOR_RECEIPT);
+        if (forceSendFailure) {
+            // mark the message as ultimately failed (the message may be pushed back to the send queue by an administrator but this send completely failed)
             setMessageFailed(userMessage, userMessageLog);
+        } else {
+            updateNextAttemptAndNotify(userMessage, legConfiguration, messageStatus, userMessageLog);
         }
 
         if (messageAttempt != null) {
@@ -259,14 +266,14 @@ public class UpdateRetryLoggingService {
             return false;
         }
         if (legConfiguration.getReceptionAwareness() == null) {
-            LOG.debug("No more send attempts as reception awareness of the leg configuration is not null.");
+            LOG.debug("No more send attempts as reception awareness of the leg configuration is null.");
             return false;
         }
         LOG.debug("Send attempts [{}], max send attempts [{}], scheduled start time [{}], retry timeout [{}]", userMessageLog.getSendAttempts(), userMessageLog.getSendAttemptsMax(), getScheduledStartDate(userMessageLog), legConfiguration.getReceptionAwareness().getRetryTimeout());
         // retries start after the first send attempt
         Boolean hasMoreAttempts = userMessageLog.getSendAttempts() < userMessageLog.getSendAttemptsMax();
         long retryTimeout = legConfiguration.getReceptionAwareness().getRetryTimeout() * 60000L;
-        Boolean hasMoreTime = (getScheduledStartTime(userMessageLog) + retryTimeout) > System.currentTimeMillis();
+        Boolean hasMoreTime = (getScheduledStartDate(userMessageLog).getTime() + retryTimeout) > System.currentTimeMillis();
 
         LOG.debug("Verify if has more attempts: [{}] and has more time: [{}]", hasMoreAttempts, hasMoreTime);
         return hasMoreAttempts && hasMoreTime;
@@ -276,32 +283,31 @@ public class UpdateRetryLoggingService {
      * Gets the scheduled start date of the message: if the message has been restored is returns the restored date otherwise it returns the received date
      *
      * @param userMessageLog the message
-     * @return the scheduled start date in milliseconds elapsed since the UNIX epoch
+     * @return the scheduled start date
      */
-    public Long getScheduledStartTime(final UserMessageLog userMessageLog) {
-        return getScheduledStartDate(userMessageLog).getTime();
-    }
-
     public Date getScheduledStartDate(final UserMessageLog userMessageLog) {
+        if (userMessageLog.getRestored() != null) {
+            LOG.debug("Using restored date for scheduled start time [{}]", userMessageLog.getRestored());
+            return userMessageLog.getRestored();
+        }
+
         // For PULL messages, `scheduled` is the submit-time anchor (when the draft is actually sent),
         // and `received` can be much older (draft creation time). Using `scheduled` here keeps
         // retry/expiration calculations aligned with the real submit moment for on-demand PULL flows.
-        if (userMessageLog.getProcessingType() == ProcessingType.PULL && userMessageLog.getScheduled() != null) {
+        // While waiting for a send retry, scheduled records when that attempt was queued.
+        if (userMessageLog.getProcessingType() == ProcessingType.PULL && userMessageLog.getScheduled() != null
+                && userMessageLog.getMessageStatus() != MessageStatus.WAITING_FOR_RETRY) {
             LOG.debug("Using scheduled date for PULL message start time [{}]", userMessageLog.getScheduled());
             return userMessageLog.getScheduled();
         }
 
-        Date result = userMessageLog.getRestored();
-        if (result == null) {
-            LOG.debug("Using the received date for scheduled start time [{}]", userMessageLog.getReceived());
-            return userMessageLog.getReceived();
-        }
-        return result;
+        LOG.debug("Using the received date for scheduled start time [{}]", userMessageLog.getReceived());
+        return userMessageLog.getReceived();
     }
 
     public Date getMessageExpirationDate(final UserMessageLog userMessageLog, final LegConfiguration legConfiguration) {
         if (legConfiguration.getReceptionAwareness() != null) {
-            final Long scheduledStartTime = getScheduledStartTime(userMessageLog);
+            final Long scheduledStartTime = getScheduledStartDate(userMessageLog).getTime();
             final long timeOut = legConfiguration.getReceptionAwareness().getRetryTimeout() * 60000L;
             Date result = new Date(scheduledStartTime + timeOut);
             LOG.debug("Message expiration date is [{}]", result);

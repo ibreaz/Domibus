@@ -25,6 +25,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -202,6 +203,11 @@ public class MultiDomainPModeProvider extends PModeProvider {
     @Override
     public LegConfigurationPerMpc getAllLegConfigurations() {
         return getCurrentPModeProvider().getAllLegConfigurations();
+    }
+
+    @Override
+    public List<LegConfiguration> findAllLegConfigurations() {
+        return getCurrentPModeProvider().findAllLegConfigurations();
     }
 
     @Override

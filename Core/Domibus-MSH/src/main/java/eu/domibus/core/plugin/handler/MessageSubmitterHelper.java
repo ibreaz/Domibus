@@ -305,7 +305,8 @@ public class MessageSubmitterHelper {
 
         // For ON_DEMAND PULL (CREATED -> READY_TO_PULL), anchor retry/expiration window at explicit submit time,
         // not at initial draft creation time.
-        if (processingType == ProcessingType.PULL) {
+        // For source messages, the retry window begins when local splitting is scheduled.
+        if (processingType == ProcessingType.PULL || userMessage.isSourceMessage()) {
             userMessageLog.setScheduled(new Date());
         }
 

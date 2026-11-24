@@ -2,6 +2,7 @@ package eu.domibus.core.message.splitandjoin;
 
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.MSHRoleEntity;
+import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.model.ProcessingType;
 import eu.domibus.api.model.UserMessage;
@@ -10,8 +11,10 @@ import eu.domibus.api.model.splitandjoin.MessageFragmentEntity;
 import eu.domibus.api.model.splitandjoin.MessageGroupEntity;
 import eu.domibus.core.message.UserMessageFactory;
 import eu.domibus.core.message.UserMessageLogDao;
+import eu.domibus.core.message.UserMessageLogDefaultService;
 import eu.domibus.core.message.dictionary.MshRoleDao;
 import eu.domibus.core.plugin.handler.MessageSubmitterImpl;
+import eu.domibus.core.scheduler.ReprogrammableService;
 import eu.domibus.messaging.MessagingProcessingException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -44,11 +47,20 @@ public class SplitAndJoinHelper {
     @Autowired
     protected MshRoleDao mshRoleDao;
 
+    @Autowired
+    protected UserMessageLogDefaultService userMessageLogService;
+
+    @Autowired
+    protected ReprogrammableService reprogrammableService;
+
     @Transactional(propagation = Propagation.REQUIRES_NEW, timeout = 1200) // 20 minutes
     public void createMessageFragments(UserMessage sourceMessage, MessageGroupEntity messageGroupEntity, List<SplitAndJoinFragmentMetadata> fragmentFiles) {
         final UserMessageLog sourceMessageLog = userMessageLogDao.findByEntityId(sourceMessage.getEntityId());
         if (sourceMessageLog == null) {
             throw new SplitAndJoinException("Could not create message fragments: source message log not found for message [" + sourceMessage.getMessageId() + "]");
+        }
+        if (!SourceMessageSender.canSplit(sourceMessageLog) || messageGroupDao.hasGroupForSource(sourceMessage.getEntityId())) {
+            throw new SplitAndJoinException("Source message [" + sourceMessage.getMessageId() + "] is no longer awaiting fragment creation");
         }
         final ProcessingType processingType = sourceMessageLog.getProcessingType();
         if (processingType == null) {
@@ -66,6 +78,12 @@ public class SplitAndJoinHelper {
                 throw new SplitAndJoinException("Could not create Messaging for fragment " + index, e);
             }
         }
+
+        if (sourceMessageLog.getMessageStatus() == MessageStatus.WAITING_FOR_RETRY) {
+            reprogrammableService.removeRescheduleInfo(sourceMessageLog);
+            sourceMessageLog.setScheduled(null);
+        }
+        userMessageLogService.updateUserMessageStatus(sourceMessageLog.getUserMessage(), sourceMessageLog, MessageStatus.WAITING_FOR_RECEIPT);
     }
 
     protected void createMessagingForFragment(UserMessage sourceUserMessage, MessageGroupEntity messageGroupEntity, String backendName, ProcessingType processingType, SplitAndJoinFragmentMetadata splitAndJoinFragmentMetadata, int index) throws MessagingProcessingException {

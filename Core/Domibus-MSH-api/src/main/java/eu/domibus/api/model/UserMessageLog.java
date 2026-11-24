@@ -24,6 +24,19 @@ import java.util.Date;
                         "and userMessageLog.sendAttempts <= userMessageLog.sendAttemptsMax " +
                         "and (userMessageLog.scheduled is null) " +
                         "order by userMessageLog.entityId asc"), // ensure consistent ordering when retrying messages (prioritize older messages)
+        @NamedQuery(name = "UserMessageLog.findSplitRetryMessages",
+                query = "select userMessageLog.entityId " +
+                        "from UserMessageLog userMessageLog " +
+                        "where userMessageLog.entityId >= :MIN_ENTITY_ID " +
+                        "and userMessageLog.entityId < :MAX_ENTITY_ID " +
+                        "and userMessageLog.messageStatus.entityId = :WAITING_FOR_RETRY_ID " +
+                        "and userMessageLog.nextAttempt < :CURRENT_TIMESTAMP " +
+                        "and 1 <= userMessageLog.sendAttempts " +
+                        "and userMessageLog.sendAttempts <= userMessageLog.sendAttemptsMax " +
+                        "and (userMessageLog.scheduled is null) " +
+                        "and userMessageLog.userMessage.sourceMessage = true " +
+                        "and not exists (select g.entityId from MessageGroupEntity g where g.sourceMessage.entityId = userMessageLog.entityId) " +
+                        "order by userMessageLog.entityId asc"), // ensure consistent ordering when retrying messages (prioritize older messages)
         @NamedQuery(name = "UserMessageLog.getMessageStatusById", query = "select userMessageLog.messageStatus from UserMessageLog userMessageLog where userMessageLog.userMessage.messageId=:MESSAGE_ID"),
         @NamedQuery(name = "UserMessageLog.getMessageStatusByIdAndRole", query = "select userMessageLog.messageStatus from UserMessageLog userMessageLog where userMessageLog.userMessage.messageId=:MESSAGE_ID and userMessageLog.mshRole=:MSH_ROLE"),
         @NamedQuery(name = "UserMessageLog.getMessageStatusByEntityId", query = "select userMessageLog.messageStatus from UserMessageLog userMessageLog where userMessageLog.userMessage.entityId=:MESSAGE_ENTITY_ID"),

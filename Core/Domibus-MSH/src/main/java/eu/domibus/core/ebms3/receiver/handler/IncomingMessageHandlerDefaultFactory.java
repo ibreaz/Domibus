@@ -2,7 +2,6 @@ package eu.domibus.core.ebms3.receiver.handler;
 
 import eu.domibus.api.ebms3.model.Ebms3Messaging;
 import eu.domibus.api.ebms3.model.Ebms3SignalMessage;
-import eu.domibus.core.message.pull.IncomingPullReceiptHandler;
 import eu.domibus.core.message.pull.IncomingPullRequestHandler;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -23,9 +22,6 @@ public class IncomingMessageHandlerDefaultFactory implements IncomingMessageHand
 
     @Autowired
     protected IncomingPullRequestHandler incomingMessagePullRequestHandler;
-
-    @Autowired
-    protected IncomingPullReceiptHandler incomingMessagePullReceiptHandler;
 
     @Autowired
     protected IncomingUserMessageHandler incomingUserMessageHandler;

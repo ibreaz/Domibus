@@ -256,7 +256,7 @@ public class PullMessageServiceImplTest {
         when(userMessageLog.getSendAttempts()).thenReturn(3);
         when(userMessageLog.getSendAttemptsMax()).thenReturn(2);
         assertFalse(pullMessageService.attemptNumberLeftIsLowerOrEqualThenMaxAttempts(userMessageLog, legConfiguration));
-        verify(updateRetryLoggingService, never()).getScheduledStartTime(userMessageLog);
+        verify(updateRetryLoggingService, never()).getScheduledStartDate(userMessageLog);
     }
 
     @Test

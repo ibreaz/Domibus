@@ -138,6 +138,10 @@ public class IncomingUserMessageReceiptHandler implements IncomingMessageHandler
                     .refToMessageId(messageId)
                     .build());
         }
+        if (MessageStatus.WAITING_FOR_RECEIPT != userMessageLog.getMessageStatus()) {
+            LOG.warn("Received a UserMessage receipt for a message with status [{}] and processing type [{}]", userMessageLog.getMessageStatus(), userMessageLog.getProcessingType());
+            // TODO: EDELIVERY-17445 check what happens if a message is in SEND_FAILURE and we receive a receipt for it
+        }
 
         ProcessingType processingType = userMessageLog.getProcessingType();
         ReliabilityDTOBuilder reliabilityDTOBuilder = ReliabilityDTOBuilder.builder().userMessageLog(userMessageLog);

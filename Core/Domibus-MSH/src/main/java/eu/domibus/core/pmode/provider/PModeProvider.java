@@ -588,6 +588,8 @@ public abstract class PModeProvider {
 
     public abstract List<Process> findMatchingProcesses(ProcessingType processingType, String senderPartyId, String receiverPartyId, String testService);
 
+    public abstract List<LegConfiguration> findAllLegConfigurations();
+
     public abstract LegConfigurationPerMpc getAllLegConfigurations();
 
     public abstract int getMaxRetryTimeout(eu.domibus.api.model.ProcessingType processingType);
@@ -706,8 +708,7 @@ public abstract class PModeProvider {
 
             PModeMatchingErrors matchingErrors = new PModeMatchingErrors();
 
-            final Set<LegConfiguration> legConfigurations = new LinkedHashSet<>();
-            getAllLegConfigurations().values().forEach(legConfigurations::addAll);
+            final Set<LegConfiguration> legConfigurations = new LinkedHashSet<>(findAllLegConfigurations());
             Set<LegConfiguration> matchingLegs = findMatchingLegs(senderParty, receiverParty, agreementName, serviceName, actionName, mpcName, matchingErrors, legConfigurations);
 
             // find processes for these legs

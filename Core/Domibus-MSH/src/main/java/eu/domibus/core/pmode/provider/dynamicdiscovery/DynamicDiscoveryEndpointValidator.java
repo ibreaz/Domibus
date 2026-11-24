@@ -153,6 +153,67 @@ public class DynamicDiscoveryEndpointValidator {
         return mismatches;
     }
 
+    /**
+     * Tells whether the local access point's truststore still holds a certificate other than that of the active
+     * local key pair, for a certificate purpose required by the effective sending profile. That is the state
+     * after the access point's key pair was renewed and before discovery replaced the truststore entry.
+     * A lookup cached before the renewal carries the same previous certificate as the truststore, so comparing
+     * those two with each other does not reveal the renewal; this comparison does.
+     * A legacy configuration uses one alias and one private key for signing and encryption, so the pair is
+     * compared once, as the static certificate comparison does; a configured profile compares each enabled
+     * purpose. Returns false when the security policy requires no certificate, and for a purpose whose local
+     * key pair certificate or truststore entry is absent, because neither shows a renewal.
+     * Reads the truststore and the keystore only.
+     */
+    public boolean isTruststoreOutdatedForLocalKeyPair(Party localAccessPoint, SecurityProfileConfiguration configuration,
+                                                       String messageId) throws EbMS3Exception {
+        if (policyService.isNoSecurityPolicy(configuration)) {
+            LOG.debug("No certificate is required by the security policy for the local access point [{}]", localAccessPoint.getName());
+            return false;
+        }
+        if (configuration.isLegacyConfiguration()) {
+            if (!configuration.isSignatureEnabled() && !configuration.isEncryptionEnabled()) {
+                LOG.debug("Signature and encryption are disabled: no legacy certificate of the local access point [{}] to compare", localAccessPoint.getName());
+                return false;
+            }
+            // This runs for every message sent to the local access point, so the shared legacy pair is read once.
+            final CertificatePurpose purpose = configuration.isSignatureEnabled() ? CertificatePurpose.SIGN : CertificatePurpose.ENCRYPT;
+            return isTruststoreEntryOutdatedForLocalKeyPair(localAccessPoint, configuration, purpose, messageId);
+        }
+        if (configuration.isSignatureEnabled()
+                && isTruststoreEntryOutdatedForLocalKeyPair(localAccessPoint, configuration, CertificatePurpose.SIGN, messageId)) {
+            return true;
+        }
+        if (configuration.isEncryptionEnabled()
+                && isTruststoreEntryOutdatedForLocalKeyPair(localAccessPoint, configuration, CertificatePurpose.ENCRYPT, messageId)) {
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Compares, for one purpose, the local access point's truststore entry with the certificate of the active
+     * local key pair, using full certificate equality. Returns true only when both exist and differ.
+     */
+    private boolean isTruststoreEntryOutdatedForLocalKeyPair(Party localAccessPoint, SecurityProfileConfiguration configuration,
+                                                             CertificatePurpose purpose, String messageId) throws EbMS3Exception {
+        final X509Certificate localKeyPairCertificate = certificateResolver.getLocalKeyPairCertificate(configuration, purpose, messageId);
+        if (localKeyPairCertificate == null) {
+            LOG.debug("No local key pair certificate for purpose [{}]; the truststore entry of [{}] cannot be compared with it", purpose, localAccessPoint.getName());
+            return false;
+        }
+        final String alias = securityProfileService.getCertificateAliasForPurpose(localAccessPoint.getName(), configuration, purpose);
+        final X509Certificate truststoreCertificate = certificateResolver.getCertificateFromTruststore(alias, messageId);
+        if (truststoreCertificate == null) {
+            LOG.debug("Truststore alias [{}] of the local access point [{}] has no [{}] certificate to compare", alias, localAccessPoint.getName(), purpose);
+            return false;
+        }
+        final boolean outdated = !localKeyPairCertificate.equals(truststoreCertificate);
+        LOG.debug("Truststore alias [{}] of the local access point [{}] holds a [{}] certificate other than that of the active local key pair: [{}]",
+                alias, localAccessPoint.getName(), purpose, outdated);
+        return outdated;
+    }
+
     /** Builds the purpose/alias-specific reason reported for each certificate mismatch. */
     private List<String> describeCertificateMismatches(List<StaticCertificateMismatch> certificateMismatches) {
         final List<String> descriptions = new ArrayList<>();

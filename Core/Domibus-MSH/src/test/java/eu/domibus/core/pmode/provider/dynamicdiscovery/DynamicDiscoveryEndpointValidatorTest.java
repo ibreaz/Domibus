@@ -27,6 +27,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -147,6 +151,111 @@ class DynamicDiscoveryEndpointValidatorTest {
                 endpointInfo, partyEndpointInfo, securityProfileConfiguration, MESSAGE_ID);
 
         assertTrue(mismatches.isEmpty());
+    }
+
+    /** After a renewal the keystore holds another certificate than the truststore entry of the local access point. */
+    @Test
+    void truststoreIsOutdatedWhenLocalKeyPairHoldsAnotherCertificate() throws EbMS3Exception {
+        when(dynamicDiscoveryCertificateResolver.getLocalKeyPairCertificate(securityProfileConfiguration, CertificatePurpose.SIGN, MESSAGE_ID))
+                .thenReturn(otherCertificate);
+
+        final boolean truststoreOutdated = dynamicDiscoveryEndpointValidator.isTruststoreOutdatedForLocalKeyPair(localAccessPoint,
+                securityProfileConfiguration, MESSAGE_ID);
+
+        assertTrue(truststoreOutdated);
+    }
+
+    /**
+     * In the normal state the truststore entry is the certificate of the local key pair. A legacy configuration
+     * uses one alias and one private key for signing and encryption, so the pair is compared once, not per purpose.
+     */
+    @Test
+    void legacyTruststoreIsComparedOnceWithTheLocalKeyPairCertificate() throws EbMS3Exception {
+        when(dynamicDiscoveryCertificateResolver.getLocalKeyPairCertificate(securityProfileConfiguration, CertificatePurpose.SIGN, MESSAGE_ID))
+                .thenReturn(accessPointCertificate);
+
+        final boolean truststoreOutdated = dynamicDiscoveryEndpointValidator.isTruststoreOutdatedForLocalKeyPair(localAccessPoint,
+                securityProfileConfiguration, MESSAGE_ID);
+
+        assertFalse(truststoreOutdated);
+        verify(dynamicDiscoveryCertificateResolver).getLocalKeyPairCertificate(securityProfileConfiguration, CertificatePurpose.SIGN, MESSAGE_ID);
+        verify(dynamicDiscoveryCertificateResolver, never()).getLocalKeyPairCertificate(securityProfileConfiguration, CertificatePurpose.ENCRYPT, MESSAGE_ID);
+    }
+
+    /** A legacy configuration that only encrypts compares the shared entry with the certificate of the decryption key pair. */
+    @Test
+    void legacyEncryptionOnlyTruststoreIsComparedWithTheDecryptionKeyPairCertificate() throws EbMS3Exception {
+        final SecurityProfileConfiguration encryptionOnlyConfiguration = new SecurityProfileConfiguration()
+                .legacyConfiguration(true)
+                .signatureEnabled(false)
+                .encryptionEnabled(true);
+        when(policyService.isNoSecurityPolicy(encryptionOnlyConfiguration)).thenReturn(false);
+        when(securityProfileService.getCertificateAliasForPurpose(LOCAL_ACCESS_POINT_NAME, encryptionOnlyConfiguration, CertificatePurpose.ENCRYPT))
+                .thenReturn(LOCAL_ACCESS_POINT_NAME);
+        when(dynamicDiscoveryCertificateResolver.getLocalKeyPairCertificate(encryptionOnlyConfiguration, CertificatePurpose.ENCRYPT, MESSAGE_ID))
+                .thenReturn(otherCertificate);
+
+        final boolean truststoreOutdated = dynamicDiscoveryEndpointValidator.isTruststoreOutdatedForLocalKeyPair(localAccessPoint,
+                encryptionOnlyConfiguration, MESSAGE_ID);
+
+        assertTrue(truststoreOutdated);
+        verify(dynamicDiscoveryCertificateResolver, never()).getLocalKeyPairCertificate(encryptionOnlyConfiguration, CertificatePurpose.SIGN, MESSAGE_ID);
+    }
+
+    /**
+     * A configured security profile keeps separate aliases and private keys per purpose. Only the decryption key
+     * pair was renewed here, so the ENCRYPT purpose alone reports the outdated truststore.
+     */
+    @Test
+    void profileTruststoreIsOutdatedWhenOnlyTheDecryptionKeyPairHoldsAnotherCertificate() throws EbMS3Exception {
+        final SecurityProfileConfiguration profileConfiguration = new SecurityProfileConfiguration()
+                .legacyConfiguration(false)
+                .signatureEnabled(true)
+                .encryptionEnabled(true);
+        final String signAlias = LOCAL_ACCESS_POINT_NAME + "_sign";
+        final String encryptAlias = LOCAL_ACCESS_POINT_NAME + "_encrypt";
+        when(policyService.isNoSecurityPolicy(profileConfiguration)).thenReturn(false);
+        when(securityProfileService.getCertificateAliasForPurpose(LOCAL_ACCESS_POINT_NAME, profileConfiguration, CertificatePurpose.SIGN))
+                .thenReturn(signAlias);
+        when(securityProfileService.getCertificateAliasForPurpose(LOCAL_ACCESS_POINT_NAME, profileConfiguration, CertificatePurpose.ENCRYPT))
+                .thenReturn(encryptAlias);
+        when(dynamicDiscoveryCertificateResolver.getCertificateFromTruststore(signAlias, MESSAGE_ID)).thenReturn(accessPointCertificate);
+        when(dynamicDiscoveryCertificateResolver.getCertificateFromTruststore(encryptAlias, MESSAGE_ID)).thenReturn(accessPointCertificate);
+        when(dynamicDiscoveryCertificateResolver.getLocalKeyPairCertificate(profileConfiguration, CertificatePurpose.SIGN, MESSAGE_ID))
+                .thenReturn(accessPointCertificate);
+        when(dynamicDiscoveryCertificateResolver.getLocalKeyPairCertificate(profileConfiguration, CertificatePurpose.ENCRYPT, MESSAGE_ID))
+                .thenReturn(otherCertificate);
+
+        final boolean truststoreOutdated = dynamicDiscoveryEndpointValidator.isTruststoreOutdatedForLocalKeyPair(localAccessPoint,
+                profileConfiguration, MESSAGE_ID);
+
+        assertTrue(truststoreOutdated);
+    }
+
+    /** Without a local key pair certificate there is nothing to compare, so no renewal is assumed. */
+    @Test
+    void truststoreIsNotOutdatedWithoutLocalKeyPairCertificate() throws EbMS3Exception {
+        when(dynamicDiscoveryCertificateResolver.getLocalKeyPairCertificate(securityProfileConfiguration, CertificatePurpose.SIGN, MESSAGE_ID))
+                .thenReturn(null);
+        when(dynamicDiscoveryCertificateResolver.getLocalKeyPairCertificate(securityProfileConfiguration, CertificatePurpose.ENCRYPT, MESSAGE_ID))
+                .thenReturn(null);
+
+        final boolean truststoreOutdated = dynamicDiscoveryEndpointValidator.isTruststoreOutdatedForLocalKeyPair(localAccessPoint,
+                securityProfileConfiguration, MESSAGE_ID);
+
+        assertFalse(truststoreOutdated);
+    }
+
+    /** A security policy without signing and encryption uses no certificate, so the keystore is not read. */
+    @Test
+    void truststoreIsNotComparedWithLocalKeyPairForNoSecurityPolicy() throws EbMS3Exception {
+        when(policyService.isNoSecurityPolicy(securityProfileConfiguration)).thenReturn(true);
+
+        final boolean truststoreOutdated = dynamicDiscoveryEndpointValidator.isTruststoreOutdatedForLocalKeyPair(localAccessPoint,
+                securityProfileConfiguration, MESSAGE_ID);
+
+        assertFalse(truststoreOutdated);
+        verify(dynamicDiscoveryCertificateResolver, never()).getLocalKeyPairCertificate(any(), any(), anyString());
     }
 
     private EndpointInfo buildEndpointInfo(String url, X509Certificate certificate) {

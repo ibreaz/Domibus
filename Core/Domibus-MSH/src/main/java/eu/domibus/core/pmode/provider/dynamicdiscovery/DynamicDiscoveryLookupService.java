@@ -217,6 +217,7 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
         }
 
         // Clean expired PARTY_TO and FINAL_RECIPIENT lookups; only the latter have URL-cache entries.
+        // A FINAL_RECIPIENT lookup that designates a static party is kept: sending relies on it.
         deleteExpiredDdcLookups(dateLimit);
     }
 
@@ -259,15 +260,40 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
         pModeProvider.removePartiesAndPersist(partyNamesToDelete);
     }
 
-    /** Deletes expired lookups for both sources and invalidates the FINAL_RECIPIENT URL cache where applicable. */
+    /**
+     * Deletes expired lookups for both sources and invalidates the FINAL_RECIPIENT URL cache where
+     * applicable. A FINAL_RECIPIENT lookup that designates a static party is kept, because sending
+     * relies on it to route that final recipient to the URL published in SMP.
+     */
     public void deleteExpiredDdcLookups(Date dateLimit) {
-        final List<DynamicDiscoveryLookupEntity> dynamicDiscoveryLookupEntities = dynamicDiscoveryLookupHelper.deleteFromDatabaseExpiredDdcLookups(dateLimit);
+        final List<String> staticPartyNames = getStaticPartyNames();
+        final List<DynamicDiscoveryLookupEntity> dynamicDiscoveryLookupEntities = dynamicDiscoveryLookupHelper.deleteFromDatabaseExpiredDdcLookups(dateLimit, staticPartyNames);
         if (CollectionUtils.isEmpty(dynamicDiscoveryLookupEntities)) {
             LOG.debug("There are no expired DDC lookup entities to delete");
             return;
         }
 
         invalidateFinalRecipients(dynamicDiscoveryLookupEntities);
+    }
+
+    /**
+     * Lists the internal names of the parties that the current PMode defines statically, as opposed
+     * to the parties added by discovery. Their FINAL_RECIPIENT lookups are kept by the cleanup.
+     * Returns an empty list when the domain has no PMode, because no party is defined then.
+     */
+    private List<String> getStaticPartyNames() {
+        final List<String> staticPartyNames = new ArrayList<>();
+        if (!pModeProvider.isConfigurationLoaded()) {
+            LOG.debug("No PMode is available, so no lookup designates a static party");
+            return staticPartyNames;
+        }
+        final List<Party> allParties = pModeProvider.findAllParties();
+        for (Party party : allParties) {
+            if (!party.isDynamic()) {
+                staticPartyNames.add(party.getName());
+            }
+        }
+        return staticPartyNames;
     }
 
     /**

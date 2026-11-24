@@ -556,7 +556,11 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
      * requests configuration restoration; it does not necessarily imply a new SMP HTTP request.
      * The published URL is not compared with a static receiver's URL. For the shared local access point,
      * cached certificates that differ from its truststore entries request a fresh SMP lookup instead of
-     * rejecting the message. This method only reads; the caller discards the cached lookup when the result requests it.
+     * rejecting the message. So do truststore entries that are not the certificates of the active local key
+     * pair: after a renewal the cached lookup and the truststore both hold the previous certificate and agree
+     * with each other, so only this comparison notices the renewal. Until SMP publishes the renewed certificate,
+     * every such message therefore repeats the SMP lookup.
+     * This method only reads; the caller discards the cached lookup when the result requests it.
      */
     protected DynamicDiscoveryCheckResult checkIfDynamicDiscoveryShouldBePerformed(final UserMessage userMessage,
                                                                                    Collection<Process> foundProcesses,
@@ -612,6 +616,17 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
                     return result;
                 }
                 LOG.debug("Cached certificates match the truststore entries of the shared local access point [{}]", pmodeReceiverParty.getName());
+                final boolean truststoreOutdated = endpointValidator.isTruststoreOutdatedForLocalKeyPair(pmodeReceiverParty,
+                        securityProfileConfiguration, userMessage.getMessageId());
+                if (truststoreOutdated) {
+                    // The local key pair was renewed while the truststore, and so the matching cached lookup, still hold the
+                    // previous certificate. Only a fresh SMP result can show whether SMP already publishes the renewed one;
+                    // otherwise the truststore would keep the previous certificate until the cached lookup expires.
+                    LOG.debug("Dynamic discovery will be repeated in SMP: the truststore entries of the shared local access point [{}] are not the certificates of the active local key pair", pmodeReceiverParty.getName());
+                    result.setRefreshCachedLookup(true);
+                    result.setPerformDynamicDiscovery(true);
+                    return result;
+                }
             } else {
                 endpointValidator.validateStaticReceiver(pmodeReceiverParty, endpointInfo, partyEndpointInfo, securityProfileConfiguration, userMessage.getMessageId());
             }

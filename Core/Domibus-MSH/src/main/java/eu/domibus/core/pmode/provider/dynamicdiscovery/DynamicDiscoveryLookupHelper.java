@@ -16,6 +16,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.security.cert.X509Certificate;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Date;
 import java.util.List;
 import java.util.Objects;
@@ -45,12 +47,52 @@ public class DynamicDiscoveryLookupHelper {
         return lookups;
     }
 
+    /**
+     * Deletes the lookups not refreshed since the given date, except a FINAL_RECIPIENT lookup that
+     * designates a static party. That lookup is the only record that SMP, not the static PMode URL,
+     * routes its final recipient: sending reads it before choosing the URL, so without it a message
+     * sent or resent later would use the PMode URL, which for an access point shared by several
+     * tenants is the sending tenant's own URL. The static party and its certificates are not removed
+     * by the discovery cleanup either. A PARTY_TO lookup is not kept, because a static PARTY_TO
+     * receiver is always sent to its PMode URL.
+     *
+     * @param staticPartyNames internal names of the parties statically defined in the current PMode
+     * @return the deleted lookups
+     */
     @Transactional
-    public List<DynamicDiscoveryLookupEntity> deleteFromDatabaseExpiredDdcLookups(Date dateLimit) {
+    public List<DynamicDiscoveryLookupEntity> deleteFromDatabaseExpiredDdcLookups(Date dateLimit, Collection<String> staticPartyNames) {
         final List<DynamicDiscoveryLookupEntity> expiredLookups = dynamicDiscoveryLookupDao.findLookupsNotDiscoveredInTheLastPeriod(dateLimit);
-        LOG.info("Deleting [{}] DDC lookup rows with discovery time before [{}]", expiredLookups.size(), dateLimit);
-        dynamicDiscoveryLookupDao.deleteAll(expiredLookups);
-        return expiredLookups;
+        final List<DynamicDiscoveryLookupEntity> lookupsToDelete = new ArrayList<>();
+        for (DynamicDiscoveryLookupEntity expiredLookup : expiredLookups) {
+            if (isFinalRecipientLookupOfStaticParty(expiredLookup, staticPartyNames)) {
+                LOG.debug("Keeping the expired DDC lookup of final recipient [{}]: it routes to static party [{}]",
+                        expiredLookup.getFinalRecipientValue(), expiredLookup.getPartyName());
+                continue;
+            }
+            lookupsToDelete.add(expiredLookup);
+        }
+        LOG.info("Deleting [{}] of the [{}] DDC lookup rows with discovery time before [{}]; the others route final recipients to static parties",
+                lookupsToDelete.size(), expiredLookups.size(), dateLimit);
+        dynamicDiscoveryLookupDao.deleteAll(lookupsToDelete);
+        return lookupsToDelete;
+    }
+
+    /**
+     * Tells whether the lookup was made by final recipient and designates one of the given static
+     * parties. Party names are matched ignoring case, as party lookups by name do.
+     */
+    private boolean isFinalRecipientLookupOfStaticParty(DynamicDiscoveryLookupEntity lookup, Collection<String> staticPartyNames) {
+        final DynamicDiscoveryValueSource lookupSource = lookup.getDynamicDiscoveryValueSource();
+        final boolean partyToLookup = lookupSource != null && lookupSource.isPartyToLookup();
+        if (partyToLookup || lookup.getFinalRecipientValue() == null) {
+            return false;
+        }
+        for (String staticPartyName : staticPartyNames) {
+            if (StringUtils.equalsIgnoreCase(staticPartyName, lookup.getPartyName())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

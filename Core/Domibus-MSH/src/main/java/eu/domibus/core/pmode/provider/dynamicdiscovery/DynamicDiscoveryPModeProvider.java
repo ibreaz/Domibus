@@ -50,6 +50,9 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
  * Sending PUSH can discover endpoint and certificate metadata through FINAL_RECIPIENT or PARTY_TO;
  * a usable static PARTY_TO is resolved before SMP lookup. Parties are matched by PartyId/type,
  * separately from their internal PMode names, with static configuration protected from updates.
+ * A FINAL_RECIPIENT that resolves to a static party reuses it when the required certificates match SMP
+ * and is sent to the URL published for that recipient; the static URL is not compared. This covers a
+ * recipient hosted by the local access point, possibly by another tenant sharing its identity and certificate.
  * Receiving and PULL do not perform SMP lookup. Their party registration remains subject to
  * process matching; message security and sender authorization are checked by their own services.
  * Persists dynamic party configuration and restores it with process associations after PMode updates.
@@ -100,6 +103,9 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
 
     @Autowired
     private DynamicDiscoveryHelper dynamicDiscoveryHelper;
+
+    @Autowired
+    private FinalRecipientLookupKeyProvider finalRecipientLookupKeyProvider;
 
     protected Collection<Process> dynamicResponderProcesses;
     protected Collection<Process> dynamicInitiatorProcesses;
@@ -394,6 +400,12 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
 
             final String dynamicDiscoveryLookupCacheKey = dynamicDiscoveryCheckResult.getDynamicDiscoveryLookupCacheKey();
             if (dynamicDiscoveryCheckResult.isPerformDynamicDiscovery()) {
+                if (dynamicDiscoveryCheckResult.isRefreshCachedLookup()) {
+                    // The cached certificates no longer match this node's truststore, for example after another node
+                    // replaced the renewed local certificate. Discard the entry so the lookup below queries SMP again.
+                    LOG.info("Discarding the cached SMP lookup [{}] before repeating dynamic discovery", dynamicDiscoveryLookupCacheKey);
+                    domibusLocalCacheService.evictEntryFromCache(DYNAMIC_DISCOVERY_ENDPOINT, dynamicDiscoveryLookupCacheKey);
+                }
                 // do the lookup
                 lookupAndUpdateConfigurationForToPartyId(dynamicDiscoveryLookupCacheKey, userMessage, dynamicDiscoveryValueSource);
             } else {
@@ -545,6 +557,13 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
      * required certificates or the lookup URL. FINAL_RECIPIENT puts the discovered identity in To,
      * not the internal party name, and revalidates a matching static receiver. A positive result
      * requests configuration restoration; it does not necessarily imply a new SMP HTTP request.
+     * The published URL is not compared with a static receiver's URL. For the shared local access point,
+     * cached certificates that differ from its truststore entries request a fresh SMP lookup instead of
+     * rejecting the message. So do truststore entries that are not the certificates of the active local key
+     * pair: after a renewal the cached lookup and the truststore both hold the previous certificate and agree
+     * with each other, so only this comparison notices the renewal. Until SMP publishes the renewed certificate,
+     * every such message therefore repeats the SMP lookup.
+     * This method only reads; the caller discards the cached lookup when the result requests it.
      */
     protected DynamicDiscoveryCheckResult checkIfDynamicDiscoveryShouldBePerformed(final UserMessage userMessage,
                                                                                    Collection<Process> foundProcesses,
@@ -588,7 +607,34 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         final MessageExchangeConfiguration exchangeConfig = resolveSendingPushExchangeConfiguration(userMessage);
         final SecurityProfileConfiguration securityProfileConfiguration = resolveSendingSecurityProfile(exchangeConfig);
         if (dynamicDiscoveryValueSource != null && dynamicDiscoveryValueSource.isFinalRecipientLookup() && !pmodeReceiverParty.isDynamic()) {
-            endpointValidator.validateStaticReceiver(pmodeReceiverParty, endpointInfo, partyEndpointInfo, securityProfileConfiguration, userMessage.getMessageId());
+            if (isLocalAccessPoint(pmodeReceiverParty)) {
+                final List<StaticCertificateMismatch> certificateMismatches = endpointValidator.findStaticCertificateMismatches(pmodeReceiverParty,
+                        endpointInfo, partyEndpointInfo, securityProfileConfiguration, userMessage.getMessageId());
+                if (!certificateMismatches.isEmpty()) {
+                    // The lookup may have been cached before the local certificate was renewed. Only a fresh SMP result
+                    // can show whether the truststore entry must be replaced or the discovery rejected.
+                    LOG.debug("Dynamic discovery will be repeated in SMP: cached certificates differ from the truststore entries of the shared local access point [{}]", pmodeReceiverParty.getName());
+                    result.setRefreshCachedLookup(true);
+                    result.setPerformDynamicDiscovery(true);
+                    return result;
+                }
+                LOG.debug("Cached certificates match the truststore entries of the shared local access point [{}]", pmodeReceiverParty.getName());
+                final boolean truststoreOutdated = endpointValidator.isTruststoreOutdatedForLocalKeyPair(pmodeReceiverParty,
+                        securityProfileConfiguration, userMessage.getMessageId());
+                if (truststoreOutdated) {
+                    // The local key pair was renewed while the truststore, and so the matching cached lookup, still hold the
+                    // previous certificate. Only a fresh SMP result can show whether SMP already publishes the renewed one;
+                    // otherwise the truststore would keep the previous certificate until the cached lookup expires.
+                    LOG.debug("Dynamic discovery will be repeated in SMP: the truststore entries of the shared local access point [{}] are not the certificates of the active local key pair", pmodeReceiverParty.getName());
+                    result.setRefreshCachedLookup(true);
+                    result.setPerformDynamicDiscovery(true);
+                    return result;
+                }
+                LOG.debug("The truststore entries of the shared local access point [{}] are the certificates of the active local key pair: the cached lookup is kept", pmodeReceiverParty.getName());
+            } else {
+                LOG.debug("Static receiver [{}] is not the local access point: validating it against the cached lookup", pmodeReceiverParty.getName());
+                endpointValidator.validateStaticReceiver(pmodeReceiverParty, endpointInfo, partyEndpointInfo, securityProfileConfiguration, userMessage.getMessageId());
+            }
         }
         final String missingAlias = endpointValidator.findMissingReceiverCertificateAlias(pmodeReceiverParty, securityProfileConfiguration, userMessage.getMessageId());
         if (missingAlias != null) {
@@ -639,8 +685,11 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     /**
      * Resolves SMP metadata (possibly from cache), keeps the To PartyId/type separate from the internal
      * party name, and registers/updates the receiver. A FINAL_RECIPIENT match with a static party is
-     * compared before registration and skips certificate writes when equivalent. Dynamic receivers
-     * use validated profile/purpose aliases; listeners receive the real URL, internal name and source key.
+     * validated by its certificates before registration and skips certificate writes; its URL is not compared.
+     * Only the shared local access point's truststore entries are replaced, when SMP publishes
+     * the renewed certificate of the active local key pair. Dynamic receivers
+     * use validated profile/purpose aliases; listeners receive the real URL, internal name, lookup key
+     * and, for FINAL_RECIPIENT, the readable lookup context of that key.
      * This coordinates separate PMode, store and lookup operations; it does not guarantee rollback
      * of all preceding mutations if a later operation fails.
      *
@@ -676,8 +725,12 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         if (reuseStaticReceiver) {
             // A dynamic responder process can resolve an existing static receiver before adding associations.
             final MessageExchangeConfiguration staticExchange = resolveSendingPushExchangeConfiguration(userMessage);
+            final SecurityProfileConfiguration staticSecurityProfile = resolveSendingSecurityProfile(staticExchange);
+            if (isLocalAccessPoint(existingReceiver)) {
+                replaceRenewedLocalAccessPointCertificates(existingReceiver, endpointInfo, partyEndpointInfo, staticSecurityProfile, userMessage.getMessageId());
+            }
             endpointValidator.validateStaticReceiver(existingReceiver, endpointInfo, partyEndpointInfo,
-                    resolveSendingSecurityProfile(staticExchange), userMessage.getMessageId());
+                    staticSecurityProfile, userMessage.getMessageId());
         }
 
         //update party in the Pmode with the latest discovered values; synchronized
@@ -710,17 +763,52 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
                     signatureX509Certificate, receiverPartyName, endpointInfo.getCertificates());
         }
 
+        // Sending reads a FINAL_RECIPIENT lookup by the key of the message's lookup context, so the lookup is saved
+        // under that context whatever cache key the caller supplied. PARTY_TO keeps the supplied key and has no
+        // readable context.
+        final boolean finalRecipientLookup = dynamicDiscoveryValueSource != null && dynamicDiscoveryValueSource.isFinalRecipientLookup();
+        final String lookupContext = finalRecipientLookup ? finalRecipientLookupKeyProvider.getLookupContext(userMessage) : null;
+        final String lookupKey = finalRecipientLookup ? finalRecipientLookupKeyProvider.getLookupKey(lookupContext) : lookupCacheKey;
+        LOG.debug("The [{}] lookup of message [{}] is saved under key [{}] with context [{}]",
+                dynamicDiscoveryValueSource, userMessage.getMessageId(), lookupKey, lookupContext);
+
         if (CollectionUtils.isNotEmpty(pModeEventListeners)) {
             //we call the PMode event listeners
             pModeEventListeners.stream().forEach(pModeEventListener -> {
                 try {
                     LOG.debug("Notifying listener [{}] for event afterDynamicDiscoveryLookup", pModeEventListener.getName());
-                    pModeEventListener.afterDynamicDiscoveryLookup(finalRecipientValue, receiverURL, receiverPartyName, partyType, partyProcessNames, certificateCn, signatureX509Certificate, dynamicDiscoveryValueSource, lookupCacheKey);
+                    pModeEventListener.afterDynamicDiscoveryLookup(finalRecipientValue, receiverURL, receiverPartyName, partyType, partyProcessNames, certificateCn, signatureX509Certificate, dynamicDiscoveryValueSource, lookupKey, lookupContext);
                 } catch (Exception e) {
                     LOG.error("Error in PMode event listener [{}]: afterDynamicDiscoveryLookup", pModeEventListener.getName(), e);
                 }
             });
         }
+    }
+
+    /**
+     * Tells whether a static receiver resolved from a FINAL_RECIPIENT result is the local gateway party.
+     * The final recipient is then hosted by this access point, by this tenant or by another tenant that
+     * shares the access point's identity and certificate.
+     */
+    private boolean isLocalAccessPoint(Party staticReceiver) {
+        final String localAccessPointName = getGatewayParty().getName();
+        final boolean localAccessPoint = StringUtils.equalsIgnoreCase(staticReceiver.getName(), localAccessPointName);
+        LOG.debug("Static receiver [{}] is the local access point [{}]: [{}]", staticReceiver.getName(), localAccessPointName, localAccessPoint);
+        return localAccessPoint;
+    }
+
+    /**
+     * Replaces the shared local access point's truststore entries when SMP publishes the renewed certificate
+     * of the active local key pair. Runs before the static receiver is validated, so a renewal passes the
+     * certificate comparison and any other mismatch is still rejected there. Only the local gateway's entries
+     * can be replaced; other static parties keep their configured certificates, and the PMode is never changed.
+     */
+    private void replaceRenewedLocalAccessPointCertificates(Party localAccessPoint, EndpointInfo endpointInfo, PartyEndpointInfo partyEndpointInfo,
+                                                            SecurityProfileConfiguration securityProfileConfiguration, String messageId) throws EbMS3Exception {
+        final List<StaticCertificateMismatch> certificateMismatches = endpointValidator.findStaticCertificateMismatches(localAccessPoint,
+                endpointInfo, partyEndpointInfo, securityProfileConfiguration, messageId);
+        certificateStoreService.replaceRenewedLocalAccessPointCertificates(localAccessPoint.getName(), certificateMismatches,
+                securityProfileConfiguration, messageId);
     }
 
     /**

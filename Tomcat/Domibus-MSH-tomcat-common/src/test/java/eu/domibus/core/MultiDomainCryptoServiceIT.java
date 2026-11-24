@@ -319,6 +319,30 @@ public class MultiDomainCryptoServiceIT extends MultiDomainCryptoServiceBase {
         }
     }
 
+    /**
+     * A validation result is cached for the certificate it was computed for. When the certificate held under an
+     * alias is replaced, as dynamic discovery does when a renewed certificate is published, the result of the
+     * previous certificate must not be reused: an expired certificate replaced by a valid one is valid at once.
+     */
+    @Test
+    public void replacedCertificateIsValidatedAgain() {
+        final String alias = "renewed_gw";
+        final String subject = "CN=" + alias + ",OU=Domibus,O=eDelivery,C=EU";
+        final Date now = Calendar.getInstance().getTime();
+        final X509Certificate expiredCertificate = pkiUtil.createCertificateWithSubject(BigInteger.valueOf(17741),
+                subject, DateUtils.addDays(now, -30), DateUtils.addDays(now, -1));
+        final X509Certificate renewedCertificate = pkiUtil.createCertificateWithSubject(BigInteger.valueOf(17742),
+                subject, DateUtils.addDays(now, -1), DateUtils.addDays(now, 30));
+        Assertions.assertTrue(multiDomainCryptoService.addCertificateToTrustStore(domain, expiredCertificate, alias, true));
+        Assertions.assertFalse(multiDomainCryptoService.isCertificateChainValid(domain, alias),
+                "The expired certificate is not valid, and that result is cached");
+
+        Assertions.assertTrue(multiDomainCryptoService.addCertificateToTrustStore(domain, renewedCertificate, alias, true));
+
+        Assertions.assertTrue(multiDomainCryptoService.isCertificateChainValid(domain, alias),
+                "The renewed certificate must be validated itself, not answered with the cached result of the expired one");
+    }
+
     @Test
     public void removeCertificate() {
         String initialPassword = domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD);

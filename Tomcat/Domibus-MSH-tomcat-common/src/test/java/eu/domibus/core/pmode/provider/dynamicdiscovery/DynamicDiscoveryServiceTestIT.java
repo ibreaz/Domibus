@@ -485,7 +485,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         //clean up
         cleanBeforeLookup();
 
-        // Accepted static reuse requires the configured URL to match the discovered URL.
+        // Define the static gateway with the URL published in SMP for this final recipient.
         uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
                 Map.of("http://localhost:8080/domibus/services/msh",
                         participantConfigurations.get(FINAL_RECIPIENT10).getEndpoint().getAddress()));
@@ -567,7 +567,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         final String senderIdentifier = "domibus-blue";
         final String partnerIdentifier = "domibus-red";
         final String redEndpoint = "http://localhost:8080/domibus/services/msh?domain=red";
-        // The local static definition must agree with SMP before cleanup is exercised.
+        // The local static definition uses the URL published in SMP for the first final recipient;
+        // the second final recipient below is published with another URL.
         final String blueEndpoint = redEndpoint;
         originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN, red));
         originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
@@ -662,18 +663,22 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             resetLookupCounter(secondFinalRecipient);
             final UserMessage secondMessage = buildUserMessage(secondFinalRecipient);
             secondMessage.getPartyInfo().getFrom().getFromPartyId().setValue(senderIdentifier);
-            final EbMS3Exception conflict = assertThrows(EbMS3Exception.class,
-                    () -> multiDomainPModeProvider.findUserMessageExchangeContext(secondMessage, MSHRole.SENDING,
-                            ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
-            LOG.info("Expected rejection for a second final recipient whose URL conflicts with the static party", conflict);
-            assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0010, conflict.getEbMS3ErrorCode());
-            assertEquals(secondMessage.getMessageId(), conflict.getRefToMessageId());
-            assertTrue(conflict.getMessage().contains("URL"));
+            // EDELIVERY-17741: the URL is not compared with the static party, so a second final recipient may publish another URL.
+            // Each final recipient is sent to its own published URL; the static gateway stays unchanged.
+            assertNotNull(multiDomainPModeProvider.findUserMessageExchangeContext(secondMessage, MSHRole.SENDING,
+                    ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
             assertEquals(1, getLookupCounter(secondFinalRecipient));
+            assertEquals(partyName, secondMessage.getPartyInfo().getToParty());
+            final DynamicDiscoveryLookupEntity secondLookup = dynamicDiscoveryLookupDao.findByFinalRecipient(secondFinalRecipient);
+            assertNotNull(secondLookup);
+            assertEquals(partyName, secondLookup.getPartyName());
+            assertEquals(secondRedEndpoint, secondLookup.getFinalRecipientUrl());
+            assertEquals(secondRedEndpoint, pModeService.getReceiverPartyEndpoint(partyName, blueEndpoint, false,
+                    buildUserMessage(secondFinalRecipient), DynamicDiscoveryValueSource.FINAL_RECIPIENT));
             assertEquals(redEndpoint, pModeService.getReceiverPartyEndpoint(partyName, blueEndpoint, false,
                     buildUserMessage(finalRecipient), DynamicDiscoveryValueSource.FINAL_RECIPIENT));
-            assertNull(dynamicDiscoveryLookupDao.findByFinalRecipient(secondFinalRecipient),
-                    "Rejected discovery must not register the conflicting destination URL");
+            assertStaticSharedCertificateParty(bluePartyId, blueEndpoint, List.of(partyName, senderIdentifier));
+            assertEquals(blueRows, readSharedCertificatePartyRows("test_domain1"));
 
             // An incoming exchange addressed to the original static identifier must still resolve as well.
             final UserMessage incomingMessage = buildStaticUserMessage(finalRecipient, partnerIdentifier, senderIdentifier);
@@ -688,8 +693,9 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 
             dynamicDiscoveryLookupService.deleteDDCLookupEntriesNotDiscoveredInTheLastPeriod(
                     DateUtils.addHours(new Date(), 1), () -> false);
-            assertNull(dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient));
-            assertNull(dynamicDiscoveryLookupDao.findByFinalRecipient(secondFinalRecipient));
+            // The lookups that route these final recipients to the static gateway are kept by the cleanup.
+            assertNotNull(dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient));
+            assertNotNull(dynamicDiscoveryLookupDao.findByFinalRecipient(secondFinalRecipient));
             assertStaticSharedCertificateParty(bluePartyId, blueEndpoint, List.of(partyName, senderIdentifier));
             assertEquals(blueRows, readSharedCertificatePartyRows("test_domain1"));
             assertEquals(sharedCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, partyName),
@@ -822,7 +828,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 
             dynamicDiscoveryLookupService.deleteDDCLookupEntriesNotDiscoveredInTheLastPeriod(
                     DateUtils.addHours(new Date(), 1), () -> false);
-            assertNull(dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient));
+            // The lookup that routes this final recipient to the static receiver is kept by the cleanup.
+            assertNotNull(dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient));
             assertStaticParty(staticReceiverId, receiverPartyName, staticReceiverEndpoint,
                     List.of(receiverIdentifier, receiverPartyName));
             assertEquals(staticReceiverRows, readPartyRows("test_domain1", receiverPartyName));
@@ -861,6 +868,400 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                 domainContextProvider.setCurrentDomain(DOMAIN);
             }
         }
+    }
+
+    /**
+     * EDELIVERY-17741: two tenants share one access point identity and certificate, and each final recipient's
+     * SMP record publishes the URL of the tenant that hosts it. The sending tenant resolves both final recipients
+     * to its own static gateway party, sends each to its published URL and leaves the PMode and truststore unchanged.
+     * The tenant under test is the default test domain with the tenant-a URL; the other tenant is represented by
+     * the tenant-b URL in SMP. Only the remote SMP lookup is replaced; no AS4 message is transmitted.
+     */
+    @Test
+    public void sharedLocalAccessPointAcceptsFinalRecipientsPublishedWithDifferentTenantUrls() throws Exception {
+        final String sameTenantRecipient = "0208:17741";
+        final String otherTenantRecipient = "0208:17742";
+        final String localAccessPointName = "blue_gw";
+        final String localTenantEndpoint = "http://localhost:8080/domibus/services/msh?domain=tenant-a";
+        final String otherTenantEndpoint = "http://localhost:8080/domibus/services/msh?domain=tenant-b";
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
+        originalDefaultTruststore.setFileName("gateway_truststore.p12");
+
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
+                    Map.of("http://localhost:8080/domibus/services/msh", localTenantEndpoint));
+            deleteAllFinalRecipients();
+            refreshPmode();
+
+            // Both tenants trust the access point's own certificate under the gateway alias.
+            final X509Certificate sharedCertificate = multiDomainCertificateProvider.getCertificateFromKeystore(DOMAIN, localAccessPointName);
+            assertNotNull(sharedCertificate);
+            multiDomainCertificateProvider.addCertificateToTrustStore(DOMAIN, sharedCertificate, localAccessPointName, true);
+
+            final Party localAccessPoint = multiDomainPModeProvider.getGatewayParty();
+            assertEquals(localAccessPointName, localAccessPoint.getName());
+            final long localAccessPointId = localAccessPoint.getEntityId();
+            final List<Map<String, Object>> partyRowsBefore = readPartyRows("test_domain1", localAccessPointName);
+            final Map<String, List<String>> associationsBefore = captureProcessPartyAssociations();
+            final List<StoreEntry> certificatesBefore = new ArrayList<>(multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
+
+            publishFinalRecipient(sameTenantRecipient, localAccessPointName, localTenantEndpoint, sharedCertificate);
+            publishFinalRecipient(otherTenantRecipient, localAccessPointName, otherTenantEndpoint, sharedCertificate);
+
+            // First sends perform the SMP lookup; the repeated sends reuse the cached lookup.
+            for (int send = 1; send <= 2; send++) {
+                assertFinalRecipientIsSentToPublishedUrl(sameTenantRecipient, localAccessPointName, localTenantEndpoint, localTenantEndpoint);
+                assertFinalRecipientIsSentToPublishedUrl(otherTenantRecipient, localAccessPointName, localTenantEndpoint, otherTenantEndpoint);
+            }
+            assertEquals(1, getLookupCounter(sameTenantRecipient), "The repeated send must reuse the cached lookup");
+            assertEquals(1, getLookupCounter(otherTenantRecipient), "The repeated send must reuse the cached lookup");
+
+            // No PMode or truststore change between sends.
+            assertStaticParty(localAccessPointId, localAccessPointName, localTenantEndpoint, List.of(localAccessPointName));
+            assertEquals(partyRowsBefore, readPartyRows("test_domain1", localAccessPointName));
+            assertEquals(associationsBefore, captureProcessPartyAssociations());
+            assertEquals(certificatesBefore, multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN));
+        } finally {
+            unpublishFinalRecipients(List.of(sameTenantRecipient, otherTenantRecipient));
+        }
+    }
+
+    /**
+     * EDELIVERY-17741: the shared access point certificate is renewed with the same CN and a new key pair while
+     * the sending tenant's truststore still holds the previous certificate. Discovery replaces the truststore
+     * entry only when SMP publishes the certificate of the active local key pair. A lookup cached before the
+     * renewal and an SMP record that still publishes the previous certificate never restore the previous certificate.
+     * The renewal is represented by a truststore entry that differs from the local key pair certificate.
+     * Only the remote SMP lookup is replaced; no AS4 message is transmitted.
+     */
+    @Test
+    public void renewedSharedLocalAccessPointCertificateReplacesTruststoreEntryOnDiscovery() throws Exception {
+        final String recipientCachedBeforeRenewal = "0208:17743";
+        final String recipientDiscoveredAfterRenewal = "0208:17744";
+        final String recipientWithOutdatedSmpRecord = "0208:17745";
+        final String localAccessPointName = "blue_gw";
+        final String localTenantEndpoint = "http://localhost:8080/domibus/services/msh?domain=tenant-a";
+        final String otherTenantEndpoint = "http://localhost:8080/domibus/services/msh?domain=tenant-b";
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
+        originalDefaultTruststore.setFileName("gateway_truststore.p12");
+
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
+                    Map.of("http://localhost:8080/domibus/services/msh", localTenantEndpoint));
+            deleteAllFinalRecipients();
+            refreshPmode();
+            final Party localAccessPoint = multiDomainPModeProvider.getGatewayParty();
+            final long localAccessPointId = localAccessPoint.getEntityId();
+            final List<Map<String, Object>> partyRowsBefore = readPartyRows("test_domain1", localAccessPointName);
+
+            // The keystore already holds the renewed key pair; the truststore still holds the previous certificate.
+            final X509Certificate renewedCertificate = multiDomainCertificateProvider.getCertificateFromKeystore(DOMAIN, localAccessPointName);
+            assertNotNull(renewedCertificate);
+            final X509Certificate previousCertificate = pkiUtil.createCertificateWithSubject(BigInteger.valueOf(1774100),
+                    "CN=" + localAccessPointName + ",OU=Domibus,O=eDelivery,C=EU");
+            assertNotEquals(renewedCertificate, previousCertificate);
+            multiDomainCertificateProvider.addCertificateToTrustStore(DOMAIN, previousCertificate, localAccessPointName, true);
+            assertEquals(previousCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, localAccessPointName));
+
+            // Before SMP is updated, a lookup with the previous certificate is cached on this node.
+            publishFinalRecipient(recipientCachedBeforeRenewal, localAccessPointName, localTenantEndpoint, previousCertificate);
+            assertFinalRecipientIsSentToPublishedUrl(recipientCachedBeforeRenewal, localAccessPointName, localTenantEndpoint, localTenantEndpoint);
+            assertEquals(1, getLookupCounter(recipientCachedBeforeRenewal));
+            assertEquals(previousCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, localAccessPointName),
+                    "A lookup with the previous certificate must not change the truststore");
+
+            // SMP now publishes the renewed certificate. The next fresh discovery replaces the truststore entry.
+            // Publishing again resets the lookup counter of the cached final recipient to zero.
+            publishFinalRecipient(recipientCachedBeforeRenewal, localAccessPointName, localTenantEndpoint, renewedCertificate);
+            publishFinalRecipient(recipientDiscoveredAfterRenewal, localAccessPointName, otherTenantEndpoint, renewedCertificate);
+            assertFinalRecipientIsSentToPublishedUrl(recipientDiscoveredAfterRenewal, localAccessPointName, localTenantEndpoint, otherTenantEndpoint);
+            assertEquals(renewedCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, localAccessPointName),
+                    "Discovery must replace the entry with the certificate of the active local key pair");
+
+            // The lookup cached before the renewal still carries the previous certificate. It must not restore that
+            // certificate; the lookup is repeated in SMP and the send succeeds with the renewed certificate.
+            assertFinalRecipientIsSentToPublishedUrl(recipientCachedBeforeRenewal, localAccessPointName, localTenantEndpoint, localTenantEndpoint);
+            assertEquals(1, getLookupCounter(recipientCachedBeforeRenewal), "The stale cached lookup must be repeated in SMP");
+            assertEquals(renewedCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, localAccessPointName),
+                    "A stale cached lookup must not restore the previous certificate");
+
+            // An SMP record that still publishes the previous certificate is rejected and changes nothing.
+            publishFinalRecipient(recipientWithOutdatedSmpRecord, localAccessPointName, otherTenantEndpoint, previousCertificate);
+            final UserMessage outdatedMessage = buildUserMessage(recipientWithOutdatedSmpRecord);
+            outdatedMessage.setMessageId("outdated-smp-record-" + UUID.randomUUID() + "@domibus.eu");
+            final EbMS3Exception rejection = assertThrows(EbMS3Exception.class,
+                    () -> multiDomainPModeProvider.findUserMessageExchangeContext(outdatedMessage, MSHRole.SENDING,
+                            ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
+            LOG.info("Expected rejection of an SMP record that still publishes the previous certificate", rejection);
+            assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0010, rejection.getEbMS3ErrorCode());
+            assertEquals(outdatedMessage.getMessageId(), rejection.getRefToMessageId());
+            assertTrue(rejection.getMessage().contains("certificate differs or is missing"));
+            assertNull(dynamicDiscoveryLookupDao.findByFinalRecipient(recipientWithOutdatedSmpRecord));
+            assertEquals(renewedCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, localAccessPointName),
+                    "An outdated SMP record must not restore the previous certificate");
+
+            // The renewal changes only the truststore entry; the static gateway party is preserved.
+            assertStaticParty(localAccessPointId, localAccessPointName, localTenantEndpoint, List.of(localAccessPointName));
+            assertEquals(partyRowsBefore, readPartyRows("test_domain1", localAccessPointName));
+        } finally {
+            unpublishFinalRecipients(List.of(recipientCachedBeforeRenewal, recipientDiscoveredAfterRenewal, recipientWithOutdatedSmpRecord));
+        }
+    }
+
+    /**
+     * EDELIVERY-17741: the renewal must also be picked up when only a final recipient cached before the renewal
+     * is sent to. The cached lookup and the truststore then both hold the previous certificate, so they agree
+     * with each other, while the keystore already holds the renewed key pair. Comparing the truststore entry
+     * with the certificate of the active local key pair repeats the lookup in SMP. While SMP still publishes the
+     * previous certificate the message is accepted and the truststore is unchanged; once SMP publishes the
+     * renewed certificate the truststore entry is replaced, and the cached lookup is reused afterwards.
+     * The renewal is represented by a truststore entry that differs from the local key pair certificate.
+     * Only the remote SMP lookup is replaced; no AS4 message is transmitted.
+     */
+    @Test
+    public void renewedSharedLocalAccessPointCertificateIsPickedUpByRecipientCachedBeforeRenewal() throws Exception {
+        final String recipientCachedBeforeRenewal = "0208:17746";
+        final String localAccessPointName = "blue_gw";
+        final String localTenantEndpoint = "http://localhost:8080/domibus/services/msh?domain=tenant-a";
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
+        originalDefaultTruststore.setFileName("gateway_truststore.p12");
+
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
+                    Map.of("http://localhost:8080/domibus/services/msh", localTenantEndpoint));
+            deleteAllFinalRecipients();
+            refreshPmode();
+
+            // The keystore already holds the renewed key pair; the truststore still holds the previous certificate.
+            final X509Certificate renewedCertificate = multiDomainCertificateProvider.getCertificateFromKeystore(DOMAIN, localAccessPointName);
+            assertNotNull(renewedCertificate);
+            final X509Certificate previousCertificate = pkiUtil.createCertificateWithSubject(BigInteger.valueOf(1774103),
+                    "CN=" + localAccessPointName + ",OU=Domibus,O=eDelivery,C=EU");
+            assertNotEquals(renewedCertificate, previousCertificate);
+            multiDomainCertificateProvider.addCertificateToTrustStore(DOMAIN, previousCertificate, localAccessPointName, true);
+
+            // SMP still publishes the previous certificate; the first send caches that lookup on this node.
+            publishFinalRecipient(recipientCachedBeforeRenewal, localAccessPointName, localTenantEndpoint, previousCertificate);
+            assertFinalRecipientIsSentToPublishedUrl(recipientCachedBeforeRenewal, localAccessPointName, localTenantEndpoint, localTenantEndpoint);
+            assertEquals(1, getLookupCounter(recipientCachedBeforeRenewal));
+
+            // The cached lookup equals the truststore entry, but the entry is not the local key pair certificate:
+            // the lookup is repeated. SMP has not been updated yet, so the message is accepted and nothing is replaced.
+            assertFinalRecipientIsSentToPublishedUrl(recipientCachedBeforeRenewal, localAccessPointName, localTenantEndpoint, localTenantEndpoint);
+            assertEquals(2, getLookupCounter(recipientCachedBeforeRenewal),
+                    "A truststore entry that is not the local key pair certificate must repeat the lookup in SMP");
+            assertEquals(previousCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, localAccessPointName),
+                    "An SMP record that still publishes the previous certificate must not change the truststore");
+
+            // SMP now publishes the renewed certificate. Publishing again resets the lookup counter to zero.
+            // The next send to the same, already cached, final recipient replaces the truststore entry.
+            publishFinalRecipient(recipientCachedBeforeRenewal, localAccessPointName, localTenantEndpoint, renewedCertificate);
+            assertFinalRecipientIsSentToPublishedUrl(recipientCachedBeforeRenewal, localAccessPointName, localTenantEndpoint, localTenantEndpoint);
+            assertEquals(1, getLookupCounter(recipientCachedBeforeRenewal), "The lookup cached before the renewal must be repeated in SMP");
+            assertEquals(renewedCertificate, multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, localAccessPointName),
+                    "A send to a cached final recipient must install the certificate of the active local key pair");
+
+            // The truststore entry is now the local key pair certificate, so the cached lookup is reused.
+            assertFinalRecipientIsSentToPublishedUrl(recipientCachedBeforeRenewal, localAccessPointName, localTenantEndpoint, localTenantEndpoint);
+            assertEquals(1, getLookupCounter(recipientCachedBeforeRenewal), "After the replacement the cached lookup must be reused");
+        } finally {
+            unpublishFinalRecipients(List.of(recipientCachedBeforeRenewal));
+        }
+    }
+
+    /**
+     * EDELIVERY-17741: the lookup that routes a final recipient to a static party must survive the discovery
+     * cleanup. It is the only record that SMP, not the static PMode URL, routes this final recipient. Without it,
+     * a message sent or resent after the cleanup falls back to the static URL, which for a shared access point is
+     * the sending tenant's own URL. After the cleanup, and with the in-memory URL copy cleared as on another node,
+     * the message is still sent to the URL published in SMP.
+     * Only the remote SMP lookup is replaced; no AS4 message is transmitted.
+     */
+    @Test
+    public void cleanupKeepsLookupThatRoutesFinalRecipientToStaticParty() throws Exception {
+        final String otherTenantRecipient = "0208:17747";
+        final String localAccessPointName = "blue_gw";
+        final String localTenantEndpoint = "http://localhost:8080/domibus/services/msh?domain=tenant-a";
+        final String otherTenantEndpoint = "http://localhost:8080/domibus/services/msh?domain=tenant-b";
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
+        originalDefaultTruststore.setFileName("gateway_truststore.p12");
+
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
+                    Map.of("http://localhost:8080/domibus/services/msh", localTenantEndpoint));
+            deleteAllFinalRecipients();
+            refreshPmode();
+            final X509Certificate sharedCertificate = multiDomainCertificateProvider.getCertificateFromKeystore(DOMAIN, localAccessPointName);
+            assertNotNull(sharedCertificate);
+            multiDomainCertificateProvider.addCertificateToTrustStore(DOMAIN, sharedCertificate, localAccessPointName, true);
+
+            publishFinalRecipient(otherTenantRecipient, localAccessPointName, otherTenantEndpoint, sharedCertificate);
+            assertFinalRecipientIsSentToPublishedUrl(otherTenantRecipient, localAccessPointName, localTenantEndpoint, otherTenantEndpoint);
+
+            // A limit in the future makes every lookup count as not refreshed.
+            final Date cleanupLimit = DateUtils.addHours(new Date(), 1);
+            dynamicDiscoveryLookupService.deleteDDCLookupEntriesNotDiscoveredInTheLastPeriod(cleanupLimit, () -> false);
+            dynamicDiscoveryLookupService.clearFinalRecipientAccessPointUrlsCache();
+
+            final DynamicDiscoveryLookupEntity lookup = dynamicDiscoveryLookupDao.findByFinalRecipient(otherTenantRecipient);
+            assertNotNull(lookup, "The cleanup must keep the lookup that routes a final recipient to a static party");
+            assertEquals(localAccessPointName, lookup.getPartyName());
+            assertEquals(otherTenantEndpoint, lookup.getFinalRecipientUrl());
+            assertEquals(otherTenantEndpoint, pModeService.getReceiverPartyEndpoint(localAccessPointName, localTenantEndpoint, false,
+                    buildUserMessage(otherTenantRecipient), DynamicDiscoveryValueSource.FINAL_RECIPIENT),
+                    "A message sent after the cleanup must not fall back to the static URL");
+        } finally {
+            unpublishFinalRecipients(List.of(otherTenantRecipient));
+        }
+    }
+
+    /**
+     * EDELIVERY-17741: one final recipient can publish different URLs for different document types, for example
+     * when its invoices and its orders are hosted by different tenants of a shared access point. Each document
+     * type keeps its own lookup, stored with a readable description of its context, so a message submitted
+     * first is still sent to the URL discovered for its own
+     * document type after another document type was looked up for the same final recipient. Before, the second
+     * lookup replaced the only URL stored for the recipient, and the first message was sent to it.
+     * The SMP replacement publishes one URL per final recipient, so the URL of the second document type is
+     * published by replacing the record before that lookup. No AS4 message is transmitted.
+     */
+    @Test
+    public void finalRecipientKeepsOneUrlPerDocumentType() throws Exception {
+        final String finalRecipient = "0208:17748";
+        final String localAccessPointName = "blue_gw";
+        final String localTenantEndpoint = "http://localhost:8080/domibus/services/msh?domain=tenant-a";
+        final String otherTenantEndpoint = "http://localhost:8080/domibus/services/msh?domain=tenant-b";
+        // Neither published URL is the gateway's own URL, so a fallback to the PMode URL cannot pass for either.
+        final String thirdTenantEndpoint = "http://localhost:8080/domibus/services/msh?domain=tenant-c";
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
+        originalDefaultTruststore.setFileName("gateway_truststore.p12");
+        final UserMessage firstDocument = buildUserMessage(finalRecipient);
+        final UserMessage secondDocument = buildUserMessageForTestService(finalRecipient);
+
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
+                    Map.of("http://localhost:8080/domibus/services/msh", localTenantEndpoint));
+            deleteAllFinalRecipients();
+            refreshPmode();
+            final X509Certificate sharedCertificate = multiDomainCertificateProvider.getCertificateFromKeystore(DOMAIN, localAccessPointName);
+            assertNotNull(sharedCertificate);
+            multiDomainCertificateProvider.addCertificateToTrustStore(DOMAIN, sharedCertificate, localAccessPointName, true);
+
+            // The first document type is hosted by the other tenant.
+            publishFinalRecipient(finalRecipient, localAccessPointName, otherTenantEndpoint, sharedCertificate);
+            assertNotNull(multiDomainPModeProvider.findUserMessageExchangeContext(firstDocument, MSHRole.SENDING,
+                    ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
+            assertEquals(1, getLookupCounter(finalRecipient));
+
+            // The second document type of the same final recipient is hosted by a third tenant.
+            // It is submitted before the first message is dispatched.
+            publishFinalRecipient(finalRecipient, localAccessPointName, thirdTenantEndpoint, sharedCertificate);
+            assertNotNull(multiDomainPModeProvider.findUserMessageExchangeContext(secondDocument, MSHRole.SENDING,
+                    ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
+            assertEquals(1, getLookupCounter(finalRecipient), "Another document type is looked up in SMP on its own");
+
+            assertEquals(otherTenantEndpoint, pModeService.getReceiverPartyEndpoint(localAccessPointName, localTenantEndpoint, false,
+                    firstDocument, DynamicDiscoveryValueSource.FINAL_RECIPIENT),
+                    "The first message must be sent to the URL discovered for its own document type");
+            assertEquals(thirdTenantEndpoint, pModeService.getReceiverPartyEndpoint(localAccessPointName, localTenantEndpoint, false,
+                    secondDocument, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
+
+            // The same holds on a node that has no in-memory copy of the URLs.
+            dynamicDiscoveryLookupService.clearFinalRecipientAccessPointUrlsCache();
+            assertEquals(otherTenantEndpoint, pModeService.getReceiverPartyEndpoint(localAccessPointName, localTenantEndpoint, false,
+                    firstDocument, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
+            assertEquals(thirdTenantEndpoint, pModeService.getReceiverPartyEndpoint(localAccessPointName, localTenantEndpoint, false,
+                    secondDocument, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
+
+            // Each document type has its own lookup, stored with a readable description of its context.
+            final List<DynamicDiscoveryLookupEntity> lookups = dynamicDiscoveryLookupDao.findAll();
+            assertEquals(2, lookups.size(), "One lookup per document type of the final recipient");
+            final Map<String, String> urlByLookupContext = new HashMap<>();
+            for (DynamicDiscoveryLookupEntity lookup : lookups) {
+                assertEquals(finalRecipient, lookup.getFinalRecipientValue());
+                assertEquals(localAccessPointName, lookup.getPartyName());
+                assertEquals(64, lookup.getLookupKey().length(), "The key is the SHA-256 digest of the lookup context");
+                urlByLookupContext.put(lookup.getLookupContext(), lookup.getFinalRecipientUrl());
+            }
+            assertEquals(otherTenantEndpoint, urlByLookupContext.get(
+                    "FINAL_RECIPIENT | default | 0208:17748 | - | TC1Leg1 | bdx:noprocess | tc1"));
+            assertEquals(thirdTenantEndpoint, urlByLookupContext.get(
+                    "FINAL_RECIPIENT | default | 0208:17748 | - | http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/test"
+                            + " | http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/service | -"));
+        } finally {
+            participantConfigurations.remove(finalRecipient);
+            lookupCounter.remove(finalRecipient);
+            for (UserMessage document : List.of(firstDocument, secondDocument)) {
+                final String lookupCacheKey = dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(document, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+                domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, lookupCacheKey);
+            }
+            domainContextProvider.setCurrentDomain(DOMAIN);
+            deleteAllFinalRecipients();
+        }
+    }
+
+    /**
+     * Builds a message for the final recipient that uses the test service and action of the discovery PMode,
+     * a second document type handled by the same process as {@link #buildUserMessage(String)}.
+     */
+    private UserMessage buildUserMessageForTestService(String finalRecipient) {
+        final UserMessage userMessage = buildUserMessage(finalRecipient);
+        final ServiceEntity testService = new ServiceEntity();
+        testService.setValue("http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/service");
+        userMessage.setService(testService);
+        final ActionEntity testAction = new ActionEntity();
+        testAction.setValue("http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/test");
+        userMessage.setAction(testAction);
+        return userMessage;
+    }
+
+    /** Publishes a final recipient in the SMP replacement with the given access point URL and certificate, and resets its lookup counter. */
+    private void publishFinalRecipient(String finalRecipient, String accessPointPartyName, String accessPointUrl, X509Certificate certificate) {
+        final SMPEndpoint smpEndpoint = DynamicDiscoveryFactoryTest.buildEndpoint(PROCESS_IDENTIFIER, TRANSPORT_PROFILE, accessPointUrl, certificate);
+        participantConfigurations.put(finalRecipient, new FinalRecipientConfiguration(certificate, smpEndpoint, accessPointPartyName));
+        resetLookupCounter(finalRecipient);
+    }
+
+    /**
+     * Resolves a FINAL_RECIPIENT send and verifies that the receiver is the static local gateway party and that the
+     * message is sent to the URL published for the final recipient, not to the local gateway URL.
+     */
+    private void assertFinalRecipientIsSentToPublishedUrl(String finalRecipient, String localAccessPointName,
+                                                          String localAccessPointEndpoint, String publishedUrl) throws EbMS3Exception {
+        final UserMessage message = buildUserMessage(finalRecipient);
+        final MessageExchangeConfiguration exchange = multiDomainPModeProvider.findUserMessageExchangeContext(message,
+                MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+        assertEquals(localAccessPointName, exchange.getReceiverParty());
+        assertEquals(localAccessPointName, message.getPartyInfo().getToParty());
+        final DynamicDiscoveryLookupEntity lookup = dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient);
+        assertNotNull(lookup);
+        assertEquals(localAccessPointName, lookup.getPartyName());
+        assertEquals(publishedUrl, lookup.getFinalRecipientUrl());
+        assertEquals(publishedUrl, pModeService.getReceiverPartyEndpoint(localAccessPointName, localAccessPointEndpoint, false,
+                buildUserMessage(finalRecipient), DynamicDiscoveryValueSource.FINAL_RECIPIENT));
+    }
+
+    /** Removes the final recipients from the SMP replacement, the endpoint cache and the lookup table of the default domain. */
+    private void unpublishFinalRecipients(List<String> finalRecipients) {
+        domainContextProvider.setCurrentDomain(DOMAIN);
+        for (String finalRecipient : finalRecipients) {
+            participantConfigurations.remove(finalRecipient);
+            lookupCounter.remove(finalRecipient);
+            final String lookupCacheKey = dynamicDiscoveryService.getLookupKeyCacheKeyForDynamicDiscovery(
+                    buildUserMessage(finalRecipient), DynamicDiscoveryValueSource.FINAL_RECIPIENT);
+            domibusLocalCacheService.evictEntryFromCache(DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, lookupCacheKey);
+        }
+        deleteAllFinalRecipients();
     }
 
     /**
@@ -974,7 +1375,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 
             dynamicDiscoveryLookupService.deleteDDCLookupEntriesNotDiscoveredInTheLastPeriod(
                     DateUtils.addHours(new Date(), 1), () -> false);
-            assertNull(dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient));
+            // The lookup that routes this final recipient to the static party is kept by the cleanup.
+            assertNotNull(dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient));
             assertStaticParty(staticPartyId, staticPartyName, staticEndpoint,
                     List.of(certificateCn, senderIdentifier));
             assertEquals(staticPartyRows, readPartyRows("test_domain1", staticPartyName));
@@ -1397,10 +1799,10 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             }
             dynamicDiscoveryLookupService.afterDynamicDiscoveryLookup(protectedRecipient, staticParty.getEndpoint(),
                     protectedAlias, AP_PARTY_ID_TYPE, List.of(), protectedAlias, protectedCertificate,
-                    DynamicDiscoveryValueSource.FINAL_RECIPIENT, null);
+                    DynamicDiscoveryValueSource.FINAL_RECIPIENT, null, null);
             dynamicDiscoveryLookupService.afterDynamicDiscoveryLookup(unrelatedRecipient, staticParty.getEndpoint(),
                     unrelatedAlias, AP_PARTY_ID_TYPE, List.of(), unrelatedAlias, unrelatedCertificate,
-                    DynamicDiscoveryValueSource.FINAL_RECIPIENT, null);
+                    DynamicDiscoveryValueSource.FINAL_RECIPIENT, null, null);
             assertNotNull(dynamicDiscoveryLookupDao.findByFinalRecipient(protectedRecipient));
             assertNotNull(dynamicDiscoveryLookupDao.findByFinalRecipient(unrelatedRecipient));
 
@@ -3162,12 +3564,21 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         }
     }
 
+    /**
+     * A FINAL_RECIPIENT result that resolves to a static party is accepted only when the certificates
+     * required by the sending profile match the static ones; a difference is rejected before any PMode,
+     * lookup or truststore change. The URL published in SMP is not compared with the static URL
+     * (EDELIVERY-17741): an accepted message is sent to the SMP URL even when the static party defines another.
+     * Columns: cached SMP result, same URL, same SIGN certificate, same ENCRYPT certificate, SIGN alias
+     * present, ENCRYPT alias present, expected outcome (ACCEPTED or the certificate purpose reported).
+     */
     @ParameterizedTest
     @CsvSource({
-            "false,true,true,true,true,true,IDENTICAL",
-            "true,true,true,true,true,true,IDENTICAL",
-            "false,false,true,true,true,true,URL",
-            "true,false,true,true,true,true,URL",
+            "false,true,true,true,true,true,ACCEPTED",
+            "true,true,true,true,true,true,ACCEPTED",
+            // A different URL alone is accepted; the certificates decide.
+            "false,false,true,true,true,true,ACCEPTED",
+            "true,false,true,true,true,true,ACCEPTED",
             "false,true,false,true,true,true,SIGN",
             "true,true,false,true,true,true,SIGN",
             "false,true,true,false,true,true,ENCRYPT",
@@ -3176,8 +3587,9 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             "true,true,true,true,false,true,SIGN",
             "false,true,true,true,true,false,ENCRYPT",
             "true,true,true,true,true,false,ENCRYPT",
-            "false,false,false,false,true,true,URL",
-            "true,false,false,false,true,true,URL"
+            // A different URL with different certificates is rejected for the certificates only.
+            "false,false,false,false,true,true,SIGN",
+            "true,false,false,false,true,true,SIGN"
     })
     public void staticFinalRecipientMustMatchBeforeConfigurationChanges(boolean cachedEndpoint,
             boolean sameUrl, boolean sameSignature, boolean sameEncryption,
@@ -3250,19 +3662,26 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                 resolutionError = error;
             }
             final EbMS3Exception capturedError = resolutionError;
-            if ("IDENTICAL".equals(expectedDifference)) {
+            if ("ACCEPTED".equals(expectedDifference)) {
                 assertNull(capturedError);
                 assertNotNull(exchange);
                 assertEquals(staticPartyName, exchange.getReceiverParty());
                 assertEquals(PARTY_NAME_20, userMessage.getPartyInfo().getTo().getToPartyId().getValue());
                 assertEquals(AP_PARTY_ID_TYPE, userMessage.getPartyInfo().getTo().getToPartyId().getType());
+                // The message is sent to the URL published in SMP, also when the static party defines another one.
+                final DynamicDiscoveryLookupEntity acceptedLookup = dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient);
+                assertNotNull(acceptedLookup);
+                assertEquals(discoveredUrl, acceptedLookup.getFinalRecipientUrl());
+                assertEquals(discoveredUrl, pModeService.getReceiverPartyEndpoint(staticPartyName, staticUrl, false,
+                        buildUserMessage(finalRecipient), DynamicDiscoveryValueSource.FINAL_RECIPIENT));
             } else {
                 assertAll("Reject static conflicts before mutations",
                         () -> {
-                            assertNotNull(capturedError, "Static/SMP difference must reject, not send with static or discovered data");
+                            assertNotNull(capturedError, "Static/SMP certificate difference must reject, not send with static or discovered data");
                             assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0010, capturedError.getEbMS3ErrorCode());
                             assertEquals(userMessage.getMessageId(), capturedError.getRefToMessageId());
-                            assertTrue(capturedError.getMessage().contains(expectedDifference), "Report the differing URL or certificate purpose");
+                            assertTrue(capturedError.getMessage().contains(expectedDifference), "Report the differing certificate purpose");
+                            assertFalse(capturedError.getMessage().contains("URL"), "The URL is not compared, so it must not be reported");
                         },
                         () -> assertFalse(isPartyPresentInTheResponderParties(staticPartyName), "Rejection must not associate the static party"),
                         () -> assertNull(dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient), "Rejection must not persist a destination lookup"),

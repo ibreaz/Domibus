@@ -4,12 +4,15 @@ import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pki.MultiDomainCryptoService;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.security.CertificatePurpose;
+import eu.domibus.api.security.SecurityProfileConfiguration;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.collections4.MapUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
 import java.security.KeyStoreException;
@@ -19,8 +22,8 @@ import java.util.Map;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 
 /**
- * Resolves discovery certificates by configured SMP purpose and reads domain truststore aliases.
- * Does not write certificates or retain domain-specific state.
+ * Resolves discovery certificates by configured SMP purpose and reads domain truststore aliases and
+ * the certificates of the local key pairs. Does not write certificates or retain domain-specific state.
  *
  * @author Ion Perpegel
  * @since 5.2.2
@@ -121,6 +124,41 @@ public class DynamicDiscoveryCertificateResolver {
         }
 
         return null;
+    }
+
+    /**
+     * Reads from the current domain's keystore the certificate of the local key pair that the security
+     * profile uses for the given purpose: the signature private key for SIGN, otherwise the decryption
+     * private key, which is the key a message encrypted for this access point is decrypted with.
+     * A legacy configuration uses the same private key alias for both. Returns null when no alias is
+     * configured or the keystore has no such entry; maps store access failures to a message-correlated EBMS:0003.
+     */
+    public X509Certificate getLocalKeyPairCertificate(SecurityProfileConfiguration configuration, CertificatePurpose purpose,
+                                                      String messageId) throws EbMS3Exception {
+        String privateKeyAlias = configuration.getEncryptionPrivateKeyAlias();
+        if (purpose == CertificatePurpose.SIGN) {
+            privateKeyAlias = configuration.getSignaturePrivateKeyAlias();
+        }
+        if (StringUtils.isBlank(privateKeyAlias)) {
+            LOG.debug("No local private key alias is configured for purpose [{}]", purpose);
+            return null;
+        }
+        Domain currentDomain = domainProvider.getCurrentDomain();
+        try {
+            final X509Certificate localKeyPairCertificate = multiDomainCertificateProvider.getCertificateFromKeystore(currentDomain, privateKeyAlias);
+            if (localKeyPairCertificate == null) {
+                LOG.debug("No certificate found in the keystore for local private key alias [{}] and purpose [{}]", privateKeyAlias, purpose);
+            }
+            return localKeyPairCertificate;
+        } catch (final KeyStoreException e) {
+            LOG.error("Error while reading the certificate of the local private key [" + privateKeyAlias + "] from the keystore", e);
+            throw EbMS3ExceptionBuilder.getInstance()
+                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0003)
+                    .message("Error while reading the certificate of the local private key [" + privateKeyAlias + "] from the keystore")
+                    .refToMessageId(messageId)
+                    .cause(e)
+                    .build();
+        }
     }
 
 }

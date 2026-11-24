@@ -21,6 +21,28 @@ public class DomibusResourceUtilTest {
     private final DomibusResourceUtil domibusResourceUtil = new DomibusResourceUtil();
 
     @Test
+    public void getAsLines_iso88591() {
+        List<String> lines = Arrays.asList("#domibus.userInput.whiteList=ß", "domibus.ui.title.name=Straße");
+        byte[] content = String.join("\n", lines).getBytes(StandardCharsets.ISO_8859_1);
+
+        Assertions.assertEquals(lines, domibusResourceUtil.getAsLines(domibusResource("domibus.properties", "domibus.properties", content)));
+    }
+
+    @Test
+    public void getAsLines_utf8() {
+        List<String> lines = Arrays.asList("#domibus.userInput.whiteList=ß", "subject=PL|ąćęłńóżź|ALPHA: α");
+        byte[] content = String.join("\n", lines).getBytes(StandardCharsets.UTF_8);
+
+        Assertions.assertEquals(lines, domibusResourceUtil.getAsLines(domibusResource("domibus.properties", "domibus.properties", content)));
+    }
+
+    @Test
+    public void locationOf_fallsBackToTheName() {
+        Assertions.assertEquals("/conf/domibus.properties", DomibusResourceUtil.locationOf(domibusResource("domibus.properties", "/conf/domibus.properties")));
+        Assertions.assertEquals("domibus.properties", DomibusResourceUtil.locationOf(domibusResource("domibus.properties", " ")));
+    }
+
+    @Test
     public void domibusResourceToResource_describedByTheLocation() throws IOException {
         Resource resource = domibusResourceUtil.domibusResourceToResource(
                 domibusResource("domibus.properties", "/opt/tomcat/conf/domibus/domibus.properties"));

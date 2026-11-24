@@ -73,6 +73,31 @@ public class PropertiesFileDecoderTest {
     }
 
     @Test
+    public void decodeLines_bomOnlyFileHasNoLine() throws IOException {
+        Assertions.assertEquals(Collections.emptyList(), decodeLines(UTF_8_BOM));
+    }
+
+    @Test
+    public void describeLine() {
+        Assertions.assertEquals("property [a.b]", PropertiesFileDecoder.describeLine(List.of("a.b=ß"), 0));
+        Assertions.assertEquals("property [a.b]", PropertiesFileDecoder.describeLine(List.of("a.b ß"), 0));
+        Assertions.assertEquals("property [a:b]", PropertiesFileDecoder.describeLine(List.of("a\\:b:ß"), 0));
+        Assertions.assertEquals("property [list]", PropertiesFileDecoder.describeLine(List.of("x=1", "list=a,\\", "  ß"), 2));
+        Assertions.assertEquals("property [y]", PropertiesFileDecoder.describeLine(List.of("x=C:\\\\dir\\\\", "y=ß"), 1));
+        Assertions.assertEquals("comment", PropertiesFileDecoder.describeLine(List.of("  # Straße"), 0));
+        Assertions.assertEquals("comment", PropertiesFileDecoder.describeLine(List.of("! Straße"), 0));
+    }
+
+    @Test
+    public void describeLine_unknownWhenTheLineIsNotAPropertyWithAValue() {
+        // a part of a password on its own line: Properties.load would see a key without value, which must not be logged
+        Assertions.assertEquals("unknown", PropertiesFileDecoder.describeLine(List.of("password=first", "paßwortSecondHalf"), 1));
+        Assertions.assertEquals("unknown", PropertiesFileDecoder.describeLine(List.of("emptyß="), 0));
+        // a Windows path is a malformed unicode escape for Properties.load: still a property line, not a comment
+        Assertions.assertEquals("unknown", PropertiesFileDecoder.describeLine(List.of("some.dir=C:\\users\\Straße"), 0));
+    }
+
+    @Test
     public void decodeLines_logsTheDecodingErrorWithItsStackTrace() throws IOException {
         List<ILoggingEvent> events = eventsOf(() -> decodeLines(CONTENT.getBytes(StandardCharsets.ISO_8859_1)));
 
@@ -242,6 +267,20 @@ public class PropertiesFileDecoderTest {
         failing.setSingleton(false);
         failing.setLocations(missing, existing);
         Assertions.assertThrows(FileNotFoundException.class, failing::getObject);
+    }
+
+    @Test
+    public void propertiesFactoryBean_logsWhenThereIsNoLocation() throws IOException {
+        PropertiesFactoryBean withoutLocations = PropertiesFileDecoder.newPropertiesFactoryBean();
+        withoutLocations.setSingleton(false);
+        PropertiesFactoryBean withEmptyLocations = PropertiesFileDecoder.newPropertiesFactoryBean();
+        withEmptyLocations.setSingleton(false);
+        withEmptyLocations.setLocations();
+
+        for (PropertiesFactoryBean factoryBean : List.of(withoutLocations, withEmptyLocations)) {
+            List<ILoggingEvent> events = eventsOf(() -> Assertions.assertTrue(factoryBean.getObject().isEmpty()));
+            Assertions.assertTrue(events.stream().anyMatch(event -> event.getFormattedMessage().equals("No properties file to load")), events::toString);
+        }
     }
 
     @Test

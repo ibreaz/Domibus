@@ -85,7 +85,7 @@ public class DomibusResourceUtil {
     /**
      * The location of the resource, or its name when it has no location (so that the logs name the file).
      */
-    private static String locationOf(DomibusResource domibusResource) {
+    public static String locationOf(DomibusResource domibusResource) {
         return StringUtils.defaultIfBlank(domibusResource.getLocation(), domibusResource.getName());
     }
 

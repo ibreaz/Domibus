@@ -4,6 +4,7 @@ import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.util.DomibusIOUtil;
 import eu.domibus.core.property.PropertiesFileDecoder;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
 import java.io.*;
@@ -20,16 +21,10 @@ public class DomibusIOUtilImpl implements DomibusIOUtil {
 
     @Override
     public List<String> readLines(InputStream inputStream, String source) {
-        try {
+        try (inputStream) {
             return PropertiesFileDecoder.decodeLines(inputStream, source);
         } catch (IOException e) {
-            throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "Could not read the lines of [" + source + "]", e);
-        } finally {
-            try {
-                inputStream.close();
-            } catch (IOException e) {
-                throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "Could not close input stream", e);
-            }
+            throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "Could not read the lines of [" + StringUtils.defaultIfBlank(source, "unknown") + "]", e);
         }
     }
 

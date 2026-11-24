@@ -12,6 +12,7 @@ import eu.domibus.configuration.spi.DomibusConfigurationManagerSpiException;
 import eu.domibus.configuration.spi.DomibusResource;
 import eu.domibus.core.configuration.DomibusConfigurationManagerSpiProvider;
 import eu.domibus.core.exception.ConfigurationException;
+import eu.domibus.core.spring.DomibusResourceUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
@@ -165,7 +166,7 @@ public class DomibusPropertyManagerImpl extends DomibusPropertyProviderImpl impl
         final DomibusConfigurationManagerSpi configurationProvider = DomibusConfigurationManagerSpiProvider.getConfigurationProvider();
         try (DomibusResource domibusResource = configurationProvider.getResource(propertiesFilePath, propertiesFilePath);
              InputStream inputStream = domibusResource.getInputStream()) {
-            Properties properties = PropertiesFileDecoder.load(inputStream, StringUtils.defaultIfBlank(domibusResource.getLocation(), propertiesFilePath));
+            Properties properties = PropertiesFileDecoder.load(inputStream, DomibusResourceUtil.locationOf(domibusResource));
             String propertySourceName = getSourceName(propertiesFilePath);
             DomibusPropertiesPropertySource newPropertySource = new DomibusPropertiesPropertySource(propertySourceName, properties);
             propertySources.addAfter(SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME, newPropertySource);

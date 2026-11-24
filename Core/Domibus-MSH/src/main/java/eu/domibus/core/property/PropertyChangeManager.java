@@ -16,6 +16,7 @@ import eu.domibus.core.configuration.DomibusConfigurationManagerSpiProvider;
 import eu.domibus.core.converter.DomibusCoreMapper;
 import eu.domibus.core.property.vault.DomibusVaultPropertyProvider;
 import eu.domibus.core.property.vault.PropertyVaultHelper;
+import eu.domibus.core.spring.DomibusResourceUtil;
 import eu.domibus.core.util.backup.BackupService;
 import eu.domibus.ext.domain.DomainDTO;
 import eu.domibus.ext.services.DomibusPropertyManagerExt;
@@ -27,13 +28,11 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.MutablePropertySources;
-import org.springframework.scheduling.support.CronExpression;
 import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -655,7 +654,7 @@ public class PropertyChangeManager {
             if (inputStream == null) {
                 return new ArrayList<>();
             }
-            return domibusIoUtil.readLines(inputStream, configurationFileResource.getLocation());
+            return domibusIoUtil.readLines(inputStream, DomibusResourceUtil.locationOf(configurationFileResource));
         } catch (IOException e) {
             throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "Could not read lines from resource [" + configurationFileResource + "]", e);
         }

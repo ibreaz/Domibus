@@ -1,18 +1,18 @@
 package eu.domibus.core.util;
 
-import eu.domibus.configuration.spi.DomibusResource;
-import eu.domibus.core.spring.DomibusResourceUtil;
+import eu.domibus.api.exceptions.DomibusCoreException;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 
 /**
- * @since 5.2.2
+ * @since 6.0
  */
 public class DomibusIOUtilImplTest {
 
@@ -32,23 +32,30 @@ public class DomibusIOUtilImplTest {
     }
 
     @Test
+    public void readLines_readErrorIsNotHiddenByACloseError() {
+        InputStream failingStream = new InputStream() {
+            @Override
+            public int read() throws IOException {
+                throw new IOException("read error");
+            }
+
+            @Override
+            public void close() throws IOException {
+                throw new IOException("close error");
+            }
+        };
+
+        DomibusCoreException exception = Assertions.assertThrows(DomibusCoreException.class, () -> domibusIOUtil.readLines(failingStream));
+
+        Assertions.assertTrue(exception.getMessage().contains("Could not read the lines of [unknown]"), exception.getMessage());
+        Assertions.assertEquals("read error", exception.getCause().getMessage());
+        Assertions.assertEquals("close error", exception.getCause().getSuppressed()[0].getMessage());
+    }
+
+    @Test
     public void linesToInputStream_writesUtf8() throws IOException {
         byte[] written = domibusIOUtil.linesToInputStream(LINES).readAllBytes();
         Assertions.assertEquals(LINES, new String(written, StandardCharsets.UTF_8).lines().toList());
         Assertions.assertEquals(LINES, domibusIOUtil.readLines(new ByteArrayInputStream(written)));
-    }
-
-    @Test
-    public void domibusResourceGetAsLines_iso88591() {
-        DomibusResource resource = new DomibusResource("domibus.properties", "domibus.properties", "domibus.properties", null,
-                new ByteArrayInputStream(CONTENT.getBytes(StandardCharsets.ISO_8859_1)), null);
-        Assertions.assertEquals(LINES, new DomibusResourceUtil().getAsLines(resource));
-    }
-
-    @Test
-    public void domibusResourceGetAsLines_utf8() {
-        DomibusResource resource = new DomibusResource("domibus.properties", "domibus.properties", "domibus.properties", null,
-                new ByteArrayInputStream(CONTENT.getBytes(StandardCharsets.UTF_8)), null);
-        Assertions.assertEquals(LINES, new DomibusResourceUtil().getAsLines(resource));
     }
 }

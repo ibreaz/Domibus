@@ -2,6 +2,8 @@ package eu.domibus.core.property;
 
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import org.apache.commons.io.input.BOMInputStream;
+import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.config.PropertiesFactoryBean;
 import org.springframework.core.io.Resource;
@@ -31,9 +33,11 @@ public final class PropertiesFileDecoder {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(PropertiesFileDecoder.class);
 
-    private static final String UTF_8_BOM_AS_ISO_8859_1 = "ï»¿";
-
     private static final String UNKNOWN_SOURCE = "unknown";
+
+    private static final String COMMENT = "comment";
+
+    private static final String UNKNOWN_PROPERTY = "unknown";
 
     private PropertiesFileDecoder() {
     }
@@ -44,13 +48,15 @@ public final class PropertiesFileDecoder {
      */
     public static List<String> decodeLines(InputStream inputStream, String source) throws IOException {
         final String sourceName = StringUtils.defaultIfBlank(source, UNKNOWN_SOURCE);
-        // ISO-8859-1 maps each byte to one character: each line can be turned back into its bytes to be decoded as UTF-8
-        List<String> lines = new String(inputStream.readAllBytes(), StandardCharsets.ISO_8859_1).lines()
-                .collect(Collectors.toCollection(ArrayList::new));
-        if (!lines.isEmpty() && lines.get(0).startsWith(UTF_8_BOM_AS_ISO_8859_1)) {
+        // skips the UTF-8 byte order mark, if any
+        BOMInputStream bomInputStream = BOMInputStream.builder().setInputStream(inputStream).get();
+        byte[] content = bomInputStream.readAllBytes();
+        if (bomInputStream.hasBOM()) {
             LOG.debug("Removed the UTF-8 byte order mark at the start of the properties file [{}]", sourceName);
-            lines.set(0, lines.get(0).substring(UTF_8_BOM_AS_ISO_8859_1.length()));
         }
+        // ISO-8859-1 maps each byte to one character: each line can be turned back into its bytes to be decoded as UTF-8
+        List<String> lines = new String(content, StandardCharsets.ISO_8859_1).lines()
+                .collect(Collectors.toCollection(ArrayList::new));
 
         // reports the invalid input (the decoders of String replace it)
         CharsetDecoder utf8Decoder = StandardCharsets.UTF_8.newDecoder();
@@ -89,10 +95,11 @@ public final class PropertiesFileDecoder {
     }
 
     /**
-     * "comment" or "property [name]", the name being found by {@link Properties#load(java.io.Reader)}
+     * "comment", "property [name]" or "unknown", the name being found by {@link Properties#load(java.io.Reader)}
      * from the start of the property (a line ending with an odd number of backslashes continues on the next line).
+     * A name without value is not logged: such a line may be a part of a value, like a password split on two lines.
      */
-    private static String describeLine(List<String> lines, int index) {
+    static String describeLine(List<String> lines, int index) {
         int start = index;
         while (start > 0 && continuesOnNextLine(lines.get(start - 1))) {
             start--;
@@ -101,9 +108,13 @@ public final class PropertiesFileDecoder {
         try {
             properties.load(new StringReader(String.join("\n", lines.subList(start, index + 1))));
         } catch (IOException | IllegalArgumentException e) {
+            // e.g. a malformed unicode escape (a Windows path); the exception message does not contain the line content
             LOG.trace("Could not find the property of line [{}]", index + 1, e);
+            return UNKNOWN_PROPERTY;
         }
-        return properties.stringPropertyNames().stream().findFirst().map(name -> "property [" + name + "]").orElse("comment");
+        return properties.stringPropertyNames().stream().findFirst()
+                .map(name -> StringUtils.isEmpty(properties.getProperty(name)) ? UNKNOWN_PROPERTY : "property [" + name + "]")
+                .orElse(COMMENT);
     }
 
     private static boolean continuesOnNextLine(String line) {
@@ -139,7 +150,7 @@ public final class PropertiesFileDecoder {
 
         @Override
         protected void loadProperties(Properties props) throws IOException {
-            if (locations == null) {
+            if (ArrayUtils.isEmpty(locations)) {
                 LOG.debug("No properties file to load");
                 return;
             }

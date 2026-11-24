@@ -22,6 +22,7 @@ import jakarta.servlet.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 
+import static eu.domibus.core.security.configuration.AbstractWebSecurityConfigurerAdapter.DOMIBUS_EXTERNAL_API_PREFIX;
 import static eu.domibus.core.spring.DomibusSessionInitializer.SESSION_INITIALIZER_ORDER;
 import static jakarta.servlet.DispatcherType.*;
 
@@ -37,7 +38,11 @@ public class DomibusApplicationInitializer implements WebApplicationInitializer 
 
     protected static final String CHARACTER_ENCODING_FILTER_NAME = "characterEncodingFilter";
 
-    protected static final String CHARACTER_ENCODING_URL_PATTERN = "/rest/*";
+    /**
+     * The admin console REST API and the external REST API (their multipart and form fields).
+     * Not the SOAP endpoints ({@code /services/*}): without charset in the HTTP header, they use the one declared in the XML.
+     */
+    protected static final List<String> CHARACTER_ENCODING_URL_PATTERNS = List.of("/rest/*", DOMIBUS_EXTERNAL_API_PREFIX + "/*");
 
     @Override
     public void onStartup(ServletContext servletContext) throws ServletException {
@@ -101,8 +106,8 @@ public class DomibusApplicationInitializer implements WebApplicationInitializer 
     protected void configureCharacterEncoding(ServletContext servletContext) {
         CharacterEncodingFilter characterEncodingFilter = new CharacterEncodingFilter(StandardCharsets.UTF_8.name());
         FilterRegistration.Dynamic registration = servletContext.addFilter(CHARACTER_ENCODING_FILTER_NAME, characterEncodingFilter);
-        registration.addMappingForUrlPatterns(EnumSet.of(REQUEST), false, CHARACTER_ENCODING_URL_PATTERN);
-        LOG.info("Requests to [{}] without charset are decoded as UTF-8", CHARACTER_ENCODING_URL_PATTERN);
+        registration.addMappingForUrlPatterns(EnumSet.of(REQUEST), false, CHARACTER_ENCODING_URL_PATTERNS.toArray(new String[0]));
+        LOG.info("Requests to {} without charset are decoded as UTF-8", CHARACTER_ENCODING_URL_PATTERNS);
     }
 
     protected void configureMetrics(ServletContext servletContext) {

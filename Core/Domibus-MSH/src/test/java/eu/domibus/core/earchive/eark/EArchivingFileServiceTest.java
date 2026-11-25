@@ -94,6 +94,13 @@ public class EArchivingFileServiceTest {
             partInfo1.getHref();
             result = CID + MESSAGE;
 
+            fileServiceUtil.URLEncode(anyString);
+            result = new Delegate() {
+                String URLEncode(String s) {
+                    return s;
+                }
+            };
+
         }};
 
         Map<String, ArchivingFileDTO> archivingFiles = eArchivingFileService.getArchivingFiles(entityId);
@@ -131,6 +138,13 @@ public class EArchivingFileServiceTest {
             partInfo1.getHref();
             result = CID + MESSAGE;
 
+            fileServiceUtil.URLEncode(anyString);
+            result = new Delegate() {
+                String URLEncode(String s) {
+                    return s;
+                }
+            };
+
         }};
 
         Map<String, ArchivingFileDTO> archivingFiles = eArchivingFileService.getArchivingFiles(entityId);
@@ -164,6 +178,13 @@ public class EArchivingFileServiceTest {
 
             partInfo1.getHref();
             result = CID + MESSAGE;
+
+            fileServiceUtil.URLEncode(anyString);
+            result = new Delegate() {
+                String URLEncode(String s) {
+                    return s;
+                }
+            };
 
             partInfo1.getMime();
             result = MimeTypes.XML;
@@ -209,6 +230,13 @@ public class EArchivingFileServiceTest {
 
             partInfo1.getHref();
             result = CID + MESSAGE;
+
+            fileServiceUtil.URLEncode(anyString);
+            result = new Delegate() {
+                String URLEncode(String s) {
+                    return s;
+                }
+            };
 
             partInfo1.getUserMessage().getMessageId();
             result = "messageId";

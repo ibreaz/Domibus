@@ -28,7 +28,7 @@
         <io.swagger.core.v3.version>2.2.48</io.swagger.core.v3.version>
         <swagger-ui.version>5.32.4</swagger-ui.version>
         <hibernate.version>5.6.15.Final</hibernate.version>
-        <activemq.version>5.19.10</activemq.version>
+        <activemq.version>5.19.12</activemq.version>
         <aspectj.version>1.9.25.1</aspectj.version>
         <slf4j.version>2.0.17</slf4j.version>
         <logback.version>1.6.5</logback.version>
@@ -40,7 +40,7 @@
         <commons-fileupload.version>1.6.0</commons-fileupload.version>
         <commons-collections4.version>4.5.0</commons-collections4.version>
         <commons-beanutils.version>1.11.0</commons-beanutils.version>
-        <commons-codec.version>1.22.0</commons-codec.version>
+        <commons-codec.version>1.23.0</commons-codec.version>
         <bouncycastle.version>1.86</bouncycastle.version>
         <quartz.version>2.5.2</quartz.version>
         <org.mapstruct.version>1.6.3</org.mapstruct.version>
@@ -59,7 +59,7 @@
         <javax.validation.version>2.0.1.Final</javax.validation.version>
         <javax.ws.rs-api.version>2.1.1</javax.ws.rs-api.version>
         <jaxws-rt.version>2.3.7</jaxws-rt.version>
-        <hibernate.validator.version>6.2.5.Final</hibernate.validator.version>
+        <hibernate.validator.version>6.2.6.Final</hibernate.validator.version>
         <glassfish.javax.el.version>3.0.1-b12</glassfish.javax.el.version>
         <h2.version>2.4.240</h2.version>
         <liquibase.version>5.0.2</liquibase.version>

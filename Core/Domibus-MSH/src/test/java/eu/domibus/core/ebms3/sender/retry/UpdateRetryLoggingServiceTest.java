@@ -176,7 +176,7 @@ public class UpdateRetryLoggingServiceTest {
             result = RETRY_COUNT;
         }};
 
-        updateRetryLoggingService.updateMessageLogNextAttemptDate(legConfiguration, userMessageLog);
+        updateRetryLoggingService.updateMessageLogNextAttemptDate("messageId1", legConfiguration, userMessageLog);
 
 
         new Verifications() {{

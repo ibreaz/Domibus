@@ -297,7 +297,7 @@ public class PullMessageServiceImpl implements PullMessageService {
             return;
         }
         LOG.debug("[WAITING_FOR_CALLBACK]:Message:[{}] change status to:[{}]", userMessage.getMessageId(), MessageStatus.WAITING_FOR_RECEIPT);
-        updateRetryLoggingService.updateMessageLogNextAttemptDate(legConfiguration, userMessageLog);
+        updateRetryLoggingService.updateMessageLogNextAttemptDate(userMessage.getMessageId(), legConfiguration, userMessageLog);
         if (LOG.isDebugEnabled()) {
             if (attemptNumberLeftIsLowerOrEqualThenMaxAttempts(userMessageLog, legConfiguration)) {
                 LOG.debug("[WAITING_FOR_CALLBACK]:Message:[{}] has been pulled [{}] times", userMessage.getMessageId(), userMessageLog.getSendAttempts());
@@ -348,7 +348,7 @@ public class PullMessageServiceImpl implements PullMessageService {
         final MessagingLock lock = messagingLockDao.findMessagingLockForMessageId(userMessage.getMessageId());
         if (attemptNumberLeftIsStricltyLowerThenMaxAttemps(userMessageLog, legConfiguration)) {
             LOG.debug("[PULL_REQUEST]:Message:[{}] has been pulled [{}] times", userMessage.getMessageId(), userMessageLog.getSendAttempts() + 1);
-            updateRetryLoggingService.updateMessageLogNextAttemptDate(legConfiguration, userMessageLog);
+            updateRetryLoggingService.updateMessageLogNextAttemptDate(userMessage.getMessageId(), legConfiguration, userMessageLog);
             updateRetryLoggingService.saveAndNotify(userMessage, MessageStatus.READY_TO_PULL, userMessageLog);
             LOG.debug("[pullFailedOnRequest]:Message:[{}] release lock", userMessage.getMessageId());
             LOG.debug("[PULL_REQUEST]:Message:[{}] will be available for pull at [{}]", userMessage.getMessageId(), userMessageLog.getNextAttempt());

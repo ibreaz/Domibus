@@ -133,7 +133,7 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2013 - 2024 Zaxxer.com (https://github.com/brettwooldridge), Brett Wooldridge
 
-***commons-codec:commons-codec:1.22.0*** 
+***commons-codec:commons-codec:1.23.0*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
@@ -309,35 +309,35 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2024, Tadaya Tsuyukubo
 
-***org.apache.activemq:activemq-broker:5.19.10*** 
+***org.apache.activemq:activemq-broker:5.19.12*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2005 - 2024 The Apache Software Foundation (https://www.apache.org/)
 
-***org.apache.activemq:activemq-client:5.19.10*** 
+***org.apache.activemq:activemq-client:5.19.12*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2005 - 2024 The Apache Software Foundation (https://www.apache.org/)
 
-***org.apache.activemq:activemq-jaas:5.19.10*** 
+***org.apache.activemq:activemq-jaas:5.19.12*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2005 - 2024 The Apache Software Foundation (https://www.apache.org/)
 
-***org.apache.activemq:activemq-kahadb-store:5.19.10*** 
+***org.apache.activemq:activemq-kahadb-store:5.19.12*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2005 - 2024 The Apache Software Foundation (https://www.apache.org/)
 
-***org.apache.activemq:activemq-spring:5.19.10*** 
+***org.apache.activemq:activemq-spring:5.19.12*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
@@ -554,12 +554,12 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2024 Hibernate.org (https://hibernate.org), The Hibernate Development Team
 
-***org.hibernate.validator:hibernate-validator:6.2.5.Final*** 
+***org.hibernate.validator:hibernate-validator:6.2.6.Final*** 
 - License: Apache-2.0
-- Url: http://www.apache.org/licenses/LICENSE-2.0.txt
+- Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
-  - Copyright (c) 2007 - 2024, Emmanuel Bernard, Hardy Ferentschik, Gunnar Morling, Kevin Pollet, Davide D'Alto, Guillaume Smet, Marko Bekhta
+  - Copyright (c) 2024, Emmanuel Bernard, Hardy Ferentschik, Gunnar Morling, Kevin Pollet, Davide D'Alto, Guillaume Smet, Marko Bekhta
 
 ***org.infinispan:infinispan-hibernate-cache-v53:13.0.22.Final*** 
 - License: Apache-2.0

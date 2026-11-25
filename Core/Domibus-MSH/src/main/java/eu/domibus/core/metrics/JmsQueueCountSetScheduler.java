@@ -6,6 +6,8 @@ import org.apache.commons.lang3.BooleanUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import javax.annotation.PreDestroy;
+import java.util.Timer;
 import java.util.TimerTask;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_METRICS_MONITOR_JMS_QUEUES;
@@ -32,7 +34,9 @@ public class JmsQueueCountSetScheduler {
 
     private DomibusPropertyProvider domibusPropertyProvider;
 
-    private java.util.Timer timer;
+    private Timer timer;
+
+    private volatile boolean stopped;
 
     public JmsQueueCountSetScheduler(MetricRegistry metricRegistry, JMSQueuesCountSet jmsQueuesCountSet, DomibusPropertyProvider domibusPropertyProvider) {
         this.metricRegistry = metricRegistry;
@@ -62,7 +66,10 @@ public class JmsQueueCountSetScheduler {
         return metricRegistry.getMetrics().keySet().stream().anyMatch(keyName -> keyName.startsWith(JMS_QUEUES));
     }
 
-    public void initialize() {
+    public synchronized void initialize() {
+        if (stopped || timer != null) {
+            return;
+        }
         LOG.info("Initializing JMS queue count scheduler");
 
         Boolean monitorJMSQueues = domibusPropertyProvider.getBooleanProperty(DOMIBUS_METRICS_MONITOR_JMS_QUEUES);
@@ -71,21 +78,49 @@ public class JmsQueueCountSetScheduler {
             return;
         }
         LOG.info("Context initialized.");
-        this.timer = new java.util.Timer();
+        this.timer = createTimer();
 
         timer.schedule(new TimerTask() {
+            private long failedAttempts;
+
             @Override
             public void run() {
-                LOG.info("Execute timer to register queues metrics gauge.");
-                boolean registered = JmsQueueCountSetScheduler.this.registerQueues();
+                if (stopped) {
+                    LOG.debug("Skipping JMS queue metrics registration tick because the scheduler is already stopped.");
+                    return;
+                }
+                LOG.debug("Execute timer to register queues metrics gauge.");
+                boolean registered;
+                try {
+                    registered = registerQueues();
+                } catch (RuntimeException e) {
+                    failedAttempts++;
+                    if (failedAttempts == 1 || failedAttempts % 60 == 0) {
+                        LOG.warn("Failed to register JMS queue metrics (failed attempt [{}]). Will retry.", failedAttempts, e);
+                    }
+                    return;
+                }
                 if (registered) {
                     LOG.info("Queues metrics gauge registered. Canceling timer");
-                    cancel();
+                    shutdown();
                 }
             }
         }, DELAY, PERIOD);
 
         LOG.info("Finished initializing JMS queue count scheduler");
+    }
+
+    Timer createTimer() {
+        return new Timer("domibus-jms-metrics-init", true);
+    }
+
+    @PreDestroy
+    public synchronized void shutdown() {
+        stopped = true;
+        if (timer != null) {
+            timer.cancel();
+            timer = null;
+        }
     }
 
 }

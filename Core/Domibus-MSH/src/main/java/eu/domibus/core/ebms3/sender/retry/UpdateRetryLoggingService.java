@@ -302,7 +302,7 @@ public class UpdateRetryLoggingService {
 
         Date newNextAttempt = algorithm.compute(nextAttempt, retryCount, retryTimeout, crtInterval, delayInMillis);
 
-        LOG.businessInfo(DomibusMessageCode.BUS_MSG_RETRY, userMessageLog.getSendAttempts(), userMessageLog.getSendAttemptsMax() - 1, userMessageLog.getUserMessage().getMessageId());
+        LOG.businessInfo(DomibusMessageCode.BUS_MSG_RETRY, userMessageLog.getSendAttempts(), userMessageLog.getSendAttemptsMax() - 1, userMessageLog.getUserMessage().getMessageId(), newNextAttempt == null ? null : newNextAttempt.toInstant());
         LOG.debug("Updating next attempt from [{}] to [{}]", nextAttempt, newNextAttempt);
         reprogrammableService.setRescheduleInfo(userMessageLog, newNextAttempt);
     }

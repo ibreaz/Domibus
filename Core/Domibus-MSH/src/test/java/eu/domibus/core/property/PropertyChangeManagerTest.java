@@ -6,7 +6,6 @@ import eu.domibus.api.property.DomibusConfigurationService;
 import eu.domibus.api.property.DomibusPropertyChangeNotifier;
 import eu.domibus.api.property.DomibusPropertyException;
 import eu.domibus.api.property.DomibusPropertyMetadata;
-import eu.domibus.api.util.RegexUtil;
 import eu.domibus.core.cache.DomibusCacheService;
 import eu.domibus.core.converter.DomibusCoreMapper;
 import eu.domibus.core.property.vault.DomibusVaultPropertyProvider;
@@ -88,10 +87,6 @@ public class PropertyChangeManagerTest {
 
     @Mock
     DomibusConfigurationService domibusConfigurationService;
-
-    @Mock
-    RegexUtil regexUtil;
-    ;
 
     Map<String, DomibusPropertyMetadata> props;
     String domainCode = "domain1";
@@ -311,6 +306,39 @@ public class PropertyChangeManagerTest {
         DomibusPropertyException failure = org.junit.jupiter.api.Assertions.assertThrows(DomibusPropertyException.class,
                 () -> propertyChangeManager.setInternalOrExternalProperty(domain, propertyName, propertyValue, true));
         assertEquals("Could not find manager for not globally stored property " + propertyName, failure.getMessage());
+    }
+
+    @Test
+    void findLineWithProperty_matchesTheKeyWhateverTheValue() {
+        // U+0085 (0x85 in an ISO-8859-1 line) and U+2028 are not matched by the "." of a regular expression
+        java.util.List<String> lines = Arrays.asList("domibus.ui.title.name=a\u0085b", "#domibus.ui.title.name = c" + (char) 0x2028 + "d", "other=1");
+
+        assertEquals(1, propertyChangeManager.findLineWithProperty("domibus.ui.title.name", lines));
+        assertEquals(0, propertyChangeManager.findLineWithProperty("domibus.ui.title.name", lines.subList(0, 1)));
+        assertEquals(-1, propertyChangeManager.findLineWithProperty("missing", lines));
+    }
+
+    @Test
+    void isPropertyLine() {
+        Assertions.assertTrue(propertyChangeManager.isPropertyLine("domibus.ui.title.name=x", "domibus.ui.title.name"));
+        Assertions.assertTrue(propertyChangeManager.isPropertyLine("  #domibus.ui.title.name \t= x", "domibus.ui.title.name"));
+        Assertions.assertTrue(propertyChangeManager.isPropertyLine("domibus.ui.title.name=", "domibus.ui.title.name"));
+        // the dots of the name are not wildcards, and a longer name is another property
+        Assertions.assertFalse(propertyChangeManager.isPropertyLine("domibusXuiXtitleXname=x", "domibus.ui.title.name"));
+        Assertions.assertFalse(propertyChangeManager.isPropertyLine("domibus.ui.title.name.suffix=x", "domibus.ui.title.name"));
+        Assertions.assertFalse(propertyChangeManager.isPropertyLine("# domibus.ui.title.name=x", "domibus.ui.title.name"));
+        Assertions.assertFalse(propertyChangeManager.isPropertyLine(null, "domibus.ui.title.name"));
+    }
+
+    @Test
+    void removeProperty_removesAValueWithANextLineCharacter() {
+        propertyChangeManager.domibusIoUtil = new eu.domibus.core.util.DomibusIOUtilImpl();
+        // 0x85 followed by 0x81 (not defined in Windows-1252): the line is read as ISO-8859-1, with U+0085
+        byte[] content = ("other=1\ndomibus.ui.title.name=a" + (char) 0x85 + (char) 0x81 + "b\n").getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+        eu.domibus.configuration.spi.DomibusResource resource = new eu.domibus.configuration.spi.DomibusResource(
+                "domibus.properties", null, "domibus.properties", null, new java.io.ByteArrayInputStream(content), null);
+
+        assertEquals(java.util.List.of("other=1"), propertyChangeManager.removeProperty(resource, "domibus.ui.title.name"));
     }
 
 }

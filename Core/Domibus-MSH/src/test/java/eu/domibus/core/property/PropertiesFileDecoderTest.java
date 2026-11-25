@@ -17,6 +17,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -27,6 +28,7 @@ import java.util.Properties;
 import java.util.stream.Collectors;
 
 /**
+ * @author François Gautier
  * @since 6.0
  */
 public class PropertiesFileDecoderTest {
@@ -78,23 +80,79 @@ public class PropertiesFileDecoderTest {
     }
 
     @Test
-    public void describeLine() {
-        Assertions.assertEquals("property [a.b]", PropertiesFileDecoder.describeLine(List.of("a.b=ß"), 0));
-        Assertions.assertEquals("property [a.b]", PropertiesFileDecoder.describeLine(List.of("a.b ß"), 0));
-        Assertions.assertEquals("property [a:b]", PropertiesFileDecoder.describeLine(List.of("a\\:b:ß"), 0));
-        Assertions.assertEquals("property [list]", PropertiesFileDecoder.describeLine(List.of("x=1", "list=a,\\", "  ß"), 2));
-        Assertions.assertEquals("property [y]", PropertiesFileDecoder.describeLine(List.of("x=C:\\\\dir\\\\", "y=ß"), 1));
-        Assertions.assertEquals("comment", PropertiesFileDecoder.describeLine(List.of("  # Straße"), 0));
-        Assertions.assertEquals("comment", PropertiesFileDecoder.describeLine(List.of("! Straße"), 0));
+    public void load_bomBeforeTheFirstProperty() throws IOException {
+        // without removing it, the byte order mark would be the start of the first key, so that property would not be found
+        Properties properties = load(withBom("domibus.ui.title.name=Café\nother=1".getBytes(StandardCharsets.UTF_8)));
+
+        Assertions.assertEquals("Café", properties.getProperty("domibus.ui.title.name"));
+        Assertions.assertEquals(2, properties.size());
     }
 
     @Test
-    public void describeLine_unknownWhenTheLineIsNotAPropertyWithAValue() {
-        // a part of a password on its own line: Properties.load would see a key without value, which must not be logged
-        Assertions.assertEquals("unknown", PropertiesFileDecoder.describeLine(List.of("password=first", "paßwortSecondHalf"), 1));
-        Assertions.assertEquals("unknown", PropertiesFileDecoder.describeLine(List.of("emptyß="), 0));
-        // a Windows path is a malformed unicode escape for Properties.load: still a property line, not a comment
-        Assertions.assertEquals("unknown", PropertiesFileDecoder.describeLine(List.of("some.dir=C:\\users\\Straße"), 0));
+    public void decodeLines_windows1252FileOfAWindowsEditor() throws IOException {
+        // € (0x80) and ’ (0x92) are control characters in ISO-8859-1
+        List<String> lines = Arrays.asList("domibus.security.key.private.password=12€", "domibus.ui.title.name=Domibus’ Straße");
+        Charset windows1252 = Charset.forName("windows-1252");
+
+        Assertions.assertEquals(lines, decodeLines(String.join("\r\n", lines).getBytes(windows1252)));
+    }
+
+    @Test
+    public void decodeLines_byteNotDefinedInWindows1252StaysIso88591() throws IOException {
+        byte[] content = concat("a=x".getBytes(StandardCharsets.US_ASCII), new byte[]{(byte) 0x81, (byte) 0xDF});
+
+        Assertions.assertEquals(Collections.singletonList("a=x\u0081ß"), decodeLines(content));
+    }
+
+    @Test
+    public void decodeLines_utf16FilesWithByteOrderMark() throws IOException {
+        String content = "domibus.ui.title.name=Café\r\nsubject=" + NON_LATIN_1_VALUE;
+        List<String> lines = Arrays.asList("domibus.ui.title.name=Café", "subject=" + NON_LATIN_1_VALUE);
+
+        // Java writes a big-endian byte order mark for "UTF-16"
+        Assertions.assertEquals(lines, decodeLines(content.getBytes(StandardCharsets.UTF_16)));
+        Assertions.assertEquals(lines, decodeLines(concat(new byte[]{(byte) 0xFF, (byte) 0xFE}, content.getBytes(StandardCharsets.UTF_16LE))));
+        Assertions.assertEquals(NON_LATIN_1_VALUE, load(content.getBytes(StandardCharsets.UTF_16)).getProperty("subject"));
+    }
+
+    @Test
+    public void describeProperty() {
+        Assertions.assertEquals("property [domibus.ui.title.name]", PropertiesFileDecoder.describeProperty("domibus.ui.title.name=ß"));
+        Assertions.assertEquals("property [domibus.ui.title.name]", PropertiesFileDecoder.describeProperty("  domibus.ui.title.name ß"));
+        Assertions.assertEquals("property [domain1.domibus.ui.title.name]", PropertiesFileDecoder.describeProperty("domain1.domibus.ui.title.name: ß"));
+        Assertions.assertEquals("property [wsplugin.mtom.enabled]", PropertiesFileDecoder.describeProperty("wsplugin.mtom.enabled=ß"));
+        Assertions.assertEquals("property [domain_name.jmsplugin.queue.out]", PropertiesFileDecoder.describeProperty("domain_name.jmsplugin.queue.out=ß"));
+        Assertions.assertEquals("property [activeMQ.broker.host]", PropertiesFileDecoder.describeProperty("activeMQ.broker.host=ß"));
+        Assertions.assertEquals("property [domibus.userInput.whiteList]", PropertiesFileDecoder.describeProperty("domibus.userInput.whiteList=a,\\"));
+        Assertions.assertEquals("comment", PropertiesFileDecoder.describeProperty("  # Straße"));
+        Assertions.assertEquals("comment", PropertiesFileDecoder.describeProperty("! Straße"));
+    }
+
+    @Test
+    public void describeProperty_nameNotLoggedWhenNotRecognized() {
+        // a part of a password split on two lines: the text before a space or a colon looks like a property name
+        Assertions.assertEquals("", PropertiesFileDecoder.describeProperty("paßwort SecondHalf"));
+        Assertions.assertEquals("", PropertiesFileDecoder.describeProperty("se.cret:paß"));
+        Assertions.assertEquals("", PropertiesFileDecoder.describeProperty("paßwortSecondHalf"));
+        // a Windows path is a malformed unicode escape for Properties.load: still not a comment
+        Assertions.assertEquals("", PropertiesFileDecoder.describeProperty("domibus.some.dir=C:\\users\\Straße"));
+    }
+
+    @Test
+    public void decodeLines_multiLineValueIsDescribedOnce() throws IOException {
+        // 50,000 ISO-8859-1 lines of one value: describing each line from the start of the value would be quadratic
+        ByteArrayOutputStream content = new ByteArrayOutputStream();
+        content.writeBytes("domibus.userInput.whiteList=a,\\\n".getBytes(StandardCharsets.US_ASCII));
+        for (int i = 0; i < 50_000; i++) {
+            content.writeBytes("    ß,\\\n".getBytes(StandardCharsets.ISO_8859_1));
+        }
+        content.writeBytes("    z".getBytes(StandardCharsets.US_ASCII));
+
+        List<String> warnings = Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(20), () -> warningsOf(() -> load(content.toByteArray())));
+
+        Assertions.assertEquals(1, warnings.size());
+        Assertions.assertTrue(warnings.get(0).contains("[2 (property [domibus.userInput.whiteList]), 3 (property [domibus.userInput.whiteList]),"), warnings.get(0));
+        Assertions.assertTrue(warnings.get(0).contains(", 50001 (property [domibus.userInput.whiteList])]"), warnings.get(0));
     }
 
     @Test
@@ -136,7 +194,8 @@ public class PropertiesFileDecoderTest {
         List<String> warnings = warningsOf(() -> Assertions.assertEquals(Arrays.asList("a=1", "b=ß", "", "c=Café", "d=ß"), decodeLines(content)));
 
         Assertions.assertEquals(1, warnings.size(), warnings::toString);
-        Assertions.assertTrue(warnings.get(0).contains("on the lines [2 (property [b]), 5 (property [d])]"), warnings.get(0));
+        // b and d are not Domibus property names: only the line numbers are logged
+        Assertions.assertTrue(warnings.get(0).contains("on the lines [2, 5]"), warnings.get(0));
     }
 
     @Test
@@ -154,8 +213,8 @@ public class PropertiesFileDecoderTest {
 
         Assertions.assertEquals(1, warnings.size(), warnings::toString);
         Assertions.assertEquals("The properties file [" + SOURCE + "] is not valid UTF-8 on the lines " +
-                        "[2 (comment), 3 (property [domibus.security.key.private.password]), 5 (property [domibus.userInput.whiteList]), 7 (property [other:key])]: " +
-                        "these lines are read as ISO-8859-1. Save the file as UTF-8 to make sure all the special characters are read correctly.",
+                        "[2 (comment), 3 (property [domibus.security.key.private.password]), 5 (property [domibus.userInput.whiteList]), 7]: " +
+                        "these lines are read as Windows-1252 (ISO-8859-1). Save the file as UTF-8 to make sure all the special characters are read correctly.",
                 warnings.get(0));
         Assertions.assertFalse(warnings.get(0).contains("paßwort"), "the values must not be logged");
     }
@@ -312,16 +371,19 @@ public class PropertiesFileDecoderTest {
     }
 
     private static List<String> warningsOf(Action action) throws IOException {
-        return eventsOf(action).stream()
-                .filter(event -> event.getLevel() == Level.WARN)
+        return eventsOf(action, Level.WARN).stream()
                 .map(ILoggingEvent::getFormattedMessage)
                 .collect(Collectors.toList());
     }
 
     private static List<ILoggingEvent> eventsOf(Action action) throws IOException {
+        return eventsOf(action, Level.DEBUG);
+    }
+
+    private static List<ILoggingEvent> eventsOf(Action action, Level level) throws IOException {
         Logger logger = (Logger) LoggerFactory.getLogger(PropertiesFileDecoder.class);
         Level previousLevel = logger.getLevel();
-        logger.setLevel(Level.DEBUG);
+        logger.setLevel(level);
         ListAppender<ILoggingEvent> appender = new ListAppender<>();
         appender.start();
         logger.addAppender(appender);

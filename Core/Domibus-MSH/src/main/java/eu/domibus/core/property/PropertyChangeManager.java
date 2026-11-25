@@ -7,7 +7,6 @@ import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.property.*;
 import eu.domibus.api.property.encryption.PasswordEncryptionService;
 import eu.domibus.api.util.DomibusIOUtil;
-import eu.domibus.api.util.RegexUtil;
 import eu.domibus.configuration.spi.DomibusConfigurationManagerSpi;
 import eu.domibus.configuration.spi.DomibusResource;
 import eu.domibus.core.cache.DomibusCacheKey;
@@ -82,8 +81,6 @@ public class PropertyChangeManager {
 
     private final DomibusCoreMapper coreMapper;
 
-    private final RegexUtil regexUtil;
-
     protected DomibusIOUtil domibusIoUtil;
 
     protected DomibusVaultPropertyProvider domibusVaultPropertyProvider;
@@ -97,7 +94,7 @@ public class PropertyChangeManager {
                                  // needs to be lazy because we do have a conceptual cyclic dependency:
                                  // BeanX->PropertyProvider->PropertyChangeManager->PropertyChangeNotifier->PropertyChangeListenerX->BeanX
                                  @Lazy DomibusPropertyChangeNotifier propertyChangeNotifier, DomibusLocalCacheService domibusLocalCacheService,
-                                 DomibusConfigurationService domibusConfigurationService, BackupService backupService, DomibusCoreMapper coreMapper, RegexUtil regexUtil,
+                                 DomibusConfigurationService domibusConfigurationService, BackupService backupService, DomibusCoreMapper coreMapper,
                                  DomibusIOUtil domibusIoUtil,
                                  PropertyVaultHelper propertyVaultHelper,
                                  DomibusVaultPropertyProvider domibusVaultPropertyProvider,
@@ -114,7 +111,6 @@ public class PropertyChangeManager {
         this.domibusConfigurationService = domibusConfigurationService;
         this.backupService = backupService;
         this.coreMapper = coreMapper;
-        this.regexUtil = regexUtil;
         this.domibusIoUtil = domibusIoUtil;
         this.domibusVaultPropertyProvider = domibusVaultPropertyProvider;
         this.propertyVaultHelper = propertyVaultHelper;
@@ -634,9 +630,8 @@ public class PropertyChangeManager {
         try {
             List<String> lines = getDomibusResourceLines(configurationFileResource);
             for (int index = lines.size() - 1; index >= 0; index--) {
-                String line = lines.get(index);
-                String valueToSearch = LINE_COMMENT_PREFIX + "?" + propertyName + "\\s*" + PROPERTY_VALUE_DELIMITER + ".*";
-                if (regexUtil.matches(valueToSearch, StringUtils.trim(line))) {
+                if (isPropertyLine(lines.get(index), propertyName)) {
+                    LOG.debug("Removing the line [{}] of property [{}].", index + 1, propertyName);
                     lines.remove(index);
                 }
             }
@@ -661,17 +656,26 @@ public class PropertyChangeManager {
     }
 
     public int findLineWithProperty(String propertyName, List<String> lines) {
-        String valueToSearch = LINE_COMMENT_PREFIX + "?" + propertyName + "\\s*" + PROPERTY_VALUE_DELIMITER + ".*";
         // go backwards so that, in case there are more than one line with the same property, replace the last one because it has precedence
         for (int i = lines.size() - 1; i >= 0; i--) {
-            String line = lines.get(i);
-            if (regexUtil.matches(valueToSearch, StringUtils.trim(line))) {
+            if (isPropertyLine(lines.get(i), propertyName)) {
                 // found it, exit
                 LOG.debug("Found property [{}] in file.", propertyName);
                 return i;
             }
         }
         return -1;
+    }
+
+    /**
+     * Whether the line sets the property, commented out or not ("#name=value" or "name = value").
+     * Only the key is matched: the value may contain any character, like U+0085 or U+2028, which the "." of a regular
+     * expression does not match, and the dots of the property name are not wildcards.
+     */
+    protected boolean isPropertyLine(String line, String propertyName) {
+        String text = StringUtils.removeStart(StringUtils.trim(line), LINE_COMMENT_PREFIX);
+        return StringUtils.startsWith(text, propertyName)
+                && StringUtils.stripStart(text.substring(propertyName.length()), null).startsWith(PROPERTY_VALUE_DELIMITER);
     }
 
     /**

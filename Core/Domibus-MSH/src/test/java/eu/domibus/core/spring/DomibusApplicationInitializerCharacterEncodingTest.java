@@ -22,6 +22,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
+ * @author François Gautier
  * @since 6.0
  */
 public class DomibusApplicationInitializerCharacterEncodingTest {

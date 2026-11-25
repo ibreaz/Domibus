@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.util.Optional;
 
 /**
+ * @author François Gautier
  * @since 6.0
  */
 public class PropertyUtilsFileEncodingTest {

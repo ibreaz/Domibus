@@ -13,6 +13,7 @@ import java.security.InvalidAlgorithmParameterException;
 import java.security.InvalidKeyException;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.nio.charset.StandardCharsets;
 
 /**
  * @author Cosmin Baciu
@@ -142,7 +143,7 @@ public class EncryptionUtilImpl implements EncryptionUtil {
             throw new DomibusEncryptionException("Error while decrypting", e);
         }
 
-        return new String(decryptedText);
+        return new String(decryptedText, StandardCharsets.UTF_8);
     }
 
     /** Creates a GCM cipher; disabled forcing preserves normal JCA provider selection. */

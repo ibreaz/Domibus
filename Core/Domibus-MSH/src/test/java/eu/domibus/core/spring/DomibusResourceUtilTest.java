@@ -6,12 +6,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.core.io.Resource;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 
 /**
+ * @author François Gautier
  * @since 6.0
  */
 public class DomibusResourceUtilTest {
@@ -68,13 +70,32 @@ public class DomibusResourceUtilTest {
 
     @Test
     public void getAsLines_nextLineCharacterDoesNotSplitALine() {
-        // 0x85 is NEXT LINE (U+0085) in ISO-8859-1: java.util.Scanner#nextLine() would split the password in two
-        String password = "pass\u0085word";
-        byte[] content = ("domibus.security.key.private.password=" + password + "\nother=value").getBytes(StandardCharsets.ISO_8859_1);
+        // 0x85 is NEXT LINE (U+0085) in ISO-8859-1, which java.util.Scanner#nextLine() would take as a line break.
+        // With 0x81 (not defined in Windows-1252) the line stays read as ISO-8859-1, so it really contains U+0085.
+        byte[] content = concat("domibus.security.key.private.password=pass".getBytes(StandardCharsets.US_ASCII),
+                new byte[]{(byte) 0x85, (byte) 0x81}, "word\nother=value".getBytes(StandardCharsets.US_ASCII));
 
         List<String> lines = domibusResourceUtil.getAsLines(domibusResource("domibus.properties", "domibus.properties", content));
 
-        Assertions.assertEquals(Arrays.asList("domibus.security.key.private.password=" + password, "other=value"), lines);
+        Assertions.assertEquals(Arrays.asList("domibus.security.key.private.password=pass\u0085\u0081word", "other=value"), lines);
+    }
+
+    @Test
+    public void getAsLines_windows1252Ellipsis() {
+        // 0x85 alone is the ellipsis in Windows-1252, the "ANSI" encoding of Windows editors
+        byte[] content = concat("domibus.ui.title.name=Domibus".getBytes(StandardCharsets.US_ASCII), new byte[]{(byte) 0x85});
+
+        List<String> lines = domibusResourceUtil.getAsLines(domibusResource("domibus.properties", "domibus.properties", content));
+
+        Assertions.assertEquals(List.of("domibus.ui.title.name=Domibus…"), lines);
+    }
+
+    private static byte[] concat(byte[]... parts) {
+        ByteArrayOutputStream result = new ByteArrayOutputStream();
+        for (byte[] part : parts) {
+            result.writeBytes(part);
+        }
+        return result.toByteArray();
     }
 
     @Test

@@ -403,8 +403,8 @@ public class DynamicDiscoveryLookupServiceTestIT extends AbstractTomcatTestIT {
             if (missingPartyType) {
                 final ConstraintViolationException constraintFailure = ExceptionUtils.throwableOfType(failure, ConstraintViolationException.class);
                 assertNotNull(constraintFailure, "The database must report a Hibernate constraint violation");
-                assertEquals(ConstraintViolationException.ConstraintKind.OTHER, constraintFailure.getKind(),
-                        "The NOT NULL violation must exercise a non-unique Hibernate constraint violation");
+                assertEquals(ConstraintViolationException.ConstraintKind.NOT_NULL, constraintFailure.getKind(),
+                        "The missing party type must be reported as a NOT NULL violation, not a duplicate");
             }
             assertTrue(dynamicDiscoveryLookupDao.findAll().isEmpty());
             assertNull(dynamicDiscoveryLookupService.getEndpointURL(finalRecipient), "Failed insert must not populate URL cache");

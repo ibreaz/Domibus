@@ -303,7 +303,7 @@ public class PullMessageServiceImplTest {
             updateRetryLoggingService.isExpired(legConfiguration, userMessageLog);
             result = false;
 
-            updateRetryLoggingService.updateMessageLogNextAttemptDate(legConfiguration, userMessageLog);
+            updateRetryLoggingService.updateMessageLogNextAttemptDate(userMessage.getMessageId(), legConfiguration, userMessageLog);
         }};
 
         pullMessageService.waitingForCallBack(userMessage, legConfiguration, userMessageLog);

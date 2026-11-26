@@ -10,6 +10,7 @@ import org.apache.commons.lang3.builder.HashCodeBuilder;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.security.KeyStore;
+import java.util.Collections;
 import java.security.Provider;
 
 public class KeyStoreContentInfo {
@@ -29,6 +30,8 @@ public class KeyStoreContentInfo {
     private String fileName;
 
     private boolean allowChangingDiskStoreProps;
+
+    private PrivateKeyPasswordProvider privateKeyPasswordProvider = Collections::emptyList;
 
     public KeyStoreContentInfo() {
         certificateHelper = new CertificateHelper();
@@ -86,6 +89,17 @@ public class KeyStoreContentInfo {
         this.allowChangingDiskStoreProps = allowChangingDiskStoreProps;
     }
 
+    public PrivateKeyPasswordProvider getPrivateKeyPasswordProvider() {
+        return privateKeyPasswordProvider;
+    }
+
+    /**
+     * Sets the provider of the passwords to try for the private keys that cannot be decrypted with the store password.
+     */
+    public void setPrivateKeyPasswordProvider(PrivateKeyPasswordProvider privateKeyPasswordProvider) {
+        this.privateKeyPasswordProvider = privateKeyPasswordProvider;
+    }
+
     /**
      * @see KeystorePersistenceInfo#isReadOnly()
      * @return true if KeyStore is readonly
@@ -136,7 +150,7 @@ public class KeyStoreContentInfo {
 
     /** Loads store content using the existing default-provider and BC fallback behavior. */
     public KeyStore loadKeyStore() {
-        return certificateHelper.getNewKeystore(type, getContent(), getPassword());
+        return certificateHelper.getNewKeystore(type, getContent(), getPassword(), privateKeyPasswordProvider);
     }
 
     /**

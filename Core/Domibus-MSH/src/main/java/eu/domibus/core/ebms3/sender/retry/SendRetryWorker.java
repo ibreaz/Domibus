@@ -81,13 +81,12 @@ public class SendRetryWorker extends DomibusQuartzJobBean {
                 // It is unlikely in a typical deployment to need more than 4 threads to enqueue messages in parallel; 32 is high enough to warrant a warning.
                 LOG.warn("Configured property [{}] is set to [{}]; high values may increase contention for database connections and JMS sessions", DOMIBUS_MSH_RETRY_THREADS, configuredThreads);
             }
-            BooleanSupplier shouldStop = () -> !isSchedulerRunning(context);
 
             int enqueuedCount;
             if (threads <= 1) {
-                enqueuedCount = enqueueSequentially(context, messagesNotAlreadyQueued);
+                enqueuedCount = enqueueSequentially(messagesNotAlreadyQueued, shouldStopCondition(context));
             } else {
-                enqueuedCount = enqueueInParallel(context, messagesNotAlreadyQueued, threads);
+                enqueuedCount = enqueueInParallel(messagesNotAlreadyQueued, threads, shouldStopCondition(context));
             }
 
             LOG.info("[{}]/[{}] messages to retry were enqueued", enqueuedCount, count);
@@ -97,13 +96,12 @@ public class SendRetryWorker extends DomibusQuartzJobBean {
         }
     }
 
-    protected int enqueueSequentially(JobExecutionContext context, List<Long> messageIds) {
+    protected int enqueueSequentially(List<Long> messageIds, BooleanSupplier shouldStop) {
         LOG.debug("Enqueueing retry messages sequentially");
 
         int enqueued = 0;
         for (Long messageId : messageIds) {
-            if (!isSchedulerRunning(context)) {
-                LOG.info("Quartz scheduler no longer running for job [{}]:[{}]", context.getJobDetail().getKey().getName(), context.getJobDetail().getKey().getGroup());
+            if (shouldStop.getAsBoolean()) {
                 break;
             }
 
@@ -114,7 +112,7 @@ public class SendRetryWorker extends DomibusQuartzJobBean {
         return enqueued;
     }
 
-    protected int enqueueInParallel(JobExecutionContext context, List<Long> messageIds, int threads) {
+    protected int enqueueInParallel(List<Long> messageIds, int threads, BooleanSupplier shouldStop) {
         LOG.debug("Using up to [{}] threads to enqueue retry messages in parallel", threads);
 
         AtomicInteger nextIndex = new AtomicInteger();
@@ -139,7 +137,7 @@ public class SendRetryWorker extends DomibusQuartzJobBean {
                         LOG.putMDC(DomibusLogger.MDC_USER, databaseUtil.getDatabaseUserName());
 
                         LOG.debug("Helper thread starts draining messages");
-                        return drainMessages(context, messageIds, nextIndex);
+                        return drainMessages(messageIds, nextIndex, shouldStop);
 
                     } finally {
                         domainContextProvider.clearCurrentDomain();
@@ -158,7 +156,7 @@ public class SendRetryWorker extends DomibusQuartzJobBean {
             }
 
             // the coordinator thread also drains messages
-            enqueued = drainMessages(context, messageIds, nextIndex);
+            enqueued = drainMessages(messageIds, nextIndex, shouldStop);
 
         } finally {
             // signal to helpers that there are no more messages to enqueue
@@ -171,12 +169,11 @@ public class SendRetryWorker extends DomibusQuartzJobBean {
         return enqueued;
     }
 
-    private int drainMessages(JobExecutionContext context, List<Long> messageIds, AtomicInteger nextIndex) {
+    private int drainMessages(List<Long> messageIds, AtomicInteger nextIndex, BooleanSupplier shouldStop) {
         int enqueued = 0;
         int index;
         while (!Thread.currentThread().isInterrupted() && (index = nextIndex.getAndIncrement()) < messageIds.size()) {
-            if (!isSchedulerRunning(context)) {
-                LOG.info("Quartz scheduler no longer running for job [{}]:[{}]", context.getJobDetail().getKey().getName(), context.getJobDetail().getKey().getGroup());
+            if (shouldStop.getAsBoolean()) {
                 nextIndex.set(messageIds.size());
                 break;
             }

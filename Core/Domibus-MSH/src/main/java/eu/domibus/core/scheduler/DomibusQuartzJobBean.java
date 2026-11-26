@@ -14,6 +14,8 @@ import org.quartz.SchedulerException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.quartz.QuartzJobBean;
 
+import java.util.function.BooleanSupplier;
+
 /**
  * @author Cosmin Baciu
  * @since 4.0
@@ -77,6 +79,17 @@ public abstract class DomibusQuartzJobBean extends QuartzJobBean {
 
     protected boolean isSchedulerRunning(final JobExecutionContext context) {
         return domibusQuartzStatusService.isSchedulerRunning(context);
+    }
+
+    protected BooleanSupplier shouldStopCondition(final JobExecutionContext context) {
+        return () -> {
+            boolean schedulerRunning = isSchedulerRunning(context);
+            if (!schedulerRunning) {
+                // isSchedulerRunning() already logs a similar log line on INFO
+                LOG.debug("Quartz scheduler no longer running for job [{}]:[{}]", context.getJobDetail().getKey().getName(), context.getJobDetail().getKey().getGroup());
+            }
+            return !schedulerRunning;
+        };
     }
 
     protected abstract void executeJob(final JobExecutionContext context, final Domain domain) throws JobExecutionException;

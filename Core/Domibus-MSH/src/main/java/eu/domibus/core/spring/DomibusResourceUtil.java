@@ -2,21 +2,30 @@ package eu.domibus.core.spring;
 
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.exceptions.DomibusCoreException;
+import eu.domibus.api.util.DomibusIOUtil;
 import eu.domibus.configuration.spi.DomibusResource;
+import eu.domibus.core.util.DomibusIOUtilImpl;
+import eu.domibus.logging.DomibusLogger;
+import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.IOUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
 
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Scanner;
 
+/**
+ * Not a Spring bean: it is also used before the Spring context is started.
+ */
 public class DomibusResourceUtil {
+
+    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DomibusResourceUtil.class);
+
+    private final DomibusIOUtil domibusIOUtil = new DomibusIOUtilImpl();
 
     /**
      * Copies the contents of the given DomibusResource to the specified target file.
@@ -48,12 +57,21 @@ public class DomibusResourceUtil {
      */
     public Resource domibusResourceToResource(DomibusResource domibusResource) {
         final byte[] bytes = domibusResourceToByteArray(domibusResource);
-        return new ByteArrayResource(bytes);
+        final String location = locationOf(domibusResource);
+        if (StringUtils.isBlank(location)) {
+            LOG.debug("The Domibus resource has neither a location nor a name: it is described as a byte array resource");
+            return new ByteArrayResource(bytes);
+        }
+        return new ByteArrayResource(bytes, location) {
+            @Override
+            public String getDescription() {
+                return location;
+            }
+        };
     }
 
     /**
-     * Reads the content of the provided DomibusResource and splits it into a list of lines.
-     * Each line in the resource content is treated as a separate entry in the returned list.
+     * Reads the content of the provided DomibusResource and splits it into a list of lines, see {@link DomibusIOUtil#readLines(InputStream, String)}.
      * Will close the domibusResource.
      *
      * @param domibusResource the DomibusResource to be read. It must have accessible content as an InputStream.
@@ -61,18 +79,14 @@ public class DomibusResourceUtil {
      * @throws DomibusCoreException if an error occurs while reading or processing the content of the DomibusResource.
      */
     public List<String> getAsLines(DomibusResource domibusResource) {
-        List<String> lines = new ArrayList<>();
+        return domibusIOUtil.readLines(domibusResource.getInputStream(), locationOf(domibusResource));
+    }
 
-        final byte[] fileContentBytes = domibusResourceToByteArray(domibusResource);
-        final String fileContent = new String(fileContentBytes, StandardCharsets.UTF_8);
-
-        try (Scanner scanner = new Scanner(fileContent)) {
-            while (scanner.hasNextLine()) {
-                String line = scanner.nextLine();
-                lines.add(line);
-            }
-        }
-        return lines;
+    /**
+     * The location of the resource, or its name when it has no location (so that the logs name the file).
+     */
+    public static String locationOf(DomibusResource domibusResource) {
+        return StringUtils.defaultIfBlank(domibusResource.getLocation(), domibusResource.getName());
     }
 
     /**

@@ -47,9 +47,8 @@ public class DomibusPropertyConfiguration {
 
     @Bean("domibusDefaultProperties")
     public PropertiesFactoryBean domibusDefaultProperties() throws IOException {
-        PropertiesFactoryBean result = new PropertiesFactoryBean();
+        PropertiesFactoryBean result = PropertiesFileDecoder.newPropertiesFactoryBean();
         result.setIgnoreResourceNotFound(true);
-        result.setFileEncoding(StandardCharsets.UTF_8.name());
 
         List<Resource> resources = new ArrayList<>();
         resources.add(new ClassPathResource("config/domibus-default.properties"));
@@ -73,9 +72,8 @@ public class DomibusPropertyConfiguration {
      * @return the properties factory bean
      */
     public PropertiesFactoryBean domibusProperties(DomibusConfigurationManagerSpi domibusConfigurationProvider) throws IOException {
-        PropertiesFactoryBean result = new PropertiesFactoryBean();
+        PropertiesFactoryBean result = PropertiesFileDecoder.newPropertiesFactoryBean();
         result.setIgnoreResourceNotFound(true);
-        result.setFileEncoding(StandardCharsets.UTF_8.name());
 
         DomibusResourceUtil domibusResourceUtil = new DomibusResourceUtil();
 
@@ -134,9 +132,10 @@ public class DomibusPropertyConfiguration {
         resources.addAll(Arrays.asList(extensionsDefaultResourceList));
 
         final ClassPathResource serverDefaultProperties = new ClassPathResource("config/" + DOMIBUS_PROPERTY_FILE);
-        final InputStream inputStream = serverDefaultProperties.getInputStream();
-        final Properties properties = new Properties();
-        properties.load(inputStream);
+        final Properties properties;
+        try (InputStream inputStream = serverDefaultProperties.getInputStream()) {
+            properties = PropertiesFileDecoder.load(inputStream, serverDefaultProperties.getDescription());
+        }
         final String currentServer = properties.getProperty(DomibusEnvironmentConstants.DOMIBUS_ENVIRONMENT_SERVER_NAME);
 
         switch (currentServer) {
@@ -232,8 +231,7 @@ public class DomibusPropertyConfiguration {
     }
 
     protected Properties getDomibusProperties(Resource domibusPropertiesResource) {
-        PropertiesFactoryBean propertiesFactoryBean = new PropertiesFactoryBean();
-        propertiesFactoryBean.setFileEncoding(StandardCharsets.UTF_8.name());
+        PropertiesFactoryBean propertiesFactoryBean = PropertiesFileDecoder.newPropertiesFactoryBean();
         propertiesFactoryBean.setSingleton(false);
         propertiesFactoryBean.setLocation(domibusPropertiesResource);
         Properties properties = null;

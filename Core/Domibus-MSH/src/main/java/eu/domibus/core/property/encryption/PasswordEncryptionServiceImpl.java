@@ -30,6 +30,7 @@ import org.springframework.stereotype.Service;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -224,7 +225,7 @@ public class PasswordEncryptionServiceImpl implements PasswordEncryptionService 
             return null;
         }
 
-        final byte[] encryptedValue = encryptionUtil.encrypt(propertyValue.getBytes(), secretKey, secretKeySpec);
+        final byte[] encryptedValue = encryptionUtil.encrypt(propertyValue.getBytes(StandardCharsets.UTF_8), secretKey, secretKeySpec);
         final String base64EncryptedValue = Base64.encodeBase64String(encryptedValue);
 
         final PasswordEncryptionResult passwordEncryptionResult = new PasswordEncryptionResult();

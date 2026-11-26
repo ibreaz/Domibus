@@ -587,9 +587,13 @@ public class PasswordEncryptionServiceImplTest {
     @Test
     public void getReplacedLines_IOException() throws IOException {
         DomibusResource configurationFile = mock(DomibusResource.class);
-        InputStream failingStream = mock(InputStream.class);
+        InputStream failingStream = new InputStream() {
+            @Override
+            public int read() throws IOException {
+                throw new IOException("TEST");
+            }
+        };
         when(configurationFile.getInputStream()).thenReturn(failingStream);
-        when(failingStream.read(any(byte[].class), anyInt(), anyInt())).thenThrow(new IOException("TEST"));
         assertThrows(DomibusCoreException.class, () -> passwordEncryptionService.getReplacedLines(null, configurationFile));
     }
 

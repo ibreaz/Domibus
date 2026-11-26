@@ -718,28 +718,28 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2014 - 2024, Rafael Winterhalter
 
-***net.shibboleth:shib-networking:9.1.6*** 
+***net.shibboleth:shib-networking:9.2.3*** 
 - License: Apache-2.0
 - Url: http://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 1999 - 2024 Shibboleth Consortium (https://shibboleth.net), Ian Young, Brent Putman, Rod Widdowson, Scott Cantor, Daniel Fisher, Phil Smart, Henri Mikkonen
 
-***net.shibboleth:shib-security:9.1.6*** 
+***net.shibboleth:shib-security:9.2.3*** 
 - License: Apache-2.0
 - Url: http://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 1999 - 2024 Shibboleth Consortium (https://shibboleth.net), Ian Young, Brent Putman, Rod Widdowson, Scott Cantor, Daniel Fisher, Phil Smart, Henri Mikkonen
 
-***net.shibboleth:shib-support:9.1.6*** 
+***net.shibboleth:shib-support:9.2.3*** 
 - License: Apache-2.0
 - Url: http://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 1999 - 2024 Shibboleth Consortium (https://shibboleth.net), Ian Young, Brent Putman, Rod Widdowson, Scott Cantor, Daniel Fisher, Phil Smart, Henri Mikkonen
 
-***net.shibboleth:shib-velocity:9.1.6*** 
+***net.shibboleth:shib-velocity:9.2.3*** 
 - License: Apache-2.0
 - Url: http://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
@@ -857,6 +857,13 @@ This product includes dynamically linked software developed by third parties whi
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2001 - 2024 The Apache Software Foundation (https://www.apache.org/), Morgan Delagrange, Geir Magnusson, Craig McClanahan, Rodney Waldhoff, David Weinrich, Dirk Verbeeck, Robert Burrell Donkin, Sandy McArthur, Simone Tripodi, Gary Gregory, Matt Sicker, Phil Steitz
+
+***org.apache.commons:commons-secure-xml:1.0.0*** 
+- License: Apache-2.0
+- Url: https://www.apache.org/licenses/LICENSE-2.0.txt
+- File: license/third-party-licenses/Apache-2.0.txt
+- Copyright:
+  - Copyright (c) 2026 - 2024 The Apache Software Foundation (https://www.apache.org/), Piotr P. Karwasz, Gary Gregory
 
 ***org.apache.commons:commons-text:1.13.1*** 
 - License: Apache-2.0
@@ -1068,14 +1075,14 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2004 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache WSS4J Team
 
-***org.apache.wss4j:wss4j-ws-security-common:4.0.1-hsm.3*** 
+***org.apache.wss4j:wss4j-ws-security-common:4.0.2*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2004 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache WSS4J Team
 
-***org.apache.wss4j:wss4j-ws-security-dom:4.0.1-hsm.3*** 
+***org.apache.wss4j:wss4j-ws-security-dom:4.0.2*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
@@ -1176,7 +1183,7 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2024 fasterxml.com (http://fasterxml.com), Tatu Saloranta
 
-***org.cryptacular:cryptacular:1.2.7*** 
+***org.cryptacular:cryptacular:1.3.0*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
@@ -1508,98 +1515,98 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2024 FasterXML (http://fasterxml.com/), Tatu Saloranta
 
-***org.opensaml:opensaml-core-api:5.1.6*** 
+***org.opensaml:opensaml-core-api:5.2.3*** 
 - License: Apache-2.0
 - Url: http://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 1999 - 2024 Shibboleth Consortium (https://shibboleth.net), Ian Young, Brent Putman, Rod Widdowson, Scott Cantor, Daniel Fisher, Phil Smart, Henri Mikkonen
 
-***org.opensaml:opensaml-core-impl:5.1.6*** 
+***org.opensaml:opensaml-core-impl:5.2.3*** 
 - License: Apache-2.0
 - Url: http://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 1999 - 2024 Shibboleth Consortium (https://shibboleth.net), Ian Young, Brent Putman, Rod Widdowson, Scott Cantor, Daniel Fisher, Phil Smart, Henri Mikkonen
 
-***org.opensaml:opensaml-profile-api:5.1.6*** 
+***org.opensaml:opensaml-profile-api:5.2.3*** 
 - License: Apache-2.0
 - Url: http://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 1999 - 2024 Shibboleth Consortium (https://shibboleth.net), Ian Young, Brent Putman, Rod Widdowson, Scott Cantor, Daniel Fisher, Phil Smart, Henri Mikkonen
 
-***org.opensaml:opensaml-saml-api:5.1.6*** 
+***org.opensaml:opensaml-saml-api:5.2.3*** 
 - License: Apache-2.0
 - Url: http://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 1999 - 2024 Shibboleth Consortium (https://shibboleth.net), Ian Young, Brent Putman, Rod Widdowson, Scott Cantor, Daniel Fisher, Phil Smart, Henri Mikkonen
 
-***org.opensaml:opensaml-saml-impl:5.1.6*** 
+***org.opensaml:opensaml-saml-impl:5.2.3*** 
 - License: Apache-2.0
 - Url: http://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 1999 - 2024 Shibboleth Consortium (https://shibboleth.net), Ian Young, Brent Putman, Rod Widdowson, Scott Cantor, Daniel Fisher, Phil Smart, Henri Mikkonen
 
-***org.opensaml:opensaml-security-api:5.1.6*** 
+***org.opensaml:opensaml-security-api:5.2.3*** 
 - License: Apache-2.0
 - Url: http://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 1999 - 2024 Shibboleth Consortium (https://shibboleth.net), Ian Young, Brent Putman, Rod Widdowson, Scott Cantor, Daniel Fisher, Phil Smart, Henri Mikkonen
 
-***org.opensaml:opensaml-security-impl:5.1.6*** 
+***org.opensaml:opensaml-security-impl:5.2.3*** 
 - License: Apache-2.0
 - Url: http://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 1999 - 2024 Shibboleth Consortium (https://shibboleth.net), Ian Young, Brent Putman, Rod Widdowson, Scott Cantor, Daniel Fisher, Phil Smart, Henri Mikkonen
 
-***org.opensaml:opensaml-soap-api:5.1.6*** 
+***org.opensaml:opensaml-soap-api:5.2.3*** 
 - License: Apache-2.0
 - Url: http://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 1999 - 2024 Shibboleth Consortium (https://shibboleth.net), Ian Young, Brent Putman, Rod Widdowson, Scott Cantor, Daniel Fisher, Phil Smart, Henri Mikkonen
 
-***org.opensaml:opensaml-xacml-api:5.1.6*** 
+***org.opensaml:opensaml-xacml-api:5.2.3*** 
 - License: Apache-2.0
 - Url: http://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 1999 - 2024 Shibboleth Consortium (https://shibboleth.net), Ian Young, Brent Putman, Rod Widdowson, Scott Cantor, Daniel Fisher, Phil Smart, Henri Mikkonen
 
-***org.opensaml:opensaml-xacml-impl:5.1.6*** 
+***org.opensaml:opensaml-xacml-impl:5.2.3*** 
 - License: Apache-2.0
 - Url: http://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 1999 - 2024 Shibboleth Consortium (https://shibboleth.net), Ian Young, Brent Putman, Rod Widdowson, Scott Cantor, Daniel Fisher, Phil Smart, Henri Mikkonen
 
-***org.opensaml:opensaml-xacml-saml-api:5.1.6*** 
+***org.opensaml:opensaml-xacml-saml-api:5.2.3*** 
 - License: Apache-2.0
 - Url: http://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 1999 - 2024 Shibboleth Consortium (https://shibboleth.net), Ian Young, Brent Putman, Rod Widdowson, Scott Cantor, Daniel Fisher, Phil Smart, Henri Mikkonen
 
-***org.opensaml:opensaml-xacml-saml-impl:5.1.6*** 
+***org.opensaml:opensaml-xacml-saml-impl:5.2.3*** 
 - License: Apache-2.0
 - Url: http://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 1999 - 2024 Shibboleth Consortium (https://shibboleth.net), Ian Young, Brent Putman, Rod Widdowson, Scott Cantor, Daniel Fisher, Phil Smart, Henri Mikkonen
 
-***org.opensaml:opensaml-xmlsec-api:5.1.6*** 
+***org.opensaml:opensaml-xmlsec-api:5.2.3*** 
 - License: Apache-2.0
 - Url: http://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 1999 - 2024 Shibboleth Consortium (https://shibboleth.net), Ian Young, Brent Putman, Rod Widdowson, Scott Cantor, Daniel Fisher, Phil Smart, Henri Mikkonen
 
-***org.opensaml:opensaml-xmlsec-impl:5.1.6*** 
+***org.opensaml:opensaml-xmlsec-impl:5.2.3*** 
 - License: Apache-2.0
 - Url: http://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt

@@ -148,12 +148,7 @@ public class EArchivingFileService {
     }
 
     protected String getFileName(PartInfo info, String extension) {
-        try {
-            return java.net.URLEncoder.encode(getBaseName(info), java.nio.charset.StandardCharsets.UTF_8.name()) + ".attachment" + extension;
-        } catch (java.io.UnsupportedEncodingException e) {
-            LOG.warn("Could not encode filename for [{}]", info.getHref(), e);
-            return getBaseName(info) + ".attachment" + extension;
-        }
+        return fileServiceUtil.URLEncode(getBaseName(info)) + ".attachment" + extension;
     }
 
     private String getExtension(String mime) {

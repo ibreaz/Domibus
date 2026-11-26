@@ -149,6 +149,7 @@ public class FileSystemEArchivePersistence implements EArchivePersistence {
 
             Path dir = Paths.get(batchDirectory.toFile().getAbsolutePath(), "representations", "representation1", "data", messageFolder);
             Path path = Paths.get(dir.toFile().getAbsolutePath(), file.getKey());
+            validateFileWithinBase(batchDirectory, path);
 
             ArchivingFileDTO archivingFileDTO = file.getValue();
             archivingFileDTO.setPath(path);
@@ -162,6 +163,21 @@ public class FileSystemEArchivePersistence implements EArchivePersistence {
             }
             archivingFileDTO.setCheckSum(Hex.encodeHexString(instance.digest()));
             eArkSipBuilderService.addDataFileInfoToMETS(mainMETSWrapper, relativePathToMessageFolder, archivingFileDTO);
+        }
+    }
+
+    /**
+     * Prevents path traversal: the file to be written must be located inside the base directory.
+     */
+    protected void validateFileWithinBase(Path base, Path file) {
+        try {
+            Path canonicalBase = base.toFile().getCanonicalFile().toPath();
+            Path canonicalFile = file.toFile().getCanonicalFile().toPath();
+            if (!canonicalFile.startsWith(canonicalBase)) {
+                throw new DomibusEArchiveException("The target file [" + canonicalFile + "] is not within the base directory [" + canonicalBase + "]");
+            }
+        } catch (IOException e) {
+            throw new DomibusEArchiveException("Could not verify the target file [" + file + "] within the base directory [" + base + "]", e);
         }
     }
 

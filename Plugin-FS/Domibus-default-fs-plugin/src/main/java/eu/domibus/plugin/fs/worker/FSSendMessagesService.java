@@ -19,6 +19,7 @@ import eu.domibus.plugin.fs.property.FSPluginProperties;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.vfs2.FileObject;
 import org.apache.commons.vfs2.FileSystemException;
+import org.apache.commons.vfs2.NameScope;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -209,7 +210,7 @@ public class FSSendMessagesService {
                     } else if (fsPluginProperties.isFailedActionArchive(domain)) {
                         // Archive
                         String archivedFileName = fsFileNameHelper.stripStatusSuffix(baseName);
-                        try (FileObject archivedFile = failedDirectory.resolveFile(archivedFileName)) {
+                        try (FileObject archivedFile = failedDirectory.resolveFile(archivedFileName, NameScope.CHILD)) {
                             fsFilesManager.moveFile(processableFile, archivedFile);
                             LOG.debug("Send failed message file [{}] was archived into [{}]", processableFile, archivedFile.getName().getURI());
                         }

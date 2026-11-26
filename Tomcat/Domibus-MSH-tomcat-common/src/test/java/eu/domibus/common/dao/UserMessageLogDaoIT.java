@@ -588,6 +588,39 @@ public class UserMessageLogDaoIT extends AbstractTomcatTestIT {
     }
 
     @Test
+    public void findByEntityIdWithUserMessage_initializesDetachedMessage() {
+        long entityId = msg1.getEntityId();
+        String messageId = msg1.getUserMessage().getMessageId();
+        em.flush();
+        em.clear(); // Ensure the lookup does not reuse the entities loaded during setup.
+
+        UserMessageLog userMessageLog = userMessageLogDao.findByEntityIdWithUserMessage(entityId);
+        em.clear(); // Access below must not depend on an attached Hibernate session.
+
+        Assertions.assertNotNull(userMessageLog);
+        assertEquals(entityId, userMessageLog.getEntityId());
+        assertEquals(RECEIVED, userMessageLog.getMessageStatus());
+        assertEquals(MSHRole.RECEIVING, userMessageLog.getMshRole().getRole());
+
+        UserMessage userMessage = userMessageLog.getUserMessage();
+        Assertions.assertNotNull(userMessage);
+        assertEquals(entityId, userMessage.getEntityId());
+        assertEquals(messageId, userMessage.getMessageId());
+        Assertions.assertNotNull(userMessage.getMpcValue());
+        Assertions.assertNotNull(userMessage.getActionValue());
+        Assertions.assertNotNull(userMessage.getServiceValue());
+        Assertions.assertNotNull(userMessage.getPartyInfo().getFromParty());
+        Assertions.assertNotNull(userMessage.getPartyInfo().getToParty());
+        Assertions.assertFalse(userMessage.getMessageProperties().isEmpty());
+        userMessage.getMessageProperties().forEach(property -> Assertions.assertNotNull(property.getValue()));
+    }
+
+    @Test
+    public void findByEntityIdWithUserMessage_notFound() {
+        assertNull(userMessageLogDao.findByEntityIdWithUserMessage(12234567890L));
+    }
+
+    @Test
     public void findByEntityIdSafely() {
         UserMessageLog userMessageLog = userMessageLogService.findByEntityId(msg1.getEntityId());
 

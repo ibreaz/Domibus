@@ -3,6 +3,7 @@ package eu.domibus.core.plugin.validation;
 import eu.domibus.api.message.validation.UserMessageValidatorSpiService;
 import eu.domibus.api.plugin.DomibusApiSpiVersionException;
 import eu.domibus.configuration.spi.DomibusConfigurationManagerSpi;
+import eu.domibus.configuration.spi.DomibusConfigurationSpiVersionMetadataException;
 import eu.domibus.configuration.spi.DomibusConfigurationSpiVersionProvider;
 import eu.domibus.core.crypto.spi.AuthorizationServiceSpi;
 import eu.domibus.core.crypto.spi.DomainCryptoServiceSpi;
@@ -10,6 +11,7 @@ import eu.domibus.core.crypto.spi.DomibusIamSpiVersionProvider;
 import eu.domibus.core.spi.DomibusMshSpiVersionProvider;
 import eu.domibus.core.spi.payload.DomibusPayloadManagerSpi;
 import eu.domibus.core.util.WarningUtil;
+import eu.domibus.ext.domain.DomibusVersionMetadataException;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.plugin.BackendConnector;
@@ -176,7 +178,15 @@ public class DomibusApiSpiVersionValidator {
                 LOG.warn(WarningUtil.warnOutput(warningMsg));
                 continue;
             }
-            String declaredVersion = versionExtractor.apply(component);
+            String declaredVersion;
+            try {
+                declaredVersion = versionExtractor.apply(component);
+            } catch (DomibusVersionMetadataException | DomibusConfigurationSpiVersionMetadataException e) {
+                String message = "Compatibility validation failed. Component [" + name + "] has invalid ["
+                        + contractName + "] version metadata: " + e.getMessage();
+                LOG.error(message, e);
+                throw new DomibusApiSpiVersionException(message, e);
+            }
             validateVersion(contractName, name, declaredVersion, minVersion, maxVersion);
         }
     }

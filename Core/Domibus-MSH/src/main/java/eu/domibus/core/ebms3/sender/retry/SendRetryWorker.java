@@ -49,6 +49,9 @@ public class SendRetryWorker extends DomibusQuartzJobBean {
     private ConfigurationDAO configurationDAO;
 
     @Autowired
+    private RetryJobContext retryJobContext;
+
+    @Autowired
     @Qualifier(DOMIBUS_TASK_EXECUTOR_BEAN_NAME)
     private SchedulingTaskExecutor taskExecutor;
 
@@ -82,37 +85,47 @@ public class SendRetryWorker extends DomibusQuartzJobBean {
                 LOG.warn("Configured property [{}] is set to [{}]; high values may increase contention for database connections and JMS sessions", DOMIBUS_MSH_RETRY_THREADS, configuredThreads);
             }
 
-            int enqueuedCount;
-            if (threads <= 1) {
-                enqueuedCount = enqueueSequentially(messagesNotAlreadyQueued, shouldStopCondition(context));
-            } else {
-                enqueuedCount = enqueueInParallel(messagesNotAlreadyQueued, threads, shouldStopCondition(context));
-            }
+            RetryJobContext.RetryLegCache sharedLegCache = retryJobContext.createCache(domain.getCode());
+            try {
+                int enqueuedCount;
+                if (threads <= 1) {
+                    enqueuedCount = enqueueSequentially(messagesNotAlreadyQueued, sharedLegCache, shouldStopCondition(context));
+                } else {
+                    enqueuedCount = enqueueInParallel(messagesNotAlreadyQueued, sharedLegCache, threads, shouldStopCondition(context));
+                }
 
-            LOG.info("[{}]/[{}] messages to retry were enqueued", enqueuedCount, count);
+                LOG.info("[{}]/[{}] messages to retry were enqueued", enqueuedCount, count);
+            } finally {
+                retryJobContext.removeCache(domain.getCode());
+            }
 
         } catch (Exception e) {
             LOG.error("Error while enqueueing messages.", e);
         }
     }
 
-    protected int enqueueSequentially(List<Long> messageIds, BooleanSupplier shouldStop) {
+    protected int enqueueSequentially(List<Long> messageIds, RetryJobContext.RetryLegCache sharedLegCache, BooleanSupplier shouldStop) {
         LOG.debug("Enqueueing retry messages sequentially");
 
-        int enqueued = 0;
-        for (Long messageId : messageIds) {
-            if (shouldStop.getAsBoolean()) {
-                break;
-            }
+        RetryJobContext.set(sharedLegCache);
+        try {
+            int enqueued = 0;
+            for (Long messageId : messageIds) {
+                if (shouldStop.getAsBoolean()) {
+                    break;
+                }
 
-            if (retryService.enqueueMessage(messageId)) {
-                enqueued++;
+                if (retryService.enqueueMessage(messageId)) {
+                    enqueued++;
+                }
             }
+            return enqueued;
+        } finally {
+            RetryJobContext.clear();
         }
-        return enqueued;
     }
 
-    protected int enqueueInParallel(List<Long> messageIds, int threads, BooleanSupplier shouldStop) {
+    protected int enqueueInParallel(List<Long> messageIds, RetryJobContext.RetryLegCache sharedLegCache, int threads, BooleanSupplier shouldStop) {
         LOG.debug("Using up to [{}] threads to enqueue retry messages in parallel", threads);
 
         AtomicInteger nextIndex = new AtomicInteger();
@@ -135,11 +148,13 @@ public class SendRetryWorker extends DomibusQuartzJobBean {
                         domainContextProvider.setCurrentDomain(domain);
                         setQuartzJobSecurityContext();
                         LOG.putMDC(DomibusLogger.MDC_USER, databaseUtil.getDatabaseUserName());
+                        RetryJobContext.set(sharedLegCache);
 
                         LOG.debug("Helper thread starts draining messages");
                         return drainMessages(messageIds, nextIndex, shouldStop);
 
                     } finally {
+                        RetryJobContext.clear();
                         domainContextProvider.clearCurrentDomain();
                         LOG.clearCustomKeys();
                         authUtils.clearSecurityContext();
@@ -156,9 +171,12 @@ public class SendRetryWorker extends DomibusQuartzJobBean {
             }
 
             // the coordinator thread also drains messages
+            RetryJobContext.set(sharedLegCache);
             enqueued = drainMessages(messageIds, nextIndex, shouldStop);
 
         } finally {
+            RetryJobContext.clear();
+
             // signal to helpers that there are no more messages to enqueue
             nextIndex.set(messageIds.size());
 

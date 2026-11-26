@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static eu.domibus.logging.DomibusLogger.*;
@@ -89,7 +90,7 @@ public class RetryDefaultService implements RetryService {
     }
 
     /**
-     * Tries to enqueue a message to be retried.
+     * Tries to enqueue a PUSH message to be retried, if the PMode configuration is valid and the message is not expired.
      * @param messageEntityId The message entity id to be enqueued for retrial
      */
     protected boolean doEnqueueMessage(long messageEntityId) {
@@ -130,13 +131,19 @@ public class RetryDefaultService implements RetryService {
         return true;
     }
 
-    private LegConfiguration getLegConfiguration(UserMessage userMessage, UserMessageLog userMessageLog) {
-        try {
-            return pModeProvider.getLegConfiguration(userMessage, MSHRole.SENDING, userMessageLog.getProcessingType());
-        } catch (EbMS3Exception e) {
-            LOG.debug("PMode key not found for message: [{}]", userMessage.getMessageId(), e);
-            return null;
-        }
+    protected LegConfiguration getLegConfiguration(UserMessage userMessage, UserMessageLog userMessageLog) {
+        Supplier<LegConfiguration> legSupplier = () -> {
+            try {
+                return pModeProvider.getLegConfiguration(userMessage, MSHRole.SENDING, userMessageLog.getProcessingType());
+            } catch (EbMS3Exception e) {
+                LOG.debug("PMode key not found for message: [{}]", userMessage.getMessageId(), e);
+                return null;
+            }
+        };
+
+        RetryJobContext.RetryLegCache legCache = RetryJobContext.get();
+        RetryJobContext.MessageRoutingKey routingKey = legCache == null ? null : RetryJobContext.MessageRoutingKey.from(userMessage);
+        return routingKey == null ? legSupplier.get() : legCache.computeIfAbsent(routingKey, k -> legSupplier.get());
     }
 
     @Override

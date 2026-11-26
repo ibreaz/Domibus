@@ -17,6 +17,7 @@ import java.util.Map;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_RECOVERY_ENABLED;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_RECOVERY_RETRY_MAX_AGE;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_RETRY_HELPER_WAIT_TIMEOUT_SECONDS;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_RETRY_LEG_CONFIGURATION_CACHE_ENABLED;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_RETRY_THREADS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PROPERTY_VAULT_CREDENTIALS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PROPERTY_VAULT_PROPERTY;
@@ -129,5 +130,11 @@ public class CorePropertyMetadataManagerImplTest {
         Assertions.assertEquals(DomibusPropertyMetadata.Type.POSITIVE_INTEGER, helperWaitTimeout.getTypeAsEnum());
         Assertions.assertEquals(DomibusPropertyMetadata.Usage.DOMAIN.getValue(), helperWaitTimeout.getUsage());
         Assertions.assertTrue(helperWaitTimeout.isWithFallback());
+
+        DomibusPropertyMetadata legCacheEnabled = props.get(DOMIBUS_MSH_RETRY_LEG_CONFIGURATION_CACHE_ENABLED);
+        Assertions.assertNotNull(legCacheEnabled);
+        Assertions.assertEquals(DomibusPropertyMetadata.Type.BOOLEAN, legCacheEnabled.getTypeAsEnum());
+        Assertions.assertEquals(DomibusPropertyMetadata.Usage.DOMAIN.getValue(), legCacheEnabled.getUsage());
+        Assertions.assertTrue(legCacheEnabled.isWithFallback());
     }
 }

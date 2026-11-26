@@ -129,16 +129,14 @@ public class SendRetryWorkerTest {
 
     @Test
     @Timeout(10)
-    public void quartzDrainsBatchWhenItHoldsTheOnlyExecutorThread(@Mock JobExecutionContext context,
-                                                                  @Mock Domain domain) throws Exception {
+    public void quartzDrainsBatchWhenItHoldsTheOnlyExecutorThread(@Mock Domain domain) throws Exception {
         ThreadPoolExecutor sharedPool = (ThreadPoolExecutor) Executors.newFixedThreadPool(1);
         try {
             ReflectionTestUtils.setField(sendRetryWorker, "taskExecutor", new ConcurrentTaskExecutor(sharedPool));
             when(domainContextProvider.getCurrentDomain()).thenReturn(domain);
-            when(domibusQuartzStatusService.isSchedulerRunning(context)).thenReturn(true);
             when(retryService.enqueueMessage(anyLong())).thenReturn(true);
 
-            Future<Integer> quartz = sharedPool.submit(() -> sendRetryWorker.enqueueInParallel(context, QUEUED_MESSAGEIDS, 3));
+            Future<Integer> quartz = sharedPool.submit(() -> sendRetryWorker.enqueueInParallel(QUEUED_MESSAGEIDS, 3, () -> false));
             assertEquals(3, quartz.get(3, TimeUnit.SECONDS).intValue());
             // This runs after both queued helpers get their turn on the pool.
             assertEquals(0, sharedPool.submit(() -> sharedPool.getQueue().size()).get(3, TimeUnit.SECONDS).intValue());
@@ -160,7 +158,7 @@ public class SendRetryWorkerTest {
 
     @Test
     @Timeout(5)
-    public void queuedHelperExitsAfterSchedulingFailureWithoutReprocessingIds(@Mock JobExecutionContext context) {
+    public void queuedHelperExitsAfterSchedulingFailureWithoutReprocessingIds() {
         AtomicReference<Runnable> queued = new AtomicReference<>();
         doAnswer(invocation -> {
             Runnable task = invocation.getArgument(0);
@@ -169,10 +167,9 @@ public class SendRetryWorkerTest {
             }
             return null;
         }).when(taskExecutor).execute(any(Runnable.class));
-        when(domibusQuartzStatusService.isSchedulerRunning(context)).thenReturn(true);
         when(retryService.enqueueMessage(anyLong())).thenReturn(true);
 
-        assertEquals(3, sendRetryWorker.enqueueInParallel(context, QUEUED_MESSAGEIDS, 3));
+        assertEquals(3, sendRetryWorker.enqueueInParallel(QUEUED_MESSAGEIDS, 3, () -> false));
         queued.get().run();
 
         verify(taskExecutor, times(2)).execute(any(Runnable.class));
@@ -184,8 +181,7 @@ public class SendRetryWorkerTest {
 
     @Test
     @Timeout(15)
-    public void timeoutReturnsBeforeCancelledHelpersFinishTheirTransactions(@Mock JobExecutionContext context,
-                                                                            @Mock Domain domain) throws Exception {
+    public void timeoutReturnsBeforeCancelledHelpersFinishTheirTransactions(@Mock Domain domain) throws Exception {
         List<Long> messageIds = Arrays.asList(1L, 2L, 3L, 4L, 5L, 6L);
         Set<Long> attempted = ConcurrentHashMap.newKeySet();
         Set<Thread> helpersWithOneSuccess = ConcurrentHashMap.newKeySet();
@@ -204,7 +200,6 @@ public class SendRetryWorkerTest {
             ReflectionTestUtils.setField(sendRetryWorker, "taskExecutor", new ConcurrentTaskExecutor(pool));
             when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_MSH_RETRY_HELPER_WAIT_TIMEOUT_SECONDS)).thenReturn(1);
             when(domainContextProvider.getCurrentDomain()).thenReturn(domain);
-            when(domibusQuartzStatusService.isSchedulerRunning(context)).thenReturn(true);
             when(retryService.enqueueMessage(anyLong())).thenAnswer(invocation -> {
                 long id = invocation.getArgument(0);
                 assertTrue(attempted.add(id));
@@ -235,7 +230,7 @@ public class SendRetryWorkerTest {
 
             Future<Integer> caller = pool.submit(() -> {
                 quartz.set(Thread.currentThread());
-                return sendRetryWorker.enqueueInParallel(context, messageIds, 3);
+                return sendRetryWorker.enqueueInParallel(messageIds, 3, () -> false);
             });
             assertTrue(helpersInTransaction.await(5, TimeUnit.SECONDS));
             assertTrue(helpersInterrupted.await(5, TimeUnit.SECONDS), "Both helpers should receive the cancellation request");
@@ -274,7 +269,7 @@ public class SendRetryWorkerTest {
 
     @Test
     @Timeout(15)
-    public void interruptedCallerCancelsUnfinishedHelpersAndRestoresInterrupt(@Mock JobExecutionContext context) throws Exception {
+    public void interruptedCallerCancelsUnfinishedHelpersAndRestoresInterrupt() throws Exception {
         CountDownLatch helpersEnqueuing = new CountDownLatch(2);
         CountDownLatch callerAwaitingHelpers = new CountDownLatch(1);
         CountDownLatch helpersInterrupted = new CountDownLatch(2);
@@ -283,7 +278,6 @@ public class SendRetryWorkerTest {
         ExecutorService pool = Executors.newFixedThreadPool(3);
         try {
             ReflectionTestUtils.setField(sendRetryWorker, "taskExecutor", new ConcurrentTaskExecutor(pool));
-            when(domibusQuartzStatusService.isSchedulerRunning(context)).thenReturn(true);
             when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_MSH_RETRY_HELPER_WAIT_TIMEOUT_SECONDS)).thenAnswer(invocation -> {
                 callerAwaitingHelpers.countDown();
                 return 60;
@@ -305,7 +299,7 @@ public class SendRetryWorkerTest {
 
             Future<Boolean> caller = pool.submit(() -> {
                 quartz.set(Thread.currentThread());
-                int enqueued = sendRetryWorker.enqueueInParallel(context, QUEUED_MESSAGEIDS, 3);
+                int enqueued = sendRetryWorker.enqueueInParallel(QUEUED_MESSAGEIDS, 3, () -> false);
                 assertEquals(1, enqueued, "Only the coordinator has completed an enqueue");
                 return Thread.currentThread().isInterrupted();
             });
@@ -323,9 +317,7 @@ public class SendRetryWorkerTest {
 
     @Test
     @Timeout(10)
-    public void enqueueInParallelStopsWhenSchedulerStops(@Mock JobExecutionContext context,
-                                                         @Mock JobDetail jobDetail,
-                                                         @Mock Domain domain) throws Exception {
+    public void enqueueInParallelStopsWhenShouldStopBecomesTrue(@Mock Domain domain) throws Exception {
         List<Long> messageIds = Arrays.asList(1L, 2L, 3L, 4L, 5L, 6L);
         AtomicInteger checks = new AtomicInteger();
         ExecutorService pool = Executors.newFixedThreadPool(2);
@@ -333,12 +325,9 @@ public class SendRetryWorkerTest {
             ReflectionTestUtils.setField(sendRetryWorker, "taskExecutor", new ConcurrentTaskExecutor(pool));
             when(domainContextProvider.getCurrentDomain()).thenReturn(domain);
             when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_MSH_RETRY_HELPER_WAIT_TIMEOUT_SECONDS)).thenReturn(10);
-            when(context.getJobDetail()).thenReturn(jobDetail);
-            when(jobDetail.getKey()).thenReturn(JobKey.jobKey("retryWorkerJob", "DEFAULT"));
-            when(domibusQuartzStatusService.isSchedulerRunning(context)).thenAnswer(invocation -> checks.incrementAndGet() == 1);
             when(retryService.enqueueMessage(anyLong())).thenReturn(true);
 
-            int enqueued = sendRetryWorker.enqueueInParallel(context, messageIds, 2);
+            int enqueued = sendRetryWorker.enqueueInParallel(messageIds, 2, () -> checks.incrementAndGet() > 1);
 
             assertEquals(1, enqueued);
             verify(retryService, times(1)).enqueueMessage(anyLong());

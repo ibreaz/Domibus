@@ -19,6 +19,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_RETRY_LEG_CONFIGURATION_CACHE_ENABLED;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PARTYINFO_ROLES_VALIDATION_ENABLED;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PMODE_LEGCONFIGURATION_MPC_ENABLED;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PMODE_LEGCONFIGURATION_MPC_VALIDATION_ENABLED;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_PROFILE;
 
 /**
@@ -204,6 +207,9 @@ public class RetryJobContext implements DomibusPropertyChangeListener, PModeEven
     @Override
     public boolean handlesProperty(String propertyName) {
         return DOMIBUS_MSH_RETRY_LEG_CONFIGURATION_CACHE_ENABLED.equals(propertyName)
+                || DOMIBUS_PARTYINFO_ROLES_VALIDATION_ENABLED.equals(propertyName)
+                || DOMIBUS_PMODE_LEGCONFIGURATION_MPC_VALIDATION_ENABLED.equals(propertyName)
+                || DOMIBUS_PMODE_LEGCONFIGURATION_MPC_ENABLED.equals(propertyName)
                 || StringUtils.startsWithIgnoreCase(propertyName, DOMIBUS_SECURITY_PROFILE);
     }
 

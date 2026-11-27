@@ -128,6 +128,9 @@ public class UserMessageDefaultServiceTest {
     UserMessageDao userMessageDao;
 
     @Mock
+    UserMessageLogDao userMessageLogDao;
+
+    @Mock
     MessageCoreMapper messageCoreMapper;
 
     @Mock
@@ -276,13 +279,12 @@ public class UserMessageDefaultServiceTest {
         final Long messageEntityId = 12L;
         UserMessageLog userMessageLog = Mockito.mock(UserMessageLog.class);
         UserMessage userMessage = Mockito.mock(UserMessage.class);
-        Mockito.when(userMessageLogService.findByEntityId(messageEntityId)).thenReturn(userMessageLog);
+        Mockito.when(userMessageLogDao.findByEntityIdWithUserMessage(messageEntityId)).thenReturn(userMessageLog);
         Mockito.when(userMessageLog.getUserMessage()).thenReturn(userMessage);
         Mockito.when(userMessageLog.getMessageStatus()).thenReturn(MessageStatus.SEND_ENQUEUED);
         Mockito.when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES)).thenReturn(2);
         Mockito.when(userMessageLog.getModificationTime()).thenReturn(org.apache.commons.lang3.time.DateUtils.addMinutes(new Date(), -3));
         Mockito.when(userMessageLog.getNextAttempt()).thenReturn(null);
-        Mockito.when(userMessageDao.findByEntityId(userMessageLog.getEntityId())).thenReturn(userMessage);
         Mockito.doNothing().when(userMessageDefaultService).scheduleSending(userMessage, userMessageLog);
         userMessageDefaultService.sendEnqueuedOrWaitingMessage(messageId, messageEntityId);
         Mockito.verify(reprogrammableService).setRescheduleInfo(Mockito.eq(userMessageLog), Mockito.any(Date.class));
@@ -295,14 +297,12 @@ public class UserMessageDefaultServiceTest {
         final Long messageEntityId = 12L;
         UserMessageLog userMessageLog = Mockito.mock(UserMessageLog.class);
         UserMessage userMessage = Mockito.mock(UserMessage.class);
-        Mockito.when(userMessageLogService.findByEntityId(messageEntityId)).thenReturn(userMessageLog);
+        Mockito.when(userMessageLogDao.findByEntityIdWithUserMessage(messageEntityId)).thenReturn(userMessageLog);
         Mockito.when(userMessageLog.getUserMessage()).thenReturn(userMessage);
         Mockito.when(userMessageLog.getMessageStatus()).thenReturn(MessageStatus.SEND_ENQUEUED);
-        Mockito.when(userMessageLog.getEntityId()).thenReturn(messageEntityId);
         Mockito.when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES)).thenReturn(2);
         Mockito.when(userMessageLog.getModificationTime()).thenReturn(org.apache.commons.lang3.time.DateUtils.addMinutes(new Date(), -3));
         Mockito.when(userMessageLog.getNextAttempt()).thenReturn(Date.from(ZonedDateTime.now(ZoneOffset.UTC).minusMinutes(10).toInstant()));
-        Mockito.when(userMessageDao.findByEntityId(12L)).thenReturn(userMessage);
         Mockito.doNothing().when(userMessageDefaultService).scheduleSending(userMessage, userMessageLog);
         userMessageDefaultService.sendEnqueuedOrWaitingMessage(messageId, messageEntityId);
         Mockito.verify(reprogrammableService).setRescheduleInfo(Mockito.eq(userMessageLog), Mockito.any(Date.class));
@@ -312,16 +312,17 @@ public class UserMessageDefaultServiceTest {
     @Test
     void test_sendEnqueued_nextAttemptAfterNowException() {
         final String messageId = UUID.randomUUID().toString();
+        final Long messageEntityId = 12L;
         final Date receivedDate = org.apache.commons.lang3.time.DateUtils.addMinutes(new Date(), -3);
         final int minutesMandatoryWait = 2;
         UserMessageLog userMessageLog = Mockito.mock(UserMessageLog.class);
-        Mockito.when(userMessageLogService.findByMessageId(messageId, MSHRole.SENDING)).thenReturn(userMessageLog);
+        Mockito.when(userMessageLogDao.findByEntityIdWithUserMessage(messageEntityId)).thenReturn(userMessageLog);
         Mockito.when(userMessageLog.getMessageStatus()).thenReturn(MessageStatus.SEND_ENQUEUED);
         Mockito.when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES)).thenReturn(minutesMandatoryWait);
         Mockito.when(userMessageLog.getModificationTime()).thenReturn(receivedDate);
         Mockito.when(userMessageLog.getNextAttempt()).thenReturn(Date.from(ZonedDateTime.now(ZoneOffset.UTC).plusMinutes(10).toInstant()));
         Mockito.when(userMessageLog.getUserMessage()).thenReturn(Mockito.mock(UserMessage.class));
-        Assertions.assertThrows(UserMessageException.class, () -> userMessageDefaultService.sendEnqueuedOrWaitingMessage(messageId, null));
+        Assertions.assertThrows(UserMessageException.class, () -> userMessageDefaultService.sendEnqueuedOrWaitingMessage(messageId, messageEntityId));
     }
 
     @Test

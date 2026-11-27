@@ -5,6 +5,7 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.api.util.TsidUtil;
 import eu.domibus.common.model.configuration.LegConfiguration;
+import eu.domibus.common.model.configuration.Party;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.message.UserMessageDefaultService;
@@ -18,7 +19,7 @@ import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.MDCKey;
-import org.apache.commons.lang3.BooleanUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -28,7 +29,6 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.function.BooleanSupplier;
-import java.util.function.Supplier;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static eu.domibus.logging.DomibusLogger.*;
@@ -136,18 +136,47 @@ public class RetryDefaultService implements RetryService {
     }
 
     protected LegConfiguration getLegConfiguration(UserMessage userMessage, UserMessageLog userMessageLog) {
-        Supplier<LegConfiguration> legSupplier = () -> {
-            try {
-                return pModeProvider.getLegConfiguration(userMessage, MSHRole.SENDING, userMessageLog.getProcessingType());
-            } catch (EbMS3Exception e) {
-                LOG.debug("PMode key not found for message: [{}]", userMessage.getMessageId(), e);
-                return null;
-            }
-        };
-
         RetryJobContext.RetryLegCache legCache = RetryJobContext.get();
-        RetryJobContext.MessageRoutingKey routingKey = legCache == null ? null : RetryJobContext.MessageRoutingKey.from(userMessage);
-        return routingKey == null ? legSupplier.get() : legCache.computeIfAbsent(routingKey, k -> legSupplier.get());
+        RetryJobContext.MessageRoutingKey routingKey = (legCache == null || !legCache.isEnabled())
+                ? null
+                : RetryJobContext.MessageRoutingKey.from(userMessage);
+        if (routingKey == null) {
+            return resolveLegConfiguration(userMessage, userMessageLog, null).getLegConfiguration();
+        }
+        return legCache.computeIfAbsent(routingKey, () -> resolveLegConfiguration(userMessage, userMessageLog, routingKey));
+    }
+
+    private RetryJobContext.ResolvedLeg resolveLegConfiguration(UserMessage userMessage,
+                                                                UserMessageLog userMessageLog,
+                                                                RetryJobContext.MessageRoutingKey routingKey) {
+        MessageExchangeConfiguration exchangeConfig = findExchangeConfiguration(userMessage, userMessageLog);
+        LegConfiguration leg = exchangeConfig == null ? null : pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg());
+        if (leg == null || routingKey == null) {
+            return RetryJobContext.ResolvedLeg.uncacheable(leg);
+        }
+        // Only cache static receiver resolutions whose routing key was not mutated by Dynamic Discovery.
+        boolean cacheable = routingKey.equals(RetryJobContext.MessageRoutingKey.from(userMessage))
+                && isStaticReceiver(exchangeConfig.getReceiverParty());
+        return cacheable
+                ? RetryJobContext.ResolvedLeg.cacheable(leg)
+                : RetryJobContext.ResolvedLeg.uncacheable(leg);
+    }
+
+    private MessageExchangeConfiguration findExchangeConfiguration(UserMessage userMessage, UserMessageLog userMessageLog) {
+        try {
+            return pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, userMessageLog.getProcessingType());
+        } catch (EbMS3Exception e) {
+            LOG.debug("PMode key not found for message: [{}]", userMessage.getMessageId(), e);
+            return null;
+        }
+    }
+
+    private boolean isStaticReceiver(String receiverPartyName) {
+        if (StringUtils.isBlank(receiverPartyName)) {
+            return false;
+        }
+        Party receiverParty = pModeProvider.getPartyByName(receiverPartyName);
+        return receiverParty != null && !receiverParty.isDynamic();
     }
 
     @Override

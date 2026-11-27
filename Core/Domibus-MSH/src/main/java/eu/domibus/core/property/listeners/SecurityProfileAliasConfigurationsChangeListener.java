@@ -6,6 +6,8 @@ import eu.domibus.api.property.DomibusPropertyChangeListener;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.core.crypto.MultiDomainCryptoServiceImpl;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Service;
 
 /**
@@ -16,6 +18,8 @@ import org.springframework.stereotype.Service;
  */
 
 @Service
+// Refresh profiles before unordered listeners invalidate caches that depend on them.
+@Order(Ordered.LOWEST_PRECEDENCE - 1)
 public class SecurityProfileAliasConfigurationsChangeListener implements DomibusPropertyChangeListener {
 
     private final DomainService domainService;

@@ -5,6 +5,7 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.api.util.TsidUtil;
 import eu.domibus.common.model.configuration.LegConfiguration;
+import eu.domibus.common.model.configuration.Party;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.message.UserMessageDefaultService;
@@ -18,7 +19,7 @@ import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.MDCKey;
-import org.apache.commons.lang3.BooleanUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -89,20 +90,24 @@ public class RetryDefaultService implements RetryService {
     }
 
     /**
-     * Tries to enqueue a message to be retried.
+     * Tries to enqueue a PUSH message to be retried, if the PMode configuration is valid and the message is not expired.
      * @param messageEntityId The message entity id to be enqueued for retrial
      */
     protected boolean doEnqueueMessage(long messageEntityId) {
         LOG.trace("Enqueueing message for retrial with entityId [{}]", messageEntityId);
 
-        final UserMessage userMessage = userMessageService.getMessageEntity(messageEntityId);
+        final UserMessageLog userMessageLog = userMessageLogDao.findByEntityIdWithUserMessage(messageEntityId);
+        if (userMessageLog == null) {
+            LOG.error("Could not enqueue message with entityId [{}]: no UserMessageLog found", messageEntityId);
+            return false;
+        }
+        final UserMessage userMessage = userMessageLog.getUserMessage();
         UserMessageDefaultService.setMDCContext(userMessage);
         if (userMessage.isSourceMessage()) {
             LOG.debug("Source message [{}] not scheduled for retry.", userMessage.getMessageId());
             return false;
         }
         LOG.trace("Enqueueing message for retrial [{}]", userMessage.getMessageId());
-        final UserMessageLog userMessageLog = userMessageLogDao.findByEntityId(messageEntityId);
         if (userMessageLog.getMessageStatus() != MessageStatus.WAITING_FOR_RETRY && userMessageLog.getMessageStatus() != MessageStatus.SEND_ENQUEUED) {
             LOG.debug("Message [{}] not scheduled for retry, current status is [{}]", userMessage.getMessageId(), userMessageLog.getMessageStatus());
             return false;
@@ -130,13 +135,48 @@ public class RetryDefaultService implements RetryService {
         return true;
     }
 
-    private LegConfiguration getLegConfiguration(UserMessage userMessage, UserMessageLog userMessageLog) {
+    protected LegConfiguration getLegConfiguration(UserMessage userMessage, UserMessageLog userMessageLog) {
+        RetryJobContext.RetryLegCache legCache = RetryJobContext.get();
+        RetryJobContext.MessageRoutingKey routingKey = (legCache == null || !legCache.isEnabled())
+                ? null
+                : RetryJobContext.MessageRoutingKey.from(userMessage);
+        if (routingKey == null) {
+            return resolveLegConfiguration(userMessage, userMessageLog, null).getLegConfiguration();
+        }
+        return legCache.computeIfAbsent(routingKey, () -> resolveLegConfiguration(userMessage, userMessageLog, routingKey));
+    }
+
+    private RetryJobContext.ResolvedLeg resolveLegConfiguration(UserMessage userMessage,
+                                                                UserMessageLog userMessageLog,
+                                                                RetryJobContext.MessageRoutingKey routingKey) {
+        MessageExchangeConfiguration exchangeConfig = findExchangeConfiguration(userMessage, userMessageLog);
+        LegConfiguration leg = exchangeConfig == null ? null : pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg());
+        if (leg == null || routingKey == null) {
+            return RetryJobContext.ResolvedLeg.uncacheable(leg);
+        }
+        // Only cache static receiver resolutions whose routing key was not mutated by Dynamic Discovery.
+        boolean cacheable = routingKey.equals(RetryJobContext.MessageRoutingKey.from(userMessage))
+                && isStaticReceiver(exchangeConfig.getReceiverParty());
+        return cacheable
+                ? RetryJobContext.ResolvedLeg.cacheable(leg)
+                : RetryJobContext.ResolvedLeg.uncacheable(leg);
+    }
+
+    private MessageExchangeConfiguration findExchangeConfiguration(UserMessage userMessage, UserMessageLog userMessageLog) {
         try {
-            return pModeProvider.getLegConfiguration(userMessage, MSHRole.SENDING, userMessageLog.getProcessingType());
+            return pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, userMessageLog.getProcessingType());
         } catch (EbMS3Exception e) {
             LOG.debug("PMode key not found for message: [{}]", userMessage.getMessageId(), e);
             return null;
         }
+    }
+
+    private boolean isStaticReceiver(String receiverPartyName) {
+        if (StringUtils.isBlank(receiverPartyName)) {
+            return false;
+        }
+        Party receiverParty = pModeProvider.getPartyByName(receiverPartyName);
+        return receiverParty != null && !receiverParty.isDynamic();
     }
 
     @Override

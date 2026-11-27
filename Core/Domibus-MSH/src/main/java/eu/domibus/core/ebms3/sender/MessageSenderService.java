@@ -5,7 +5,6 @@ import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.core.message.TestMessageValidator;
-import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageDefaultService;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.message.reliability.ReliabilityService;
@@ -36,9 +35,6 @@ public class MessageSenderService {
     private UserMessageDefaultService userMessageService;
 
     @Autowired
-    private UserMessageDao userMessageDao;
-
-    @Autowired
     UserMessageLogDao userMessageLogDao;
 
     @Autowired
@@ -54,7 +50,7 @@ public class MessageSenderService {
     @Counter(clazz = MessageSenderService.class, value = "sendUserMessage")
     public void sendUserMessage(final String messageId, Long messageEntityId) {
         LOG.debug("Searching user message log with id [{}] and entity id [{}].", messageId, messageEntityId);
-        final UserMessageLog userMessageLog = userMessageLogDao.findByEntityId(messageEntityId);
+        final UserMessageLog userMessageLog = userMessageLogDao.findByEntityIdWithUserMessage(messageEntityId);
         if (userMessageLog == null) {
             throw new MessageNotFoundException(messageId, " when trying to send from C2 to C3");
         }
@@ -66,7 +62,7 @@ public class MessageSenderService {
             return;
         }
 
-        final UserMessage userMessage = userMessageDao.findByEntityId(messageEntityId);
+        final UserMessage userMessage = userMessageLog.getUserMessage();
         UserMessageDefaultService.setMDCContext(userMessage);
 
         final MessageSender messageSender = messageSenderFactory.getMessageSender(userMessage);

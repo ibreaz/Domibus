@@ -8,14 +8,12 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.jms.recovery.JmsRecoveryCapture;
-import eu.domibus.core.message.MessageStatusDao;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.message.UserMessageLogDefaultService;
 import eu.domibus.core.message.nonrepudiation.UserMessageRawEnvelopeDao;
 import eu.domibus.core.message.retention.MessageRetentionDefaultService;
 import eu.domibus.core.message.splitandjoin.MessageGroupDao;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
-import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.scheduler.ReprogrammableService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -57,14 +55,10 @@ public class UpdateRetryLoggingService {
 
     private final MessageAttemptService messageAttemptService;
 
-    private final PModeProvider pModeProvider;
-
     @Autowired
     MessageRetentionDefaultService messageRetentionService;
 
     private final MessageGroupDao messageGroupDao;
-
-    private final MessageStatusDao messageStatusDao;
 
     private final ReprogrammableService reprogrammableService;
 
@@ -77,10 +71,8 @@ public class UpdateRetryLoggingService {
                                      UserMessageRawEnvelopeDao rawEnvelopeLogDao,
                                      UserMessageService userMessageService,
                                      MessageAttemptService messageAttemptService,
-                                     PModeProvider pModeProvider,
                                      MessageRetentionDefaultService messageRetentionService,
                                      MessageGroupDao messageGroupDao,
-                                     MessageStatusDao messageStatusDao,
                                      ReprogrammableService reprogrammableService,
                                      JmsRecoveryCapture jmsRecoveryCapture) {
         this.backendNotificationService = backendNotificationService;
@@ -90,10 +82,8 @@ public class UpdateRetryLoggingService {
         this.rawEnvelopeLogDao = rawEnvelopeLogDao;
         this.userMessageService = userMessageService;
         this.messageAttemptService = messageAttemptService;
-        this.pModeProvider = pModeProvider;
         this.messageRetentionService = messageRetentionService;
         this.messageGroupDao = messageGroupDao;
-        this.messageStatusDao = messageStatusDao;
         this.reprogrammableService = reprogrammableService;
         this.jmsRecoveryCapture = jmsRecoveryCapture;
     }
@@ -117,7 +107,7 @@ public class UpdateRetryLoggingService {
      * Set a message as failed if it has expired
      *
      * @param userMessage      The userMessage to be checked for expiration
-     * @param userMessageLog    The userMessageLog to be checked for expiration
+     * @param userMessageLog   The userMessageLog to be checked for expiration
      * @param legConfiguration
      * @return true in case the message was set as expired
      */
@@ -247,7 +237,7 @@ public class UpdateRetryLoggingService {
     }
 
     protected void updateNextAttemptAndNotify(UserMessage userMessage, LegConfiguration legConfiguration, MessageStatus messageStatus, UserMessageLog userMessageLog) {
-        updateMessageLogNextAttemptDate(legConfiguration, userMessageLog);
+        updateMessageLogNextAttemptDate(userMessage.getMessageId(), legConfiguration, userMessageLog);
         saveAndNotify(userMessage, messageStatus, userMessageLog);
     }
 
@@ -327,7 +317,7 @@ public class UpdateRetryLoggingService {
         return isExpired;
     }
 
-    public void updateMessageLogNextAttemptDate(LegConfiguration legConfiguration, UserMessageLog userMessageLog) {
+    public void updateMessageLogNextAttemptDate(String messageId, LegConfiguration legConfiguration, UserMessageLog userMessageLog) {
         Date nextAttempt = new Date();
         if (userMessageLog.getNextAttempt() != null) {
             nextAttempt = new Date(userMessageLog.getNextAttempt().getTime());
@@ -343,7 +333,7 @@ public class UpdateRetryLoggingService {
 
         Date newNextAttempt = algorithm.compute(nextAttempt, retryCount, retryTimeout, crtInterval, delayInMillis);
 
-        LOG.businessInfo(DomibusMessageCode.BUS_MSG_RETRY, userMessageLog.getSendAttempts(), userMessageLog.getSendAttemptsMax() - 1, userMessageLog.getUserMessage().getMessageId());
+        LOG.businessInfo(DomibusMessageCode.BUS_MSG_RETRY, userMessageLog.getSendAttempts(), userMessageLog.getSendAttemptsMax() - 1, messageId, newNextAttempt == null ? null : newNextAttempt.toInstant());
         LOG.debug("Updating next attempt from [{}] to [{}]", nextAttempt, newNextAttempt);
         reprogrammableService.setRescheduleInfo(userMessageLog, newNextAttempt);
     }

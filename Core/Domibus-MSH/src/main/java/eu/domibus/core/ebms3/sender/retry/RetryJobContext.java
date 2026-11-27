@@ -19,6 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_RETRY_LEG_CONFIGURATION_CACHE_ENABLED;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_PROFILE;
 
 /**
  * Manages leg configuration caching for a single {@link SendRetryWorker} execution.
@@ -202,7 +203,8 @@ public class RetryJobContext implements DomibusPropertyChangeListener, PModeEven
 
     @Override
     public boolean handlesProperty(String propertyName) {
-        return DOMIBUS_MSH_RETRY_LEG_CONFIGURATION_CACHE_ENABLED.equals(propertyName);
+        return DOMIBUS_MSH_RETRY_LEG_CONFIGURATION_CACHE_ENABLED.equals(propertyName)
+                || StringUtils.startsWithIgnoreCase(propertyName, DOMIBUS_SECURITY_PROFILE);
     }
 
     @Override

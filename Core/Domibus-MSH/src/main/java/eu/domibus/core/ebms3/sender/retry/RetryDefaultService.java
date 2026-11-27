@@ -98,7 +98,7 @@ public class RetryDefaultService implements RetryService {
 
         final UserMessageLog userMessageLog = userMessageLogDao.findByEntityIdWithUserMessage(messageEntityId);
         if (userMessageLog == null) {
-            LOG.warn("Could not enqueue message with entityId [{}]: no UserMessageLog found", messageEntityId);
+            LOG.error("Could not enqueue message with entityId [{}]: no UserMessageLog found", messageEntityId);
             return false;
         }
         final UserMessage userMessage = userMessageLog.getUserMessage();

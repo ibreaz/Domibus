@@ -10,6 +10,8 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Service;
 
 import static eu.domibus.core.ebms3.sender.client.DispatchClientDefaultProvider.*;
@@ -21,6 +23,8 @@ import static eu.domibus.core.ebms3.sender.client.DispatchClientDefaultProvider.
  * Handles the change of dispatcher related properties
  */
 @Service
+// Refresh profiles before unordered listeners invalidate caches that depend on them.
+@Order(Ordered.LOWEST_PRECEDENCE - 1)
 public class DispatchClientChangeListener implements DomibusPropertyChangeListener {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DispatchClientChangeListener.class);

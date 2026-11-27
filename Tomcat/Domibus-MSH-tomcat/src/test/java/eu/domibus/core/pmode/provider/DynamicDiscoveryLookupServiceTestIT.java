@@ -105,7 +105,7 @@ public class DynamicDiscoveryLookupServiceTestIT extends AbstractTomcatTestIT {
 
         final PKIUtil pkiUtil = new PKIUtil();
         final X509Certificate partyCertificate = pkiUtil.createCertificateWithSubject(BigInteger.valueOf(certificateSerialNumber), "CN=" + partyName + ",OU=Domibus,O=eDelivery,C=EU");
-        dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime(finalRecipient, endpointUrl, partyName, partyType, Arrays.asList("myProcess"), partyName, partyCertificate, DynamicDiscoveryValueSource.FINAL_RECIPIENT, null);
+        dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime(finalRecipient, endpointUrl, partyName, partyType, Arrays.asList("myProcess"), partyName, partyCertificate, DynamicDiscoveryValueSource.FINAL_RECIPIENT, null, null);
 
         final List<DynamicDiscoveryLookupEntity> dynamicDiscoveryLookupEntities = dynamicDiscoveryLookupDao.findAll();
         assertEquals(1, dynamicDiscoveryLookupEntities.size());
@@ -123,6 +123,32 @@ public class DynamicDiscoveryLookupServiceTestIT extends AbstractTomcatTestIT {
         assertEquals(endpointUrl, dynamicDiscoveryLookupService.getEndpointURL(finalRecipient));
     }
 
+    /**
+     * The readable lookup context must fit its column in the longest case: a 255-character domain code and the
+     * five 255-character values (final recipient and its type, action, service and its type) in which every
+     * character is escaped, which doubles their length.
+     */
+    @Test
+    public void longestFinalRecipientLookupContextIsStored() {
+        final String finalRecipient = "0208:longest-context";
+        final String partyName = "longest-context-party";
+        final String lookupKey = "c".repeat(64);
+        final String longestEscapedValue = "\\|".repeat(255);
+        final String longestLookupContext = String.join(" | ", "FINAL_RECIPIENT", "d".repeat(255),
+                longestEscapedValue, longestEscapedValue, longestEscapedValue, longestEscapedValue, longestEscapedValue);
+        final X509Certificate certificate = new PKIUtil().createCertificateWithSubject(
+                BigInteger.valueOf(17741), "CN=" + partyName + ",O=eDelivery,C=EU");
+
+        dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime(finalRecipient, "http://longest.example/msh",
+                partyName, "partyType", List.of("process"), partyName, certificate,
+                DynamicDiscoveryValueSource.FINAL_RECIPIENT, lookupKey, longestLookupContext);
+
+        assertEquals(2838, longestLookupContext.length());
+        final DynamicDiscoveryLookupEntity lookup = dynamicDiscoveryLookupDao.findByFinalRecipientLookupKey(lookupKey);
+        assertNotNull(lookup);
+        assertEquals(longestLookupContext, lookup.getLookupContext());
+    }
+
     @Test
     public void legacyPartyToLookupDoesNotBlockFinalRecipientDiscovery() throws IOException {
         final String finalRecipient = "0208:legacy-party-to";
@@ -131,7 +157,7 @@ public class DynamicDiscoveryLookupServiceTestIT extends AbstractTomcatTestIT {
                 BigInteger.valueOf(17392), "CN=" + partyName + ",O=eDelivery,C=EU");
         dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime(finalRecipient, "http://old.example/msh",
                 partyName, "partyType", List.of("process"), partyName, certificate,
-                DynamicDiscoveryValueSource.FINAL_RECIPIENT, null);
+                DynamicDiscoveryValueSource.FINAL_RECIPIENT, null, null);
         // Reproduce the persisted shape written by the previous PARTY_TO implementation.
         executeInTransaction(() -> dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient)
                 .setDynamicDiscoveryValueSource(DynamicDiscoveryValueSource.PARTY_TO));
@@ -148,7 +174,7 @@ public class DynamicDiscoveryLookupServiceTestIT extends AbstractTomcatTestIT {
 
         dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime(finalRecipient, "http://new.example/msh",
                 partyName, "partyType", List.of("process"), partyName, certificate,
-                DynamicDiscoveryValueSource.FINAL_RECIPIENT, null);
+                DynamicDiscoveryValueSource.FINAL_RECIPIENT, null, null);
 
         assertEquals("http://new.example/msh", dynamicDiscoveryLookupService.getEndpointURL(finalRecipient));
         assertEquals(2, dynamicDiscoveryLookupDao.findAll().size());
@@ -162,12 +188,12 @@ public class DynamicDiscoveryLookupServiceTestIT extends AbstractTomcatTestIT {
                 BigInteger.valueOf(17393), "CN=" + partyName + ",O=eDelivery,C=EU");
         dynamicDiscoveryLookupService.afterDynamicDiscoveryLookup("0208:also-present", "http://first.example/msh",
                 partyName, "partyType", List.of("process"), partyName, certificate,
-                DynamicDiscoveryValueSource.PARTY_TO, lookupKey);
+                DynamicDiscoveryValueSource.PARTY_TO, lookupKey, null);
         final long originalId = dynamicDiscoveryLookupDao.findByPartyToLookupKey(lookupKey).getEntityId();
 
         dynamicDiscoveryLookupService.afterDynamicDiscoveryLookup("0208:another-recipient", "http://updated.example/msh",
                 partyName, "partyType", List.of("process"), partyName, certificate,
-                DynamicDiscoveryValueSource.PARTY_TO, lookupKey);
+                DynamicDiscoveryValueSource.PARTY_TO, lookupKey, null);
         dynamicDiscoveryLookupService.onRefreshPMode();
 
         final DynamicDiscoveryLookupEntity updated = dynamicDiscoveryLookupDao.findByPartyToLookupKey(lookupKey);
@@ -195,13 +221,13 @@ public class DynamicDiscoveryLookupServiceTestIT extends AbstractTomcatTestIT {
                 BigInteger.valueOf(17394), "CN=" + partyName + ",O=eDelivery,C=EU");
         dynamicDiscoveryLookupService.afterDynamicDiscoveryLookup(finalRecipient, "http://recipient.example/msh",
                 partyName, "partyType", List.of("process"), partyName, certificate,
-                DynamicDiscoveryValueSource.FINAL_RECIPIENT, null);
+                DynamicDiscoveryValueSource.FINAL_RECIPIENT, null, null);
         dynamicDiscoveryLookupService.afterDynamicDiscoveryLookup(finalRecipient, "http://party-first.example/msh",
                 partyName, "partyType", List.of("process"), partyName, certificate,
-                DynamicDiscoveryValueSource.PARTY_TO, firstKey);
+                DynamicDiscoveryValueSource.PARTY_TO, firstKey, null);
         dynamicDiscoveryLookupService.afterDynamicDiscoveryLookup(finalRecipient, "http://party-second.example/msh",
                 partyName, "partyType", List.of("otherProcess"), partyName, certificate,
-                DynamicDiscoveryValueSource.PARTY_TO, secondKey);
+                DynamicDiscoveryValueSource.PARTY_TO, secondKey, null);
         dynamicDiscoveryLookupService.onRefreshPMode();
 
         assertEquals(3, dynamicDiscoveryLookupDao.findAll().size());
@@ -223,12 +249,12 @@ public class DynamicDiscoveryLookupServiceTestIT extends AbstractTomcatTestIT {
         try {
             dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime(null, "http://default.example/msh",
                     partyName, "partyType", List.of("process"), partyName, certificate,
-                    DynamicDiscoveryValueSource.PARTY_TO, lookupKey);
+                    DynamicDiscoveryValueSource.PARTY_TO, lookupKey, null);
             domainContextProvider.setCurrentDomain(red);
             assertNull(dynamicDiscoveryLookupService.getPartyToEndpointURL(lookupKey));
             dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime(null, "http://red.example/msh",
                     partyName, "partyType", List.of("process"), partyName, certificate,
-                    DynamicDiscoveryValueSource.PARTY_TO, lookupKey);
+                    DynamicDiscoveryValueSource.PARTY_TO, lookupKey, null);
             assertEquals("http://red.example/msh", dynamicDiscoveryLookupService.getPartyToEndpointURL(lookupKey));
             domainContextProvider.setCurrentDomain(originalDomain);
             assertEquals("http://default.example/msh", dynamicDiscoveryLookupService.getPartyToEndpointURL(lookupKey));
@@ -258,7 +284,7 @@ public class DynamicDiscoveryLookupServiceTestIT extends AbstractTomcatTestIT {
             dynamicDiscoveryLookupDao.createOrUpdate(lookupEntity2);
             fail("It should have triggered a unique constraint violation");
         } catch (DataIntegrityViolationException e) {
-            //in a cluster environment, an entity associated for a final recipient can be created in parallel and a unique constraint is raised
+            //in a cluster environment, an entity for the same lookup context can be created in parallel and a unique constraint is raised
             //in case a constraint violation occurs we don't do anything because the other node added the latest data in parallel
             LOG.warn("Could not create or update lookup entity with entity id [{}]. It could be that another node updated the same entity in parallel", lookupEntity2.getEntityId(), e);
         }
@@ -301,21 +327,24 @@ public class DynamicDiscoveryLookupServiceTestIT extends AbstractTomcatTestIT {
                 : certificate;
         dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime(markerRecipient, markerEndpoint,
                 partyName, "partyType", List.of("process"), partyName, certificate,
-                DynamicDiscoveryValueSource.FINAL_RECIPIENT, null);
+                DynamicDiscoveryValueSource.FINAL_RECIPIENT, null, null);
 
-        final String readMethod = source.isPartyToLookup() ? "findByPartyToLookupKey" : "findByFinalRecipient";
-        final String readKey = source.isPartyToLookup() ? lookupKey : finalRecipient;
+        // A FINAL_RECIPIENT lookup is stored under its key together with the readable context of that key.
+        final String lookupContext = source.isFinalRecipientLookup()
+                ? "FINAL_RECIPIENT | default | " + finalRecipient + " | - | action | service | -"
+                : null;
+        final String readMethod = source.isPartyToLookup() ? "findByPartyToLookupKey" : "findByFinalRecipientLookupKey";
         final AtomicBoolean competingInsertStarted = new AtomicBoolean();
         final AtomicBoolean competingInsertCommitted = new AtomicBoolean();
         final MethodInterceptor concurrentInsert = invocation -> {
             final Object result = invocation.proceed();
             if (invocation.getMethod().getName().equals(readMethod)
-                    && readKey.equals(invocation.getArguments()[0]) && result == null
+                    && lookupKey.equals(invocation.getArguments()[0]) && result == null
                     && competingInsertStarted.compareAndSet(false, true)) {
                 LOG.info("Caller read no [{}] lookup; committing competing discovery before caller insert", source);
                 final Boolean committed = domainTaskExecutor.submit(() -> {
                     dynamicDiscoveryLookupService.afterDynamicDiscoveryLookup(finalRecipient, competingEndpoint,
-                            partyName, "partyType", List.of("process"), partyName, competingCertificate, source, lookupKey);
+                            partyName, "partyType", List.of("process"), partyName, competingCertificate, source, lookupKey, lookupContext);
                     return Boolean.TRUE;
                 }, domain);
                 assertEquals(Boolean.TRUE, committed, "The competing transaction must commit before caller insertion");
@@ -329,7 +358,7 @@ public class DynamicDiscoveryLookupServiceTestIT extends AbstractTomcatTestIT {
             final TransactionTemplate callerTransaction = new TransactionTemplate(lookupTransactionManager);
             final Executable saveInCallerTransaction = () -> callerTransaction.executeWithoutResult(status -> {
                 dynamicDiscoveryLookupService.afterDynamicDiscoveryLookup(finalRecipient, endpointUrl,
-                        partyName, "partyType", List.of("process"), partyName, certificate, source, lookupKey);
+                        partyName, "partyType", List.of("process"), partyName, certificate, source, lookupKey, lookupContext);
                 assertTrue(competingInsertCommitted.get(), "The test must exercise a real competing insert");
                 assertFalse(status.isRollbackOnly(), "A duplicate lookup must not mark the caller for rollback");
                 dynamicDiscoveryLookupDao.findByFinalRecipient(markerRecipient)
@@ -361,6 +390,8 @@ public class DynamicDiscoveryLookupServiceTestIT extends AbstractTomcatTestIT {
                     ? dynamicDiscoveryLookupService.getPartyToEndpointURL(lookupKey)
                     : dynamicDiscoveryLookupService.getEndpointURL(finalRecipient);
             assertEquals(lookup.getFinalRecipientUrl(), cachedUrl, "Routing and persisted discovery must agree");
+            assertEquals(lookupKey, lookup.getLookupKey(), "The lookup is stored under the supplied key");
+            assertEquals(lookupContext, lookup.getLookupContext(), "Only a FINAL_RECIPIENT lookup has a readable context");
         } finally {
             daoProxy.removeAdvice(concurrentInsert);
         }
@@ -385,6 +416,7 @@ public class DynamicDiscoveryLookupServiceTestIT extends AbstractTomcatTestIT {
                 lookupInserts.incrementAndGet();
             }
             if ("findByFinalRecipientInNewTransaction".equals(methodName)
+                    || "findByFinalRecipientLookupKeyInNewTransaction".equals(methodName)
                     || "findByPartyToLookupKeyInNewTransaction".equals(methodName)) {
                 recoveryReads.incrementAndGet();
             }
@@ -395,7 +427,7 @@ public class DynamicDiscoveryLookupServiceTestIT extends AbstractTomcatTestIT {
         try {
             final DataIntegrityViolationException failure = assertThrows(DataIntegrityViolationException.class,
                     () -> dynamicDiscoveryLookupService.afterDynamicDiscoveryLookup(finalRecipient, endpoint,
-                            partyName, partyType, List.of("process"), partyName, certificate, source, lookupKey));
+                            partyName, partyType, List.of("process"), partyName, certificate, source, lookupKey, null));
             LOG.info("Invalid [{}] discovery data (missing party type [{}]) correctly rejected by the database, not treated as a duplicate",
                     source, missingPartyType, failure);
             assertEquals(1, lookupInserts.get(), "The observer must see the real lookup insertion attempt");
@@ -425,12 +457,12 @@ public class DynamicDiscoveryLookupServiceTestIT extends AbstractTomcatTestIT {
         final X509Certificate certificate = new PKIUtil().createCertificateWithSubject(
                 BigInteger.valueOf(17399), "CN=" + partyName + ",O=eDelivery,C=EU");
         dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime(finalRecipient, originalEndpoint,
-                partyName, "partyType", List.of("process"), partyName, certificate, source, lookupKey);
+                partyName, "partyType", List.of("process"), partyName, certificate, source, lookupKey, null);
         final long lookupId = dynamicDiscoveryLookupDao.findAll().getFirst().getEntityId();
 
         new TransactionTemplate(lookupTransactionManager).executeWithoutResult(status -> {
             dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime(finalRecipient, updatedEndpoint,
-                    partyName, "partyType", List.of("process"), partyName, certificate, source, lookupKey);
+                    partyName, "partyType", List.of("process"), partyName, certificate, source, lookupKey, null);
             if (rollback) {
                 status.setRollbackOnly();
             }
@@ -467,7 +499,7 @@ public class DynamicDiscoveryLookupServiceTestIT extends AbstractTomcatTestIT {
             partyNames.add(partyName);
             dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime("0208:batch-" + index, "http://example.test/msh",
                     partyName, "partyType", List.of("process"), "bulk-sign-first", firstCertificate,
-                    DynamicDiscoveryValueSource.FINAL_RECIPIENT, null);
+                    DynamicDiscoveryValueSource.FINAL_RECIPIENT, null, null);
             expectedAll.put(partyName, new HashSet<>(Set.of(firstFingerprint)));
             expectedExpired.put(partyName, new HashSet<>(Set.of(firstFingerprint)));
         }
@@ -546,7 +578,7 @@ public class DynamicDiscoveryLookupServiceTestIT extends AbstractTomcatTestIT {
                                                        X509Certificate certificate, Date discoveryTime) {
         dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime(null, "http://example.test/msh",
                 partyName, "partyType", List.of("process"), "bulk-sign-second", certificate,
-                DynamicDiscoveryValueSource.PARTY_TO, lookupKey);
+                DynamicDiscoveryValueSource.PARTY_TO, lookupKey, null);
         executeInTransaction(() -> dynamicDiscoveryLookupDao.findByPartyToLookupKey(lookupKey)
                 .setDynamicDiscoveryTime(discoveryTime));
     }
@@ -595,6 +627,8 @@ public class DynamicDiscoveryLookupServiceTestIT extends AbstractTomcatTestIT {
         result.setSerial(serial);
         result.setFingerprint(fingerprint);
         result.setDynamicDiscoveryTime(dynamicDiscoveryTime);
+        // One lookup is allowed per lookup context; the key is what the unique constraint protects.
+        result.setLookupKey("1".repeat(64));
 
         return result;
     }
@@ -609,7 +643,7 @@ public class DynamicDiscoveryLookupServiceTestIT extends AbstractTomcatTestIT {
 
         final PKIUtil pkiUtil = new PKIUtil();
         final X509Certificate partyCertificate = pkiUtil.createCertificateWithSubject(BigInteger.valueOf(certificateSerialNumber), "CN=" + partyName + ",OU=Domibus,O=eDelivery,C=EU");
-        dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime(finalRecipient, endpointUrl, partyName, partyType, Arrays.asList("myProcess"), partyName, partyCertificate, DynamicDiscoveryValueSource.FINAL_RECIPIENT, null);
+        dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime(finalRecipient, endpointUrl, partyName, partyType, Arrays.asList("myProcess"), partyName, partyCertificate, DynamicDiscoveryValueSource.FINAL_RECIPIENT, null, null);
 
 
         //we set the DDC time for the finalRecipient to 2h ago so that it's expired

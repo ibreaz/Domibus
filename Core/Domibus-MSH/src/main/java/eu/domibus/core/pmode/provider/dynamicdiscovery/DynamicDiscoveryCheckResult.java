@@ -18,6 +18,12 @@ public class DynamicDiscoveryCheckResult {
     protected boolean performDynamicDiscovery;
 
     /**
+     * True if the cached SMP lookup must be discarded before dynamic discovery is performed, so that
+     * the lookup is repeated in SMP instead of reusing certificates cached before a renewal
+     */
+    protected boolean refreshCachedLookup;
+
+    /**
      * The key in the SMP lookup cache for the final recipient
      */
     protected String dynamicDiscoveryLookupCacheKey;
@@ -48,6 +54,14 @@ public class DynamicDiscoveryCheckResult {
 
     public void setPerformDynamicDiscovery(boolean performDynamicDiscovery) {
         this.performDynamicDiscovery = performDynamicDiscovery;
+    }
+
+    public boolean isRefreshCachedLookup() {
+        return refreshCachedLookup;
+    }
+
+    public void setRefreshCachedLookup(boolean refreshCachedLookup) {
+        this.refreshCachedLookup = refreshCachedLookup;
     }
 
     public EndpointInfo getEndpointInfo() {

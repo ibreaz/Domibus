@@ -7,8 +7,10 @@ import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.pki.CertificateEntry;
 import eu.domibus.api.pki.CertificateService;
+import eu.domibus.api.pki.DomibusCertificateException;
 import eu.domibus.api.pki.KeyStoreContentInfo;
 import eu.domibus.core.certificate.CertificateHelper;
+import eu.domibus.core.cache.DomibusCacheKey;
 import eu.domibus.core.cache.DomibusCacheService;
 import eu.domibus.core.crypto.api.DomainCryptoService;
 import org.apache.wss4j.common.ext.WSSecurityException;
@@ -27,6 +29,8 @@ import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.*;
 
 /**
@@ -140,6 +144,42 @@ public class MultiDomainCryptoServiceImplTest {
 
         mdCryptoService.isCertificateChainValid(domain, alias);
         verify(cryptoService).isCertificateChainValid(alias);
+    }
+
+    /**
+     * The result is cached for the certificate held under the alias, identified by its fingerprint, so that a
+     * certificate replaced under the same alias is validated itself.
+     */
+    @Test
+    public void isCertificateChainValidCachesTheResultForTheCertificateOfTheAlias() throws KeyStoreException {
+        Domain domain = DomainService.DEFAULT_DOMAIN;
+        String alias = "blue_gw";
+        DomainCryptoServiceImpl cryptoService = mock(DomainCryptoServiceImpl.class);
+        X509Certificate certificate = mock(X509Certificate.class);
+        when(domainCryptoServiceFactory.domainCryptoService(domain)).thenReturn(cryptoService);
+        when(cryptoService.getCertificateFromTrustStore(alias)).thenReturn(certificate);
+        when(certificateService.extractFingerprints(certificate)).thenReturn("fingerprint");
+        when(cryptoService.isCertificateChainValid(alias)).thenReturn(true);
+
+        boolean certificateChainValid = mdCryptoService.isCertificateChainValid(domain, alias);
+
+        assertTrue(certificateChainValid);
+        verify(domibusCacheService).getCertificateValidationResult(
+                eq(new DomibusCacheKey.CertificateValidation(domain.getCode(), alias, "fingerprint")), any());
+    }
+
+    /** A truststore that cannot be read is reported as a certificate error and the chain is not validated. */
+    @Test
+    public void isCertificateChainValidReportsAnUnreadableTruststore() throws KeyStoreException {
+        Domain domain = DomainService.DEFAULT_DOMAIN;
+        String alias = "blue_gw";
+        DomainCryptoServiceImpl cryptoService = mock(DomainCryptoServiceImpl.class);
+        when(domainCryptoServiceFactory.domainCryptoService(domain)).thenReturn(cryptoService);
+        when(cryptoService.getCertificateFromTrustStore(alias)).thenThrow(new KeyStoreException("The truststore is not initialized"));
+
+        assertThrows(DomibusCertificateException.class, () -> mdCryptoService.isCertificateChainValid(domain, alias));
+
+        verify(cryptoService, never()).isCertificateChainValid(alias);
     }
 
     @Test

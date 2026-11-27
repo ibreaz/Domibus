@@ -311,7 +311,7 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
         }
     }
 
-    // keep this until we remove the deprecated ext methods
+    // keep this until we remove the deprecated ext methods // TODO: EDELIVERY-17826
     public UserMessageLog findByMessageId(String messageId) {
         UserMessageLog userMessageLog;
         TypedQuery<UserMessageLog> query = em.createNamedQuery("UserMessageLog.findByMessageId", UserMessageLog.class);

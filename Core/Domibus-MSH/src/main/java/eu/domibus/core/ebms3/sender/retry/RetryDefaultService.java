@@ -96,14 +96,18 @@ public class RetryDefaultService implements RetryService {
     protected boolean doEnqueueMessage(long messageEntityId) {
         LOG.trace("Enqueueing message for retrial with entityId [{}]", messageEntityId);
 
-        final UserMessage userMessage = userMessageService.getMessageEntity(messageEntityId);
+        final UserMessageLog userMessageLog = userMessageLogDao.findByEntityIdWithUserMessage(messageEntityId);
+        if (userMessageLog == null) {
+            LOG.warn("Could not enqueue message with entityId [{}]: no UserMessageLog found", messageEntityId);
+            return false;
+        }
+        final UserMessage userMessage = userMessageLog.getUserMessage();
         UserMessageDefaultService.setMDCContext(userMessage);
         if (userMessage.isSourceMessage()) {
             LOG.debug("Source message [{}] not scheduled for retry.", userMessage.getMessageId());
             return false;
         }
         LOG.trace("Enqueueing message for retrial [{}]", userMessage.getMessageId());
-        final UserMessageLog userMessageLog = userMessageLogDao.findByEntityId(messageEntityId);
         if (userMessageLog.getMessageStatus() != MessageStatus.WAITING_FOR_RETRY && userMessageLog.getMessageStatus() != MessageStatus.SEND_ENQUEUED) {
             LOG.debug("Message [{}] not scheduled for retry, current status is [{}]", userMessage.getMessageId(), userMessageLog.getMessageStatus());
             return false;

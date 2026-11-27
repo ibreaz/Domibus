@@ -90,6 +90,9 @@ public class UserMessageDefaultService implements UserMessageService {
     private UserMessageDao userMessageDao;
 
     @Autowired
+    private UserMessageLogDao userMessageLogDao;
+
+    @Autowired
     private SignalMessageDao signalMessageDao;
 
     @Autowired
@@ -182,10 +185,11 @@ public class UserMessageDefaultService implements UserMessageService {
     public void sendEnqueuedOrWaitingMessage(String messageId, Long messageEntityId) {
         LOG.info("Sending message [{}]", messageId);
 
-        final UserMessageLog userMessageLog = messageEntityId == null ? userMessageLogService.findByMessageId(messageId, MSHRole.SENDING) : userMessageLogService.findByEntityId(messageEntityId);
+        final UserMessageLog userMessageLog = userMessageLogDao.findByEntityIdWithUserMessage(messageEntityId);
         if (userMessageLog == null) {
             throw new MessageNotFoundException(messageId, MSHRole.SENDING);
         }
+        setMDCContext(userMessageLog.getUserMessage());
         switch (userMessageLog.getMessageStatus()) {
             case WAITING_FOR_RETRY:
                 sendWaitingMessage(userMessageLog);
@@ -199,6 +203,7 @@ public class UserMessageDefaultService implements UserMessageService {
                 throw new UserMessageException(DomibusCoreErrorCode.DOM_001, "Message [" + messageId + "] status is not ["
                         + MessageStatus.SEND_ENQUEUED + "] nor [" + MessageStatus.WAITING_FOR_RETRY + "]");
         }
+        clearMDCForMessage();
     }
 
     private void validateWaitingTimeBeforeResend(UserMessageLog userMessageLog) {
@@ -232,7 +237,7 @@ public class UserMessageDefaultService implements UserMessageService {
     @Transactional
     @Override
     public void sendEnqueuedMessage(UserMessageLog userMessageLog) {
-        LOG.info("Sending SEND_ENQUEUED message [{}]", userMessageLog);
+        LOG.debug("Sending SEND_ENQUEUED message [{}]", userMessageLog);
         String messageId = userMessageLog.getUserMessage().getMessageId();
         if (MessageStatus.SEND_ENQUEUED != userMessageLog.getMessageStatus()) {
             throw new UserMessageException(DomibusCoreErrorCode.DOM_001, "Message [" + messageId + "] status is not ["
@@ -259,7 +264,7 @@ public class UserMessageDefaultService implements UserMessageService {
     @Transactional
     @Override
     public void sendWaitingMessage(UserMessageLog userMessageLog) {
-        LOG.info("Sending WAITING_FOR_RETRY message [{}]", userMessageLog);
+        LOG.debug("Sending WAITING_FOR_RETRY message [{}]", userMessageLog);
         String messageId = userMessageLog.getUserMessage().getMessageId();
         if (MessageStatus.WAITING_FOR_RETRY != userMessageLog.getMessageStatus()) {
             throw new UserMessageException(DomibusCoreErrorCode.DOM_001, "Message [" + messageId + "] status is not ["
@@ -270,7 +275,7 @@ public class UserMessageDefaultService implements UserMessageService {
     }
 
     private void resendMessage(UserMessageLog userMessageLog) {
-        final UserMessage userMessage = userMessageDao.findByEntityId(userMessageLog.getEntityId());
+        final UserMessage userMessage = userMessageLog.getUserMessage();
 
         reprogrammableService.setRescheduleInfo(userMessageLog, new Date());
         userMessageLogService.update(userMessageLog);

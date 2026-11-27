@@ -113,12 +113,11 @@ public class RetryDefaultServiceTest {
         UserMessage userMessage = new UserMessage();
         userMessage.setMessageId(messageId);
         userMessage.setSourceMessage(false);
-        when(userMessageService.getMessageEntity(messageEntityId)).thenReturn(userMessage);
-        when(userMessageLogDao.findByEntityId(messageEntityId)).thenReturn(userMessageLog);
+        when(userMessageLogDao.findByEntityIdWithUserMessage(messageEntityId)).thenReturn(userMessageLog);
+        when(userMessageLog.getUserMessage()).thenReturn(userMessage);
         when(userMessageLog.getMessageStatus()).thenReturn(eu.domibus.api.model.MessageStatus.WAITING_FOR_RETRY);
         when(updateRetryLoggingService.failIfInvalidConfig(userMessage, userMessageLog, legConfiguration)).thenReturn(false);
         when(updateRetryLoggingService.failIfExpired(userMessage, userMessageLog, legConfiguration)).thenReturn(true);
-        when(userMessageLogDao.findByEntityId(messageEntityId)).thenReturn(userMessageLog);
         when(userMessageLog.getProcessingType()).thenReturn(processingType);
         // the leg is now resolved in one step from the user message and its processing type
         when(pModeProvider.getLegConfiguration(userMessage, MSHRole.SENDING, processingType)).thenReturn(legConfiguration);
@@ -137,14 +136,13 @@ public class RetryDefaultServiceTest {
         UserMessage userMessage = new UserMessage();
         userMessage.setMessageId(messageId);
         userMessage.setSourceMessage(false);
-        when(userMessageService.getMessageEntity(messageEntityId)).thenReturn(userMessage);
+        when(userMessageLogDao.findByEntityIdWithUserMessage(messageEntityId)).thenReturn(userMessageLog);
+        when(userMessageLog.getUserMessage()).thenReturn(userMessage);
         when(userMessageLog.getMessageStatus()).thenReturn(eu.domibus.api.model.MessageStatus.WAITING_FOR_RETRY);
         when(updateRetryLoggingService.failIfInvalidConfig(userMessage, userMessageLog, legConfiguration)).thenReturn(false);
         when(updateRetryLoggingService.failIfExpired(userMessage, userMessageLog, legConfiguration)).thenReturn(false);
-        when(userMessageLogDao.findByEntityId(messageEntityId)).thenReturn(userMessageLog);
         when(userMessageLog.getProcessingType()).thenReturn(ProcessingType.PUSH);
-        when(pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH)).thenReturn(new MessageExchangeConfiguration("OAE", "blue_gw", "red_gw", "service", "action", "leg"));
-        when(pModeProvider.getLegConfigurationByName("leg")).thenReturn(legConfiguration);
+        when(pModeProvider.getLegConfiguration(userMessage, MSHRole.SENDING, ProcessingType.PUSH)).thenReturn(legConfiguration);
         when(userMessageLog.getScheduled()).thenReturn(null);
 
         retryService.doEnqueueMessage(messageEntityId);

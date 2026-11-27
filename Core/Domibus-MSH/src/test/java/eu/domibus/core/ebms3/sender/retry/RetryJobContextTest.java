@@ -76,14 +76,14 @@ class RetryJobContextTest {
         LegConfiguration oldLeg = new LegConfiguration();
         LegConfiguration newLeg = new LegConfiguration();
         AtomicReference<LegConfiguration> resolvedLeg = new AtomicReference<>(oldLeg);
-        cache.computeIfAbsent(key, ignored -> oldLeg);
-        otherCache.computeIfAbsent(key, ignored -> oldLeg);
+        cache.computeIfAbsent(key, () -> RetryJobContext.ResolvedLeg.cacheable(oldLeg));
+        otherCache.computeIfAbsent(key, () -> RetryJobContext.ResolvedLeg.cacheable(oldLeg));
         Map<?, ?> originalMap = cache.cache;
         Map<?, ?> otherMap = otherCache.cache;
 
         doAnswer(invocation -> {
             assertSame(originalMap, cache.cache, "Do not allow stale legs to enter a new cache during profile refresh");
-            assertSame(oldLeg, cache.computeIfAbsent(key, ignored -> resolvedLeg.get()));
+            assertSame(oldLeg, cache.computeIfAbsent(key, () -> RetryJobContext.ResolvedLeg.cacheable(resolvedLeg.get())));
             resolvedLeg.set(newLeg);
             return null;
         }).when(cryptoService).resetSecurityProfiles(domain);
@@ -95,9 +95,9 @@ class RetryJobContextTest {
         notifier.signalPropertyValueChanged(domain.getCode(), propertyName, propertyValue, false);
 
         assertNotSame(originalMap, cache.cache);
-        assertSame(newLeg, cache.computeIfAbsent(key, ignored -> resolvedLeg.get()));
+        assertSame(newLeg, cache.computeIfAbsent(key, () -> RetryJobContext.ResolvedLeg.cacheable(resolvedLeg.get())));
         assertSame(otherMap, otherCache.cache);
-        assertSame(oldLeg, otherCache.computeIfAbsent(key, ignored -> newLeg));
+        assertSame(oldLeg, otherCache.computeIfAbsent(key, () -> RetryJobContext.ResolvedLeg.cacheable(newLeg)));
         verify(cryptoService).resetSecurityProfiles(domain);
         verify(securityProfiles).init();
     }

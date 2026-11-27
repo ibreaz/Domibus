@@ -16,7 +16,7 @@ import java.util.Arrays;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Function;
+import java.util.function.Supplier;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_RETRY_LEG_CONFIGURATION_CACHE_ENABLED;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PARTYINFO_ROLES_VALIDATION_ENABLED;
@@ -56,9 +56,39 @@ public class RetryJobContext implements DomibusPropertyChangeListener, PModeEven
     }
 
 
+    static final class ResolvedLeg {
+        private final LegConfiguration legConfiguration;
+        private final boolean cacheable;
+
+        private ResolvedLeg(LegConfiguration legConfiguration, boolean cacheable) {
+            this.legConfiguration = legConfiguration;
+            this.cacheable = cacheable;
+        }
+
+        static ResolvedLeg cacheable(LegConfiguration legConfiguration) {
+            return new ResolvedLeg(legConfiguration, legConfiguration != null);
+        }
+
+        static ResolvedLeg uncacheable(LegConfiguration legConfiguration) {
+            return new ResolvedLeg(legConfiguration, false);
+        }
+
+        LegConfiguration getLegConfiguration() {
+            return legConfiguration;
+        }
+
+        boolean isCacheable() {
+            return cacheable;
+        }
+    }
+
     public static final class RetryLegCache {
 
         volatile Map<MessageRoutingKey, LegConfiguration> cache = new ConcurrentHashMap<>();
+
+        boolean isEnabled() {
+            return cache != null;
+        }
 
         void reset(boolean cacheEnabled) {
             if (cache != null) {
@@ -67,11 +97,12 @@ public class RetryJobContext implements DomibusPropertyChangeListener, PModeEven
             }
         }
 
-        public LegConfiguration computeIfAbsent(MessageRoutingKey routingKey, Function<MessageRoutingKey, LegConfiguration> computeFunction) {
+        public LegConfiguration computeIfAbsent(MessageRoutingKey routingKey, Supplier<ResolvedLeg> resolver) {
             final Map<MessageRoutingKey, LegConfiguration> cache = this.cache;
             if (cache == null) {
                 LOG.trace("Caching is disabled");
-                return computeFunction.apply(routingKey);
+                ResolvedLeg resolved = resolver.get();
+                return resolved == null ? null : resolved.getLegConfiguration();
             }
 
             LegConfiguration cached = cache.get(routingKey);
@@ -79,12 +110,15 @@ public class RetryJobContext implements DomibusPropertyChangeListener, PModeEven
                 LOG.trace("Returning cached leg configuration for routing key [{}]: [{}]", routingKey, cached.getName());
                 return cached;
             }
-            LegConfiguration resolved = computeFunction.apply(routingKey);
-            if (resolved != null) {
-                cache.put(routingKey, resolved);
+            ResolvedLeg resolved = resolver.get();
+            LegConfiguration leg = resolved == null ? null : resolved.getLegConfiguration();
+            if (leg != null && resolved.isCacheable()) {
+                cache.put(routingKey, leg);
+                LOG.trace("Cached resolved leg configuration for routing key [{}]: [{}]", routingKey, leg.getName());
+            } else {
+                LOG.trace("Returning uncached resolved leg configuration for routing key [{}]: [{}]", routingKey, leg == null ? null : leg.getName());
             }
-            LOG.trace("Returning resolved leg configuration for routing key [{}]: [{}]", routingKey, resolved == null ? null : resolved.getName());
-            return resolved;
+            return leg;
         }
     }
 

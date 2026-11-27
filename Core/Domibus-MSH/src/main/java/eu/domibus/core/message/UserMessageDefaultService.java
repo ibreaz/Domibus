@@ -189,21 +189,24 @@ public class UserMessageDefaultService implements UserMessageService {
         if (userMessageLog == null) {
             throw new MessageNotFoundException(messageId, MSHRole.SENDING);
         }
-        setMDCContext(userMessageLog.getUserMessage());
-        switch (userMessageLog.getMessageStatus()) {
-            case WAITING_FOR_RETRY:
-                sendWaitingMessage(userMessageLog);
-                break;
-            case SEND_ENQUEUED:
-                sendEnqueuedMessage(userMessageLog);
-                break;
-            default:
-                LOG.error("Message [{}] has status [{}]. Only [{}] and [{}] statuses allow unscheduled sending",
-                        messageId, userMessageLog.getMessageStatus(), MessageStatus.SEND_ENQUEUED, MessageStatus.WAITING_FOR_RETRY);
-                throw new UserMessageException(DomibusCoreErrorCode.DOM_001, "Message [" + messageId + "] status is not ["
-                        + MessageStatus.SEND_ENQUEUED + "] nor [" + MessageStatus.WAITING_FOR_RETRY + "]");
+        try {
+            setMDCContext(userMessageLog.getUserMessage());
+            switch (userMessageLog.getMessageStatus()) {
+                case WAITING_FOR_RETRY:
+                    sendWaitingMessage(userMessageLog);
+                    break;
+                case SEND_ENQUEUED:
+                    sendEnqueuedMessage(userMessageLog);
+                    break;
+                default:
+                    LOG.error("Message [{}] has status [{}]. Only [{}] and [{}] statuses allow unscheduled sending",
+                            messageId, userMessageLog.getMessageStatus(), MessageStatus.SEND_ENQUEUED, MessageStatus.WAITING_FOR_RETRY);
+                    throw new UserMessageException(DomibusCoreErrorCode.DOM_001, "Message [" + messageId + "] status is not ["
+                            + MessageStatus.SEND_ENQUEUED + "] nor [" + MessageStatus.WAITING_FOR_RETRY + "]");
+            }
+        } finally {
+            clearMDCContext();
         }
-        clearMDCForMessage();
     }
 
     private void validateWaitingTimeBeforeResend(UserMessageLog userMessageLog) {

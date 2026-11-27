@@ -7,6 +7,7 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.api.util.TsidUtil;
 import eu.domibus.common.model.configuration.LegConfiguration;
+import eu.domibus.common.model.configuration.Party;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.message.UserMessageDefaultService;
@@ -16,7 +17,6 @@ import eu.domibus.core.message.pull.PullMessageService;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.messaging.MessageConstants;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -118,9 +118,10 @@ public class RetryDefaultServiceTest {
         when(userMessageLog.getMessageStatus()).thenReturn(eu.domibus.api.model.MessageStatus.WAITING_FOR_RETRY);
         when(updateRetryLoggingService.failIfInvalidConfig(userMessage, userMessageLog, legConfiguration)).thenReturn(false);
         when(updateRetryLoggingService.failIfExpired(userMessage, userMessageLog, legConfiguration)).thenReturn(true);
+        MessageExchangeConfiguration exchangeConfig = new MessageExchangeConfiguration("agreement", "blue_gw", "red_gw", "service", "action", "leg1", "mpc");
         when(userMessageLog.getProcessingType()).thenReturn(processingType);
-        // the leg is now resolved in one step from the user message and its processing type
-        when(pModeProvider.getLegConfiguration(userMessage, MSHRole.SENDING, processingType)).thenReturn(legConfiguration);
+        when(pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, processingType)).thenReturn(exchangeConfig);
+        when(pModeProvider.getLegConfigurationByName("leg1")).thenReturn(legConfiguration);
         when(userMessageLog.getScheduled()).thenReturn(null);
 
         retryService.doEnqueueMessage(messageEntityId);
@@ -136,13 +137,15 @@ public class RetryDefaultServiceTest {
         UserMessage userMessage = new UserMessage();
         userMessage.setMessageId(messageId);
         userMessage.setSourceMessage(false);
+        MessageExchangeConfiguration exchangeConfig = new MessageExchangeConfiguration("agreement", "blue_gw", "red_gw", "service", "action", "leg1", "mpc");
         when(userMessageLogDao.findByEntityIdWithUserMessage(messageEntityId)).thenReturn(userMessageLog);
         when(userMessageLog.getUserMessage()).thenReturn(userMessage);
         when(userMessageLog.getMessageStatus()).thenReturn(eu.domibus.api.model.MessageStatus.WAITING_FOR_RETRY);
         when(updateRetryLoggingService.failIfInvalidConfig(userMessage, userMessageLog, legConfiguration)).thenReturn(false);
         when(updateRetryLoggingService.failIfExpired(userMessage, userMessageLog, legConfiguration)).thenReturn(false);
         when(userMessageLog.getProcessingType()).thenReturn(ProcessingType.PUSH);
-        when(pModeProvider.getLegConfiguration(userMessage, MSHRole.SENDING, ProcessingType.PUSH)).thenReturn(legConfiguration);
+        when(pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH)).thenReturn(exchangeConfig);
+        when(pModeProvider.getLegConfigurationByName("leg1")).thenReturn(legConfiguration);
         when(userMessageLog.getScheduled()).thenReturn(null);
 
         retryService.doEnqueueMessage(messageEntityId);
@@ -155,11 +158,14 @@ public class RetryDefaultServiceTest {
     }
 
     @Test
-    public void getLegConfigurationCachesMatchingMessagesAndDistinguishesDifferentRoutes(@Mock UserMessageLog userMessageLog) throws EbMS3Exception {
+    public void getLegConfigurationCachesMatchingStaticReceiverMessagesAndDistinguishesDifferentRoutes(@Mock UserMessageLog userMessageLog) throws EbMS3Exception {
         LegConfiguration legA = new LegConfiguration();
         legA.setName("legA");
         LegConfiguration legB = new LegConfiguration();
         legB.setName("legB");
+        Party staticReceiver = buildParty("red_gw", false);
+        MessageExchangeConfiguration exchangeA = new MessageExchangeConfiguration("agree1", "blue_gw", "red_gw", "service", "TC1Leg1", "legA", "mpc");
+        MessageExchangeConfiguration exchangeB = new MessageExchangeConfiguration("agree1", "blue_gw", "red_gw", "service", "TC1Leg2", "legB", "mpc");
 
         UserMessage msg1 = buildUserMessage("msg-1", "domibus-blue", "urn:type", "http://role/init",
                 "domibus-red", "urn:type", "http://role/resp",
@@ -174,22 +180,29 @@ public class RetryDefaultServiceTest {
         RetryJobContext.set(new RetryJobContext.RetryLegCache());
 
         when(userMessageLog.getProcessingType()).thenReturn(ProcessingType.PUSH);
-        when(pModeProvider.getLegConfiguration(same(msg1), eq(MSHRole.SENDING), eq(ProcessingType.PUSH))).thenReturn(legA);
-        when(pModeProvider.getLegConfiguration(same(msg3DifferentAction), eq(MSHRole.SENDING), eq(ProcessingType.PUSH))).thenReturn(legB);
+        when(pModeProvider.findUserMessageExchangeContext(same(msg1), eq(MSHRole.SENDING), eq(ProcessingType.PUSH))).thenReturn(exchangeA);
+        when(pModeProvider.findUserMessageExchangeContext(same(msg3DifferentAction), eq(MSHRole.SENDING), eq(ProcessingType.PUSH))).thenReturn(exchangeB);
+        when(pModeProvider.getLegConfigurationByName("legA")).thenReturn(legA);
+        when(pModeProvider.getLegConfigurationByName("legB")).thenReturn(legB);
+        when(pModeProvider.getPartyByName("red_gw")).thenReturn(staticReceiver);
 
         assertSame(legA, retryService.getLegConfiguration(msg1, userMessageLog));
         assertSame(legA, retryService.getLegConfiguration(msg2SameCaseInsensitive, userMessageLog));
         assertSame(legB, retryService.getLegConfiguration(msg3DifferentAction, userMessageLog));
 
-        verify(pModeProvider, times(1)).getLegConfiguration(same(msg1), eq(MSHRole.SENDING), eq(ProcessingType.PUSH));
-        verify(pModeProvider, times(1)).getLegConfiguration(same(msg3DifferentAction), eq(MSHRole.SENDING), eq(ProcessingType.PUSH));
+        verify(pModeProvider, times(1)).findUserMessageExchangeContext(same(msg1), eq(MSHRole.SENDING), eq(ProcessingType.PUSH));
+        verify(pModeProvider, times(1)).findUserMessageExchangeContext(same(msg3DifferentAction), eq(MSHRole.SENDING), eq(ProcessingType.PUSH));
+        verify(pModeProvider, times(1)).getLegConfigurationByName("legA");
+        verify(pModeProvider, times(1)).getLegConfigurationByName("legB");
+        verify(pModeProvider, times(2)).getPartyByName("red_gw");
         verifyNoMoreInteractions(pModeProvider);
     }
 
     @Test
-    @Disabled("We know dynamic discovery is not used in the retry worker path at Taxud; kept this test as reference if we port these changes to 5.2+")
-    public void getLegConfigurationDoesNotCacheNullOrMutatedDynamicDiscoveryMessages(@Mock UserMessageLog userMessageLog,
-                                                                                     @Mock LegConfiguration discoveredLeg) throws EbMS3Exception {
+    public void getLegConfigurationDoesNotCacheNullDynamicReceiverOrMutatedMessages(@Mock UserMessageLog userMessageLog,
+                                                                                   @Mock LegConfiguration discoveredLeg,
+                                                                                   @Mock LegConfiguration dynamicLeg,
+                                                                                   @Mock LegConfiguration vanishedPartyLeg) throws EbMS3Exception {
         UserMessage invalidMsg1 = buildUserMessage("bad-1", "domibus-blue", "urn:type", "http://role/init",
                 "unknown", "urn:type", "http://role/resp",
                 "bdx:noprocess", "tc1", "TC1Leg1", null, "ignoredTypeWhenEmpty", "http://mpc/default");
@@ -202,21 +215,42 @@ public class RetryDefaultServiceTest {
         UserMessage reDiscoveredMsg = buildUserMessage("ddc-2", "domibus-blue", "urn:type", "http://role/init",
                 "stale-party", "urn:type", "http://role/resp",
                 "bdx:noprocess", "tc1", "TC1Leg1", null, null, "http://mpc/default");
+        UserMessage dynamicReceiverMsg1 = buildUserMessage("dyn-1", "domibus-blue", "urn:type", "http://role/init",
+                "dynamic-party", "urn:type", "http://role/resp",
+                "bdx:noprocess", "tc1", "TC1Leg1", null, null, "http://mpc/default");
+        UserMessage dynamicReceiverMsg2 = buildUserMessage("dyn-2", "domibus-blue", "urn:type", "http://role/init",
+                "dynamic-party", "urn:type", "http://role/resp",
+                "bdx:noprocess", "tc1", "TC1Leg1", null, null, "http://mpc/default");
+        UserMessage vanishedPartyMsg = buildUserMessage("vanished-1", "domibus-blue", "urn:type", "http://role/init",
+                "vanished-party", "urn:type", "http://role/resp",
+                "bdx:noprocess", "tc1", "TC1Leg1", null, null, "http://mpc/default");
+
+        MessageExchangeConfiguration discoveredExchange = new MessageExchangeConfiguration(null, "blue_gw", "fresh_gw", "service", "TC1Leg1", "discoveredLeg", "mpc");
+        MessageExchangeConfiguration dynamicExchange = new MessageExchangeConfiguration(null, "blue_gw", "dynamic_gw", "service", "TC1Leg1", "dynamicLeg", "mpc");
+        MessageExchangeConfiguration vanishedExchange = new MessageExchangeConfiguration(null, "blue_gw", "vanished_gw", "service", "TC1Leg1", "vanishedLeg", "mpc");
 
         RetryJobContext.set(new RetryJobContext.RetryLegCache());
 
         when(userMessageLog.getProcessingType()).thenReturn(ProcessingType.PUSH);
-        when(pModeProvider.getLegConfiguration(same(invalidMsg1), eq(MSHRole.SENDING), eq(ProcessingType.PUSH))).thenReturn(null);
-        when(pModeProvider.getLegConfiguration(same(invalidMsg2), eq(MSHRole.SENDING), eq(ProcessingType.PUSH))).thenReturn(null);
-        when(pModeProvider.getLegConfiguration(same(preDiscoveryMsg), eq(MSHRole.SENDING), eq(ProcessingType.PUSH))).thenReturn(discoveredLeg);
-        when(pModeProvider.getLegConfiguration(same(reDiscoveredMsg), eq(MSHRole.SENDING), eq(ProcessingType.PUSH))).thenAnswer(invocation -> {
+        when(pModeProvider.findUserMessageExchangeContext(same(invalidMsg1), eq(MSHRole.SENDING), eq(ProcessingType.PUSH))).thenReturn(null);
+        when(pModeProvider.findUserMessageExchangeContext(same(invalidMsg2), eq(MSHRole.SENDING), eq(ProcessingType.PUSH))).thenReturn(null);
+        when(pModeProvider.findUserMessageExchangeContext(same(preDiscoveryMsg), eq(MSHRole.SENDING), eq(ProcessingType.PUSH))).thenReturn(discoveredExchange);
+        when(pModeProvider.findUserMessageExchangeContext(same(reDiscoveredMsg), eq(MSHRole.SENDING), eq(ProcessingType.PUSH))).thenAnswer(invocation -> {
             UserMessage msg = invocation.getArgument(0);
             PartyId newPartyId = new PartyId();
             newPartyId.setValue("fresh-party");
             newPartyId.setType("urn:type");
             msg.getPartyInfo().getTo().setToPartyId(newPartyId);
-            return discoveredLeg;
+            return discoveredExchange;
         });
+        when(pModeProvider.findUserMessageExchangeContext(same(dynamicReceiverMsg1), eq(MSHRole.SENDING), eq(ProcessingType.PUSH))).thenReturn(dynamicExchange);
+        when(pModeProvider.findUserMessageExchangeContext(same(dynamicReceiverMsg2), eq(MSHRole.SENDING), eq(ProcessingType.PUSH))).thenReturn(dynamicExchange);
+        when(pModeProvider.findUserMessageExchangeContext(same(vanishedPartyMsg), eq(MSHRole.SENDING), eq(ProcessingType.PUSH))).thenReturn(vanishedExchange);
+        when(pModeProvider.getLegConfigurationByName("discoveredLeg")).thenReturn(discoveredLeg);
+        when(pModeProvider.getLegConfigurationByName("dynamicLeg")).thenReturn(dynamicLeg);
+        when(pModeProvider.getLegConfigurationByName("vanishedLeg")).thenReturn(vanishedPartyLeg);
+        when(pModeProvider.getPartyByName("dynamic_gw")).thenReturn(buildParty("dynamic_gw", true));
+        when(pModeProvider.getPartyByName("vanished_gw")).thenReturn(null);
 
         // Same normalized key when agreement value is empty/null (type ignored), and null result is not cached
         assertEquals(RetryJobContext.MessageRoutingKey.from(invalidMsg1), RetryJobContext.MessageRoutingKey.from(invalidMsg2));
@@ -228,13 +262,29 @@ public class RetryDefaultServiceTest {
 
         // Message whose To party was rewritten during Dynamic Discovery is not cached under its stale key
         assertSame(discoveredLeg, retryService.getLegConfiguration(reDiscoveredMsg, userMessageLog));
+
+        // Dynamic receiver party is not cached, so subsequent messages with the same routing key still resolve through PModeProvider
+        assertSame(dynamicLeg, retryService.getLegConfiguration(dynamicReceiverMsg1, userMessageLog));
+        assertSame(dynamicLeg, retryService.getLegConfiguration(dynamicReceiverMsg2, userMessageLog));
+
+        // Receiver party missing from PMode at cache-eligibility check is not cached
+        assertSame(vanishedPartyLeg, retryService.getLegConfiguration(vanishedPartyMsg, userMessageLog));
+
         assertTrue(RetryJobContext.get().cache.isEmpty());
         assertFalse(RetryJobContext.MessageRoutingKey.from(invalidMsg1).equals("notAKey"));
 
-        verify(pModeProvider, times(1)).getLegConfiguration(same(invalidMsg1), eq(MSHRole.SENDING), eq(ProcessingType.PUSH));
-        verify(pModeProvider, times(1)).getLegConfiguration(same(invalidMsg2), eq(MSHRole.SENDING), eq(ProcessingType.PUSH));
-        verify(pModeProvider, times(1)).getLegConfiguration(same(preDiscoveryMsg), eq(MSHRole.SENDING), eq(ProcessingType.PUSH));
-        verify(pModeProvider, times(1)).getLegConfiguration(same(reDiscoveredMsg), eq(MSHRole.SENDING), eq(ProcessingType.PUSH));
+        verify(pModeProvider, times(1)).findUserMessageExchangeContext(same(invalidMsg1), eq(MSHRole.SENDING), eq(ProcessingType.PUSH));
+        verify(pModeProvider, times(1)).findUserMessageExchangeContext(same(invalidMsg2), eq(MSHRole.SENDING), eq(ProcessingType.PUSH));
+        verify(pModeProvider, times(1)).findUserMessageExchangeContext(same(preDiscoveryMsg), eq(MSHRole.SENDING), eq(ProcessingType.PUSH));
+        verify(pModeProvider, times(1)).findUserMessageExchangeContext(same(reDiscoveredMsg), eq(MSHRole.SENDING), eq(ProcessingType.PUSH));
+        verify(pModeProvider, times(1)).findUserMessageExchangeContext(same(dynamicReceiverMsg1), eq(MSHRole.SENDING), eq(ProcessingType.PUSH));
+        verify(pModeProvider, times(1)).findUserMessageExchangeContext(same(dynamicReceiverMsg2), eq(MSHRole.SENDING), eq(ProcessingType.PUSH));
+        verify(pModeProvider, times(1)).findUserMessageExchangeContext(same(vanishedPartyMsg), eq(MSHRole.SENDING), eq(ProcessingType.PUSH));
+        verify(pModeProvider, times(2)).getLegConfigurationByName("discoveredLeg");
+        verify(pModeProvider, times(2)).getLegConfigurationByName("dynamicLeg");
+        verify(pModeProvider, times(1)).getLegConfigurationByName("vanishedLeg");
+        verify(pModeProvider, times(2)).getPartyByName("dynamic_gw");
+        verify(pModeProvider, times(1)).getPartyByName("vanished_gw");
         verifyNoMoreInteractions(pModeProvider);
     }
 
@@ -247,12 +297,16 @@ public class RetryDefaultServiceTest {
         LegConfiguration refreshedLeg = new LegConfiguration();
         LegConfiguration uncachedLeg = new LegConfiguration();
         LegConfiguration nextExecutionLeg = new LegConfiguration();
+        MessageExchangeConfiguration exchangeConfig = new MessageExchangeConfiguration(null, "blue_gw", "red_gw", "service", "TC1Leg1", "leg1", "mpc");
+        Party staticReceiver = buildParty("red_gw", false);
         RetryJobContext.RetryLegCache holder = new RetryJobContext.RetryLegCache();
         RetryJobContext.set(holder);
 
         when(userMessageLog.getProcessingType()).thenReturn(ProcessingType.PUSH);
-        when(pModeProvider.getLegConfiguration(message, MSHRole.SENDING, ProcessingType.PUSH))
+        when(pModeProvider.findUserMessageExchangeContext(message, MSHRole.SENDING, ProcessingType.PUSH)).thenReturn(exchangeConfig);
+        when(pModeProvider.getLegConfigurationByName("leg1"))
                 .thenReturn(originalLeg, refreshedLeg, uncachedLeg, uncachedLeg, uncachedLeg, uncachedLeg, nextExecutionLeg);
+        when(pModeProvider.getPartyByName("red_gw")).thenReturn(staticReceiver);
 
         assertSame(originalLeg, retryService.getLegConfiguration(message, userMessageLog));
         assertSame(originalLeg, retryService.getLegConfiguration(message, userMessageLog));
@@ -269,7 +323,17 @@ public class RetryDefaultServiceTest {
         assertSame(nextExecutionLeg, retryService.getLegConfiguration(message, userMessageLog));
         assertSame(nextExecutionLeg, retryService.getLegConfiguration(message, userMessageLog));
 
-        verify(pModeProvider, times(7)).getLegConfiguration(message, MSHRole.SENDING, ProcessingType.PUSH);
+        verify(pModeProvider, times(7)).findUserMessageExchangeContext(message, MSHRole.SENDING, ProcessingType.PUSH);
+        verify(pModeProvider, times(7)).getLegConfigurationByName("leg1");
+        verify(pModeProvider, times(3)).getPartyByName("red_gw");
+        verifyNoMoreInteractions(pModeProvider);
+    }
+
+    private Party buildParty(String name, boolean dynamic) {
+        Party party = new Party();
+        party.setName(name);
+        party.setDynamic(dynamic);
+        return party;
     }
 
     private UserMessage buildUserMessage(String messageId,

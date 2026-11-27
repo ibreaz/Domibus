@@ -288,7 +288,7 @@ public class CertificateDaoImplIT extends AbstractTomcatTestIT {
             });
             final PKIUtil pkiUtil = new PKIUtil();
             final X509Certificate certificateParty1 = pkiUtil.createCertificateWithSubject(BigInteger.valueOf(111), "CN=" + certificateAlias1 + ",OU=Domibus,O=eDelivery,C=EU");
-            dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime(finalRecipient, "endpointUrl1", certificateAlias1, "partyType", Arrays.asList("processes"), certificateAlias1, certificateParty1, DynamicDiscoveryValueSource.FINAL_RECIPIENT, null);
+            dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime(finalRecipient, "endpointUrl1", certificateAlias1, "partyType", Arrays.asList("processes"), certificateAlias1, certificateParty1, DynamicDiscoveryValueSource.FINAL_RECIPIENT, null, null);
 
             assertEquals(originalCertificateCount + 3, certificateDao.findAll().size());
             final List<Certificate> imminentExpirationCertificates = certificateDao.findImminentExpirationToNotifyAsAlert(getDate(notification), getDate(localDateTime), getDate(offset));

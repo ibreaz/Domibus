@@ -5,6 +5,7 @@
             <subsystem name="webservices" />
             <subsystem name="jaxrs" />
             <subsystem name="jsf"/>
+            <subsystem name="jpa" />
         </exclude-subsystems>
 
         <dependencies>

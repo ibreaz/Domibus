@@ -1,27 +1,31 @@
 package eu.domibus.core.plugin.handler;
 
-import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
-import com.github.tomakehurst.wiremock.junit5.WireMockTest;
+import com.github.tomakehurst.wiremock.WireMockServer;
 import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.model.*;
+import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pki.KeystorePersistenceInfo;
 import eu.domibus.api.pki.KeystorePersistenceService;
-import eu.domibus.api.pki.SecurityProfileService;
+import eu.domibus.api.pki.MultiDomainCryptoService;
+import eu.domibus.api.pmode.PModeArchiveInfo;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.util.xml.XMLUtil;
 import eu.domibus.common.MessageEvent;
 import eu.domibus.common.MessageSendSuccessEvent;
 import eu.domibus.common.NotificationType;
 import eu.domibus.common.PayloadSubmittedEvent;
 import eu.domibus.common.model.configuration.Reliability;
 import eu.domibus.core.ebms3.sender.ResponseResult;
-import eu.domibus.core.ebms3.sender.client.DispatchClientProvider;
 import eu.domibus.core.ebms3.sender.client.MSHDispatcher;
 import eu.domibus.core.message.MessagesLogServiceImpl;
 import eu.domibus.core.message.UserMessageDao;
+import eu.domibus.core.message.nonrepudiation.NonRepudiationChecker;
+import eu.domibus.core.message.receipt.AS4ReceiptService;
 import eu.domibus.core.message.reliability.ReliabilityChecker;
 import eu.domibus.core.plugin.BackendConnectorProvider;
+import eu.domibus.core.util.MessageUtil;
 import eu.domibus.messaging.MessageConstants;
 import eu.domibus.plugin.BackendConnector;
 import eu.domibus.plugin.Submission;
@@ -30,6 +34,7 @@ import eu.domibus.test.common.BackendConnectorMock;
 import eu.domibus.test.common.SubmissionUtil;
 import eu.domibus.test.common.pkcs11.MockPkcs11Provider;
 import jakarta.xml.soap.SOAPMessage;
+import org.apache.wss4j.common.crypto.Merlin;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,7 +42,11 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.config.AutowireCapableBeanFactory;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.util.AopTestUtils;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Collections;
@@ -46,6 +55,9 @@ import java.util.HashMap;
 import java.util.UUID;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.*;
+import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
+import static eu.domibus.test.common.DomibusMTDomains.DOMAIN_RED;
+import static eu.domibus.test.common.DomibusMTDomains.getDomain;
 import static eu.domibus.test.common.SubmissionUtil.DOMIBUS_BLUE;
 import static eu.domibus.test.common.SubmissionUtil.DOMIBUS_RED;
 import static org.junit.jupiter.api.Assertions.*;
@@ -74,7 +86,6 @@ import static org.mockito.Mockito.when;
         "default.domibus.security.keystore.password=" + MockPkcs11Provider.KEYSTORE_PASSWORD,
         "default.domibus.security.key.private.alias=blue_gw"
 })
-@WireMockTest
 class MessageSubmitterHsmIT extends AbstractTomcatTestIT {
 
     static {
@@ -115,10 +126,24 @@ class MessageSubmitterHsmIT extends AbstractTomcatTestIT {
     ReliabilityChecker reliabilityChecker;
 
     @Autowired
-    DispatchClientProvider dispatchClientProvider;
+    AutowireCapableBeanFactory beanFactory;
 
     @Autowired
-    SecurityProfileService securityProfileService;
+    AS4ReceiptService receiptService;
+
+    @Autowired
+    MessageUtil messageUtil;
+
+    @Autowired
+    XMLUtil xmlUtil;
+
+    @Autowired
+    MultiDomainCryptoService multiDomainCryptoService;
+
+    // The shared IT context makes NonRepudiationCheckerMock primary.
+    @Autowired
+    @Qualifier("nonRepudiationCheckerImpl")
+    NonRepudiationChecker productionNonRepudiationChecker;
 
     @SuppressWarnings("rawtypes")
     BackendConnector backendConnector = Mockito.mock(BackendConnector.class);
@@ -207,48 +232,71 @@ class MessageSubmitterHsmIT extends AbstractTomcatTestIT {
     }
 
     @Test
-    void messageSendSuccessWithHsmVerifyingSenderCertificateAndSigning(WireMockRuntimeInfo wmRuntimeInfo) throws Exception {
-        //given
-        Object savedJmsManagerField = itTestsService.modifyJmsManagerToSubmitUserMessage();
+    void messageSendSuccessWithHsmVerifyingSenderCertificateAndSigning() throws Exception {
+        PModeArchiveInfo originalPmode = pModeProvider.getCurrentPmode();
+        byte[] originalPmodeBytes = originalPmode == null ? null : pModeProvider.getPModeFile(originalPmode.getId());
+        Domain receiverDomain = getDomain(DOMAIN_RED);
+        String signingAlias = domibusPropertyProvider.getProperty(receiverDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS);
+        Merlin signingCrypto = new Merlin();
+        signingCrypto.setKeyStore(multiDomainCryptoService.getKeyStore(receiverDomain));
+        SignedAs4ReceiptTransformer receiptTransformer = new SignedAs4ReceiptTransformer(
+                receiptService, messageUtil, xmlUtil, domainTaskExecutor, receiverDomain,
+                SecurityContextHolder.getContext().getAuthentication(), signingCrypto, signingAlias,
+                multiDomainCryptoService.getPrivateKeyPassword(receiverDomain, signingAlias));
+        WireMockServer receiver = new WireMockServer(wireMockConfig().dynamicPort().extensions(receiptTransformer));
 
-        String as4Response = getAS4Response("validAS4Response.xml");
-        stubFor(post(urlEqualTo("/domibus/services/msh"))
-                .willReturn(aResponse()
-                        .withStatus(200)
-                        .withHeader("Content-Type", "application/soap+xml")
-                        .withBody(as4Response)));
-
-        uploadPMode(wmRuntimeInfo.getHttpPort());
-
-        when(reliabilityChecker.check(any(SOAPMessage.class), any(SOAPMessage.class), any(ResponseResult.class), any(Reliability.class)))
-                .thenReturn(ReliabilityChecker.CheckResult.OK);
-
-        //delegate the mock MSHDispatcher to a real instance so CXF/WSS4J signing executes
-        MSHDispatcher realDispatcher = new MSHDispatcher();
-        ReflectionTestUtils.setField(realDispatcher, "dispatchClientProvider", dispatchClientProvider);
-        ReflectionTestUtils.setField(realDispatcher, "domibusPropertyProvider", domibusPropertyProvider);
-        ReflectionTestUtils.setField(realDispatcher, "domainContextProvider", domainContextProvider);
-        ReflectionTestUtils.setField(realDispatcher, "securityProfileService", securityProfileService);
-        doAnswer(invoc -> realDispatcher.dispatch(
-                    invoc.getArgument(0), invoc.getArgument(1), invoc.getArgument(2),
-                    invoc.getArgument(3), invoc.getArgument(4), invoc.getArgument(5)
-                )
-        ).when(mshDispatcher).dispatch(any(), anyString(), anyBoolean(), any(), any(), anyString());
-
+        MSHDispatcher realDispatcher = beanFactory.createBean(MSHDispatcher.class);
+        ReliabilityChecker realReliabilityChecker = beanFactory.createBean(ReliabilityChecker.class);
+        Object reliabilityTarget = AopTestUtils.getUltimateTargetObject(realReliabilityChecker);
+        ReflectionTestUtils.setField(reliabilityTarget, "nonRepudiationChecker", productionNonRepudiationChecker);
+        MSHDispatcher dispatcherMock = AopTestUtils.getUltimateTargetObject(mshDispatcher);
+        ReliabilityChecker reliabilityMock = AopTestUtils.getUltimateTargetObject(reliabilityChecker);
         Submission submission = submissionUtil.createSubmission();
-        //when
-        final String messageId = messageSubmitter.submitMessage(submission, BackendConnectorMock.BACKEND_CONNECTOR_NAME).getAs4MessageId();
+        submission.setMessageId(UUID.randomUUID() + "@domibus.eu");
+        Object savedJmsManagerField = itTestsService.modifyJmsManagerToSubmitUserMessage();
+        try {
+            receiver.start();
+            receiver.stubFor(post(urlEqualTo("/domibus/services/msh"))
+                    .willReturn(aResponse().withTransformers(SignedAs4ReceiptTransformer.NAME)));
+            uploadPMode(receiver.port());
 
-        //then: WireMock received a signed SOAP message using the HSM keystore's blue_gw certificate
-        verify(1, postRequestedFor(urlEqualTo("/domibus/services/msh"))
-                .withRequestBody(containing("ds:Signature"))
-                .withRequestBody(containing("ds:SignatureValue"))
-                .withRequestBody(containing("CN=blue_gw")));
+            // Keep the shared Spring proxies while delegating their mocks to real, wired collaborators.
+            doAnswer(invoc -> realDispatcher.dispatch(invoc.getArgument(0), invoc.getArgument(1), invoc.getArgument(2),
+                    invoc.getArgument(3), invoc.getArgument(4), invoc.getArgument(5)))
+                    .when(dispatcherMock).dispatch(any(), anyString(), anyBoolean(), any(), any(), anyString());
+            doAnswer(invoc -> realReliabilityChecker.check(invoc.getArgument(0), invoc.getArgument(1),
+                    invoc.getArgument(2), invoc.getArgument(3)))
+                    .when(reliabilityMock).check(any(SOAPMessage.class), any(SOAPMessage.class), any(ResponseResult.class), any(Reliability.class));
 
-        // cleanup
-        Mockito.reset(mshDispatcher);
-        itTestsService.resetBackJmsManager(savedJmsManagerField);
-        itTestsService.deleteAllMessages(messageId);
+            String messageId = messageSubmitter.submitMessage(submission, BackendConnectorMock.BACKEND_CONNECTOR_NAME).getAs4MessageId();
+            assertEquals(submission.getMessageId(), messageId);
+            receiver.verify(1, postRequestedFor(urlEqualTo("/domibus/services/msh"))
+                    .withRequestBody(containing("ds:Signature"))
+                    .withRequestBody(containing("ds:SignatureValue"))
+                    .withRequestBody(containing("CN=blue_gw")));
+            ArgumentCaptor<ResponseResult> responseCaptor = ArgumentCaptor.forClass(ResponseResult.class);
+            Mockito.verify(reliabilityMock).check(any(SOAPMessage.class), any(SOAPMessage.class), responseCaptor.capture(), any(Reliability.class));
+            assertEquals(messageId, responseCaptor.getValue().getResponseMessaging().getSignalMessage().getMessageInfo().getRefToMessageId());
+            assertUserMessageAndUserMessageLogAfterSubmission(messageId, submission, DOMIBUS_BLUE, DOMIBUS_RED, null);
+        } finally {
+            assertAll("Restore the sender and stop the receipt receiver",
+                    () -> Mockito.reset(dispatcherMock, reliabilityMock),
+                    () -> itTestsService.resetBackJmsManager(savedJmsManagerField),
+                    () -> itTestsService.deleteAllMessages(submission.getMessageId()),
+                    () -> {
+                        if (originalPmodeBytes == null) {
+                            deleteCurrentPMode();
+                            pModeProvider.invalidateConfiguration();
+                            assertNull(pModeProvider.getCurrentPmode());
+                        } else {
+                            pModeProvider.updatePModes(originalPmodeBytes, "Restore PMode after signed receipt IT");
+                            assertArrayEquals(originalPmodeBytes, pModeProvider.getPModeFile(pModeProvider.getCurrentPmode().getId()));
+                        }
+                    },
+                    receiver::stop,
+                    () -> beanFactory.destroyBean(realDispatcher),
+                    () -> beanFactory.destroyBean(realReliabilityChecker));
+        }
     }
 
 }

@@ -84,6 +84,9 @@ public abstract class AbstractDynamicDiscoveryService implements DynamicDiscover
     private PartyToLookupKeyProvider partyToLookupKeyProvider;
 
     @Autowired
+    private FinalRecipientLookupKeyProvider finalRecipientLookupKeyProvider;
+
+    @Autowired
     DateUtil dateUtil;
 
     @Autowired
@@ -565,22 +568,16 @@ public abstract class AbstractDynamicDiscoveryService implements DynamicDiscover
 
 
     /**
-     * Method returns cache key for dynamic discovery lookup when using final recipient.
+     * Method returns cache key for dynamic discovery lookup when using final recipient: the readable lookup
+     * context of the message, built from the domain, participantId, participantIdScheme, documentId, processId
+     * and processIdScheme. The same context is passed to the lookup persistence, which stores it with its digest
+     * as the key of the lookup, so the cached SMP result and the stored URL belong to the same context.
      *
-     * @param userMessage
-     * @return cache key in the legacy FINAL_RECIPIENT format
+     * @param userMessage message whose final recipient is looked up
+     * @return readable FINAL_RECIPIENT lookup context
      */
     protected String getFinalRecipientLookupKeyForDynamicDiscovery(UserMessage userMessage) {
-        final String finalRecipientValue = userMessageServiceHelper.getFinalRecipientValue(userMessage);
-        final String finalRecipientType = userMessageServiceHelper.getFinalRecipientType(userMessage);
-
-        // Cache key: domain + participantId + participantIdScheme + documentId + processId + processIdScheme.
-        return domainProvider.getCurrentDomain().getCode() +
-                finalRecipientValue +
-                finalRecipientType +
-                userMessage.getActionValue() +
-                userMessage.getService().getValue() +
-                userMessage.getService().getType();
+        return finalRecipientLookupKeyProvider.getLookupContext(userMessage);
     }
 
     protected List<DNSLookupType> getDnsLookupTypes() {

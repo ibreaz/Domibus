@@ -99,6 +99,9 @@ public class InternalJMSManagerWeblogic implements InternalJMSManager {
     @Autowired
     private JMXTemplate jmxTemplate;
 
+    @Autowired
+    private QueueCountJmxConnection queueCountJmxConnection;
+
     @Resource(name = "jmsSender")
     private JmsOperations jmsSender;
 
@@ -236,7 +239,7 @@ public class InternalJMSManagerWeblogic implements InternalJMSManager {
      */
     @Override
     public long getDestinationCount(InternalJMSDestination internalJMSDestination) {
-        return jmxTemplate.query(
+        return queueCountJmxConnection.read(
                 new JMXOperation() {
                     @Override
                     public Long execute(MBeanServerConnection mbsc) {

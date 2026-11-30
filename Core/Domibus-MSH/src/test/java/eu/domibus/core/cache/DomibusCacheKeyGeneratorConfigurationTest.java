@@ -15,6 +15,7 @@ import java.lang.reflect.Method;
 import java.math.BigInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 
@@ -49,12 +50,27 @@ class DomibusCacheKeyGeneratorConfigurationTest {
 
     @Test
     void explicitCacheKeyGeneratorUsesLegacyKeyValue() throws Exception {
-        DomibusCacheKey cacheKey = new DomibusCacheKey.CertificateValidation("domain1", "certificateAlias");
+        DomibusCacheKey cacheKey = new DomibusCacheKey.CertificateValidation("domain1", "certificateAlias", "fingerprint");
 
         Object key = configuration.explicitCacheKeyGenerator().generate(
                 this, cacheMethod("multipleArguments", Object.class, Object.class), cacheKey, "ignored");
 
-        assertEquals("domain1certificateAlias", key);
+        assertEquals("domain1certificateAliasfingerprint", key);
+    }
+
+    /**
+     * The validation result of a certificate must not be reused after the certificate is replaced under the same
+     * alias, so the key differs when the fingerprint differs, and when the alias holds no certificate.
+     */
+    @Test
+    void certificateValidationKeyIdentifiesTheCertificateOfTheAlias() {
+        final String keyOfPreviousCertificate = new DomibusCacheKey.CertificateValidation("domain1", "certificateAlias", "previousFingerprint").getValue();
+        final String keyOfRenewedCertificate = new DomibusCacheKey.CertificateValidation("domain1", "certificateAlias", "renewedFingerprint").getValue();
+        final String keyWithoutCertificate = new DomibusCacheKey.CertificateValidation("domain1", "certificateAlias", null).getValue();
+
+        assertEquals("domain1certificateAliaspreviousFingerprint", keyOfPreviousCertificate);
+        assertNotEquals(keyOfPreviousCertificate, keyOfRenewedCertificate);
+        assertNotEquals(keyOfPreviousCertificate, keyWithoutCertificate);
     }
 
     @Test
@@ -70,8 +86,6 @@ class DomibusCacheKeyGeneratorConfigurationTest {
     void explicitCacheKeysPreserveLegacyKeyFormats() {
         assertEquals("123https://ocsp.exampleCN=issuer",
                 new DomibusCacheKey.Ocsp(BigInteger.valueOf(123), "https://ocsp.example", "CN=issuer").getValue());
-        assertEquals("domain1certificateAlias",
-                new DomibusCacheKey.CertificateValidation("domain1", "certificateAlias").getValue());
         assertEquals("domain1PAYLOAD",
                 new DomibusCacheKey.EncryptionKey("domain1", EncryptionUsage.PAYLOAD).getValue());
         assertEquals("domain1https://endpoint.exampletruepModeKeyrsa",

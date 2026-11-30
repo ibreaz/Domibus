@@ -198,14 +198,37 @@ public class MultiDomainCryptoServiceImpl implements MultiDomainCryptoService {
         return domainCertificateProvider.getCrypto();
     }
 
+    /**
+     * Validates the certificate chain of the truststore alias and caches the result for the certificate the alias
+     * holds at that moment. When the certificate is replaced under the same alias, for example by dynamic discovery
+     * after a renewal, the new certificate is validated itself and the result of the previous one is not reused.
+     * This holds on every cluster node, without evicting the cache when the truststore changes.
+     */
     @Override
     public boolean isCertificateChainValid(Domain domain, String alias) throws DomibusCertificateException {
+        final DomainCryptoService domainCertificateProvider = getDomainCertificateProvider(domain);
+        final String certificateFingerprint = getTruststoreCertificateFingerprint(domainCertificateProvider, alias);
         DomibusCacheKey.CertificateValidation cacheKey =
-                new DomibusCacheKey.CertificateValidation(domain.getCode(), alias);
-        return domibusCacheService.getCertificateValidationResult(cacheKey, () -> {
-            final DomainCryptoService domainCertificateProvider = getDomainCertificateProvider(domain);
-            return domainCertificateProvider.isCertificateChainValid(alias);
-        });
+                new DomibusCacheKey.CertificateValidation(domain.getCode(), alias, certificateFingerprint);
+        return domibusCacheService.getCertificateValidationResult(cacheKey, () -> domainCertificateProvider.isCertificateChainValid(alias));
+    }
+
+    /**
+     * Returns the SHA-256 fingerprint of the certificate that the truststore holds under the alias, or null when
+     * the alias holds no certificate; the validation itself then reports the missing alias.
+     */
+    private String getTruststoreCertificateFingerprint(DomainCryptoService domainCertificateProvider, String alias) {
+        final X509Certificate certificate;
+        try {
+            certificate = domainCertificateProvider.getCertificateFromTrustStore(alias);
+        } catch (KeyStoreException e) {
+            throw new DomibusCertificateException("Could not read the certificate [" + alias + "] from the truststore", e);
+        }
+        if (certificate == null) {
+            LOG.debug("The truststore holds no certificate under alias [{}]: the validation result has no certificate fingerprint", alias);
+            return null;
+        }
+        return certificateService.extractFingerprints(certificate);
     }
 
     @Override

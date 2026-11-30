@@ -54,11 +54,11 @@ public class To {
 
         if (o == null || getClass() != o.getClass()) return false;
 
-        From from = (From) o;
+        To to = (To) o;
 
         return new EqualsBuilder()
-                .append(toPartyId, from.fromPartyId)
-                .append(toRole, from.fromRole)
+                .append(toPartyId, to.toPartyId)
+                .append(toRole, to.toRole)
                 .isEquals();
     }
 

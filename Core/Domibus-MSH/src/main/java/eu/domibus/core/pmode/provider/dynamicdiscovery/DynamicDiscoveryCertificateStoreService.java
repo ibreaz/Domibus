@@ -15,13 +15,15 @@ import eu.domibus.logging.DomibusLoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.security.cert.X509Certificate;
+import java.util.List;
 import java.util.Map;
 
 /**
  * Installs discovered certificates using the effective sending profile and its purpose-specific aliases.
  * Extracted from {@link DynamicDiscoveryPModeProvider} to keep truststore writes separate from
  * PMode registration. The provider selects the security profile, reuses static parties unchanged and checks
- * whether certificate aliases are required by other parties or local keys.
+ * whether certificate aliases are required by other parties or local keys. The only static entries it writes
+ * are those of the shared local access point after its certificate was renewed.
  *
  * @author Ion Perpegel
  * @since 5.2.2
@@ -99,6 +101,74 @@ public class DynamicDiscoveryCertificateStoreService {
         if (added) {
             LOG.info("Added public certificate with alias [{}] to the truststore for domain [{}]", alias, currentDomain);
         }
+    }
+
+    /**
+     * Replaces the shared local access point's truststore entries after its certificate was renewed.
+     * A tenant keeps the access point's previous certificate in its truststore until this runs, so SMP
+     * publishes a certificate that differs from the entry. The entries are replaced only when, for every
+     * mismatch, an entry already exists and the SMP certificate exactly equals the certificate of the
+     * active local key pair used for that purpose. All mismatches are checked before the first write, so
+     * a partly matching SMP result changes nothing.
+     * <p>
+     * Ordering that this prevents: the keystore is renewed, one cluster node discovers the renewed SMP
+     * certificate and replaces the entry, then another node evaluates a lookup it cached before the renewal.
+     * That lookup still carries the previous certificate, which no longer equals the active local key pair
+     * certificate, so it is never written back. The caller validates the certificates afterwards and rejects
+     * the discovery when mismatches remain.
+     *
+     * @param localAccessPointName internal PMode name of the local gateway party, used for logging
+     * @param certificateMismatches required certificates that are missing or differ in the truststore
+     * @param securityProfileConfiguration effective sending profile that identifies the local private keys
+     * @param messageId triggering message, used to correlate keystore access errors
+     */
+    public void replaceRenewedLocalAccessPointCertificates(String localAccessPointName,
+                                                            List<StaticCertificateMismatch> certificateMismatches,
+                                                            SecurityProfileConfiguration securityProfileConfiguration,
+                                                            String messageId) throws EbMS3Exception {
+        if (certificateMismatches.isEmpty()) {
+            LOG.debug("Truststore certificates of the shared local access point [{}] equal the SMP certificates; nothing to replace", localAccessPointName);
+            return;
+        }
+        for (StaticCertificateMismatch mismatch : certificateMismatches) {
+            final boolean renewedLocalCertificate = isRenewedLocalKeyPairCertificate(mismatch, securityProfileConfiguration, messageId);
+            if (!renewedLocalCertificate) {
+                LOG.warn("Keeping the truststore entries of the shared local access point [{}]: the SMP [{}] certificate for alias [{}] is not a renewal of the active local key pair",
+                        localAccessPointName, mismatch.getPurpose(), mismatch.getAlias());
+                return;
+            }
+        }
+        for (StaticCertificateMismatch mismatch : certificateMismatches) {
+            LOG.info("Replacing the truststore entry [{}] of the shared local access point [{}]: the SMP [{}] certificate equals the renewed certificate of the active local key pair",
+                    mismatch.getAlias(), localAccessPointName, mismatch.getPurpose());
+            addCertificate(mismatch.getAlias(), mismatch.getDiscoveredCertificate());
+        }
+    }
+
+    /**
+     * Decides whether a mismatch is the renewal of the local certificate: the truststore still holds an
+     * entry for the alias, and the SMP certificate exactly equals the certificate of the active local key pair.
+     * A missing entry is not created here, and a certificate that merely shares the CN is not accepted.
+     */
+    private boolean isRenewedLocalKeyPairCertificate(StaticCertificateMismatch mismatch,
+                                                     SecurityProfileConfiguration securityProfileConfiguration,
+                                                     String messageId) throws EbMS3Exception {
+        if (mismatch.getTruststoreCertificate() == null) {
+            LOG.debug("Truststore alias [{}] has no certificate to replace", mismatch.getAlias());
+            return false;
+        }
+        if (mismatch.getDiscoveredCertificate() == null) {
+            LOG.debug("SMP published no [{}] certificate for alias [{}]", mismatch.getPurpose(), mismatch.getAlias());
+            return false;
+        }
+        final X509Certificate localKeyPairCertificate = certificateResolver.getLocalKeyPairCertificate(securityProfileConfiguration, mismatch.getPurpose(), messageId);
+        if (localKeyPairCertificate == null) {
+            LOG.debug("No active local key pair certificate found for purpose [{}]", mismatch.getPurpose());
+            return false;
+        }
+        final boolean sameCertificate = localKeyPairCertificate.equals(mismatch.getDiscoveredCertificate());
+        LOG.debug("SMP [{}] certificate for alias [{}] equals the active local key pair certificate: [{}]", mismatch.getPurpose(), mismatch.getAlias(), sameCertificate);
+        return sameCertificate;
     }
 
 }

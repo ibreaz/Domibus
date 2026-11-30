@@ -25,8 +25,9 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
  * child-property creation API. Every change reaches the real listener, which reloads the domain's configuration.
  * The changed properties are restored after each test, because the context is shared with all other ITs.
  * <p>
- * The limiter service itself is not a Spring bean yet, so it is built around the context's configuration
- * with a fixed clock and the storage selected by the test.
+ * The tests build their own limiter around the context's configuration, with a fixed clock and the storage
+ * they select, so quota doesn't carry over between tests. The context's own limiter is checked by
+ * {@link DomainRateLimiterServiceProviderIT}.
  *
  * @author Ionut Breaz
  */
@@ -103,7 +104,7 @@ abstract class AbstractRateLimiterIT extends AbstractTomcatTestIT {
 
     /** Registers the test limiter under the storage strategy selected by the domain properties. */
     protected ConfiguredRateLimiterService configuredService(RateLimiterStorageType storageType, RateLimiterService limiter) {
-        RateLimiterServiceProvider provider = new RateLimiterServiceProvider(Map.of(storageType, limiter));
+        FixedRateLimiterServiceProvider provider = new FixedRateLimiterServiceProvider(Map.of(storageType, limiter));
         return new ConfiguredRateLimiterService(rateLimiterConfigurationProvider, provider, domainContextProvider);
     }
 

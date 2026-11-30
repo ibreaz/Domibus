@@ -1,32 +1,21 @@
 package eu.domibus.core.ratelimit;
 
+import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.ratelimit.DomibusRateLimitException;
 import eu.domibus.api.ratelimit.RateLimiterService;
 
-import java.util.EnumMap;
-import java.util.Map;
-
-import static eu.domibus.api.ratelimit.RateLimitValidation.requireNotNull;
-
 /**
- * Selects the low-level rate limiter service for the configured storage strategy.
+ * Selects the low-level rate limiter service that keeps a domain's quota in the storage its configuration selects.
  */
-public class RateLimiterServiceProvider {
+@FunctionalInterface
+public interface RateLimiterServiceProvider {
 
-    protected final EnumMap<RateLimiterStorageType, RateLimiterService> services;
-
-    public RateLimiterServiceProvider(Map<RateLimiterStorageType, RateLimiterService> services) {
-        requireNotNull(services, "services");
-        this.services = new EnumMap<>(RateLimiterStorageType.class);
-        this.services.putAll(services);
-    }
-
-    public RateLimiterService getRateLimiterService(RateLimiterStorageType storageType) {
-        requireNotNull(storageType, "storageType");
-        final RateLimiterService rateLimiterService = services.get(storageType);
-        if (rateLimiterService == null) {
-            throw new DomibusRateLimitException("No rate limiter service configured for storage type [" + storageType.getKey() + "]");
-        }
-        return rateLimiterService;
-    }
+    /**
+     * @param domain the domain whose rules are evaluated
+     * @param configuration the domain's current rate limiter configuration, which selects the storage
+     * @return the service holding the domain's quota in the selected storage
+     * @throws DomibusRateLimitException if the selected storage can't be used; this is a configuration error,
+     *         not a storage-availability failure, so the domain's storage failure action doesn't apply
+     */
+    RateLimiterService getRateLimiterService(Domain domain, DomainRateLimiterConfiguration configuration);
 }

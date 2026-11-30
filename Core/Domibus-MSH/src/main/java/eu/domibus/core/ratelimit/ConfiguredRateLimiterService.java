@@ -12,6 +12,7 @@ import eu.domibus.api.ratelimit.RateLimitKey;
 import eu.domibus.api.ratelimit.RateLimiterService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,6 +27,7 @@ import static eu.domibus.core.ratelimit.DefaultRateLimiterService.checkInterrupt
  * and each byte rule charges its complete measured payload size. Earlier debits are retained
  * if a later rule rejects the request or requires a missing measurement.
  */
+@Service
 public class ConfiguredRateLimiterService {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(ConfiguredRateLimiterService.class);
@@ -96,7 +98,7 @@ public class ConfiguredRateLimiterService {
         }
         final RateLimitAcquisitionBudget budget = new RateLimitAcquisitionBudget(domainConfiguration.getAcquireTimeoutMillis());
         for (ResolvedRateLimitRule rule : rules) {
-            final RateLimitDecision decision = evaluateRule(rule, payloadSizeBytes, domainConfiguration, budget);
+            final RateLimitDecision decision = evaluateRule(domain, rule, payloadSizeBytes, domainConfiguration, budget);
             decisions.add(decision);
             if (!decision.isAccepted()) {
                 return RateLimiterEvaluationResult.rejected(decisions, decision);
@@ -109,7 +111,7 @@ public class ConfiguredRateLimiterService {
      * Selects the charge in this rule's units before accessing quota. Under ALLOW a classified
      * storage failure bypasses only this rule, so later rules can still reject the request.
      */
-    private RateLimitDecision evaluateRule(ResolvedRateLimitRule rule, OptionalLong payloadSizeBytes,
+    private RateLimitDecision evaluateRule(Domain domain, ResolvedRateLimitRule rule, OptionalLong payloadSizeBytes,
                                            DomainRateLimiterConfiguration domainConfiguration, RateLimitAcquisitionBudget budget) {
         // A byte rule can finish without entering the leasing service's cancellation checks.
         checkInterrupted();
@@ -125,7 +127,7 @@ public class ConfiguredRateLimiterService {
             return RateLimitDecision.accepted(storageKey, configuration.getRuleId(), 0L, 0L);
         }
 
-        final RateLimiterService rateLimiterService = rateLimiterServiceProvider.getRateLimiterService(domainConfiguration.getStorageType());
+        final RateLimiterService rateLimiterService = rateLimiterServiceProvider.getRateLimiterService(domain, domainConfiguration);
         try {
             return rateLimiterService.tryConsume(key, configuration, cost, budget);
         } catch (DomibusRateLimitStorageException failure) {

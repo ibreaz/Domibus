@@ -543,7 +543,7 @@ class RateLimiterConfigurationIT extends AbstractTomcatTestIT {
         InMemoryRateLimiterStorage storage = new InMemoryRateLimiterStorage();
         Clock clock = Clock.fixed(Instant.parse("2026-01-01T12:00:00Z"), ZoneOffset.UTC);
         ConfiguredRateLimiterService service = new ConfiguredRateLimiterService(provider,
-                new RateLimiterServiceProvider(Map.of(RateLimiterStorageType.LOCAL,
+                new FixedRateLimiterServiceProvider(Map.of(RateLimiterStorageType.LOCAL,
                         new DefaultRateLimiterService(storage, clock, 1000L))), context);
 
         RateLimitDecision first = service.tryConsume(BLUE, RateLimitDirection.RECEIVING, Map.of(), 1)
@@ -565,7 +565,7 @@ class RateLimiterConfigurationIT extends AbstractTomcatTestIT {
 
         // A separate consumer has no local lease, so its denial proves stored quota was retained too.
         ConfiguredRateLimiterService otherConsumer = new ConfiguredRateLimiterService(provider,
-                new RateLimiterServiceProvider(Map.of(RateLimiterStorageType.LOCAL,
+                new FixedRateLimiterServiceProvider(Map.of(RateLimiterStorageType.LOCAL,
                         new DefaultRateLimiterService(storage, clock, 1000L))), context);
         RateLimiterEvaluationResult denied = otherConsumer.tryConsume(BLUE, RateLimitDirection.RECEIVING, Map.of(), 1);
         assertFalse(denied.isAccepted());
@@ -586,7 +586,7 @@ class RateLimiterConfigurationIT extends AbstractTomcatTestIT {
         RateLimiterConfigurationProviderImpl provider = new RateLimiterConfigurationProviderImpl(
                 new DomainRateLimiterConfigurationProviderFactory(propertyProvider), context);
         ConfiguredRateLimiterService service = new ConfiguredRateLimiterService(provider,
-                new RateLimiterServiceProvider(Map.of(RateLimiterStorageType.LOCAL,
+                new FixedRateLimiterServiceProvider(Map.of(RateLimiterStorageType.LOCAL,
                         new DefaultRateLimiterService(new InMemoryRateLimiterStorage(),
                                 Clock.fixed(Instant.parse("2026-01-01T12:00:00Z"), ZoneOffset.UTC), 1000L))), context);
         Map<String, String> matching = Map.of("partyFrom", "domibus-blue");
@@ -653,7 +653,7 @@ class RateLimiterConfigurationIT extends AbstractTomcatTestIT {
         ReflectionTestUtils.setField(context, "domibusPropertyProvider", propertyProvider);
         RateLimiterConfigurationProviderImpl provider = new RateLimiterConfigurationProviderImpl(
                 new DomainRateLimiterConfigurationProviderFactory(propertyProvider), context);
-        return new ConfiguredRateLimiterService(provider, new RateLimiterServiceProvider(services), context);
+        return new ConfiguredRateLimiterService(provider, new FixedRateLimiterServiceProvider(services), context);
     }
 
     @Test

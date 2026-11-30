@@ -78,8 +78,7 @@ public class UnsentMessageSanitizingWorker extends DomibusQuartzJobBean {
     @Override
     protected void executeJob(JobExecutionContext context, Domain domain) throws JobExecutionException {
         LOG.debug("UnsentMessageSanitizingWorker to be executed");
-        BooleanSupplier shouldStop = () -> !isSchedulerRunning(context);
-        authUtils.runWithSecurityContext(() -> sanitize(shouldStop), "unsent_user", "unsent_password");
+        authUtils.runWithSecurityContext(() -> sanitize(shouldStopCondition(context)), "unsent_user", "unsent_password");
     }
 
     protected void sanitize(BooleanSupplier shouldStop) {
@@ -148,8 +147,8 @@ public class UnsentMessageSanitizingWorker extends DomibusQuartzJobBean {
         LOG.trace("Unsent messages {}", unsentMessageDtos);
 
         for (UserMessageLogDto unsentMessageDto : unsentMessageDtos) {
-            if (shouldStop != null && shouldStop.getAsBoolean()) {
-                LOG.info("Sanitize needs to stop now.");
+            if (shouldStop.getAsBoolean()) {
+                LOG.info("Sanitizing stuck messages needs to stop now.");
                 break;
             }
 

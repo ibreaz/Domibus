@@ -107,7 +107,7 @@ public class UpdateRetryLoggingService {
      * Set a message as failed if it has expired
      *
      * @param userMessage      The userMessage to be checked for expiration
-     * @param userMessageLog    The userMessageLog to be checked for expiration
+     * @param userMessageLog   The userMessageLog to be checked for expiration
      * @param legConfiguration
      * @return true in case the message was set as expired
      */
@@ -238,7 +238,7 @@ public class UpdateRetryLoggingService {
     }
 
     protected void updateNextAttemptAndNotify(UserMessage userMessage, LegConfiguration legConfiguration, MessageStatus messageStatus, UserMessageLog userMessageLog) {
-        updateMessageLogNextAttemptDate(legConfiguration, userMessageLog);
+        updateMessageLogNextAttemptDate(userMessage.getMessageId(), legConfiguration, userMessageLog);
         saveAndNotify(userMessage, messageStatus, userMessageLog);
     }
 
@@ -318,7 +318,7 @@ public class UpdateRetryLoggingService {
         return isExpired;
     }
 
-    public void updateMessageLogNextAttemptDate(LegConfiguration legConfiguration, UserMessageLog userMessageLog) {
+    public void updateMessageLogNextAttemptDate(String messageId, LegConfiguration legConfiguration, UserMessageLog userMessageLog) {
         Date nextAttempt = new Date();
         if (userMessageLog.getNextAttempt() != null) {
             nextAttempt = new Date(userMessageLog.getNextAttempt().getTime());
@@ -334,7 +334,7 @@ public class UpdateRetryLoggingService {
 
         Date newNextAttempt = algorithm.compute(nextAttempt, retryCount, retryTimeout, crtInterval, delayInMillis);
 
-        LOG.businessInfo(DomibusMessageCode.BUS_MSG_RETRY, userMessageLog.getSendAttempts(), userMessageLog.getSendAttemptsMax() - 1, userMessageLog.getUserMessage().getMessageId());
+        LOG.businessInfo(DomibusMessageCode.BUS_MSG_RETRY, userMessageLog.getSendAttempts(), userMessageLog.getSendAttemptsMax() - 1, messageId, newNextAttempt == null ? null : newNextAttempt.toInstant());
         LOG.debug("Updating next attempt from [{}] to [{}]", nextAttempt, newNextAttempt);
         reprogrammableService.setRescheduleInfo(userMessageLog, newNextAttempt);
     }

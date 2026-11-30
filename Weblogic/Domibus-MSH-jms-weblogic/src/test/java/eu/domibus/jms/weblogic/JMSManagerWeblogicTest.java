@@ -52,6 +52,9 @@ public class JMSManagerWeblogicTest {
     JMXTemplate jmxTemplate;
 
     @Mock
+    QueueCountJmxConnection queueCountJmxConnection;
+
+    @Mock
     CommandService commandService;
 
     @Mock
@@ -112,6 +115,46 @@ public class JMSManagerWeblogicTest {
     ObjectName destination;
     @Mock
     InternalJmsMessage internalJmsMessage;
+
+    @Test
+    void getDestinationCountReadsFreshTotalsForEachQueue() throws Exception {
+        readQueueCountsThroughMBeanServer();
+        ObjectName firstName = new ObjectName("com.bea:Type=JMSDestinationRuntime,Name=first");
+        ObjectName secondName = new ObjectName("com.bea:Type=JMSDestinationRuntime,Name=second");
+        InternalJMSDestination firstQueue = queueWithObjectName(firstName);
+        InternalJMSDestination secondQueue = queueWithObjectName(secondName);
+        Mockito.when(mbsc.getAttribute(firstName, "MessagesCurrentCount")).thenReturn(4L, 7L);
+        Mockito.when(mbsc.getAttribute(firstName, "MessagesPendingCount")).thenReturn(2L, 3L);
+        Mockito.when(mbsc.getAttribute(secondName, "MessagesCurrentCount")).thenReturn(9L);
+        Mockito.when(mbsc.getAttribute(secondName, "MessagesPendingCount")).thenReturn(4L);
+
+        assertEquals(6L, jmsManagerWeblogic.getDestinationCount(firstQueue));
+        assertEquals(13L, jmsManagerWeblogic.getDestinationCount(secondQueue));
+        assertEquals(10L, jmsManagerWeblogic.getDestinationCount(firstQueue));
+    }
+
+    @Test
+    void getDestinationCountHidesTotalsFromNonSuperAdminInMultiTenantMode() {
+        readQueueCountsThroughMBeanServer();
+        Mockito.when(domibusPropertyProvider.isMultiTenantAware()).thenReturn(true);
+        Mockito.when(authUtils.isSuperAdmin()).thenReturn(false);
+
+        assertEquals(-1L, jmsManagerWeblogic.getDestinationCount(queueWithObjectName(jmsDestination)));
+        Mockito.verifyNoInteractions(mbsc);
+    }
+
+    private void readQueueCountsThroughMBeanServer() {
+        Mockito.when(queueCountJmxConnection.read(any(JMXOperation.class))).thenAnswer(invocation -> {
+            JMXOperation operation = invocation.getArgument(0);
+            return operation.<Long>execute(mbsc);
+        });
+    }
+
+    private InternalJMSDestination queueWithObjectName(ObjectName name) {
+        InternalJMSDestination queue = new InternalJMSDestination();
+        queue.setProperty("ObjectName", name);
+        return queue;
+    }
 
     @Test
     public void testGetQueueName() throws Exception {

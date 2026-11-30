@@ -238,7 +238,7 @@ public class PullMessageServiceImplTest {
 
         verify(userMessageLogService).updateUserMessageStatus(userMessage, userMessageLog, MessageStatus.WAITING_FOR_RECEIPT);
 
-        verify(updateRetryLoggingService).updateMessageLogNextAttemptDate(legConfiguration, userMessageLog);
+        verify(updateRetryLoggingService).updateMessageLogNextAttemptDate(userMessage.getMessageId(), legConfiguration, userMessageLog);
     }
 
     @Test

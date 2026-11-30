@@ -37,6 +37,7 @@ public class JMXHelper {
     private static final String DOMIBUS_JMX_URL_PROP = DOMIBUS_JMX_URL;
     private static final String DOMIBUS_JMX_USER_PROP = DOMIBUS_JMX_USER;
     private static final String DOMIBUS_JMX_PWD_PROP = DOMIBUS_JMX_PASSWORD; //NOSONAR
+    private static final long QUEUE_COUNT_REQUEST_TIMEOUT_MS = 25_000L; // Bounded to 25s per MBean call so two sequential count reads (50s) finish before DomibusTaskExecutor's default 60s wait timeout.
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(JMXHelper.class);
 
@@ -59,6 +60,16 @@ public class JMXHelper {
      * Remotely connect to domain runtime mbean server. Try to find url, username and password using system properties.
      */
     public JMXConnector getJMXConnector() {
+        return openConnector(new Hashtable<>());
+    }
+
+    JMXConnector getQueueCountJMXConnector() {
+        Hashtable<String, Object> environment = new Hashtable<>();
+        environment.put("jmx.remote.x.request.waiting.timeout", QUEUE_COUNT_REQUEST_TIMEOUT_MS);
+        return openConnector(environment);
+    }
+
+    private JMXConnector openConnector(Hashtable<String, Object> environment) {
         try {
             String adminUrl = domibusPropertyProvider.getProperty(DOMIBUS_JMX_URL_PROP);
             if(StringUtils.isBlank(adminUrl)) {
@@ -71,15 +82,17 @@ public class JMXHelper {
             Map<String, String> jmxCredentials = getJMSCredentials();
             String username = jmxCredentials.get("username");
             String password = jmxCredentials.get("password");
-            Hashtable<String, String> ctx = new Hashtable<String, String>();
-            ctx.put(Context.SECURITY_PRINCIPAL, username);
-            ctx.put(Context.SECURITY_CREDENTIALS, password);
-            ctx.put(JMXConnectorFactory.PROTOCOL_PROVIDER_PACKAGES, "weblogic.management.remote");
-            JMXConnector connector = JMXConnectorFactory.connect(serviceURL, ctx);
-            return connector;
+            environment.put(Context.SECURITY_PRINCIPAL, username);
+            environment.put(Context.SECURITY_CREDENTIALS, password);
+            environment.put(JMXConnectorFactory.PROTOCOL_PROVIDER_PACKAGES, "weblogic.management.remote");
+            return connect(serviceURL, environment);
         } catch (Exception e) {
             throw new InternalJMSException("JMXConnector failed to connect. Please check the values of the properties domibus.jmx.user and domibus.jmx.password.", e);
         }
+    }
+
+    protected JMXConnector connect(JMXServiceURL url, Map<String, ?> environment) throws IOException {
+        return JMXConnectorFactory.connect(url, environment);
     }
 
     protected JMXAuthDTO getJmxAuthDTO(String adminUrl) throws MBeanException, AttributeNotFoundException, InstanceNotFoundException, ReflectionException {

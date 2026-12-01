@@ -23,7 +23,11 @@ import java.util.List;
         @NamedQuery(name = "DynamicDiscoveryLookupEntity.findCertificateFingerprintsByPartyNames", query = "select distinct lookup.partyName, lookup.fingerprint from DynamicDiscoveryLookupEntity lookup where lookup.partyName in :PARTY_NAMES"),
         @NamedQuery(name = "DynamicDiscoveryLookupEntity.findExpiredCertificateFingerprints", query = "select distinct lookup.partyName, lookup.fingerprint from DynamicDiscoveryLookupEntity lookup where lookup.partyName in :PARTY_NAMES and lookup.dynamicDiscoveryTime < :DDC_TIME"),
         @NamedQuery(name = "DynamicDiscoveryLookupEntity.findByPartyToLookupKey", query = "select lookup from DynamicDiscoveryLookupEntity lookup where lookup.lookupKey=:LOOKUP_KEY and lookup.dynamicDiscoveryValueSource=eu.domibus.api.model.DynamicDiscoveryValueSource.PARTY_TO"),
-        @NamedQuery(name = "DynamicDiscoveryLookupEntity.findByFinalRecipient", query = "select lookup from DynamicDiscoveryLookupEntity lookup where lookup.finalRecipientValue=:FINAL_RECIPIENT and (lookup.dynamicDiscoveryValueSource is null or lookup.dynamicDiscoveryValueSource=eu.domibus.api.model.DynamicDiscoveryValueSource.FINAL_RECIPIENT)"),
+        // A final recipient can have one lookup per document type and process: the most recently discovered comes first.
+        @NamedQuery(name = "DynamicDiscoveryLookupEntity.findByFinalRecipient", query = "select lookup from DynamicDiscoveryLookupEntity lookup where lookup.finalRecipientValue=:FINAL_RECIPIENT and (lookup.dynamicDiscoveryValueSource is null or lookup.dynamicDiscoveryValueSource=eu.domibus.api.model.DynamicDiscoveryValueSource.FINAL_RECIPIENT) order by lookup.dynamicDiscoveryTime desc, lookup.entityId desc"),
+        @NamedQuery(name = "DynamicDiscoveryLookupEntity.findByFinalRecipientLookupKey", query = "select lookup from DynamicDiscoveryLookupEntity lookup where lookup.lookupKey=:LOOKUP_KEY and (lookup.dynamicDiscoveryValueSource is null or lookup.dynamicDiscoveryValueSource=eu.domibus.api.model.DynamicDiscoveryValueSource.FINAL_RECIPIENT)"),
+        // Lookups saved before the lookup context was kept have no key; one final recipient had a single such lookup.
+        @NamedQuery(name = "DynamicDiscoveryLookupEntity.findFinalRecipientLookupsWithoutKey", query = "select lookup from DynamicDiscoveryLookupEntity lookup where lookup.finalRecipientValue=:FINAL_RECIPIENT and lookup.lookupKey is null and (lookup.dynamicDiscoveryValueSource is null or lookup.dynamicDiscoveryValueSource=eu.domibus.api.model.DynamicDiscoveryValueSource.FINAL_RECIPIENT) order by lookup.dynamicDiscoveryTime desc, lookup.entityId desc"),
         // MAX ignores null dates: require every reference to have a date before declaring the party expired.
         @NamedQuery(name = "DynamicDiscoveryLookupEntity.findPartiesNotDiscoveredInTheLastPeriod", query =
                 "select lookup.partyName from DynamicDiscoveryLookupEntity lookup group by lookup.partyName " +
@@ -41,18 +45,36 @@ public class DynamicDiscoveryLookupEntity extends AbstractBaseEntity {
     @Column(name = "FINAL_RECIPIENT")
     protected String finalRecipientValue;
 
-    /** Complete PARTY_TO lookup context hash; null for legacy/final-recipient rows. */
+    /** Hash of the complete lookup context, for PARTY_TO and FINAL_RECIPIENT rows; null for rows saved before the context was kept. */
     @Column(name = "LOOKUP_KEY", length = 64)
     protected String lookupKey;
 
-    /** Returns the persisted PARTY_TO context hash; null denotes a legacy or FINAL_RECIPIENT row, not a reusable PARTY_TO key. */
+    /**
+     * Readable FINAL_RECIPIENT lookup context that {@link #lookupKey} is the digest of: discovery source, domain,
+     * final recipient value and type, action, service value and service type. It lets an operator see which
+     * document type and process a row belongs to. Null for PARTY_TO rows and rows saved before the context was kept.
+     */
+    @Column(name = "LOOKUP_CONTEXT", length = 3000)
+    protected String lookupContext;
+
+    /** Returns the persisted lookup context hash; null denotes a row saved before the context was kept, not a reusable key. */
     public String getLookupKey() {
         return lookupKey;
     }
 
-    /** Stores the caller-computed PARTY_TO context hash; key construction/validation belongs to discovery services. */
+    /** Stores the caller-computed lookup context hash; key construction/validation belongs to discovery services. */
     public void setLookupKey(String lookupKey) {
         this.lookupKey = lookupKey;
+    }
+
+    /** Returns the readable FINAL_RECIPIENT lookup context; null for PARTY_TO rows and rows saved before the context was kept. */
+    public String getLookupContext() {
+        return lookupContext;
+    }
+
+    /** Stores the readable lookup context from which the discovery services derived {@link #lookupKey}. */
+    public void setLookupContext(String lookupContext) {
+        this.lookupContext = lookupContext;
     }
 
     @Column(name = "ENDPOINT_URL")
@@ -198,6 +220,7 @@ public class DynamicDiscoveryLookupEntity extends AbstractBaseEntity {
         return new ToStringBuilder(this)
                 .append("entityId", entityId)
                 .append("lookupKey", lookupKey)
+                .append("lookupContext", lookupContext)
                 .append("finalRecipientValue", finalRecipientValue)
                 .append("finalRecipientUrl", finalRecipientUrl)
                 .append("partyName", partyName)

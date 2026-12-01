@@ -134,12 +134,23 @@ public class DynamicDiscoveryLookupDao extends BasicDao<DynamicDiscoveryLookupEn
         return findByFinalRecipient(finalRecipient);
     }
 
+    /** Reads the competing committed FINAL_RECIPIENT row of one lookup context without reusing the caller's transaction snapshot. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    public DynamicDiscoveryLookupEntity findByFinalRecipientLookupKeyInNewTransaction(String lookupKey) {
+        return findByFinalRecipientLookupKey(lookupKey);
+    }
+
     /** Reads the competing committed PARTY_TO row without reusing the caller's transaction snapshot. */
     @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
     public DynamicDiscoveryLookupEntity findByPartyToLookupKeyInNewTransaction(String lookupKey) {
         return findByPartyToLookupKey(lookupKey);
     }
 
+    /**
+     * Returns the most recently discovered FINAL_RECIPIENT lookup of the final recipient, or null when it has none.
+     * A final recipient can have one lookup per document type and process, so this does not select the lookup of
+     * a particular message; use {@link #findByFinalRecipientLookupKey(String)} for that.
+     */
     public DynamicDiscoveryLookupEntity findByFinalRecipient(String finalRecipient) {
         if (StringUtils.isBlank(finalRecipient)) {
             return null;
@@ -147,7 +158,42 @@ public class DynamicDiscoveryLookupDao extends BasicDao<DynamicDiscoveryLookupEn
 
         final TypedQuery<DynamicDiscoveryLookupEntity> query = this.em.createNamedQuery("DynamicDiscoveryLookupEntity.findByFinalRecipient", DynamicDiscoveryLookupEntity.class);
         query.setParameter("FINAL_RECIPIENT", finalRecipient);
+        query.setMaxResults(1);
+        final List<DynamicDiscoveryLookupEntity> mostRecentLookup = query.getResultList();
+        return DataAccessUtils.singleResult(mostRecentLookup);
+    }
+
+    /**
+     * Reads the FINAL_RECIPIENT lookup of one complete lookup context: final recipient, document type and process.
+     * Returns null for a blank key or when that context has no lookup; it never returns the lookup of another
+     * document type of the same final recipient, nor a PARTY_TO lookup.
+     */
+    public DynamicDiscoveryLookupEntity findByFinalRecipientLookupKey(String lookupKey) {
+        if (StringUtils.isBlank(lookupKey)) {
+            LOG.debug("No FINAL_RECIPIENT lookup key provided; skipping lookup read");
+            return null;
+        }
+
+        final TypedQuery<DynamicDiscoveryLookupEntity> query = this.em.createNamedQuery("DynamicDiscoveryLookupEntity.findByFinalRecipientLookupKey", DynamicDiscoveryLookupEntity.class);
+        query.setParameter("LOOKUP_KEY", lookupKey);
         return DataAccessUtils.singleResult(query.getResultList());
+    }
+
+    /**
+     * Reads the final recipient's lookup that has no lookup key: a lookup saved before one lookup was kept per
+     * document type and process, when a final recipient had a single lookup. Returns the most recent one, or null.
+     */
+    public DynamicDiscoveryLookupEntity findFinalRecipientLookupWithoutKey(String finalRecipient) {
+        if (StringUtils.isBlank(finalRecipient)) {
+            LOG.debug("No final recipient provided; skipping the read of its lookup without a key");
+            return null;
+        }
+
+        final TypedQuery<DynamicDiscoveryLookupEntity> query = this.em.createNamedQuery("DynamicDiscoveryLookupEntity.findFinalRecipientLookupsWithoutKey", DynamicDiscoveryLookupEntity.class);
+        query.setParameter("FINAL_RECIPIENT", finalRecipient);
+        query.setMaxResults(1);
+        final List<DynamicDiscoveryLookupEntity> mostRecentLookupWithoutKey = query.getResultList();
+        return DataAccessUtils.singleResult(mostRecentLookupWithoutKey);
     }
 
     /**

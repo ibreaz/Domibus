@@ -33,9 +33,7 @@ import java.util.Arrays;
 public class SecurityBaseConfiguration {
     @Bean
     public CsrfTokenRepository tokenRepository() {
-        CookieCsrfTokenRepository csrfTokenRepository = new CookieCsrfTokenRepository();
-        csrfTokenRepository.setCookieHttpOnly(false);
-        return csrfTokenRepository;
+        return CookieCsrfTokenRepository.withHttpOnlyFalse();
     }
 
     @Bean

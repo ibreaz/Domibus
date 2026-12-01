@@ -13,7 +13,9 @@ import java.util.List;
  */
 public interface PModeEventListener {
 
-    String getName();
+    default String getName() {
+        return this.getClass().getName();
+    }
 
     void onRefreshPMode();
 
@@ -36,7 +38,7 @@ public interface PModeEventListener {
      * @param lookupContext readable lookup context of a FINAL_RECIPIENT lookup, of which {@code lookupKey} is the
      *                      digest, persisted next to the key; null for PARTY_TO
      */
-    void afterDynamicDiscoveryLookup(String finalRecipientValue,
+    default void afterDynamicDiscoveryLookup(String finalRecipientValue,
                                      String discoveredEndpointUrl,
                                      String partyName,
                                      String partyType,
@@ -45,5 +47,7 @@ public interface PModeEventListener {
                                      final X509Certificate certificate,
                                      DynamicDiscoveryValueSource dynamicDiscoveryValueSource,
                                      String lookupKey,
-                                     String lookupContext);
+                                     String lookupContext) {
+        // do nothing if not implemented
+    }
 }

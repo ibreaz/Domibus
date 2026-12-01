@@ -10,14 +10,12 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.jms.recovery.JmsRecoveryCapture;
-import eu.domibus.core.message.MessageStatusDao;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.message.UserMessageLogDefaultService;
 import eu.domibus.core.message.nonrepudiation.UserMessageRawEnvelopeDao;
 import eu.domibus.core.message.retention.MessageRetentionDefaultService;
 import eu.domibus.core.message.splitandjoin.MessageGroupDao;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
-import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.scheduler.ReprogrammableService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -62,9 +60,9 @@ class UpdateRetryLoggingServiceAcknowledgedTest {
         when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_JMS_RECOVERY_ENABLED)).thenReturn(true);
         updateRetryLoggingService = spy(new UpdateRetryLoggingService(backendNotificationService, userMessageLogDao, userMessageLogDefaultService,
                 domibusPropertyProvider, mock(UserMessageRawEnvelopeDao.class),
-                mock(UserMessageService.class), messageAttemptService, mock(PModeProvider.class),
+                mock(UserMessageService.class), messageAttemptService,
                 mock(MessageRetentionDefaultService.class), mock(MessageGroupDao.class),
-                mock(MessageStatusDao.class), mock(ReprogrammableService.class), mock(JmsRecoveryCapture.class)));
+                mock(ReprogrammableService.class), mock(JmsRecoveryCapture.class)));
         userMessage = mock(UserMessage.class, RETURNS_DEEP_STUBS);
         when(userMessage.getEntityId()).thenReturn(123L);
         userMessageLog = new UserMessageLog();

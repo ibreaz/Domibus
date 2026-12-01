@@ -64,7 +64,7 @@ public class UserMessageDao extends BasicDao<UserMessage> {
         return userMessage;
     }
 
-    private void initializeChildren(UserMessage userMessage) {
+    static void initializeChildren(UserMessage userMessage) {
         //initialize values from the second level cache
         final Set<MessageProperty> messageProperties = userMessage.getMessageProperties();
         if (CollectionUtils.isNotEmpty(messageProperties)) {

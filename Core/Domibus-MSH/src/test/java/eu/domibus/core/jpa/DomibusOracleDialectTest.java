@@ -6,7 +6,6 @@ import org.hibernate.boot.registry.classloading.internal.ClassLoaderServiceImpl;
 import org.hibernate.boot.registry.classloading.spi.ClassLoaderService;
 import org.hibernate.dialect.DatabaseVersion;
 import org.hibernate.engine.config.spi.ConfigurationService;
-import org.hibernate.engine.config.spi.StandardConverters;
 import org.hibernate.service.ServiceRegistry;
 import org.hibernate.type.descriptor.jdbc.JdbcType;
 import org.hibernate.type.descriptor.jdbc.VarcharJdbcType;
@@ -18,7 +17,8 @@ import org.mockito.Mockito;
 
 import java.sql.Types;
 
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
 /**
@@ -43,7 +43,8 @@ public class DomibusOracleDialectTest {
         TypeContributions typeContributions = () -> typeConfiguration;
         ServiceRegistry serviceRegistry = Mockito.mock(ServiceRegistry.class);
         ConfigurationService configurationService = Mockito.mock(ConfigurationService.class);
-        when(configurationService.getSetting(eq("hibernate.dialect.oracle.prefer_long_raw"), eq(StandardConverters.BOOLEAN), eq(false))).thenReturn(false);
+        // behave like an empty configuration: every setting resolves to the default supplied by the dialect
+        when(configurationService.getSetting(anyString(), any(ConfigurationService.Converter.class), any())).thenAnswer(invocation -> invocation.getArgument(2));
         when(serviceRegistry.requireService(ConfigurationService.class)).thenReturn(configurationService);
         when(serviceRegistry.requireService(ClassLoaderService.class)).thenReturn(new ClassLoaderServiceImpl());
 

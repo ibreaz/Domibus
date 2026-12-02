@@ -8,7 +8,7 @@ import eu.domibus.core.ratelimit.hazelcast.HazelcastRateLimiterStorage;
 import eu.domibus.core.ratelimit.hazelcast.RateLimiterHazelcastMapConfigurationProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
@@ -39,22 +39,23 @@ public class DomainRateLimiterServiceProvider implements RateLimiterServiceProvi
 
     protected final RateLimiterHazelcastMapConfigurationProvider hazelcastMapConfigurationProvider;
 
-    protected final ObjectProvider<HazelcastInstance> hazelcastInstanceProvider;
+    protected final HazelcastInstance hazelcastInstance;
 
     private final ConcurrentMap<DomainStorage, RateLimiterService> services = new ConcurrentHashMap<>();
 
     /**
-     * @param hazelcastInstanceProvider the cluster's Hazelcast instance; empty outside a cluster deployment
+     * @param hazelcastInstance the cluster's Hazelcast instance; null outside a cluster deployment, which doesn't create one
      */
     public DomainRateLimiterServiceProvider(RateLimiterHazelcastMapConfigurationProvider hazelcastMapConfigurationProvider,
-                                            ObjectProvider<HazelcastInstance> hazelcastInstanceProvider) {
+                                            @Autowired(required = false) HazelcastInstance hazelcastInstance) {
         this.hazelcastMapConfigurationProvider = requireNotNull(hazelcastMapConfigurationProvider, "hazelcastMapConfigurationProvider");
-        this.hazelcastInstanceProvider = requireNotNull(hazelcastInstanceProvider, "hazelcastInstanceProvider");
+        this.hazelcastInstance = hazelcastInstance;
     }
 
     /**
      * The limiter's own acquire timeout is the domain's value when the limiter is created. It only applies to
      * callers that pass no acquisition budget; {@link ConfiguredRateLimiterService} always passes the current one.
+     * A limiter whose storage couldn't be opened isn't kept, so the next request tries to open it again.
      */
     @Override
     public RateLimiterService getRateLimiterService(Domain domain, DomainRateLimiterConfiguration configuration) {
@@ -77,7 +78,6 @@ public class DomainRateLimiterServiceProvider implements RateLimiterServiceProvi
     }
 
     protected RateLimiterStorage createHazelcastStorage(Domain domain) {
-        final HazelcastInstance hazelcastInstance = hazelcastInstanceProvider.getIfAvailable();
         if (hazelcastInstance == null) {
             throw new DomibusRateLimitException("Rate limiter storage [" + RateLimiterStorageType.HAZELCAST.getKey()
                     + "] of domain [" + domain + "] needs a cluster deployment; use ["

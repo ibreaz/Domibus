@@ -1,6 +1,8 @@
 package eu.domibus.core.ratelimit;
 
+import com.hazelcast.core.Hazelcast;
 import com.hazelcast.core.HazelcastInstance;
+import com.hazelcast.core.HazelcastInstanceNotActiveException;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.ratelimit.DomibusRateLimitException;
 import eu.domibus.api.ratelimit.DomibusRateLimitStorageException;
@@ -8,12 +10,12 @@ import eu.domibus.api.ratelimit.RateLimitDirection;
 import eu.domibus.api.ratelimit.RateLimitOutcome;
 import eu.domibus.core.ratelimit.hazelcast.RateLimiterHazelcastMapConfigurationProvider;
 import eu.domibus.test.common.DomibusMTDomains;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
 
 import java.util.Map;
 import java.util.UUID;
@@ -25,6 +27,7 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -48,6 +51,8 @@ class DomainRateLimiterServiceProviderIT extends AbstractRateLimiterIT {
 
     private static final long PARTY_LIMIT = 2;
 
+    private static HazelcastInstance stoppedMember;
+
     @Autowired
     private ConfiguredRateLimiterService contextLimiter;
 
@@ -58,6 +63,13 @@ class DomainRateLimiterServiceProviderIT extends AbstractRateLimiterIT {
     private RateLimiterHazelcastMapConfigurationProvider hazelcastMapConfigurationProvider;
 
     private final Map<String, String> party = Map.of("partyTo", "party-" + UUID.randomUUID());
+
+    /** A member that has already shut down, as a node's member is while the node stops. */
+    @BeforeAll
+    static void stopAMember() {
+        stoppedMember = Hazelcast.newHazelcastInstance(memberConfiguration("rate-limiter-stopped-" + UUID.randomUUID()));
+        stoppedMember.shutdown();
+    }
 
     @BeforeEach
     void limitTheTestParty() {
@@ -105,7 +117,7 @@ class DomainRateLimiterServiceProviderIT extends AbstractRateLimiterIT {
     void hazelcastStorageOutsideAClusterIsAConfigurationError(RateLimiterStorageFailureAction action) {
         useHazelcastStorage();
         changeProperty(DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION, action.name());
-        ConfiguredRateLimiterService limiterWithoutCluster = nodeLimiter(Map.of());
+        ConfiguredRateLimiterService limiterWithoutCluster = nodeLimiter(null);
 
         DomibusRateLimitException failure = assertThrows(DomibusRateLimitException.class,
                 () -> submit(limiterWithoutCluster, DEFAULT_DOMAIN));
@@ -121,11 +133,38 @@ class DomainRateLimiterServiceProviderIT extends AbstractRateLimiterIT {
     @Test
     void hazelcastStorageSharesADomainsQuotaBetweenNodes() {
         useHazelcastStorage();
-        ConfiguredRateLimiterService otherNode = nodeLimiter(Map.of("hazelcastInstance", clusterHazelcastInstance));
+        ConfiguredRateLimiterService otherNode = nodeLimiter(clusterHazelcastInstance);
 
         assertAcceptedTimes(contextLimiter, DEFAULT_DOMAIN, PARTY_LIMIT);
 
         assertQuotaExhausted(submit(otherNode, DEFAULT_DOMAIN));
+    }
+
+    /**
+     * A Hazelcast outage on a domain's first request, while its map is opened, is a storage failure like one during an
+     * acquisition. Under ALLOW the submission is admitted without a quota check.
+     */
+    @Test
+    void hazelcastOutageOnFirstUseIsAllowedUnverifiedUnderAllow() {
+        useHazelcastStorage();
+        changeProperty(DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION, RateLimiterStorageFailureAction.ALLOW.name());
+
+        RateLimiterEvaluationResult result = submit(nodeLimiter(stoppedMember), DEFAULT_DOMAIN);
+
+        assertTrue(result.isAccepted());
+        assertEquals(RateLimitOutcome.ALLOWED_UNVERIFIED, result.getDecisions().get(0).getOutcome());
+    }
+
+    /** The same outage under REJECT rejects the submission with a storage failure, not with a raw Hazelcast error. */
+    @Test
+    void hazelcastOutageOnFirstUseIsAStorageFailureUnderReject() {
+        useHazelcastStorage();
+        changeProperty(DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION, RateLimiterStorageFailureAction.REJECT.name());
+
+        DomibusRateLimitStorageException failure = assertThrows(DomibusRateLimitStorageException.class,
+                () -> submit(nodeLimiter(stoppedMember), DEFAULT_DOMAIN));
+
+        assertInstanceOf(HazelcastInstanceNotActiveException.class, failure.getCause());
     }
 
     /** Enables the limiter in the domain with one rule for the test's party. Each accepted submission is reserved in storage. */
@@ -150,12 +189,11 @@ class DomainRateLimiterServiceProviderIT extends AbstractRateLimiterIT {
     }
 
     /**
-     * The limiter of another Domibus node: a provider of its own, on the given beans. Without a Hazelcast instance
-     * among them, the node is not part of a cluster deployment.
+     * The limiter of another Domibus node: a provider of its own, on the given Hazelcast instance. Without one (null),
+     * the node is not part of a cluster deployment.
      */
-    private ConfiguredRateLimiterService nodeLimiter(Map<String, Object> nodeBeans) {
-        DomainRateLimiterServiceProvider provider = new DomainRateLimiterServiceProvider(hazelcastMapConfigurationProvider,
-                new StaticListableBeanFactory(nodeBeans).getBeanProvider(HazelcastInstance.class));
+    private ConfiguredRateLimiterService nodeLimiter(HazelcastInstance hazelcastInstance) {
+        DomainRateLimiterServiceProvider provider = new DomainRateLimiterServiceProvider(hazelcastMapConfigurationProvider, hazelcastInstance);
         return new ConfiguredRateLimiterService(rateLimiterConfigurationProvider, provider, domainContextProvider);
     }
 

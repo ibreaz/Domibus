@@ -50,7 +50,24 @@ public class HazelcastRateLimiterStorage implements RateLimiterStorage {
     public HazelcastRateLimiterStorage(HazelcastInstance hazelcastInstance,
                                       RateLimiterHazelcastMapConfiguration mapConfiguration) {
         this.mapConfiguration = requireNotNull(mapConfiguration, "mapConfiguration");
-        this.map = new RateLimiterHazelcastMapFactory(hazelcastInstance).createRateLimiterMap(mapConfiguration);
+        this.map = openMap(hazelcastInstance, mapConfiguration);
+    }
+
+    /**
+     * Opening registers the map's configuration across the cluster, so it can meet the same availability failures
+     * as an acquisition. They are classified the same way: a recognized one becomes a storage failure.
+     */
+    private IMap<String, RateLimiterClusterState> openMap(HazelcastInstance hazelcastInstance,
+                                                          RateLimiterHazelcastMapConfiguration mapConfiguration) {
+        try {
+            return new RateLimiterHazelcastMapFactory(hazelcastInstance).createRateLimiterMap(mapConfiguration);
+        } catch (RuntimeException e) {
+            if (Thread.currentThread().isInterrupted()) {
+                throw e;
+            }
+            // classifyFailure returns either the storage failure or this same exception, both unchecked.
+            throw (RuntimeException) classifyFailure("map " + mapConfiguration.getMapName(), e);
+        }
     }
 
     @Override

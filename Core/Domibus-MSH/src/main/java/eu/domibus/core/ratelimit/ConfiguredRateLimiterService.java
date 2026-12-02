@@ -109,7 +109,8 @@ public class ConfiguredRateLimiterService {
 
     /**
      * Selects the charge in this rule's units before accessing quota. Under ALLOW a classified
-     * storage failure bypasses only this rule, so later rules can still reject the request.
+     * storage failure, whether it happens while the domain's storage is opened or while quota is
+     * acquired, bypasses only this rule, so later rules can still reject the request.
      */
     private RateLimitDecision evaluateRule(Domain domain, ResolvedRateLimitRule rule, OptionalLong payloadSizeBytes,
                                            DomainRateLimiterConfiguration domainConfiguration, RateLimitAcquisitionBudget budget) {
@@ -127,8 +128,8 @@ public class ConfiguredRateLimiterService {
             return RateLimitDecision.accepted(storageKey, configuration.getRuleId(), 0L, 0L);
         }
 
-        final RateLimiterService rateLimiterService = rateLimiterServiceProvider.getRateLimiterService(domain, domainConfiguration);
         try {
+            final RateLimiterService rateLimiterService = rateLimiterServiceProvider.getRateLimiterService(domain, domainConfiguration);
             return rateLimiterService.tryConsume(key, configuration, cost, budget);
         } catch (DomibusRateLimitStorageException failure) {
             if (domainConfiguration.getStorageFailureAction() != RateLimiterStorageFailureAction.ALLOW) {

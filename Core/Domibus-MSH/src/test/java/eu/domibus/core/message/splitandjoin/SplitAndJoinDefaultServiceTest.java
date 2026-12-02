@@ -12,6 +12,7 @@ import eu.domibus.api.ebms3.model.Ebms3MessagingWithSecurityProfileMetadata;
 import eu.domibus.api.ebms3.model.Ebms3UserMessage;
 import eu.domibus.api.ebms3.model.mf.Ebms3MessageFragmentType;
 import eu.domibus.api.ebms3.model.mf.Ebms3MessageHeaderType;
+import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.model.*;
 import eu.domibus.api.model.splitandjoin.MessageFragmentEntity;
 import eu.domibus.api.model.splitandjoin.MessageGroupEntity;
@@ -40,6 +41,7 @@ import eu.domibus.core.message.dictionary.MshRoleDao;
 import eu.domibus.core.message.receipt.AS4ReceiptService;
 import eu.domibus.core.message.retention.MessageRetentionDefaultService;
 import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;
+import eu.domibus.core.payload.temp.TemporaryPayloadService;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.util.MessageUtil;
 import eu.domibus.core.util.SoapUtil;
@@ -178,6 +180,9 @@ public class SplitAndJoinDefaultServiceTest {
     @Mock
     protected SecurityProfileProviderImpl securityProfileProvider;
 
+    @Mock
+    TemporaryPayloadService temporaryPayloadService;
+
     @TempDir
     Path tempDir;
 
@@ -294,7 +299,7 @@ public class SplitAndJoinDefaultServiceTest {
             }
             out.write(("\r\n--" + boundary + "--").getBytes(StandardCharsets.UTF_8));
         }
-        when(domibusPropertyProvider.getProperty(DOMIBUS_ATTACHMENT_TEMP_STORAGE_LOCATION)).thenReturn(tempDir.toString());
+        mockTemporaryDirectoryLocation(tempDir.toString());
         SOAPMessage soapMessage = mock(SOAPMessage.class);
         // iterating the attachments caches the streamed ones, as SoapUtil.createUserMessage does
         when(soapUtil.createUserMessage(any(MessageImpl.class))).thenAnswer(invocation -> {
@@ -389,7 +394,7 @@ public class SplitAndJoinDefaultServiceTest {
         List<UserMessage> userMessageFragments = Collections.singletonList(userMessage1);
         List<PartInfo> partInfoList = Collections.singletonList(partInfo);
 
-        when(domibusPropertyProvider.getProperty(DOMIBUS_ATTACHMENT_TEMP_STORAGE_LOCATION)).thenReturn(tempDir.toString());
+        mockTemporaryDirectoryLocation(tempDir.toString());
         SplitAndJoinDefaultService spyService = spy(splitAndJoinDefaultService);
         doReturn(tempFilePath).when(spyService).generateSourceFileName(anyString());
         when(messageGroupDao.findByGroupId(groupId)).thenReturn(messageGroupEntity);
@@ -782,9 +787,71 @@ public class SplitAndJoinDefaultServiceTest {
         String text1 = "text1";
         FileUtils.writeStringToFile(sourceMessageFileName, text1, Charset.defaultCharset());
         String contentTypeString = "application/xml";
+        mockTemporaryDirectoryLocation(tempDir.toString());
         when(soapUtil.createUserMessage(any())).thenReturn(mock(SOAPMessage.class));
 
         Assertions.assertNotNull(splitAndJoinDefaultService.getUserMessage(sourceMessageFileName, contentTypeString));
+    }
+
+    @Test
+    void getTemporaryDirectoryLocation_createsMissingDirectory() {
+        // EDELIVERY-17641: the configured directory does not exist yet (e.g. a relative location in an S3 set-up)
+        Path missingDirectory = tempDir.resolve("blue").resolve("split");
+        when(domibusPropertyProvider.getProperty(DOMIBUS_ATTACHMENT_TEMP_STORAGE_LOCATION)).thenReturn("blue/split");
+        when(temporaryPayloadService.getAbsoluteLocation("blue/split")).thenReturn(missingDirectory.toString());
+
+        final String temporaryDirectoryLocation = splitAndJoinDefaultService.getTemporaryDirectoryLocation();
+
+        assertEquals(missingDirectory.toString(), temporaryDirectoryLocation);
+        assertTrue(Files.isDirectory(missingDirectory));
+    }
+
+    @Test
+    void getTemporaryDirectoryLocation_existingDirectory() {
+        mockTemporaryDirectoryLocation(tempDir.toString());
+
+        assertEquals(tempDir.toString(), splitAndJoinDefaultService.getTemporaryDirectoryLocation());
+    }
+
+    @Test
+    void getTemporaryDirectoryLocation_propertyNotDefined() {
+        when(domibusPropertyProvider.getProperty(DOMIBUS_ATTACHMENT_TEMP_STORAGE_LOCATION)).thenReturn(" ");
+
+        SplitAndJoinException exception = assertThrows(SplitAndJoinException.class, () -> splitAndJoinDefaultService.getTemporaryDirectoryLocation());
+
+        assertEquals(DomibusCoreErrorCode.DOM_001, exception.getError());
+        assertTrue(exception.getMessage().contains(DOMIBUS_ATTACHMENT_TEMP_STORAGE_LOCATION));
+        verifyNoInteractions(temporaryPayloadService);
+    }
+
+    @Test
+    void getTemporaryDirectoryLocation_directoryCannotBeCreated() throws IOException {
+        // a regular file is in the way of the directory
+        Path file = Files.createFile(tempDir.resolve("notADirectory"));
+        mockTemporaryDirectoryLocation(file.toString());
+
+        SplitAndJoinException exception = assertThrows(SplitAndJoinException.class, () -> splitAndJoinDefaultService.getTemporaryDirectoryLocation());
+
+        assertEquals(DomibusCoreErrorCode.DOM_001, exception.getError());
+        assertTrue(exception.getMessage().contains(file.toString()));
+        assertTrue(exception.getMessage().contains(DOMIBUS_ATTACHMENT_TEMP_STORAGE_LOCATION));
+    }
+
+    @Test
+    void mergeSourceFile_createsMissingTemporaryDirectory() throws IOException {
+        Path missingDirectory = tempDir.resolve("join");
+        mockTemporaryDirectoryLocation(missingDirectory.toString());
+        MessageGroupEntity messageGroupEntity = new MessageGroupEntity();
+
+        final File sourceFile = splitAndJoinDefaultService.mergeSourceFile(Collections.singletonList(createDataHandler("abcd")), messageGroupEntity);
+
+        assertEquals(missingDirectory.toFile(), sourceFile.getParentFile());
+        assertEquals("abcd", FileUtils.readFileToString(sourceFile, Charset.defaultCharset()));
+    }
+
+    private void mockTemporaryDirectoryLocation(String location) {
+        when(domibusPropertyProvider.getProperty(DOMIBUS_ATTACHMENT_TEMP_STORAGE_LOCATION)).thenReturn(location);
+        when(temporaryPayloadService.getAbsoluteLocation(location)).thenReturn(location);
     }
 
 }

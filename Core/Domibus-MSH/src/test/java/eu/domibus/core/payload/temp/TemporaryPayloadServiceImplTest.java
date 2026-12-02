@@ -1,6 +1,7 @@
 package eu.domibus.core.payload.temp;
 
 import eu.domibus.api.multitenancy.Domain;
+import eu.domibus.api.property.DomibusConfigurationService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import org.apache.commons.io.filefilter.AgeFileFilter;
 import org.apache.commons.io.filefilter.IOFileFilter;
@@ -18,7 +19,9 @@ import org.mockito.quality.Strictness;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.File;
+import java.io.IOException;
 import java.time.Instant;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -46,6 +49,9 @@ public class TemporaryPayloadServiceImplTest {
 
     @Mock
     protected DomibusPropertyProvider domibusPropertyProvider;
+
+    @Mock
+    protected DomibusConfigurationService domibusConfigurationService;
 
     @Test
     public void cleanTemporaryPayloads(@Mock File directory,
@@ -151,14 +157,59 @@ public class TemporaryPayloadServiceImplTest {
     }
 
     @Test
-    public void getDirectoryFromDomibusProperties(@Mock File directoryFile) {
+    public void getDirectoryFromDomibusProperties(@Mock File directoryFile, @TempDir Path tempDir) {
         String directory = "dir1";
+        String location = tempDir.toString();
         doReturn(null).when(temporaryPayloadService).getDirectoryIfExists(directory);
-        when(domibusPropertyProvider.getProperty(directory)).thenReturn("myprop");
-        doReturn(directoryFile).when(temporaryPayloadService).getDirectoryIfExists("myprop");
+        when(domibusPropertyProvider.getProperty(directory)).thenReturn(location);
+        doReturn(directoryFile).when(temporaryPayloadService).getDirectoryIfExists(location);
 
         final File payloadServiceDirectory = temporaryPayloadService.getDirectory(directory);
         Assertions.assertSame(payloadServiceDirectory, directoryFile);
+    }
+
+    @Test
+    public void getDirectoryFromDomibusPropertiesWithRelativeLocation(@TempDir Path configLocation) throws IOException {
+        // EDELIVERY-17641: a relative temp location (e.g. in an S3 set-up) is resolved against the Domibus config location
+        Path splitDirectory = Files.createDirectories(configLocation.resolve("blue").resolve("split"));
+        when(domibusConfigurationService.getConfigLocation()).thenReturn(configLocation.toString());
+        when(domibusPropertyProvider.getProperty(DOMIBUS_ATTACHMENT_TEMP_STORAGE_LOCATION)).thenReturn("blue/split");
+
+        final File directory = temporaryPayloadService.getDirectory(DOMIBUS_ATTACHMENT_TEMP_STORAGE_LOCATION);
+
+        Assertions.assertEquals(splitDirectory.toFile(), directory);
+    }
+
+    @Test
+    public void getAbsoluteLocationWithRelativeLocation(@TempDir Path configLocation) {
+        when(domibusConfigurationService.getConfigLocation()).thenReturn(configLocation.toString());
+
+        final String absoluteLocation = temporaryPayloadService.getAbsoluteLocation("blue/./split");
+
+        Assertions.assertEquals(configLocation.resolve("blue").resolve("split").toString(), absoluteLocation);
+    }
+
+    @Test
+    public void getAbsoluteLocationWithAbsoluteLocation(@TempDir Path tempDir) {
+        final String location = tempDir.resolve("split").toString();
+
+        Assertions.assertEquals(location, temporaryPayloadService.getAbsoluteLocation(location));
+        verify(domibusConfigurationService, never()).getConfigLocation();
+    }
+
+    @Test
+    public void getAbsoluteLocationWithInvalidLocation() {
+        final String invalidLocation = "inva\0lid";
+
+        Assertions.assertEquals(invalidLocation, temporaryPayloadService.getAbsoluteLocation(invalidLocation));
+        verify(domibusConfigurationService, never()).getConfigLocation();
+    }
+
+    @Test
+    public void getAbsoluteLocationWithBlankLocation() {
+        Assertions.assertNull(temporaryPayloadService.getAbsoluteLocation(null));
+        Assertions.assertEquals(" ", temporaryPayloadService.getAbsoluteLocation(" "));
+        verify(domibusConfigurationService, never()).getConfigLocation();
     }
 
     @Test

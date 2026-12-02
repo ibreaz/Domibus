@@ -1,6 +1,7 @@
 package eu.domibus.core.payload.temp;
 
 import eu.domibus.api.multitenancy.Domain;
+import eu.domibus.api.property.DomibusConfigurationService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -14,6 +15,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -33,6 +37,9 @@ public class TemporaryPayloadServiceImpl implements TemporaryPayloadService {
 
     @Autowired
     protected DomibusPropertyProvider domibusPropertyProvider;
+
+    @Autowired
+    protected DomibusConfigurationService domibusConfigurationService;
 
     @Override
     public void cleanTemporaryPayloads(Domain domain, BooleanSupplier shouldStop) {
@@ -129,7 +136,27 @@ public class TemporaryPayloadServiceImpl implements TemporaryPayloadService {
             return null;
         }
 
-        return getDirectoryIfExists(property);
+        return getDirectoryIfExists(getAbsoluteLocation(property));
+    }
+
+    @Override
+    public String getAbsoluteLocation(String location) {
+        if (StringUtils.isBlank(location)) {
+            return location;
+        }
+        final Path path;
+        try {
+            path = Paths.get(location);
+        } catch (InvalidPathException e) {
+            LOG.warn("Invalid location [{}]: it is used unchanged", location, e);
+            return location;
+        }
+        if (path.isAbsolute()) {
+            return location;
+        }
+        final String absoluteLocation = Paths.get(domibusConfigurationService.getConfigLocation()).resolve(path).normalize().toString();
+        LOG.debug("Relative location [{}] resolved against the Domibus config location to [{}]", location, absoluteLocation);
+        return absoluteLocation;
     }
 
     protected File getDirectoryIfExists(String value) {

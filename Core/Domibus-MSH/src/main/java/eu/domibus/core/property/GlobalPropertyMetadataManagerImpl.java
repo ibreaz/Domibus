@@ -19,6 +19,7 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 import static eu.domibus.api.property.DomibusPropertyMetadata.NAME_SEPARATOR;
@@ -389,8 +390,9 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
     }
 
     protected void loadInternalProperties() {
-        allPropertyMetadataMap = new HashMap<>();
-        internalPropertyMetadataMap = new HashMap<>();
+        // concurrent maps: the property listing iterates them while other threads add composable children resolved on demand
+        allPropertyMetadataMap = new ConcurrentHashMap<>();
+        internalPropertyMetadataMap = new ConcurrentHashMap<>();
 
         propertyMetadataManagers.forEach(propertyManager -> loadProperties(propertyManager, propertyManager.toString()));
     }
@@ -418,6 +420,9 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
         for (Map.Entry<String, DomibusPropertyMetadataDTO> entry : propertyManager.getKnownProperties().entrySet()) {
             DomibusPropertyMetadataDTO extProp = entry.getValue();
             DomibusPropertyMetadata domibusProp = domibusPropertyMetadataMapper.propertyMetadataDTOTopropertyMetadata(extProp);
+            if (isMetadataMissing(entry.getKey(), domibusProp)) {
+                continue;
+            }
             allPropertyMetadataMap.put(entry.getKey(), normalizeLoadedPropertyMetadata(entry.getKey(), domibusProp));
         }
         composablePropertyHelper.normalizeComposableChildMetadata(allPropertyMetadataMap);
@@ -426,10 +431,31 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
     protected void loadProperties(DomibusPropertyMetadataManagerSPI propertyManager, String managerName) {
         LOG.trace("Loading property metadata for [{}] property manager.", managerName);
         for (Map.Entry<String, DomibusPropertyMetadata> entry : propertyManager.getKnownProperties().entrySet()) {
+            if (isMetadataMissing(entry.getKey(), entry.getValue())) {
+                continue;
+            }
             DomibusPropertyMetadata prop = normalizeLoadedPropertyMetadata(entry.getKey(), entry.getValue());
             allPropertyMetadataMap.put(entry.getKey(), prop);
             internalPropertyMetadataMap.put(entry.getKey(), prop);
         }
+    }
+
+    /**
+     * Tells whether a property manager declared the property without metadata, logging it if so. Such a property is
+     * left out, because the concurrent metadata maps cannot hold null values.
+     * <p>
+     * Leaving it out changes nothing for a Domibus that starts: a null entry was never usable. At every start-up,
+     * {@link DomibusPropertyValidatorService#validatePropertiesPasswordPolicy()} reads the type of every entry; it
+     * failed with a NullPointerException on a null one, which shut Domibus down, and the property listing failed the
+     * same way. The property managers shipped with Domibus build their metadata with {@code Collectors.toMap}, which
+     * rejects null values, so only a custom property manager can get here.
+     */
+    protected boolean isMetadataMissing(String propertyName, DomibusPropertyMetadata propertyMetadata) {
+        if (propertyMetadata != null) {
+            return false;
+        }
+        LOG.warn("Ignoring property [{}] because its property manager declares no metadata for it.", propertyName);
+        return true;
     }
 
     protected DomibusPropertyMetadata normalizeLoadedPropertyMetadata(String propertyName, DomibusPropertyMetadata propertyMetadata) {

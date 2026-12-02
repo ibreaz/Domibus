@@ -214,6 +214,28 @@ public class GlobalPropertyMetadataManagerImplTest {
         });
     }
 
+    /**
+     * Listing all property metadata keeps working when a composable child property, such as the number of pull
+     * requests of an MPC, is resolved for the first time while the listing is in progress.
+     */
+    @Test
+    public void listingAllPropertiesSurvivesFirstResolutionOfComposableChild() {
+        GlobalPropertyMetadataManagerImpl manager = new GlobalPropertyMetadataManagerImpl(
+                Collections.singletonList(new CorePropertyMetadataManagerImpl()), new ArrayList<>(),
+                nestedPropertiesManager, domibusPropertyMetadataMapper, composablePropertyMetadataResolver,
+                new ComposablePropertyHelper(nestedPropertiesManager, composablePropertyMetadataResolver));
+        // No threads are started: the two sides of the production race are replayed one after the other in this thread.
+        // Listing side (in production the admin property listing): start iterating the shared metadata map.
+        Iterator<DomibusPropertyMetadata> listing = manager.getAllProperties().values().iterator();
+
+        // Pull job side (in production another thread): read the per-MPC property for the first time, which adds its
+        // resolved metadata to the same shared map.
+        manager.getPropertyMetadata(DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC + ".newMpc");
+
+        // Listing side again: continue over the changed map; a HashMap throws ConcurrentModificationException here.
+        Assertions.assertDoesNotThrow(() -> listing.forEachRemaining(Assertions::assertNotNull));
+    }
+
     @Test
     public void hasComposableProperty() {
         String propertyName = "domibus.composable.property.suffix1";

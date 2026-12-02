@@ -441,14 +441,8 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
     }
 
     /**
-     * Tells whether a property manager declared the property without metadata, logging it if so. Such a property is
-     * left out, because the concurrent metadata maps cannot hold null values.
-     * <p>
-     * Leaving it out changes nothing for a Domibus that starts: a null entry was never usable. At every start-up,
-     * {@link DomibusPropertyValidatorService#validatePropertiesPasswordPolicy()} reads the type of every entry; it
-     * failed with a NullPointerException on a null one, which shut Domibus down, and the property listing failed the
-     * same way. The property managers shipped with Domibus build their metadata with {@code Collectors.toMap}, which
-     * rejects null values, so only a custom property manager can get here.
+     * Whether the property was declared without metadata, so it must be skipped: the concurrent maps reject nulls.
+     * No behaviour change: a null entry already made Domibus fail its start-up validation.
      */
     protected boolean isMetadataMissing(String propertyName, DomibusPropertyMetadata propertyMetadata) {
         if (propertyMetadata != null) {

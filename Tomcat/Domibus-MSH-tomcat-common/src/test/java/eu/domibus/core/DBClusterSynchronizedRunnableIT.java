@@ -7,6 +7,7 @@ import eu.domibus.core.spring.lock.LockEntity;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.mock.TransactionalTestService;
+import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.hamcrest.MatcherAssert;
 
 import org.junit.jupiter.api.AfterEach;
@@ -26,6 +27,12 @@ import jakarta.persistence.Query;
 import jakarta.persistence.TypedQuery;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
@@ -82,33 +89,41 @@ public void cleanup() {
     }
 
     @Test
-    @Transactional
-    public void blocksWithTimeout() {
-        AtomicInteger atomicInteger = new AtomicInteger();
-        runTwoThreads(
-                true, () -> {
-                    LOG.info("Task 1 enter");
-                    try {
-                        Thread.sleep(10000);
-                    } catch (Exception e) {
-                        LOG.error("SynchronizedRunnableIT stopped", e);
-                    }
-                    atomicInteger.getAndIncrement();
-                    LOG.info("Task 1 exit");
-                }, () -> {
-                    LOG.info("Task 2 enter");
-                    try {
-                        Thread.sleep(2000);
-                    } catch (InterruptedException e) {
-                        LOG.error("SynchronizedRunnableIT stopped", e);
-                    }
-                    atomicInteger.getAndIncrement();
-                    LOG.info("Task 2 exit");
-                    Assertions.fail();
-                }
-        );
+    public void blocksWithTimeout() throws Exception {
+        CountDownLatch lockAcquired = new CountDownLatch(1);
+        CountDownLatch releaseLock = new CountDownLatch(1);
+        AtomicBoolean competingTaskRan = new AtomicBoolean();
+        ExecutorService workers = Executors.newFixedThreadPool(2);
+        try {
+            Future<?> lockOwner = workers.submit((Runnable) dbClusterSynchronizedRunnableFactory.synchronizedRunnable(() -> {
+                lockAcquired.countDown();
+                await().atMost(30, TimeUnit.SECONDS).until(() -> releaseLock.getCount() == 0);
+            }, SYNC_LOCK_KEY));
+            try {
+                assertTrue(lockAcquired.await(10, TimeUnit.SECONDS), "The first task must hold the database lock");
+                Future<?> contender = workers.submit((Runnable) dbClusterSynchronizedRunnableFactory.synchronizedRunnable(
+                        () -> competingTaskRan.set(true), SYNC_LOCK_KEY));
 
-        Assertions.assertEquals(1, atomicInteger.get());
+                // Keep the owner transaction open until the configured database lock wait expires.
+                ExecutionException failure = assertThrows(ExecutionException.class,
+                        () -> contender.get(20, TimeUnit.SECONDS));
+                LOG.info("Competing task failed while the database lock was held", failure);
+                assertNotNull(ExceptionUtils.throwableOfType(failure, org.hibernate.exception.LockTimeoutException.class),
+                        "The task must fail because of a database lock timeout");
+                assertFalse(competingTaskRan.get(), "A task that times out must not execute its body");
+            } finally {
+                releaseLock.countDown();
+            }
+            lockOwner.get(10, TimeUnit.SECONDS);
+
+            AtomicBoolean retryRan = new AtomicBoolean();
+            dbClusterSynchronizedRunnableFactory.synchronizedRunnable(() -> retryRan.set(true), SYNC_LOCK_KEY).run();
+            assertTrue(retryRan.get(), "The lock must be available after the owner transaction commits");
+        } finally {
+            releaseLock.countDown();
+            workers.shutdownNow();
+            assertTrue(workers.awaitTermination(10, TimeUnit.SECONDS), "Lock workers must terminate");
+        }
     }
 
     @Test

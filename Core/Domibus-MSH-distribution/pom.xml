@@ -147,7 +147,7 @@
         <profile>
             <id>tomcat</id>
             <properties>
-                <tomcat.version>10.1.60</tomcat.version>
+                <tomcat.version>11.0.27</tomcat.version>
             </properties>
             <build>
                 <plugins>
@@ -165,7 +165,7 @@
                                 <phase>pre-integration-test</phase>
                                 <configuration>
                                     <container>
-                                        <containerId>tomcat10x</containerId>
+                                        <containerId>tomcat11x</containerId>
                                         <zipUrlInstaller>
                                             <url>
                                                 https://ec.europa.eu/digital-building-blocks/artifact/content/repositories/public/org/apache/tomcat/tomcat/${tomcat.version}/tomcat-${tomcat.version}.zip
@@ -317,7 +317,7 @@
         <profile>
             <id>tomcat-cas</id>
             <properties>
-                <tomcat.version>10.1.60</tomcat.version>
+                <tomcat.version>11.0.27</tomcat.version>
             </properties>
             <build>
                 <plugins>
@@ -335,7 +335,7 @@
                                 <phase>pre-integration-test</phase>
                                 <configuration>
                                     <container>
-                                        <containerId>tomcat10x</containerId>
+                                        <containerId>tomcat11x</containerId>
                                         <zipUrlInstaller>
                                             <url>
                                                 https://ec.europa.eu/digital-building-blocks/artifact/content/repositories/public/org/apache/tomcat/tomcat/${tomcat.version}/tomcat-${tomcat.version}.zip

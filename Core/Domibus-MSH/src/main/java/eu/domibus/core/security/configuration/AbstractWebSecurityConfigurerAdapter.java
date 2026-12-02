@@ -113,7 +113,8 @@ public abstract class AbstractWebSecurityConfigurerAdapter {
 
         httpSecurity
                 .authorizeHttpRequests(authorizeHttpRequests -> authorizeHttpRequests
-                        .requestMatchers("/index.html").permitAll() // required by the initial redirection from /domibus to /domibus/console
+                        // The welcome-page request URI remains '/' even when Tomcat resolves it to index.html.
+                        .requestMatchers("/", "/index.html").permitAll()
                         .requestMatchers("/console/**").permitAll()
                         .requestMatchers("/rest/public/**").permitAll()
                         .requestMatchers("/rest/internal/user/**").authenticated()

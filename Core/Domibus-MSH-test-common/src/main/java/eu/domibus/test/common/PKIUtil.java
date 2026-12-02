@@ -186,7 +186,7 @@ public class PKIUtil {
     ) throws IllegalStateException, IOException, OperatorCreationException, CertificateException, NoSuchAlgorithmException {
         X500Name issuerName;
         if (ObjectUtils.isNotEmpty(issuerCertificate)) {
-            issuerName = new X500Name(issuerCertificate.getSubjectX500Principal().toString());
+            issuerName = X500Name.getInstance(issuerCertificate.getSubjectX500Principal().getEncoded());
         } else {
             issuerName = new X500Name(subjectDn);
         }

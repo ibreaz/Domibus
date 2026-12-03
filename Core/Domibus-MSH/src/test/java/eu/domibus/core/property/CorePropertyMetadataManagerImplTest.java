@@ -16,6 +16,9 @@ import java.util.Map;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_RECOVERY_ENABLED;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_RECOVERY_RETRY_MAX_AGE;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_RETRY_HELPER_WAIT_TIMEOUT_SECONDS;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_RETRY_LEG_CONFIGURATION_CACHE_ENABLED;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_RETRY_THREADS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PROPERTY_VAULT_CREDENTIALS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PROPERTY_VAULT_PROPERTY;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC;
@@ -110,5 +113,28 @@ public class CorePropertyMetadataManagerImplTest {
         Assertions.assertEquals(ComposableChildrenPattern.DIRECT_LEAF_TEMPLATE,
                 props.get(DOMIBUS_PROPERTY_VAULT_CREDENTIALS).getComposableChildrenPattern());
         Assertions.assertTrue(props.containsKey(DOMIBUS_PROPERTY_VAULT_CREDENTIALS + ".[credentialKey]"));
+    }
+
+    @Test
+    public void retryParallelPropertiesArePositiveIntegerDomainPropertiesWithFallback() {
+        Map<String, DomibusPropertyMetadata> props = corePropertyMetadataManager.getKnownProperties();
+
+        DomibusPropertyMetadata retryThreads = props.get(DOMIBUS_MSH_RETRY_THREADS);
+        Assertions.assertNotNull(retryThreads);
+        Assertions.assertEquals(DomibusPropertyMetadata.Type.POSITIVE_INTEGER, retryThreads.getTypeAsEnum());
+        Assertions.assertEquals(DomibusPropertyMetadata.Usage.DOMAIN.getValue(), retryThreads.getUsage());
+        Assertions.assertTrue(retryThreads.isWithFallback());
+
+        DomibusPropertyMetadata helperWaitTimeout = props.get(DOMIBUS_MSH_RETRY_HELPER_WAIT_TIMEOUT_SECONDS);
+        Assertions.assertNotNull(helperWaitTimeout);
+        Assertions.assertEquals(DomibusPropertyMetadata.Type.POSITIVE_INTEGER, helperWaitTimeout.getTypeAsEnum());
+        Assertions.assertEquals(DomibusPropertyMetadata.Usage.DOMAIN.getValue(), helperWaitTimeout.getUsage());
+        Assertions.assertTrue(helperWaitTimeout.isWithFallback());
+
+        DomibusPropertyMetadata legCacheEnabled = props.get(DOMIBUS_MSH_RETRY_LEG_CONFIGURATION_CACHE_ENABLED);
+        Assertions.assertNotNull(legCacheEnabled);
+        Assertions.assertEquals(DomibusPropertyMetadata.Type.BOOLEAN, legCacheEnabled.getTypeAsEnum());
+        Assertions.assertEquals(DomibusPropertyMetadata.Usage.DOMAIN.getValue(), legCacheEnabled.getUsage());
+        Assertions.assertTrue(legCacheEnabled.isWithFallback());
     }
 }

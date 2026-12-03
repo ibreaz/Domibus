@@ -13,7 +13,9 @@ import java.util.List;
  */
 public interface PModeEventListener {
 
-    String getName();
+    default String getName() {
+        return this.getClass().getName();
+    }
 
     void onRefreshPMode();
 
@@ -33,7 +35,7 @@ public interface PModeEventListener {
      * @param dynamicDiscoveryValueSource source used for this resolution
      * @param lookupKey metadata-cache key; PARTY_TO also persists it as the full context hash
      */
-    void afterDynamicDiscoveryLookup(String finalRecipientValue,
+    default void afterDynamicDiscoveryLookup(String finalRecipientValue,
                                      String discoveredEndpointUrl,
                                      String partyName,
                                      String partyType,
@@ -41,5 +43,7 @@ public interface PModeEventListener {
                                      String certificateCn,
                                      final X509Certificate certificate,
                                      DynamicDiscoveryValueSource dynamicDiscoveryValueSource,
-                                     String lookupKey);
+                                     String lookupKey) {
+        // do nothing if not implemented
+    }
 }

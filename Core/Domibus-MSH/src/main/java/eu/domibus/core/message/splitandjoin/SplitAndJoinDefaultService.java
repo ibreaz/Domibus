@@ -2,6 +2,7 @@ package eu.domibus.core.message.splitandjoin;
 
 import eu.domibus.api.ebms3.model.Ebms3Messaging;
 import eu.domibus.api.ebms3.model.Ebms3MessagingWithSecurityProfileMetadata;
+import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.messaging.MessageNotFoundException;
 import eu.domibus.api.model.*;
 import eu.domibus.api.model.splitandjoin.MessageGroupEntity;
@@ -32,6 +33,7 @@ import eu.domibus.core.message.receipt.AS4ReceiptService;
 import eu.domibus.core.message.retention.MessageRetentionDefaultService;
 import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;
 import eu.domibus.core.payload.persistence.PayloadPersistence;
+import eu.domibus.core.payload.temp.TemporaryPayloadService;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.spi.payload.DomibusPayloadManagerSpi;
 import eu.domibus.core.util.MessageUtil;
@@ -61,6 +63,7 @@ import jakarta.xml.soap.SOAPMessage;
 import java.io.*;
 import java.math.BigInteger;
 import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -165,6 +168,9 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
 
     @Autowired
     protected SecurityProfileProviderImpl securityProfileProvider;
+
+    @Autowired
+    protected TemporaryPayloadService temporaryPayloadService;
 
     @Override
     public void createUserFragmentsFromSourceFile(String sourceMessageFileName, SOAPMessage sourceMessageRequest, UserMessage userMessage, String contentTypeString, boolean compression, ProcessingType processingType) {
@@ -356,6 +362,22 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
     }
 
     @Override
+    public String getTemporaryDirectoryLocation() {
+        final String configuredLocation = domibusPropertyProvider.getProperty(DOMIBUS_ATTACHMENT_TEMP_STORAGE_LOCATION);
+        if (StringUtils.isBlank(configuredLocation)) {
+            throw new SplitAndJoinException(DomibusCoreErrorCode.DOM_001, "The property [" + DOMIBUS_ATTACHMENT_TEMP_STORAGE_LOCATION + "] is not defined");
+        }
+        final String temporaryDirectoryLocation = temporaryPayloadService.getAbsoluteLocation(configuredLocation);
+        try {
+            Files.createDirectories(Paths.get(temporaryDirectoryLocation));
+        } catch (IOException | RuntimeException e) {
+            throw new SplitAndJoinException(DomibusCoreErrorCode.DOM_001, "Could not create the directory [" + temporaryDirectoryLocation
+                    + "] configured with the property [" + DOMIBUS_ATTACHMENT_TEMP_STORAGE_LOCATION + "]", e);
+        }
+        return temporaryDirectoryLocation;
+    }
+
+    @Override
     public File rejoinMessageFragments(String groupId) {
         LOG.debug("Rejoining the SourceMessage for group [{}]", groupId);
 
@@ -402,7 +424,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
 
         try (InputStream rawInputStream = new FileInputStream(sourceMessageFileName)) {
             MessageImpl messageImpl = new MessageImpl();
-            final String temporaryDirectoryLocation = domibusPropertyProvider.getProperty(DOMIBUS_ATTACHMENT_TEMP_STORAGE_LOCATION);
+            final String temporaryDirectoryLocation = getTemporaryDirectoryLocation();
             LOG.debug("Using temporaryDirectoryLocation for attachments [{}]", temporaryDirectoryLocation);
             messageImpl.put(AttachmentDeserializer.ATTACHMENT_DIRECTORY, temporaryDirectoryLocation);
             // the SourceMessage file is created by Domibus itself so the CXF default limit of 50MB per attachment must not apply
@@ -843,10 +865,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
     }
 
     protected File mergeSourceFile(List<DataHandler> fragmentFilesInOrder, MessageGroupEntity messageGroupEntity) {
-        final String temporaryDirectoryLocation = domibusPropertyProvider.getProperty(DOMIBUS_ATTACHMENT_TEMP_STORAGE_LOCATION);
-        if (StringUtils.isEmpty(temporaryDirectoryLocation)) {
-            throw new SplitAndJoinException("Could not rejoin fragments: the property [" + DOMIBUS_ATTACHMENT_TEMP_STORAGE_LOCATION + "] is not defined");
-        }
+        final String temporaryDirectoryLocation = getTemporaryDirectoryLocation();
         String sourceFileName = generateSourceFileName(temporaryDirectoryLocation);
         String outputFileName = sourceFileName;
         final boolean sourceMessageCompressed = isSourceMessageCompressed(messageGroupEntity);

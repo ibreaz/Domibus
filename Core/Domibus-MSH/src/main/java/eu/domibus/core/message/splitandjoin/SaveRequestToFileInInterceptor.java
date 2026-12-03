@@ -1,7 +1,5 @@
 package eu.domibus.core.message.splitandjoin;
 
-import eu.domibus.api.exceptions.DomibusCoreErrorCode;
-import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.property.DomibusPropertyProvider;
@@ -26,8 +24,6 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.List;
 import java.util.Map;
-
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_ATTACHMENT_TEMP_STORAGE_LOCATION;
 
 /**
  * CXF interceptor responsible for saving on the file system the multi-part mime for the source message
@@ -70,9 +66,12 @@ public class SaveRequestToFileInInterceptor extends AbstractPhaseInterceptor<Mes
         String contentType = (String) message.get(Message.CONTENT_TYPE);
 
 
-        final String temporaryDirectoryLocation = domibusPropertyProvider.getProperty(DOMIBUS_ATTACHMENT_TEMP_STORAGE_LOCATION);
-        if (StringUtils.isEmpty(temporaryDirectoryLocation)) {
-            throw new Fault(new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "Could not store Source Message: the property [" + DOMIBUS_ATTACHMENT_TEMP_STORAGE_LOCATION + "] is not defined"));
+        final String temporaryDirectoryLocation;
+        try {
+            temporaryDirectoryLocation = splitAndJoinService.getTemporaryDirectoryLocation();
+        } catch (SplitAndJoinException e) {
+            LOG.error("Could not store Source Message [{}]", messageId, e);
+            throw new Fault(e);
         }
 
         String fileName = splitAndJoinService.generateSourceFileName(temporaryDirectoryLocation);

@@ -35,6 +35,16 @@ public interface SplitAndJoinService {
     String generateSourceFileName(String temporaryDirectoryLocation);
 
     /**
+     * Returns the absolute location of the directory used to store the temporary Split and Join files for the current domain,
+     * as configured by the property domibus.attachment.temp.storage.location. A relative location is resolved against
+     * the Domibus config location. The directory is created if it does not exist.
+     *
+     * @return the absolute location of the temporary directory
+     * @throws SplitAndJoinException if the property is not defined or the directory can't be created
+     */
+    String getTemporaryDirectoryLocation();
+
+    /**
      * Rejoins the source message file from the message fragments associated to a specific group
      *
      * @param groupId

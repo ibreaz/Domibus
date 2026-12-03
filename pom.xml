@@ -17,8 +17,8 @@
         <!--!!Important!! Please update also the WSS4J, XmlSec and Saaj version in case you update the CXF version -->
         <cxf.version>3.5.11</cxf.version>
         <cxf-core.version>3.5.11-fix-CXF-9007-PR3159-3425-3430</cxf-core.version>
-        <wss4j-ws-security.version>2.4.1</wss4j-ws-security.version>
-        <xmlsec.version>2.3.4</xmlsec.version>
+        <wss4j-ws-security.version>2.4.5</wss4j-ws-security.version>
+        <xmlsec.version>2.3.5</xmlsec.version>
         <messaging.saaj.version>1.5.3</messaging.saaj.version>
         <spring.version>5.3.39</spring.version>
         <spring.security.version>5.8.16</spring.security.version>
@@ -61,9 +61,11 @@
         <javax.validation.version>2.0.1.Final</javax.validation.version>
         <javax.ws.rs-api.version>2.1.1</javax.ws.rs-api.version>
         <jaxws-rt.version>2.3.6</jaxws-rt.version>
-        <hibernate.validator.version>6.2.5.Final</hibernate.validator.version>
+        <hibernate.validator.version>6.2.6.Final</hibernate.validator.version>
         <glassfish.javax.el.version>3.0.1-b12</glassfish.javax.el.version>
         <mockito.version>4.11.0</mockito.version>
+        <!-- Transitive dependency of mockito-core, managed in order to fix CVE -->
+        <objenesis.version>3.6</objenesis.version>
         <h2.version>2.2.224</h2.version>
         <liquibase.version>4.17.0</liquibase.version>
         <mysql.connector.java.version>8.0.32</mysql.connector.java.version>
@@ -160,7 +162,7 @@
         <jakarta.xml.bind-api.version>4.0.0</jakarta.xml.bind-api.version>
         <geronimo-1.1_spec.version>1.1.1</geronimo-1.1_spec.version>
         <geronimo-jms_2.0_spec.version>1.0-alpha-2</geronimo-jms_2.0_spec.version>
-        <neethi.version>3.2.2</neethi.version>
+        <neethi.version>3.2.3</neethi.version>
         <geronimo-javamail_1.4_mail.version>1.8.4</geronimo-javamail_1.4_mail.version>
         <javax.activation-api.version>1.2.0</javax.activation-api.version>
         <javax.xml.soap-api.version>1.4.0</javax.xml.soap-api.version>
@@ -184,7 +186,8 @@
         <jdk.version>8</jdk.version>
         <maven.compiler.source>${jdk.version}</maven.compiler.source>
         <maven.compiler.target>${jdk.version}</maven.compiler.target>
-        <maven-core.version>3.1.1</maven-core.version>
+        <!-- provided scope, used only by the DuplicateDependenciesRule enforcer rule; 3.9.x (Java 8) -->
+        <maven-core.version>3.9.16</maven-core.version>
         <!-- Transitive dependency of maven-core (provided scope, used only by the DuplicateDependenciesRule enforcer rule), managed in order to fix CVE-2017-1000487, CVE-2022-4244, CVE-2022-4245 and CVE-2025-67030 -->
         <plexus-utils.version>3.6.1</plexus-utils.version>
         <javassist.version>3.28.0-GA</javassist.version>
@@ -837,6 +840,33 @@
                     </exclusion>
                 </exclusions>
             </dependency>
+            <!-- align the WSS4J modules pulled transitively by CXF with the WSS4J version used above -->
+            <dependency>
+                <groupId>org.apache.wss4j</groupId>
+                <artifactId>wss4j-policy</artifactId>
+                <version>${wss4j-ws-security.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.wss4j</groupId>
+                <artifactId>wss4j-ws-security-stax</artifactId>
+                <version>${wss4j-ws-security.version}</version>
+                <exclusions>
+                    <exclusion>
+                        <groupId>org.bouncycastle</groupId>
+                        <artifactId>bcprov-jdk15on</artifactId>
+                    </exclusion>
+                </exclusions>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.wss4j</groupId>
+                <artifactId>wss4j-bindings</artifactId>
+                <version>${wss4j-ws-security.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.wss4j</groupId>
+                <artifactId>wss4j-ws-security-policy-stax</artifactId>
+                <version>${wss4j-ws-security.version}</version>
+            </dependency>
             <dependency>
                 <groupId>commons-beanutils</groupId>
                 <artifactId>commons-beanutils</artifactId>
@@ -1194,6 +1224,11 @@
                 <artifactId>mockito-core</artifactId>
                 <version>${mockito.version}</version>
                 <scope>test</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.objenesis</groupId>
+                <artifactId>objenesis</artifactId>
+                <version>${objenesis.version}</version>
             </dependency>
 
             <dependency>

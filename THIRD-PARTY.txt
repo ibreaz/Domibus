@@ -47,7 +47,7 @@ Lists of 114 third-party dependencies.
      (LGPL-2.1+) Hibernate ORM - hibernate-entitymanager (org.hibernate:hibernate-entitymanager:5.6.15.Final - https://hibernate.org/orm)
      (LGPL-2.1+) Hibernate ORM - hibernate-envers (org.hibernate:hibernate-envers:5.6.15.Final - https://hibernate.org/orm)
      (LGPL-2.1+) Hibernate ORM - hibernate-jcache (org.hibernate:hibernate-jcache:5.6.15.Final - https://hibernate.org/orm)
-     (Apache-2.0) Hibernate Validator Engine (org.hibernate.validator:hibernate-validator:6.2.5.Final - http://hibernate.org/validator/hibernate-validator)
+     (Apache-2.0) Hibernate Validator Engine (org.hibernate.validator:hibernate-validator:6.2.6.Final - https://hibernate.org/validator)
      (Apache-2.0) HikariCP (com.zaxxer:HikariCP:4.0.3 - https://github.com/brettwooldridge/HikariCP)
      (Apache-2.0) Infinispan Hibernate 5.3 Cache (org.infinispan:infinispan-hibernate-cache-v53:13.0.18.Final - http://www.infinispan.org/infinispan-hibernate-parent/infinispan-hibernate-cache-v53)
      (Apache-2.0) Jackson datatype: jdk8 (com.fasterxml.jackson.datatype:jackson-datatype-jdk8:2.21.8 - https://github.com/FasterXML/jackson-modules-java8/jackson-datatype-jdk8)

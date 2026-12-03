@@ -109,7 +109,7 @@ public enum DomibusMessageCode implements MessageCode {
     BUS_PAYLOAD_PERSISTED_IN_DB("BUS-098", "Payload with cid [{}] persisted in DB"),
     BUS_MSG_RECEIVED_FROM_JMS_IN_QUEUE("BUS-099", "Message received [SUCCESS] from JMS Plugin inQueue: Message with id [{}], conversationId [{}] and jmsCorrelationID [{}]."),
     BUS_MSG_DELIVERED_TO_JMS_OUT_QUEUE("BUS-100", "Message delivered [SUCCESS] to JMS Plugin outQueue: Message with id [{}], entityId [{}], creationDateTime [{}] and conversationId [{}]."),
-    BUS_MSG_RETRY("BUS-101", "Scheduling send retry {}/{} for message with id [{}]."),
+    BUS_MSG_RETRY("BUS-101", "Scheduling send retry {}/{} for message with id [{}] for [{}]."),
     //102 available
     BUS_MSG_DELIVERED_TO_JMS_OUT_QUEUE_FAILED("BUS-103", "Message delivered [FAIL] to JMS Plugin outQueue"),
     BUS_MSG_RECEIVED_FROM_JMS_IN_QUEUE_FAILED("BUS-104", "Message received [FAIL] from JMS Plugin inQueue"),

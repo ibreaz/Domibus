@@ -19,7 +19,6 @@ import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import org.apache.commons.collections4.CollectionUtils;
-import org.apache.commons.lang3.StringUtils;
 import org.hibernate.procedure.ProcedureOutputs;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.IncorrectResultSizeDataAccessException;
@@ -292,6 +291,21 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
         }
     }
 
+    @Transactional(readOnly = true)
+    public UserMessageLog findByEntityIdWithUserMessage(final long entityId) {
+        final TypedQuery<UserMessageLog> query = em.createNamedQuery("UserMessageLog.findByEntityIdWithUserMessage", UserMessageLog.class);
+        query.setParameter(STR_MESSAGE_ENTITY_ID, entityId);
+        final UserMessageLog log = DataAccessUtils.singleResult(query.getResultList());
+        if (log != null) {
+            initializeChildren(log); //initialize values from the 2nd level cache
+            final UserMessage message = log.getUserMessage();
+            if (message != null) {
+                UserMessageDao.initializeChildren(message); // initialize values from 2nd level cache; message properties are queried
+            }
+        }
+        return log;
+    }
+
     @Transactional
     public UserMessageLog findByEntityId(final Long entityId) {
         try {
@@ -307,7 +321,7 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
         }
     }
 
-    // keep this until we remove the deprecated ext methods
+    // keep this until we remove the deprecated ext methods // TODO: EDELIVERY-17826
     public UserMessageLog findByMessageId(String messageId) {
         UserMessageLog userMessageLog;
         TypedQuery<UserMessageLog> query = em.createNamedQuery("UserMessageLog.findByMessageId", UserMessageLog.class);

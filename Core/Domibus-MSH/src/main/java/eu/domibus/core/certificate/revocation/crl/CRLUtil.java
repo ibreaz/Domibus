@@ -70,7 +70,7 @@ public class CRLUtil {
     public Object getCachedOrEvaluate(String cacheName, Object cacheKey, Callable<TimedRevocationResultCacheEntry> valueProvider) {
         Cache cache = cacheManager.getCache(cacheName);
         if(cache != null) {
-            TimedRevocationResultCacheEntry entry = cache.get(cacheKey, TimedRevocationResultCacheEntry.class);
+            TimedRevocationResultCacheEntry entry = getCachedEntry(cache, cacheKey);
             LOG.debug("Searching cache [{}] for key [{}]... [{}]", cacheName, cacheKey, entry == null ? "not found" : "found");
 
             if (entry != null && !entry.isExpiredPerCustomTtlRule(dateUtil.getUtcDate())) {
@@ -85,6 +85,19 @@ public class CRLUtil {
 
         LOG.debug("Cache not found [{}]", cacheName);
         return callProvider(valueProvider).getValue();
+    }
+
+    /**
+     * @return the cached entry, or null when it is missing or cannot be read (an unreadable entry is evicted)
+     */
+    private TimedRevocationResultCacheEntry getCachedEntry(Cache cache, Object cacheKey) {
+        try {
+            return cache.get(cacheKey, TimedRevocationResultCacheEntry.class);
+        } catch (RuntimeException e) {
+            LOG.warn("Could not read the entry for key [{}] from cache [{}]; the entry is evicted and treated as a cache miss", cacheKey, cache.getName(), e);
+            cache.evict(cacheKey);
+            return null;
+        }
     }
 
     private TimedRevocationResultCacheEntry callProvider(Callable<TimedRevocationResultCacheEntry> valueProvider) {
@@ -107,13 +120,14 @@ public class CRLUtil {
      */
     public X509CRL downloadCRL(String crlURL, boolean useCache, int offsetCacheDays) throws DomibusCertificateRevocationCheckException {
         if(useCache) {
-            return (X509CRL) getCachedOrEvaluate(CRL_BY_URL, crlURL, () -> {
+            CachedX509CRL cachedCrl = (CachedX509CRL) getCachedOrEvaluate(CRL_BY_URL, crlURL, () -> {
                 X509CRL crl = downloadCRL(crlURL);
                 Date expiryDate = Optional.ofNullable(crl.getNextUpdate())
                         .map(nextUpdate -> getExpiryDate(nextUpdate, offsetCacheDays))
                         .orElse(null); // a null expiry Date means the default TTL is being used
-                return new TimedRevocationResultCacheEntry(crl, expiryDate);
+                return new TimedRevocationResultCacheEntry(new CachedX509CRL(crl), expiryDate);
             });
+            return cachedCrl.getCrl();
         }
         return downloadCRL(crlURL);
     }

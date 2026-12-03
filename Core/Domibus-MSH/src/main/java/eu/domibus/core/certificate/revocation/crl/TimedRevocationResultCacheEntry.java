@@ -1,5 +1,6 @@
 package eu.domibus.core.certificate.revocation.crl;
 
+import java.io.Serial;
 import java.io.Serializable;
 import java.util.Date;
 import java.util.Optional;
@@ -10,6 +11,9 @@ import java.util.Optional;
  * @since 5.2.2
  */
 public class TimedRevocationResultCacheEntry implements Serializable {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
 
     private final Object value;
 

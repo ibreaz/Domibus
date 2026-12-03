@@ -95,7 +95,7 @@ class DomibusCacheKeyGeneratorIT extends AbstractTomcatTestIT {
     @Test
     void explicitCacheKeyCachesByLegacyStringValue() {
         DomibusCacheKey.CertificateValidation cacheKey =
-                new DomibusCacheKey.CertificateValidation("domain1", "certificateAlias");
+                new DomibusCacheKey.CertificateValidation("domain1", "certificateAlias", "fingerprint");
         AtomicInteger loadCount = new AtomicInteger();
 
         boolean firstResult = domibusCacheService.getCertificateValidationResult(cacheKey, () -> {
@@ -110,6 +110,6 @@ class DomibusCacheKeyGeneratorIT extends AbstractTomcatTestIT {
         assertTrue(firstResult);
         assertTrue(cachedResult);
         assertEquals(1, loadCount.get());
-        assertNotNull(certificateValidationCache.get("domain1certificateAlias"));
+        assertNotNull(certificateValidationCache.get("domain1certificateAliasfingerprint"));
     }
 }

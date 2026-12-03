@@ -10,7 +10,7 @@ import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.common.model.configuration.ReceptionAwareness;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.jms.recovery.JmsRecoveryCapture;
-import eu.domibus.core.message.MessageStatusDao;
+import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.message.UserMessageDefaultService;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.message.UserMessageLogDefaultService;
@@ -98,9 +98,6 @@ public class RetryExpiredMessageMdcTest {
 
     @Mock
     private MessageGroupDao messageGroupDao;
-
-    @Mock
-    private MessageStatusDao messageStatusDao;
 
     @Mock
     private ReprogrammableService reprogrammableService;
@@ -251,10 +248,10 @@ public class RetryExpiredMessageMdcTest {
 
     private void stubRetryLookups(UserMessage userMessage, UserMessageLog userMessageLog, long entityId) throws EbMS3Exception {
         LegConfiguration legConfiguration = legConfiguration();
-        when(userMessageService.getMessageEntity(entityId)).thenReturn(userMessage);
-        when(userMessageLogDao.findByEntityId(entityId)).thenReturn(userMessageLog);
-        when(pModeProvider.getLegConfiguration(userMessage, MSHRole.SENDING, ProcessingType.PUSH))
-                .thenReturn(legConfiguration);
+        when(userMessageLogDao.findByEntityIdWithUserMessage(entityId)).thenReturn(userMessageLog);
+        when(pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH))
+                .thenReturn(new MessageExchangeConfiguration("OAE", "domibus-blue", "domibus-red", "service", "action", "leg"));
+        when(pModeProvider.getLegConfigurationByName("leg")).thenReturn(legConfiguration);
     }
 
     private List<ILoggingEvent> businessEvents(String businessCode) {

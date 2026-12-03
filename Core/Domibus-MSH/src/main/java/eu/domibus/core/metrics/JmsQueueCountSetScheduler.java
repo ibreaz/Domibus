@@ -39,6 +39,8 @@ public class JmsQueueCountSetScheduler {
 
     private Timer timer;
 
+    private volatile boolean stopped;
+
     public JmsQueueCountSetScheduler(MetricRegistry metricRegistry, JMSQueuesCountSet jmsQueuesCountSet,
                                      DomibusPropertyProvider domibusPropertyProvider, DomibusShutdownService domibusShutdownService) {
         this.metricRegistry = metricRegistry;
@@ -69,9 +71,12 @@ public class JmsQueueCountSetScheduler {
         return metricRegistry.getMetrics().keySet().stream().anyMatch(keyName -> keyName.startsWith(JMS_QUEUES));
     }
 
-    public void initialize() {
+    public synchronized void initialize() {
         if (domibusShutdownService.isStopping()) {
             LOG.debug("Skipping JMS queue metrics initialization because application shutdown has started");
+            return;
+        }
+        if (stopped || timer != null) {
             return;
         }
         LOG.info("Initializing JMS queue count scheduler");
@@ -82,10 +87,11 @@ public class JmsQueueCountSetScheduler {
             return;
         }
         LOG.info("Context initialized.");
-        // Metrics initialization must not keep the JVM alive while a provider is unavailable.
-        this.timer = new Timer("domibus-jms-metrics-init", true);
+        this.timer = createTimer();
 
         timer.schedule(new TimerTask() {
+            private long failedAttempts;
+
             @Override
             public void run() {
                 if (domibusShutdownService.isStopping()) {
@@ -93,8 +99,21 @@ public class JmsQueueCountSetScheduler {
                     shutdown();
                     return;
                 }
-                LOG.info("Execute timer to register queues metrics gauge.");
-                boolean registered = JmsQueueCountSetScheduler.this.registerQueues();
+                if (stopped) {
+                    LOG.debug("Skipping JMS queue metrics registration tick because the scheduler is already stopped.");
+                    return;
+                }
+                LOG.debug("Execute timer to register queues metrics gauge.");
+                boolean registered;
+                try {
+                    registered = registerQueues();
+                } catch (RuntimeException e) {
+                    failedAttempts++;
+                    if (failedAttempts == 1 || failedAttempts % 60 == 0) {
+                        LOG.warn("Failed to register JMS queue metrics (failed attempt [{}]). Will retry.", failedAttempts, e);
+                    }
+                    return;
+                }
                 if (registered) {
                     LOG.info("Queues metrics gauge registered. Canceling timer");
                     // Cancel the owner too: cancelling only this task leaves the Timer thread waiting.
@@ -106,14 +125,19 @@ public class JmsQueueCountSetScheduler {
         LOG.info("Finished initializing JMS queue count scheduler");
     }
 
+    Timer createTimer() {
+        // Metrics initialization must not keep the JVM alive while a provider is unavailable.
+        return new Timer("domibus-jms-metrics-init", true);
+    }
+
     /** Releases the timer after registration or application shutdown, including when the broker never became ready. */
     @PreDestroy
-    public void shutdown() {
-        if (timer == null) {
-            LOG.debug("No JMS queue metrics initialization timer to stop");
-            return;
+    public synchronized void shutdown() {
+        stopped = true;
+        if (timer != null) {
+            timer.cancel();
+            timer = null;
         }
-        timer.cancel();
     }
 
 }

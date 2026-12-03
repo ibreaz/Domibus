@@ -1,5 +1,6 @@
 package eu.domibus.core.ebms3.sender;
 
+import eu.domibus.api.ebms3.model.Ebms3MessagingWithSecurityProfileMetadata;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.message.SignalMessageSoapEnvelopeSpiDelegate;
@@ -12,12 +13,14 @@ import eu.domibus.api.security.ChainCertificateInvalidException;
 import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.api.security.SecurityProfileConfiguration;
 import eu.domibus.api.security.SecurityProfileException;
+import eu.domibus.api.security.SecurityProfileMetadata;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.common.model.configuration.Party;
 import eu.domibus.common.model.configuration.Security;
 import eu.domibus.core.crypto.SecurityProfileProviderImpl;
 import eu.domibus.core.ebms3.EbMS3Exception;
+import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.ebms3.sender.client.MSHDispatcher;
 import eu.domibus.core.ebms3.sender.retry.SmartRetryService;
 import eu.domibus.core.ebms3.ws.policy.PolicyService;
@@ -27,11 +30,13 @@ import eu.domibus.core.jms.recovery.JmsRecoveryService;
 import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.message.MessageExchangeService;
 import eu.domibus.core.message.PartInfoDao;
+import eu.domibus.core.message.SoapService;
 import eu.domibus.core.message.UserMessageServiceHelper;
 import eu.domibus.core.message.reliability.ReliabilityChecker;
 import eu.domibus.core.message.reliability.ReliabilityDTO;
 import eu.domibus.core.message.reliability.ReliabilityService;
 import eu.domibus.core.pmode.provider.PModeProvider;
+import eu.domibus.core.security.AuthorizationServiceImpl;
 import eu.domibus.core.util.SoapUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -44,18 +49,23 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.jms.connection.SynchedLocalTransactionFailedException;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.w3c.dom.Element;
 
 import jakarta.jms.JMSException;
+import jakarta.xml.soap.SOAPEnvelope;
 import jakarta.xml.soap.SOAPMessage;
+import jakarta.xml.soap.SOAPPart;
 import java.util.UUID;
 import java.util.function.Consumer;
 
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_CLIENT_DETERMINE_INCOMING_SECURITY_PROFILE;
 import static eu.domibus.logging.DomibusMessageCode.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -140,6 +150,12 @@ public class AbstractUserMessageSenderTest {
     @Mock
     protected SignalMessageSoapEnvelopeSpiDelegate signalMessageSoapEnvelopeSpiDelegate;
 
+    @Mock
+    protected AuthorizationServiceImpl authorizationServiceImpl;
+
+    @Mock
+    protected SoapService soapService;
+
     private final String messageId = UUID.randomUUID().toString();
 
     private final String senderName = "domibus-blue";
@@ -174,6 +190,8 @@ public class AbstractUserMessageSenderTest {
         ReflectionTestUtils.setField(abstractUserMessageSender, "smartRetryService", smartRetryService);
         ReflectionTestUtils.setField(abstractUserMessageSender, "signalMessageSoapEnvelopeSpiDelegate", signalMessageSoapEnvelopeSpiDelegate);
         ReflectionTestUtils.setField(abstractUserMessageSender, "securityProfileProvider", securityProfileProvider);
+        ReflectionTestUtils.setField(abstractUserMessageSender, "authorizationServiceImpl", authorizationServiceImpl);
+        ReflectionTestUtils.setField(abstractUserMessageSender, "soapService", soapService);
         doAnswer(invocation -> {
             invocation.getArgument(1, Runnable.class).run();
             return null;
@@ -189,7 +207,7 @@ public class AbstractUserMessageSenderTest {
 
         sender.sendMessage(userMessage, userMessageLog);
 
-        verify(reliabilityChecker).check(any(SOAPMessage.class), any(SOAPMessage.class), any(ResponseResult.class), any());
+        verify(reliabilityChecker).check(eq(messageId), any(SOAPMessage.class), any(SOAPMessage.class), any(ResponseResult.class), any());
         verify(jmsRecoveryService).executeWithJmsRecovery(eq(messageId), any(Runnable.class), any());
         ArgumentCaptor<ReliabilityDTO> reliability = ArgumentCaptor.forClass(ReliabilityDTO.class);
         verify(reliabilityService).handleReliability(reliability.capture());
@@ -247,6 +265,85 @@ public class AbstractUserMessageSenderTest {
         verify(domibusLogger, never()).businessError(BUS_MESSAGE_RECEIPT_RECEIVED_FAILED, null, ProcessingType.PUSH);
     }
 
+    /**
+     * The receipt returned on the back channel acknowledges the message only when it is signed by the party the message
+     * was sent to: the sender of the response is authorized before the receipt is checked.
+     */
+    @Test
+    void responseSenderIsAuthorizedBeforeTheReceiptIsChecked() throws Exception {
+        UserMessage userMessage = mock(UserMessage.class, RETURNS_DEEP_STUBS);
+        UserMessageLog userMessageLog = mock(UserMessageLog.class);
+        UserMessageSender sender = prepareSender(userMessage, ReliabilityChecker.CheckResult.OK);
+
+        sender.sendMessage(userMessage, userMessageLog);
+
+        InOrder inOrder = inOrder(authorizationServiceImpl, reliabilityChecker);
+        inOrder.verify(authorizationServiceImpl).authorizeSynchronousSignalSender(any(SOAPMessage.class), eq(userMessage), any());
+        inOrder.verify(reliabilityChecker).check(eq(messageId), any(SOAPMessage.class), any(SOAPMessage.class), any(ResponseResult.class), any());
+    }
+
+    /**
+     * A response signed by another party, even a trusted one, does not acknowledge the message: the receipt is not
+     * checked, the attempt fails and the reason is reported.
+     */
+    @Test
+    void responseSignedByAnotherPartyFailsTheAttemptWithoutCheckingTheReceipt() throws Exception {
+        UserMessage userMessage = mock(UserMessage.class, RETURNS_DEEP_STUBS);
+        UserMessageLog userMessageLog = mock(UserMessageLog.class);
+        UserMessageSender sender = prepareSender(userMessage, ReliabilityChecker.CheckResult.OK);
+        EbMS3Exception notTheRecipient = EbMS3ExceptionBuilder.getInstance()
+                .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0004)
+                .message("A0001:Authorization to access the targeted application refused")
+                .build();
+        doThrow(notTheRecipient).when(authorizationServiceImpl).authorizeSynchronousSignalSender(any(SOAPMessage.class), eq(userMessage), any());
+
+        sender.sendMessage(userMessage, userMessageLog);
+
+        verify(reliabilityChecker, never()).check(any(), any(), any(), any(), any());
+        ArgumentCaptor<EbMS3Exception> reportedError = ArgumentCaptor.forClass(EbMS3Exception.class);
+        verify(reliabilityChecker).handleEbms3Exception(reportedError.capture(), eq(userMessage));
+        Assertions.assertSame(notTheRecipient, reportedError.getValue(), "The rejection of the authorization is what gets reported for the attempt");
+        ArgumentCaptor<ReliabilityDTO> reliability = ArgumentCaptor.forClass(ReliabilityDTO.class);
+        verify(reliabilityService).handleReliability(reliability.capture());
+        Assertions.assertEquals(ReliabilityChecker.CheckResult.SEND_FAIL, reliability.getValue().getReliabilityCheck());
+    }
+
+    /**
+     * When the security profile of a response is determined from the response itself, the sender of the response is
+     * authorized with that profile, which may differ from the profile of the sent message.
+     */
+    @Test
+    void responseSecurityProfileIsDeterminedFromTheResponseWhenConfiguredSo(@Mock SOAPMessage response,
+                                                                           @Mock SOAPPart soapPart,
+                                                                           @Mock SOAPEnvelope soapEnvelope,
+                                                                           @Mock SecurityProfileConfiguration sentMessageProfileConfiguration,
+                                                                           @Mock SecurityProfileMetadata responseSecurityProfileMetadata,
+                                                                           @Mock SecurityProfile responseSecurityProfile) throws Exception {
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SECURITY_CLIENT_DETERMINE_INCOMING_SECURITY_PROFILE)).thenReturn(true);
+        when(response.getSOAPPart()).thenReturn(soapPart);
+        when(soapPart.getEnvelope()).thenReturn(soapEnvelope);
+        when(soapService.getMessageWithSecurityProfileMetadata(any(Element.class))).thenReturn(new Ebms3MessagingWithSecurityProfileMetadata(null, responseSecurityProfileMetadata));
+        when(securityProfileProvider.determineSecurityProfile(responseSecurityProfileMetadata)).thenReturn(responseSecurityProfile);
+
+        SecurityProfile result = abstractUserMessageSender.getResponseSecurityProfile(response, sentMessageProfileConfiguration);
+
+        Assertions.assertSame(responseSecurityProfile, result);
+        verify(sentMessageProfileConfiguration, never()).getSecurityProfile();
+    }
+
+    @Test
+    void responseSecurityProfileIsTheOneOfTheSentMessageByDefault(@Mock SOAPMessage response,
+                                                                 @Mock SecurityProfileConfiguration sentMessageProfileConfiguration,
+                                                                 @Mock SecurityProfile sentMessageSecurityProfile) throws Exception {
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SECURITY_CLIENT_DETERMINE_INCOMING_SECURITY_PROFILE)).thenReturn(false);
+        when(sentMessageProfileConfiguration.getSecurityProfile()).thenReturn(sentMessageSecurityProfile);
+
+        SecurityProfile result = abstractUserMessageSender.getResponseSecurityProfile(response, sentMessageProfileConfiguration);
+
+        Assertions.assertSame(sentMessageSecurityProfile, result);
+        verifyNoInteractions(soapService);
+    }
+
     private void verifyNoSuccessBusinessLogs() {
         verify(domibusLogger, never()).businessInfo(BUS_MESSAGE_RECEIPT_RECEIVED_SUCCESS, ProcessingType.PUSH);
         verify(domibusLogger, never()).businessInfo(BUS_MESSAGE_SEND_SUCCESS, ProcessingType.PUSH, senderName, receiverName);
@@ -279,7 +376,7 @@ public class AbstractUserMessageSenderTest {
         when(pModeService.getReceiverPartyEndpoint(receiverParty.getName(), receiverParty.getEndpoint(), receiverParty.isDynamic(), userMessage, null)).thenReturn("http://localhost");
         when(mshDispatcher.dispatch(request, "http://localhost", false, profile, legConfiguration, pModeKey)).thenReturn(response);
         when(responseHandler.verifyResponse(response, messageId)).thenReturn(responseResult);
-        when(reliabilityChecker.check(request, response, responseResult, legConfiguration.getReliability())).thenReturn(outcome);
+        when(reliabilityChecker.check(messageId, request, response, responseResult, legConfiguration.getReliability())).thenReturn(outcome);
 
         return sender;
     }

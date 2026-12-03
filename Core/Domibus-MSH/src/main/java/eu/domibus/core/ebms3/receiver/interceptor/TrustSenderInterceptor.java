@@ -1,6 +1,5 @@
 package eu.domibus.core.ebms3.receiver.interceptor;
 
-import com.google.common.collect.Lists;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.MessageType;
 import eu.domibus.api.model.UserMessage;
@@ -12,83 +11,53 @@ import eu.domibus.common.ErrorCode;
 import eu.domibus.core.certificate.CertificateExchangeType;
 import eu.domibus.core.crypto.Wss4JMultiDomainCryptoProvider;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
-import eu.domibus.core.ebms3.receiver.token.BinarySecurityTokenReference;
-import eu.domibus.core.ebms3.receiver.token.TokenReference;
-import eu.domibus.core.ebms3.receiver.token.TokenReferenceExtractor;
 import eu.domibus.core.ebms3.sender.client.MSHDispatcher;
 import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import jakarta.xml.soap.SOAPException;
-import jakarta.xml.soap.SOAPMessage;
-import org.apache.commons.codec.binary.Base64;
-import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.cxf.binding.soap.SoapFault;
 import org.apache.cxf.binding.soap.SoapMessage;
-import org.apache.cxf.binding.soap.SoapVersion;
-import org.apache.cxf.binding.soap.saaj.SAAJInInterceptor;
+import org.apache.cxf.binding.soap.interceptor.AbstractSoapInterceptor;
 import org.apache.cxf.interceptor.Fault;
-import org.apache.cxf.message.MessageUtils;
-import org.apache.cxf.ws.security.wss4j.CXFRequestData;
-import org.apache.cxf.ws.security.wss4j.StaxSerializer;
+import org.apache.cxf.phase.Phase;
 import org.apache.cxf.ws.security.wss4j.WSS4JInInterceptor;
-import org.apache.wss4j.common.ext.WSSecurityException;
-import org.apache.wss4j.dom.WSConstants;
-import org.apache.wss4j.dom.WSDocInfo;
-import org.apache.wss4j.dom.engine.WSSConfig;
-import org.apache.wss4j.dom.engine.WSSecurityEngine;
-import org.apache.wss4j.dom.str.EncryptedKeySTRParser;
-import org.apache.wss4j.dom.str.STRParserParameters;
-import org.apache.wss4j.dom.str.STRParserResult;
-import org.apache.wss4j.dom.util.WSSecurityUtil;
-import org.apache.xml.security.c14n.InvalidCanonicalizerException;
+import org.apache.wss4j.dom.engine.WSSecurityEngineResult;
+import org.apache.wss4j.dom.str.STRParser;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.w3c.dom.Element;
-import org.w3c.dom.NamedNodeMap;
-import org.w3c.dom.Node;
-import org.w3c.dom.NodeList;
 
-import javax.xml.namespace.QName;
-import java.io.ByteArrayInputStream;
-import java.io.InputStream;
-import java.net.URI;
-import java.net.URISyntaxException;
-import java.security.NoSuchProviderException;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateException;
-import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
-import java.util.Arrays;
 import java.util.List;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
-import static eu.domibus.core.crypto.spi.AbstractCryptoServiceSpi.KEYSTORE_PERSISTENCE_TYPE_PKCS11;
 import static org.apache.wss4j.common.ConfigurationConstants.SIG_SUBJECT_CERT_CONSTRAINTS;
 
 /**
- * Intercepts a message to verify the sender certificate is valid and not revoked
+ * Intercepts a message to verify the sender certificate is valid and not revoked, and publishes that certificate for
+ * the sender authorization.
  * Useful info on this topic are here: http://tldp.org/HOWTO/SSL-Certificates-HOWTO/x64.html
+ * <p>
+ * The sender certificate is the one WSS4J verified the message signature with; it is never read from the raw SOAP
+ * envelope, where an extra security token could pass for it. Likewise, a message is without security when WSS4J
+ * verified no signature for it, not when a reading of the envelope finds no security header: the two can differ, for
+ * instance on the attribute that addresses the header, which is not the same in SOAP 1.1 and in SOAP 1.2. This
+ * interceptor runs before {@code WSS4JInInterceptor} to decide whether the trust verification is enabled for the
+ * message and to configure WSS4J, and schedules {@link VerifiedSenderCertificateInterceptor} to validate the certificate
+ * once WSS4J has processed the message.
  *
  * @author Martini Federico
+ * @author Cosmin Baciu
  * @since 3.3
  */
 @Service
-public class TrustSenderInterceptor extends WSS4JInInterceptor {
+public class TrustSenderInterceptor extends AbstractSoapInterceptor {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(TrustSenderInterceptor.class);
 
-    public static final QName KEYINFO = new QName("http://www.w3.org/2000/09/xmldsig#", "KeyInfo");
-
-    public static final String X_509_V_3 = "X509v3";
-
-    public static final String X_509_PKIPATHV_1 = "X509PKIPathv1";
-
-    public static final String ID = "Id";
-    public static final String COULD_NOT_EXTRACT_THE_CERTIFICATE_FOR_VALIDATION = "Could not extract the certificate for validation";
     public static final String COULD_NOT_EXTRACT_THE_CERTIFICATE_ALIAS_FROM_CERTIFICATE_CHAIN = "Could not extract the certificate alias from certificate chain";
     public static final String COULD_NOT_RETRIEVE_ALIAS_FROM_CRYPTO_PROVIDER = "Could not retrieve alias from crypto provider";
     public static final String NOT_X509_CERTIFICATE = "Not an X509 certificate";
@@ -103,18 +72,25 @@ public class TrustSenderInterceptor extends WSS4JInInterceptor {
     private CertificateService certificateService;
 
     @Autowired
-    private TokenReferenceExtractor tokenReferenceExtractor;
+    private VerifiedSecurityResultsProvider verifiedSecurityResultsProvider;
 
     @Autowired
     protected PModeProvider pModeProvider;
 
 
     public TrustSenderInterceptor() {
-        super(false);
+        super(Phase.PRE_PROTOCOL);
+        // This interceptor runs before WSS4J because it prepares the verification: it decides whether the sender must be
+        // verified and sets the certificate subject constraint that WSS4J applies for dynamic receivers. It validates
+        // nothing itself, and reads nothing from the envelope; the certificate is validated after WSS4J, by
+        // VerifiedSenderCertificateInterceptor.
+        addBefore(WSS4JInInterceptor.class.getName());
     }
 
     /**
-     * Intercepts a message to verify the sender certificate is valid and not revoked
+     * Decides whether the trust verification is enabled for the message and, if so, schedules the verification of the
+     * sender certificate for after WSS4J has processed the message. Whether the message is secured at all is only known
+     * then, and is decided in that later step.
      *
      * @param message the incoming CXF soap message to handle
      */
@@ -157,25 +133,138 @@ public class TrustSenderInterceptor extends WSS4JInInterceptor {
             return;
         }
 
-        if (!isMessageSecured(message)) {
-            LOG.debug("Message does not contain security info ==> skipping sender trust verification.");
-            return;
-        }
-
         //set the regex validation for the leaf certificate in case dynamic receiver is used
         setDynamicReceiverCertSubjectExpression(message, messageTypeIn, senderPartyName);
 
-        LOG.debug("Validating sender certificate for party [{}]", senderPartyName);
-        List<? extends Certificate> certificateChain = getSenderCertificateChain(message);
+        // Whether the message is secured, and with which certificate, is what WSS4J establishes, so neither is known
+        // yet. Adding the second interceptor to the chain does not run it now: CXF runs it in its own, later phase,
+        // after WSS4J has processed the message.
+        VerifiedSenderCertificateInterceptor verifiedSenderCertificateInterceptor = new VerifiedSenderCertificateInterceptor(senderPartyName, isPullSignalMessage, messageId);
+        message.getInterceptorChain().add(verifiedSenderCertificateInterceptor);
+    }
 
-        if (!checkCertificateValidity(certificateChain, senderPartyName, isPullSignalMessage)) {
-            throw new Fault(EbMS3ExceptionBuilder.getInstance()
-                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0101)
-                    .message("Sender [" + senderPartyName + "] certificate is not valid or has been revoked")
-                    .refToMessageId(messageId)
-                    .mshRole(MSHRole.RECEIVING)
-                    .build());
+    /**
+     * Second step of the sender certificate verification: validates the certificate WSS4J verified the message
+     * signature with, or records that the message has no security when WSS4J verified no signature. It is added to the
+     * interceptor chain of a message by {@link TrustSenderInterceptor} when the trust verification is enabled for the
+     * message, and carries what that first step established about the message.
+     * <p>
+     * It runs in a phase later than {@code PRE_PROTOCOL}, so always after {@code WSS4JInInterceptor} whatever the order
+     * in which the interceptors were added to the chain, and before the endpoint or client reads the published
+     * certificate.
+     *
+     * @author Cosmin Baciu
+     * @since 5.2.3
+     */
+    protected class VerifiedSenderCertificateInterceptor extends AbstractSoapInterceptor {
+
+        private final String senderPartyName;
+
+        private final boolean pullSignalMessage;
+
+        private final String messageId;
+
+        /**
+         * @param senderPartyName   the PMode name of the party expected to have sent the message, used for reporting
+         * @param pullSignalMessage whether the message is a signal received by the MSH endpoint for a pull exchange
+         * @param messageId         the id of the message being processed, used for reporting; may be null
+         */
+        protected VerifiedSenderCertificateInterceptor(String senderPartyName, boolean pullSignalMessage, String messageId) {
+            super(Phase.POST_PROTOCOL);
+            this.senderPartyName = senderPartyName;
+            this.pullSignalMessage = pullSignalMessage;
+            this.messageId = messageId;
         }
+
+        @Override
+        public void handleMessage(final SoapMessage message) throws Fault {
+            validateVerifiedSenderCertificate(message, senderPartyName, pullSignalMessage, messageId);
+        }
+    }
+
+    /**
+     * Validates the certificate WSS4J verified the message signature with, and publishes its chain on the message for
+     * the sender authorization. Must run after {@code WSS4JInInterceptor}.
+     * <p>
+     * A message for which WSS4J verified no signature is a message without security: it has no sender certificate to
+     * validate, and it is published as such, so that its sender is not authorized. This is decided here, on WSS4J's
+     * result, and not on whether a security header is found in the envelope. Whether a message may come without a
+     * signature is not decided here: WSS4J and {@code VerifiedSecurityPartsValidator} reject an unsigned message where
+     * the security profile requires a signature.
+     * <p>
+     * The message is rejected when WSS4J verified more than one signature (the sender would be ambiguous: one signature
+     * could cover the message while another carries the identity), when the signature was not made with a certificate,
+     * or when the certificate is not valid or has been revoked.
+     *
+     * @param message             the incoming CXF soap message, already processed by WSS4J
+     * @param senderPartyName     the PMode name of the party expected to have sent the message, used for reporting
+     * @param isPullSignalMessage whether the message is a signal received by the MSH endpoint for a pull exchange
+     * @param messageId           the id of the message being processed, used for reporting; may be null
+     * @throws Fault with ebMS error EBMS_0101 when the message is rejected
+     */
+    protected void validateVerifiedSenderCertificate(final SoapMessage message, String senderPartyName, boolean isPullSignalMessage, String messageId) {
+        final List<WSSecurityEngineResult> verifiedSignatureResults = verifiedSecurityResultsProvider.getVerifiedSignatureResults(message);
+        if (verifiedSignatureResults.isEmpty()) {
+            LOG.debug("WSS4J verified no signature for the message: it has no security, so there is no sender certificate to verify");
+            message.put(CertificateExchangeType.getKey(), CertificateExchangeType.NONE.name());
+            return;
+        }
+        final WSSecurityEngineResult verifiedSignatureResult = getSingleVerifiedSignatureResult(verifiedSignatureResults, senderPartyName, messageId);
+        final List<X509Certificate> certificateChain = verifiedSecurityResultsProvider.getSigningCertificateChain(verifiedSignatureResult);
+        if (certificateChain.isEmpty()) {
+            LOG.error("Cannot receive message: the signature of the message from sender [{}] was not made with a certificate", senderPartyName);
+            throw senderNotAuthenticatedFault("The message is not signed with a certificate: sender [" + senderPartyName + "] cannot be identified", messageId);
+        }
+        final CertificateExchangeType certificateExchangeType = getCertificateExchangeType(verifiedSignatureResult);
+        addSerializedCertificateToMessage(message, certificateChain, certificateExchangeType);
+
+        LOG.debug("Validating sender certificate for party [{}]", senderPartyName);
+        if (!checkCertificateValidity(certificateChain, senderPartyName, isPullSignalMessage)) {
+            throw senderNotAuthenticatedFault("Sender [" + senderPartyName + "] certificate is not valid or has been revoked", messageId);
+        }
+    }
+
+    /**
+     * Returns the result of the one signature WSS4J verified on the message.
+     *
+     * @param verifiedSignatureResults the results of the signatures WSS4J verified on the message; not empty
+     * @throws Fault with ebMS error EBMS_0101 when WSS4J verified more than one signature
+     */
+    private WSSecurityEngineResult getSingleVerifiedSignatureResult(final List<WSSecurityEngineResult> verifiedSignatureResults, String senderPartyName, String messageId) {
+        if (verifiedSignatureResults.size() > 1) {
+            LOG.error("Cannot receive message: [{}] signatures were verified, so the certificate of sender [{}] is ambiguous", verifiedSignatureResults.size(), senderPartyName);
+            throw senderNotAuthenticatedFault("The message has more than one signature: sender [" + senderPartyName + "] cannot be identified", messageId);
+        }
+        return verifiedSignatureResults.get(0);
+    }
+
+    /**
+     * Tells how the verified signature referenced its certificate, for the key identifiers a sender can be configured
+     * with:
+     * <ul>
+     *   <li>DirectReference, with or without PKIPath: the certificate (or its whole chain) travels in the message as a
+     *       binary security token, reported as {@code BINARY_SECURITY_TOKEN};</li>
+     *   <li>IssuerSerial and SKIKeyIdentifier: the message only names the certificate and WSS4J resolves it from the
+     *       truststore, reported as {@code KEY_INFO}.</li>
+     * </ul>
+     * This is only a label: in every case the certificate itself is taken from WSS4J's verification result, and the
+     * authorization only needs to know that a certificate was exchanged.
+     */
+    private CertificateExchangeType getCertificateExchangeType(WSSecurityEngineResult verifiedSignatureResult) {
+        final Object referenceType = verifiedSignatureResult.get(WSSecurityEngineResult.TAG_X509_REFERENCE_TYPE);
+        if (STRParser.REFERENCE_TYPE.DIRECT_REF == referenceType) {
+            return CertificateExchangeType.BINARY_SECURITY_TOKEN;
+        }
+        return CertificateExchangeType.KEY_INFO;
+    }
+
+    private Fault senderNotAuthenticatedFault(String errorMessage, String messageId) {
+        return new Fault(EbMS3ExceptionBuilder.getInstance()
+                .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0101)
+                .message(errorMessage)
+                .refToMessageId(messageId)
+                .mshRole(MSHRole.RECEIVING)
+                .build());
     }
 
     /**
@@ -261,25 +350,6 @@ public class TrustSenderInterceptor extends WSS4JInInterceptor {
         return true;
     }
 
-    private boolean isMessageSecured(SoapMessage msg) {
-        try {
-            final boolean messageSecure = (getSecurityHeader(msg) == null) ? false : true;
-            if (!messageSecure) {
-                msg.put(CertificateExchangeType.getKey(), CertificateExchangeType.NONE.name());
-            }
-            return messageSecure;
-        } catch (Exception ex) {
-            LOG.error("Error while getting security info", ex);
-            return false;
-        }
-    }
-
-    private Element getSecurityHeader(SoapMessage msg) throws SOAPException, WSSecurityException {
-
-        SOAPMessage doc = msg.getContent(SOAPMessage.class);
-        return WSSecurityUtil.getSecurityHeader(doc.getSOAPHeader(), null, true);
-    }
-
     private String getSenderPartyName(SoapMessage message) {
         MessageExchangeConfiguration exchangeConfig = getMessageExchangeConfiguration(message);
         return exchangeConfig == null ? null : exchangeConfig.getSenderParty();
@@ -295,177 +365,14 @@ public class TrustSenderInterceptor extends WSS4JInInterceptor {
         return StringUtils.isBlank(pmodeKey) ? null : MessageExchangeConfiguration.fromPmodeKey(pmodeKey);
     }
 
-    protected List<? extends Certificate> getSenderCertificateChain(SoapMessage msg) {
-        boolean utWithCallbacks = MessageUtils.getContextualBoolean(msg, "ws-security.validate.token", true);
-        super.translateProperties(msg);
-        CXFRequestData requestData = new CXFRequestData();
-        WSSConfig config = (WSSConfig) msg.getContextualProperty(WSSConfig.class.getName());
-        WSSecurityEngine engine;
-        if (config != null) {
-            engine = new WSSecurityEngine();
-            engine.setWssConfig(config);
-        } else {
-            engine = super.getSecurityEngine(utWithCallbacks);
-            if (engine == null) {
-                engine = new WSSecurityEngine();
-            }
-            config = engine.getWssConfig();
-        }
-
-        requestData.setWssConfig(config);
-        SoapVersion version = msg.getVersion();
-        try {
-            requestData.setEncryptionSerializer(new StaxSerializer());
-        } catch (InvalidCanonicalizerException invalidCanonicalizerEx) {
-            throw new SoapFault("InvalidCanonicalizerException", invalidCanonicalizerEx, version.getSender());
-        }
-
-        SAAJInInterceptor.INSTANCE.handleMessage(msg);
-        try {
-            requestData.setMsgContext(msg);
-            decodeAlgorithmSuite(requestData);
-            requestData.setDecCrypto(crypto);
-            // extract certificate from KeyInfo
-            final Element securityHeader = getSecurityHeader(msg);
-            final TokenReference tokenReference = tokenReferenceExtractor.extractTokenReference(securityHeader);
-            if (tokenReference == null) {
-                msg.put(CertificateExchangeType.getKey(), CertificateExchangeType.KEY_INFO.name());
-                final List<? extends Certificate> certificateChain = getCertificateFromKeyInfo(requestData, securityHeader);
-                if (CollectionUtils.isEmpty(certificateChain)) {
-                    throw new CertificateException(COULD_NOT_EXTRACT_THE_CERTIFICATE_FOR_VALIDATION);
-                }
-                addSerializedCertificateToMessage(msg, certificateChain, CertificateExchangeType.KEY_INFO);
-                return certificateChain;
-            } else {
-                BinarySecurityTokenReference binarySecurityTokenReference = (BinarySecurityTokenReference) tokenReference;
-                final List<? extends Certificate> certificateChain = getCertificateFromBinarySecurityToken(securityHeader, binarySecurityTokenReference);
-                addSerializedCertificateToMessage(msg, certificateChain, CertificateExchangeType.BINARY_SECURITY_TOKEN);
-                final Certificate certificate = certificateService.extractLeafCertificateFromChain(certificateChain);
-                if (certificate == null) {
-                    throw new CertificateException(COULD_NOT_EXTRACT_THE_CERTIFICATE_FOR_VALIDATION);
-                }
-                return certificateChain;
-            }
-        } catch (CertificateException certEx) {
-            throw new SoapFault("CertificateException", certEx, version.getSender());
-        } catch (NoSuchProviderException certEx) {
-            throw new SoapFault("NoSuchProviderException", certEx, version.getSender());
-        } catch (WSSecurityException wssEx) {
-            throw new SoapFault("WSSecurityException", wssEx, version.getSender());
-        } catch (SOAPException | URISyntaxException soapEx) {
-            throw new SoapFault("SOAPException", soapEx, version.getSender());
-        }
-    }
-
-    private void addSerializedCertificateToMessage(SoapMessage msg, final List<? extends Certificate> certificateChain, CertificateExchangeType binarySecurityToken) {
-        msg.put(CertificateExchangeType.getKey(), binarySecurityToken.name());
+    /**
+     * Publishes the certificate chain of the sender on the message, from where it is handed to the endpoint or client
+     * for the sender authorization.
+     */
+    private void addSerializedCertificateToMessage(SoapMessage msg, final List<? extends Certificate> certificateChain, CertificateExchangeType certificateExchangeType) {
+        msg.put(CertificateExchangeType.getKey(), certificateExchangeType.name());
         final String chain = certificateService.serializeCertificateChainIntoPemFormat(certificateChain);
         msg.put(CertificateExchangeType.getValue(), chain);
-    }
-
-    protected String getTextFromElement(Element element) {
-        StringBuffer buf = new StringBuffer();
-        NodeList list = element.getChildNodes();
-        boolean found = false;
-        for (int i = 0; i < list.getLength(); i++) {
-            Node node = list.item(i);
-            if (node.getNodeType() == Node.TEXT_NODE) {
-                buf.append(node.getNodeValue());
-                found = true;
-            }
-        }
-        return found ? buf.toString() : null;
-    }
-
-    protected List<? extends Certificate> getCertificateFromBinarySecurityToken(Element securityHeader, BinarySecurityTokenReference tokenReference) throws WSSecurityException, NoSuchProviderException, CertificateException, URISyntaxException {
-
-        URI uri = new URI(tokenReference.getUri());
-        URI valueTypeUri = new URI(tokenReference.getValueType());
-        final String uriFragment = uri.getFragment();
-        final String valueType = valueTypeUri.getFragment();
-        LOG.debug("Signing binary token uri:[{}] and ValueType:[{}]", uriFragment, valueType);
-        NodeList binarySecurityTokenElement = securityHeader.getElementsByTagNameNS(WSConstants.WSSE_NS, WSConstants.BINARY_TOKEN_LN);
-        //NodeList binarySecurityTokenElement = securityHeader.getElementsByTagName("wsse:BinarySecurityToken");
-        if (LOG.isDebugEnabled()) {
-            Node item = null;
-            if (binarySecurityTokenElement != null) {
-                item = binarySecurityTokenElement.item(0);
-            }
-            LOG.debug("binarySecurityTokenElement:[{}], binarySecurityTokenElement.item:[{}]", binarySecurityTokenElement, item);
-        }
-        if (binarySecurityTokenElement == null || binarySecurityTokenElement.item(0) == null) {
-            return null;
-        }
-
-
-        LOG.debug("binarySecurityTokenElement.length:[{}]", binarySecurityTokenElement.getLength());
-        for (int i = 0; i < binarySecurityTokenElement.getLength(); i++) {
-            final Node item = binarySecurityTokenElement.item(i);
-            final NamedNodeMap attributes = item.getAttributes();
-            final int length = attributes.getLength();
-            LOG.debug("item:[{}], item attributes:[{}], attributes length:[{}]", item, attributes, length);
-            Node id = null;
-            for (int j = 0; j < length; j++) {
-                final Node bstAttribute = attributes.item(j);
-                LOG.debug("bstAttribute:[{}]", bstAttribute);
-                if (ID.equalsIgnoreCase(bstAttribute.getLocalName())) {
-                    id = bstAttribute;
-                    break;
-                }
-            }
-
-            if (LOG.isDebugEnabled()) {
-                if (id != null) {
-                    LOG.debug("id.getNodeValue:[{}], uriFragment:[{}]", id.getNodeValue(), uriFragment);
-                }
-                LOG.debug("id:[{}]", id);
-            }
-
-            if (id != null && uriFragment.equalsIgnoreCase(id.getNodeValue())) {
-                String certString = getTextFromElement((Element) item);
-                if (certString == null || certString.isEmpty()) {
-                    LOG.debug("certString:[{}]", certString);
-                    return null;
-                }
-                LOG.debug("certificate value type:[{}]", valueType);
-                if (X_509_V_3.equalsIgnoreCase(valueType)) {
-                    String certStr = ("-----BEGIN CERTIFICATE-----\n" + certString + "\n-----END CERTIFICATE-----\n");
-                    InputStream in = new ByteArrayInputStream(certStr.getBytes());
-                    CertificateFactory certFactory = CertificateFactory.getInstance("X.509", "BC");
-                    final Certificate certificate = certFactory.generateCertificate(in);
-                    return Lists.newArrayList(certificate);
-                } else if (X_509_PKIPATHV_1.equalsIgnoreCase(valueType)) {
-                    final byte[] bytes = Base64.decodeBase64(certString);
-                    org.bouncycastle.jcajce.provider.asymmetric.x509.CertificateFactory certificateFactory = new org.bouncycastle.jcajce.provider.asymmetric.x509.CertificateFactory();
-                    return certificateFactory.engineGenerateCertPath(new ByteArrayInputStream(bytes)).getCertificates();
-                }
-            }
-        }
-        return null;
-    }
-
-
-    protected List<? extends Certificate> getCertificateFromKeyInfo(CXFRequestData data, Element securityHeader) throws WSSecurityException {
-
-        X509Certificate[] certs;
-
-        EncryptedKeySTRParser decryptedBytes;
-        Element secTokenRef = tokenReferenceExtractor.getSecTokenRef(securityHeader);
-        /* CXF class which has to be initialized in order to parse the Security token reference */
-        STRParserParameters encryptedEphemeralKey1 = new STRParserParameters();
-        data.setWsDocInfo(new WSDocInfo(securityHeader.getOwnerDocument()));
-        encryptedEphemeralKey1.setData(data);
-        encryptedEphemeralKey1.setStrElement(secTokenRef);
-        decryptedBytes = new EncryptedKeySTRParser();
-        /* This Apache CXF call will look for a certificate in the Truststore whose Subject Key Identifier bytes matches the <wsse:SecurityTokenReference><wsse:KeyIdentifier> bytes */
-        STRParserResult refList = decryptedBytes.parseSecurityTokenReference(encryptedEphemeralKey1);
-        certs = refList.getCertificates();
-
-        if (certs == null || certs.length < 1) {
-            LOG.warn("No certificate found");
-            return null;
-        }
-        return Arrays.asList(certs);
     }
 
 }

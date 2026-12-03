@@ -11,12 +11,17 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Service;
 
 import jakarta.xml.soap.SOAPMessage;
+import jakarta.xml.ws.BindingType;
 import jakarta.xml.ws.WebServiceException;
+import jakarta.xml.ws.soap.SOAPBinding;
 
 import static eu.domibus.core.ebms3.sender.client.DispatchClientDefaultProvider.MESSAGING_WITH_SECURITY_PROFILE_METADATA;
 
+// The binding is repeated here because @BindingType is not inherited: without it CXF publishes the /msh endpoint of the
+// test context with the SOAP 1.1 binding, unlike the endpoint of a Domibus installation.
 @Primary
 @Service
+@BindingType(SOAPBinding.SOAP12HTTP_BINDING)
 public class MSHWebserviceOverride extends MSHWebservice {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(MSHWebserviceOverride.class);

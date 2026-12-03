@@ -57,6 +57,35 @@ public class AuthorizationServiceDelegate implements eu.domibus.api.authorizatio
                 userMessageDTO, securityProfileDTO, userMessagePmodeData);
     }
 
+    /**
+     * {@inheritDoc}
+     * <p>
+     * The authorization extension is asked through its method for signals, and is told the party the UserMessage was
+     * sent to: that party is the only one entitled to acknowledge the UserMessage or to report an error about it. The
+     * method of the extension for UserMessages is not used: it would be handed the UserMessage this access point sent
+     * together with the certificate of the other access point, with no way to tell that the question is about a signal.
+     */
+    @Override
+    public void authorizeSignalSender(List<X509Certificate> signingCertificateTrustChain,
+                                      X509Certificate signingCertificate,
+                                      UserMessage sentUserMessage,
+                                      SecurityProfile securityProfile) {
+        ServiceEntity service = sentUserMessage.getService();
+        String serviceName = pModeService.findServiceName(service.getValue(), service.getType());
+        String actionName = pModeService.findActionName(sentUserMessage.getActionValue());
+        String signalSenderPartyName = null;
+        PartyId toPartyId = sentUserMessage.getPartyInfo().getTo().getToPartyId();
+        if (toPartyId != null) {
+            signalSenderPartyName = pModeService.findPartyName(toPartyId.getValue(), toPartyId.getType());
+        }
+
+        UserMessageDTO userMessageDTO = domibusExtMapper.userMessageToUserMessageDTO(sentUserMessage);
+        SecurityProfileDTO securityProfileDTO = domibusExtMapper.securityProfileApiToDTO(securityProfile);
+        UserMessagePmodeData userMessagePmodeData = new UserMessagePmodeData(serviceName, actionName, signalSenderPartyName);
+        authorizationSpiProviderImpl.getAuthorizationService().authorizeSignalSender(signingCertificateTrustChain, signingCertificate,
+                userMessageDTO, securityProfileDTO, userMessagePmodeData);
+    }
+
     @Override
     public void authorize(List<X509Certificate> signingCertificateTrustChain,
                           X509Certificate signingCertificate,

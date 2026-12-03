@@ -106,7 +106,7 @@ public class PullRequestReceiverIT extends AbstractTomcatTestIT {
             itTestsService.receiveMessage("soapEnvelope-PullRequest-defaultTemplate.xml", null, false, null);
             assertEquals(MessageStatus.WAITING_FOR_RECEIPT, userMessageLogDao.findByEntityId(userMessageLog.getEntityId()).getMessageStatus());
 
-            Mockito.when(reliabilityChecker.check(Mockito.any(SOAPMessage.class), Mockito.any(SOAPMessage.class), Mockito.any(ResponseResult.class), Mockito.any(Reliability.class), Mockito.any(PullReceiptMatcher.class)))
+            Mockito.when(reliabilityChecker.check(Mockito.anyString(), Mockito.any(SOAPMessage.class), Mockito.any(SOAPMessage.class), Mockito.any(ResponseResult.class), Mockito.any(Reliability.class), Mockito.any(PullReceiptMatcher.class)))
                     .thenReturn(ReliabilityChecker.CheckResult.OK);
 
             itTestsService.receiveMessage("soapEnvelope-SignalMessage-receipt-pull.xml", messageOneId, false, null);
@@ -219,7 +219,7 @@ public class PullRequestReceiverIT extends AbstractTomcatTestIT {
             itTestsService.receiveMessage("soapEnvelope-PullRequest-defaultTemplate.xml", null, false, null);
             assertEquals(MessageStatus.WAITING_FOR_RECEIPT, userMessageLogDao.findByEntityId(userMessageLog.getEntityId()).getMessageStatus());
 
-            Mockito.when(reliabilityChecker.check(Mockito.any(SOAPMessage.class), Mockito.any(SOAPMessage.class), Mockito.any(ResponseResult.class), Mockito.any(Reliability.class), Mockito.any(PullReceiptMatcher.class)))
+            Mockito.when(reliabilityChecker.check(Mockito.anyString(), Mockito.any(SOAPMessage.class), Mockito.any(SOAPMessage.class), Mockito.any(ResponseResult.class), Mockito.any(Reliability.class), Mockito.any(PullReceiptMatcher.class)))
                     .thenReturn(ReliabilityChecker.CheckResult.PULL_FAILED);
 
             itTestsService.receiveMessage("soapEnvelope-SignalMessage-receipt-pull.xml", messageOneId, false, null);
@@ -245,7 +245,7 @@ public class PullRequestReceiverIT extends AbstractTomcatTestIT {
             byEntityId.setSendAttempts(sendAttempts);
             userMessageLogDao.update(byEntityId);
 
-            Mockito.when(reliabilityChecker.check(Mockito.any(SOAPMessage.class), Mockito.any(SOAPMessage.class), Mockito.any(ResponseResult.class), Mockito.any(Reliability.class), Mockito.any(PullReceiptMatcher.class)))
+            Mockito.when(reliabilityChecker.check(Mockito.anyString(), Mockito.any(SOAPMessage.class), Mockito.any(SOAPMessage.class), Mockito.any(ResponseResult.class), Mockito.any(Reliability.class), Mockito.any(PullReceiptMatcher.class)))
                     .thenReturn(ReliabilityChecker.CheckResult.PULL_FAILED);
 
             itTestsService.receiveMessage("soapEnvelope-SignalMessage-receipt-pull.xml", messageOneId, false, null);
@@ -267,7 +267,7 @@ public class PullRequestReceiverIT extends AbstractTomcatTestIT {
             itTestsService.receiveMessage("soapEnvelope-PullRequest-defaultTemplate.xml", null, false, null);
             assertEquals(MessageStatus.WAITING_FOR_RECEIPT, userMessageLogDao.findByEntityId(userMessageLog.getEntityId()).getMessageStatus());
 
-            Mockito.when(reliabilityChecker.check(Mockito.any(SOAPMessage.class), Mockito.any(SOAPMessage.class), Mockito.any(ResponseResult.class), Mockito.any(Reliability.class), Mockito.any(PullReceiptMatcher.class)))
+            Mockito.when(reliabilityChecker.check(Mockito.anyString(), Mockito.any(SOAPMessage.class), Mockito.any(SOAPMessage.class), Mockito.any(ResponseResult.class), Mockito.any(Reliability.class), Mockito.any(PullReceiptMatcher.class)))
                     .thenReturn(ReliabilityChecker.CheckResult.OK);
 
             itTestsService.receiveMessage("soapEnvelope-SignalMessage-receipt-pull.xml", messageOneId, false, null);

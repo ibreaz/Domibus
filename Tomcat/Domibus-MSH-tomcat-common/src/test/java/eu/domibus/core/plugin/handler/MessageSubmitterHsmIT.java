@@ -17,6 +17,7 @@ import eu.domibus.common.PayloadSubmittedEvent;
 import eu.domibus.common.model.configuration.Reliability;
 import eu.domibus.core.ebms3.sender.ResponseResult;
 import eu.domibus.core.ebms3.sender.client.DispatchClientProvider;
+import eu.domibus.core.certificate.CertificateValidityPeriodFailureFinder;
 import eu.domibus.core.ebms3.sender.client.MSHDispatcher;
 import eu.domibus.core.message.MessagesLogServiceImpl;
 import eu.domibus.core.message.UserMessageDao;
@@ -120,6 +121,9 @@ class MessageSubmitterHsmIT extends AbstractTomcatTestIT {
     @Autowired
     SecurityProfileService securityProfileService;
 
+    @Autowired
+    CertificateValidityPeriodFailureFinder certificateValidityPeriodFailureFinder;
+
     @SuppressWarnings("rawtypes")
     BackendConnector backendConnector = Mockito.mock(BackendConnector.class);
 
@@ -220,7 +224,7 @@ class MessageSubmitterHsmIT extends AbstractTomcatTestIT {
 
         uploadPMode(wmRuntimeInfo.getHttpPort());
 
-        when(reliabilityChecker.check(any(SOAPMessage.class), any(SOAPMessage.class), any(ResponseResult.class), any(Reliability.class)))
+        when(reliabilityChecker.check(anyString(), any(SOAPMessage.class), any(SOAPMessage.class), any(ResponseResult.class), any(Reliability.class)))
                 .thenReturn(ReliabilityChecker.CheckResult.OK);
 
         //delegate the mock MSHDispatcher to a real instance so CXF/WSS4J signing executes
@@ -229,6 +233,7 @@ class MessageSubmitterHsmIT extends AbstractTomcatTestIT {
         ReflectionTestUtils.setField(realDispatcher, "domibusPropertyProvider", domibusPropertyProvider);
         ReflectionTestUtils.setField(realDispatcher, "domainContextProvider", domainContextProvider);
         ReflectionTestUtils.setField(realDispatcher, "securityProfileService", securityProfileService);
+        ReflectionTestUtils.setField(realDispatcher, "certificateValidityPeriodFailureFinder", certificateValidityPeriodFailureFinder);
         doAnswer(invoc -> realDispatcher.dispatch(
                     invoc.getArgument(0), invoc.getArgument(1), invoc.getArgument(2),
                     invoc.getArgument(3), invoc.getArgument(4), invoc.getArgument(5)

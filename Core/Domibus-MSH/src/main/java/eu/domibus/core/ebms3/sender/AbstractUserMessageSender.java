@@ -10,6 +10,8 @@ import eu.domibus.api.party.PartyNotReachableException;
 import eu.domibus.api.pmode.PModeService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.ChainCertificateInvalidException;
+import eu.domibus.api.ebms3.model.Ebms3MessagingWithSecurityProfileMetadata;
+import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.api.security.SecurityProfileConfiguration;
 import eu.domibus.api.security.SecurityProfileException;
 import eu.domibus.common.ErrorCode;
@@ -25,6 +27,7 @@ import eu.domibus.core.ebms3.ws.policy.PolicyService;
 import eu.domibus.core.error.ErrorLogService;
 import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.message.MessageExchangeService;
+import eu.domibus.core.message.SoapService;
 import eu.domibus.core.message.UserMessageServiceHelper;
 import eu.domibus.core.message.reliability.ReliabilityChecker;
 import eu.domibus.core.message.reliability.ReliabilityDTOBuilder;
@@ -33,20 +36,25 @@ import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryHelper;
+import eu.domibus.core.security.AuthorizationServiceImpl;
 import eu.domibus.core.util.SoapUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusMessageCode;
+import jakarta.xml.soap.SOAPException;
 import jakarta.xml.soap.SOAPMessage;
 import jakarta.xml.ws.soap.SOAPFaultException;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.Validate;
+import org.apache.cxf.helpers.DOMUtils;
 import org.apache.cxf.interceptor.Fault;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
+import org.w3c.dom.Element;
 
 import java.sql.Timestamp;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_CLIENT_DETERMINE_INCOMING_SECURITY_PROFILE;
 import static eu.domibus.logging.DomibusMessageCode.BUS_MESSAGE_RECEIPT_RECEIVED_FAILED;
 import static eu.domibus.logging.DomibusMessageCode.BUS_MESSAGE_RECEIPT_RECEIVED_SUCCESS;
 
@@ -105,6 +113,12 @@ public abstract class AbstractUserMessageSender implements MessageSender {
 
     @Autowired
     protected UserMessageServiceHelper userMessageServiceHelper;
+
+    @Autowired
+    protected AuthorizationServiceImpl authorizationServiceImpl;
+
+    @Autowired
+    protected SoapService soapService;
 
     @Autowired
     @Lazy
@@ -218,8 +232,9 @@ public abstract class AbstractUserMessageSender implements MessageSender {
 
             requestRawXMLMessage = soapUtil.getRawXMLMessage(requestSoapMessage);
             responseResult = responseHandler.verifyResponse(responseSoapMessage, messageId);
+            authorizeResponseSender(responseSoapMessage, userMessage, securityProfileConfiguration);
 
-            reliabilityCheckResult = reliabilityChecker.check(requestSoapMessage, responseSoapMessage, responseResult, legConfiguration.getReliability());
+            reliabilityCheckResult = reliabilityChecker.check(messageId, requestSoapMessage, responseSoapMessage, responseResult, legConfiguration.getReliability());
         } catch (final SOAPFaultException soapFEx) {
             getLog().error("A SOAP fault occurred when sending message with ID [{}]", messageId, soapFEx);
             if (soapFEx.getCause() instanceof Fault && soapFEx.getCause().getCause() instanceof EbMS3Exception) {
@@ -284,6 +299,57 @@ public abstract class AbstractUserMessageSender implements MessageSender {
 
     protected void validateBeforeSending(final UserMessage userMessage) {
         //can be overridden by child implementations
+    }
+
+    /**
+     * Requires the response to the sent message to be signed by the party the message was sent to. The receipt of any
+     * other party, even a trusted one, does not acknowledge the message.
+     * <p>
+     * A response without security, such as an unsigned ebMS error, identifies no sender and is not authorized here: it
+     * can only make the sending attempt fail.
+     *
+     * @param response                     the response received on the back channel
+     * @param userMessage                  the message that was sent
+     * @param securityProfileConfiguration the security profile configuration the message was sent with
+     * @throws EbMS3Exception when the response is signed by another party, with the ebMS error to report for it
+     */
+    protected void authorizeResponseSender(final SOAPMessage response, final UserMessage userMessage, final SecurityProfileConfiguration securityProfileConfiguration) throws EbMS3Exception {
+        final SecurityProfile responseSecurityProfile = getResponseSecurityProfile(response, securityProfileConfiguration);
+        try {
+            authorizationServiceImpl.authorizeSynchronousSignalSender(response, userMessage, responseSecurityProfile);
+        } catch (final EbMS3Exception e) {
+            getLog().error("The sender of the response to message [{}] is not authorized: the response must be signed by the party the message was sent to", userMessage.getMessageId(), e);
+            throw e;
+        }
+    }
+
+    /**
+     * Returns the security profile the response was secured with. It is the profile of the sent message, unless Domibus
+     * is configured to determine the profile of a response from the response itself, as the other access point may then
+     * answer with another profile.
+     *
+     * @param response                     the response received on the back channel
+     * @param securityProfileConfiguration the security profile configuration the message was sent with
+     * @return the security profile of the response
+     * @throws EbMS3Exception when the security profile cannot be determined from the response
+     */
+    protected SecurityProfile getResponseSecurityProfile(final SOAPMessage response, final SecurityProfileConfiguration securityProfileConfiguration) throws EbMS3Exception {
+        if (BooleanUtils.isNotTrue(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SECURITY_CLIENT_DETERMINE_INCOMING_SECURITY_PROFILE))) {
+            getLog().debug("The response uses the security profile of the sent message");
+            return securityProfileConfiguration.getSecurityProfile();
+        }
+        try {
+            final Element soapEnvelope = (Element) DOMUtils.getDomElement(response.getSOAPPart().getEnvelope());
+            final Ebms3MessagingWithSecurityProfileMetadata messagingWithSecurityProfileMetadata = soapService.getMessageWithSecurityProfileMetadata(soapEnvelope);
+            return securityProfileProvider.determineSecurityProfile(messagingWithSecurityProfileMetadata.getSecurityProfileMetadata());
+        } catch (final SOAPException e) {
+            throw EbMS3ExceptionBuilder.getInstance()
+                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0004)
+                    .message("Could not read the response to determine its security profile")
+                    .cause(e)
+                    .mshRole(MSHRole.SENDING)
+                    .build();
+        }
     }
 
     protected abstract SOAPMessage createSOAPMessage(final UserMessage userMessage, LegConfiguration legConfiguration) throws EbMS3Exception;

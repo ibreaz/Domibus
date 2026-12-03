@@ -10,6 +10,7 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.SecurityProfileConfiguration;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.LegConfiguration;
+import eu.domibus.core.certificate.CertificateValidityPeriodFailureFinder;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.metrics.Counter;
@@ -26,6 +27,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.net.ConnectException;
+import java.security.cert.CertificateException;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -62,6 +64,9 @@ public class MSHDispatcher {
     @Autowired
     protected SecurityProfileService securityProfileService;
 
+    @Autowired
+    private CertificateValidityPeriodFailureFinder certificateValidityPeriodFailureFinder;
+
     @Timer(clazz = MSHDispatcher.class, value = "dispatch")
     @Counter(clazz = MSHDispatcher.class, value = "dispatch")
     public SOAPMessage dispatch(final SOAPMessage soapMessage,
@@ -92,6 +97,11 @@ public class MSHDispatcher {
             }
             if (e.getCause() instanceof SoapFault &&
                     e.getCause().getCause() instanceof WSSecurityException) {
+                final WSSecurityException wsSecurityException = (WSSecurityException) e.getCause().getCause();
+                final CertificateException validityPeriodFailure = certificateValidityPeriodFailureFinder.findCertificateValidityPeriodFailure(wsSecurityException);
+                if (validityPeriodFailure != null) {
+                    throw getResponseCertificateOutsideItsValidityPeriodException(endpoint, validityPeriodFailure, exception);
+                }
                 throw EbMS3ExceptionBuilder.getInstance()
                         .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0103)
                         .message("Security Error dispatching message to " + endpoint)
@@ -107,6 +117,36 @@ public class MSHDispatcher {
                     .build();
         }
         return result;
+    }
+
+    /**
+     * Builds the error for a response that WSS4J rejected because the certificate it is signed with, or a certificate
+     * of its chain, has expired or is not yet valid.
+     * <p>
+     * WSS4J reports such a certificate as an invalid signature or as a failed certificate path, depending on how the
+     * certificate is trusted, and neither says what the administrator has to do. The error names the cause and the
+     * date, under {@code EBMS_0101}, and the same is written to the log. It is recorded for the message in this access
+     * point and is not sent to the other one, so it can carry the date.
+     *
+     * @param endpoint              the endpoint the message was dispatched to, which the response came from
+     * @param validityPeriodFailure the cause that reports the validity period
+     * @param dispatchFailure       what the dispatch failed with, kept as the cause of the error
+     * @return the error to record for the message
+     */
+    private EbMS3Exception getResponseCertificateOutsideItsValidityPeriodException(String endpoint, CertificateException validityPeriodFailure, Exception dispatchFailure) {
+        final String validityPeriodProblem = certificateValidityPeriodFailureFinder.describeCertificateValidityPeriodFailure(validityPeriodFailure);
+        // The cause and the date come first: the detail of an error is stored shortened, and the address of an endpoint
+        // can be long enough to push whatever follows it out of what is kept.
+        final String errorDetail = "The certificate the response is signed with, or a certificate of its chain, " + validityPeriodProblem
+                + ": the response from [" + endpoint + "] cannot be accepted";
+        // the detail holds the endpoint, which is configuration data: it is logged as an argument, not as the pattern
+        LOG.error("{}", errorDetail, dispatchFailure);
+        return EbMS3ExceptionBuilder.getInstance()
+                .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0101)
+                .message(errorDetail)
+                .cause(dispatchFailure)
+                .mshRole(MSHRole.SENDING)
+                .build();
     }
 
     public SOAPMessage dispatchLocal(final UserMessage userMessage, final SOAPMessage soapMessage, LegConfiguration legConfiguration) throws EbMS3Exception {

@@ -16,15 +16,23 @@ import eu.domibus.core.ebms3.sender.ResponseResult;
 import eu.domibus.core.error.ErrorLogService;
 import eu.domibus.core.message.nonrepudiation.NonRepudiationChecker;
 import eu.domibus.core.message.nonrepudiation.NonRepudiationConstants;
+import eu.domibus.core.message.nonrepudiation.SignatureReference;
 import eu.domibus.core.pmode.provider.PModeProvider;
+import eu.domibus.core.util.DomibusDomUtil;
+import eu.domibus.core.util.MessageUtil;
 import eu.domibus.core.util.SoapUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
 import jakarta.annotation.Resource;
+import jakarta.xml.bind.JAXBContext;
+import jakarta.xml.bind.JAXBException;
+import jakarta.xml.soap.SOAPException;
+import jakarta.xml.soap.SOAPMessage;
+import org.apache.commons.lang3.StringUtils;
+import org.apache.cxf.helpers.DOMUtils;
 import org.apache.wss4j.dom.WSConstants;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,11 +40,7 @@ import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 
-import jakarta.xml.bind.JAXBContext;
-import jakarta.xml.bind.JAXBException;
 import javax.xml.namespace.QName;
-import jakarta.xml.soap.SOAPException;
-import jakarta.xml.soap.SOAPMessage;
 import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
@@ -48,6 +52,7 @@ import javax.xml.transform.stream.StreamSource;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.StringWriter;
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
@@ -84,16 +89,45 @@ public class ReliabilityChecker {
     @Autowired
     protected XMLUtil xmlUtil;
 
+    @Autowired
+    protected MessageUtil messageUtil;
+
+    @Autowired
+    protected DomibusDomUtil domibusDomUtil;
+
+    /**
+     * Checks the response received for a user message that was pushed.
+     *
+     * @param sentMessageId  the id of the user message that was sent: the receipt must refer to it
+     * @param request        the SOAP message that was sent
+     * @param response       the SOAP message carrying the receipt
+     * @param responseResult the response as {@code ResponseHandler} read it
+     * @param reliability    the reliability the receipt is checked with
+     * @return the outcome of the check
+     * @throws EbMS3Exception when the receipt is missing or is not a valid receipt for the sent message
+     */
     @Transactional(rollbackFor = EbMS3Exception.class)
-    public CheckResult check(final SOAPMessage request, final SOAPMessage response, final ResponseResult responseResult, final Reliability reliability) throws EbMS3Exception {
-        return checkReliability(request, response, responseResult, reliability, pushMatcher);
+    public CheckResult check(final String sentMessageId, final SOAPMessage request, final SOAPMessage response, final ResponseResult responseResult, final Reliability reliability) throws EbMS3Exception {
+        return checkReliability(sentMessageId, request, response, responseResult, reliability, pushMatcher);
     }
 
-    public CheckResult check(final SOAPMessage request, final SOAPMessage response, final ResponseResult responseResult, final Reliability reliability, final ReliabilityMatcher matcher) throws EbMS3Exception {
-        return checkReliability(request, response, responseResult, reliability, matcher);
+    /**
+     * Checks the receipt received for a user message, with the matcher of the way the message was exchanged.
+     *
+     * @param sentMessageId  the id of the user message that was sent: the receipt must refer to it
+     * @param request        the SOAP message that was sent
+     * @param response       the SOAP message carrying the receipt
+     * @param responseResult the response as {@code ResponseHandler} read it
+     * @param reliability    the reliability the receipt is checked with
+     * @param matcher        tells what the reliability expects and what a failed check amounts to
+     * @return the outcome of the check
+     * @throws EbMS3Exception when the receipt is missing or is not a valid receipt for the sent message
+     */
+    public CheckResult check(final String sentMessageId, final SOAPMessage request, final SOAPMessage response, final ResponseResult responseResult, final Reliability reliability, final ReliabilityMatcher matcher) throws EbMS3Exception {
+        return checkReliability(sentMessageId, request, response, responseResult, reliability, matcher);
     }
 
-    protected CheckResult checkReliability(final SOAPMessage request, final SOAPMessage response, final ResponseResult responseResult, final Reliability reliability, final ReliabilityMatcher matcher) throws EbMS3Exception {
+    protected CheckResult checkReliability(final String sentMessageId, final SOAPMessage request, final SOAPMessage response, final ResponseResult responseResult, final Reliability reliability, final ReliabilityMatcher matcher) throws EbMS3Exception {
         String messageId = null;
 
         if (matcher.matchReliableCallBack(reliability)) {
@@ -124,6 +158,7 @@ public class ReliabilityChecker {
 
             //SignalMessage with Receipt expected
             messageId = getMessageId(ebms3SignalMessage);
+            validateReceiptRefersToSentMessage(sentMessageId, ebms3SignalMessage, messageId);
             if (ebms3SignalMessage.getReceipt() != null && ebms3SignalMessage.getReceipt().getAny().size() == 1) {
 
                 final String contentOfReceiptString = ebms3SignalMessage.getReceipt().getAny().get(0);
@@ -178,6 +213,9 @@ public class ReliabilityChecker {
 
                     ReliabilityChecker.LOG.debug(wsuIdOfMEssagingElement);
 
+                    // Early check only: it reads the raw security header, where a reference outside any signature would
+                    // also be found. That the signature WSS4J verified covers the ebMS header is decided after WSS4J,
+                    // by VerifiedSecurityPartsValidator, before the receipt reaches this point.
                     final NodeList nodeList = securityHeaderResponse.getElementsByTagNameNS(WSConstants.SIG_NS, WSConstants.REF_LN);
                     boolean signatureFound = false;
                     for (int i = 0; i < nodeList.getLength(); i++) {
@@ -199,9 +237,10 @@ public class ReliabilityChecker {
                                 .build();
                     }
 
-                    final List<String> referencesFromSecurityHeader = nonRepudiationChecker.getNonRepudiationDetailsFromSecurityInfoNode(request.getSOAPHeader().getElementsByTagNameNS(WSConstants.SIG_NS, WSConstants.SIG_INFO_LN).item(0));
+                    final Node sentMessageSignedInfo = request.getSOAPHeader().getElementsByTagNameNS(WSConstants.SIG_NS, WSConstants.SIG_INFO_LN).item(0);
+                    final List<SignatureReference> referencesFromSecurityHeader = nonRepudiationChecker.getNonRepudiationDetailsFromSecurityInfoNode(sentMessageSignedInfo);
                     final Node nonRepudiationDetailsNode = getNonRepudiationDetailsNodeFromReceipt(response, messageId);
-                    final List<String> referencesFromNonRepudiationInformation = nonRepudiationChecker.getNonRepudiationDetailsFromReceipt(nonRepudiationDetailsNode);
+                    final List<SignatureReference> referencesFromNonRepudiationInformation = nonRepudiationChecker.getNonRepudiationDetailsFromReceipt(nonRepudiationDetailsNode);
 
                     if (!nonRepudiationChecker.compareUnorderedReferenceNodeLists(referencesFromSecurityHeader, referencesFromNonRepudiationInformation)) {
                         LOG.businessError(DomibusMessageCode.BUS_RELIABILITY_INVALID_NOT_MATCHING_THE_MESSAGE, soapPartToString(response), soapPartToString(request));
@@ -238,17 +277,65 @@ public class ReliabilityChecker {
     }
 
     /**
-     * Method returns NonRepudiationDetails element or EBMS3 exception if element does not exists
+     * Requires the receipt to be about the message that was sent: its {@code RefToMessageId} must be the id of that
+     * message. A genuine receipt for another message proves nothing about this one.
      *
-     * @param response:  soap as4 NonRepudiation receipt
-     * @param messageId: outgoing message is
-     * @return NonRepudiationDetails node
-     * @throws EbMS3Exception: element NonRepudiationDetails does not exist in response
-     * @throws SOAPException:  error when parsing response
+     * @param sentMessageId   the id of the message that was sent; a receipt is never accepted for a blank id
+     * @param receiptSignal   the signal carrying the receipt
+     * @param signalMessageId the id of the signal, used for reporting
+     * @throws EbMS3Exception with error EBMS_0302 when the receipt refers to another message, or to none
+     */
+    protected void validateReceiptRefersToSentMessage(final String sentMessageId, final Ebms3SignalMessage receiptSignal, final String signalMessageId) throws EbMS3Exception {
+        final String trimmedSentMessageId = StringUtils.trim(sentMessageId);
+        String refToMessageId = null;
+        if (receiptSignal.getMessageInfo() != null) {
+            refToMessageId = StringUtils.trim(receiptSignal.getMessageInfo().getRefToMessageId());
+        }
+        if (StringUtils.isNotBlank(trimmedSentMessageId) && StringUtils.equals(trimmedSentMessageId, refToMessageId)) {
+            LOG.debug("The receipt refers to the sent message [{}]", trimmedSentMessageId);
+            return;
+        }
+        LOG.error("The receipt [{}] refers to message [{}] and not to the sent message [{}]", signalMessageId, refToMessageId, trimmedSentMessageId);
+        throw EbMS3ExceptionBuilder.getInstance()
+                .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0302)
+                .message("Invalid receipt: it refers to message [" + refToMessageId + "] and not to the sent message [" + trimmedSentMessageId + "]")
+                .refToMessageId(signalMessageId)
+                .mshRole(MSHRole.SENDING)
+                .signalMessageId(signalMessageId)
+                .build();
+    }
+
+    /**
+     * Returns the {@code NonRepudiationInformation} of the receipt: the one inside the receipt of the ebMS header of
+     * the response ({@code eb:Messaging/eb:SignalMessage/eb:Receipt}). That header block is the one the signature of
+     * the response covers, so its content is what the signer vouches for.
+     * <p>
+     * An element of that name anywhere else in the envelope, for instance in an extra SOAP header, is not the proof of
+     * the receipt and is never read.
+     * <p>
+     * The receipt is the one of the first signal of the header, found the way {@link MessageUtil} finds it when the
+     * response is read. The {@code RefToMessageId} checked against the sent message is the one of that signal, so the
+     * proof comes from the same signal: a proof carried by another signal of the header is not the proof of the receipt
+     * that names the sent message.
+     *
+     * @param response  the SOAP message carrying the receipt
+     * @param messageId the id of the receipt signal, used for reporting
+     * @return the {@code NonRepudiationInformation} element of the receipt
+     * @throws EbMS3Exception with error EBMS_0302 when the receipt does not have exactly one such element, or with
+     *                        error EBMS_0009 when the response does not have exactly one {@code eb:Messaging} header
+     * @throws SOAPException  when the response cannot be read
      */
     protected Node getNonRepudiationDetailsNodeFromReceipt(final SOAPMessage response, final String messageId) throws EbMS3Exception, SOAPException {
-        final NodeList nodeList = response.getSOAPHeader().getElementsByTagNameNS(NonRepudiationConstants.NS_NRR, NonRepudiationConstants.NRR_LN);
-        if (nodeList.getLength() == 0 || nodeList.item(0) == null) {
+        final Element soapEnvelope = (Element) DOMUtils.getDomElement(response.getSOAPPart().getEnvelope());
+        final Element messagingElement = messageUtil.getSingleMessagingElement(soapEnvelope);
+
+        final List<Element> nonRepudiationInformationElements = new ArrayList<>();
+        final Element receiptElement = getReceiptOfTheSignalTheResponseIsReadFrom(messagingElement);
+        if (receiptElement != null) {
+            nonRepudiationInformationElements.addAll(DOMUtils.getChildrenWithName(receiptElement, NonRepudiationConstants.NS_NRR, NonRepudiationConstants.NRR_LN));
+        }
+
+        if (nonRepudiationInformationElements.isEmpty()) {
             LOG.businessError(DomibusMessageCode.BUS_RELIABILITY_INVALID_WITH_NO_SECURITY_HEADER, messageId);
             throw EbMS3ExceptionBuilder.getInstance()
                     .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0302)
@@ -258,9 +345,44 @@ public class ReliabilityChecker {
                     .signalMessageId(messageId)
                     .build();
         }
-        return nodeList.item(0);
+        if (nonRepudiationInformationElements.size() > 1) {
+            LOG.error("The receipt [{}] has [{}] NonRepudiationInformation elements; exactly one is expected", messageId, nonRepudiationInformationElements.size());
+            throw EbMS3ExceptionBuilder.getInstance()
+                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0302)
+                    .message("Invalid NonRepudiationInformation: More than one element found")
+                    .refToMessageId(messageId)
+                    .mshRole(MSHRole.SENDING)
+                    .signalMessageId(messageId)
+                    .build();
+        }
+        return nonRepudiationInformationElements.get(0);
     }
 
+
+    /**
+     * Returns the receipt of the first signal of the ebMS header. It is looked up exactly as {@link MessageUtil} looks
+     * it up to read the response, so that it is the receipt whose signal was checked against the sent message.
+     *
+     * @param messagingElement the ebMS header of the response; may be {@code null}
+     * @return the receipt element, or {@code null} when the header has no signal or its first signal has no receipt
+     */
+    private Element getReceiptOfTheSignalTheResponseIsReadFrom(final Element messagingElement) {
+        if (messagingElement == null) {
+            LOG.debug("The response has no eb:Messaging header: there is no receipt to read the proof from");
+            return null;
+        }
+        final Node signalMessageNode = domibusDomUtil.getFirstChild(messagingElement, MessageUtil.SIGNAL_MESSAGE);
+        if (signalMessageNode == null) {
+            LOG.debug("The eb:Messaging header of the response has no signal: there is no receipt to read the proof from");
+            return null;
+        }
+        final Node receiptNode = domibusDomUtil.getFirstChild(signalMessageNode, MessageUtil.RECEIPT);
+        if (!(receiptNode instanceof Element)) {
+            LOG.debug("The first signal of the response has no receipt: there is no receipt to read the proof from");
+            return null;
+        }
+        return (Element) receiptNode;
+    }
 
     protected String soapPartToString(SOAPMessage soapMessage) {
         if (soapMessage == null) {

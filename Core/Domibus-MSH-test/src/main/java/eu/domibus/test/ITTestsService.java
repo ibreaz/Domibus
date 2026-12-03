@@ -15,6 +15,7 @@ import eu.domibus.common.model.configuration.Mpc;
 import eu.domibus.common.model.configuration.ReceptionAwareness;
 import eu.domibus.common.model.configuration.Reliability;
 import eu.domibus.core.earchive.EArchiveBatchDao;
+import eu.domibus.core.certificate.CertificateExchangeType;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.receiver.MSHWebservice;
 import eu.domibus.core.ebms3.sender.MessageSenderListener;
@@ -422,10 +423,13 @@ public class ITTestsService {
         Object savedJmsManagerField = modifyJmsManagerToSubmitUserMessage();
 
         final SOAPMessage soapMessage = soapSampleUtil.createSOAPMessage(returnedAs4MessageFile, userMessageId);
+        // The dispatcher is mocked, so the interceptors that verify a response and publish the certificate of its sender
+        // do not run. The response is marked the way they mark a response without security: its sender is not authorized.
+        soapMessage.setProperty(CertificateExchangeType.getKey(), CertificateExchangeType.NONE.name());
         Mockito.when(mshDispatcher.dispatch(ArgumentMatchers.isA(SOAPMessage.class), ArgumentMatchers.anyString(), ArgumentMatchers.anyBoolean(), ArgumentMatchers.isA(SecurityProfileConfiguration.class), ArgumentMatchers.isA(LegConfiguration.class), ArgumentMatchers.anyString())).thenReturn(soapMessage);
 
         //reliability is OK
-        Mockito.when(reliabilityChecker.check(ArgumentMatchers.isA(SOAPMessage.class), ArgumentMatchers.isA(SOAPMessage.class), ArgumentMatchers.isA(ResponseResult.class), ArgumentMatchers.isA(Reliability.class))).thenReturn(returnedCheckResult);
+        Mockito.when(reliabilityChecker.check(ArgumentMatchers.anyString(), ArgumentMatchers.isA(SOAPMessage.class), ArgumentMatchers.isA(SOAPMessage.class), ArgumentMatchers.isA(ResponseResult.class), ArgumentMatchers.isA(Reliability.class))).thenReturn(returnedCheckResult);
 
         return savedJmsManagerField;
     }

@@ -30,8 +30,17 @@ public class NonRepudiationCheckerImpl implements NonRepudiationChecker {
     public static final String DIGEST_VALUE = "DigestValue";
 
     @Override
-    public List<String> getNonRepudiationDetailsFromSecurityInfoNode(final Node securityInfo) throws EbMS3Exception {
-        List<String> result = new ArrayList<>();
+    public List<SignatureReference> getNonRepudiationDetailsFromSecurityInfoNode(final Node securityInfo) throws EbMS3Exception {
+        if (securityInfo == null) {
+            // the sent message is not signed, or its signed form is not available: there is nothing a receipt could prove
+            LOG.error("The sent message has no SignedInfo node: its signature references cannot be compared with a receipt");
+            throw EbMS3ExceptionBuilder.getInstance()
+                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0302)
+                    .message("No SignedInfo node found in the sent message")
+                    .mshRole(MSHRole.SENDING)
+                    .build();
+        }
+        List<SignatureReference> result = new ArrayList<>();
 
         final NodeList childNodes = securityInfo.getChildNodes();
         if (childNodes == null || childNodes.getLength() == 0) {
@@ -45,7 +54,7 @@ public class NonRepudiationCheckerImpl implements NonRepudiationChecker {
         for (int i = 0; i < childNodes.getLength(); ++i) {
             final Node item = childNodes.item(i);
             if (REFERENCE.equals(item.getLocalName())) {
-                addURIAndDigestValues(item, result);
+                addSignatureReference(item, result);
             }
         }
 
@@ -61,7 +70,7 @@ public class NonRepudiationCheckerImpl implements NonRepudiationChecker {
     }
 
     @Override
-    public List<String> getNonRepudiationDetailsFromReceipt(Node nonRepudiationInformation) throws EbMS3Exception {
+    public List<SignatureReference> getNonRepudiationDetailsFromReceipt(Node nonRepudiationInformation) throws EbMS3Exception {
 
         if (nonRepudiationInformation == null) {
             throw EbMS3ExceptionBuilder.getInstance()
@@ -71,7 +80,7 @@ public class NonRepudiationCheckerImpl implements NonRepudiationChecker {
                     .build();
         }
 
-        List<String> result = new ArrayList<>();
+        List<SignatureReference> result = new ArrayList<>();
         final NodeList childNodes = nonRepudiationInformation.getChildNodes();
         if (childNodes == null || childNodes.getLength() == 0) {
             throw EbMS3ExceptionBuilder.getInstance()
@@ -85,7 +94,7 @@ public class NonRepudiationCheckerImpl implements NonRepudiationChecker {
             final Node item = childNodes.item(i);
             if (MESSAGE_PART_NRINFORMATION.equals(item.getLocalName())) {
                 final Node referenceNode = getFirstChild(item, REFERENCE);
-                addURIAndDigestValues(referenceNode, result);
+                addSignatureReference(referenceNode, result);
             }
         }
 
@@ -136,47 +145,39 @@ public class NonRepudiationCheckerImpl implements NonRepudiationChecker {
         return null;
     }
 
-    protected void addURIAndDigestValues(Node referenceNode, List<String> result) {
+    /**
+     * Adds the reference to the result as one entry holding its URI together with its digest. The two are never added
+     * separately: a reference that lacks one of them is still one entry, which then matches no complete reference.
+     */
+    protected void addSignatureReference(Node referenceNode, List<SignatureReference> result) {
         if (referenceNode == null) {
-            LOG.warn("Could not add URI or Digest Values: referenceNode is null");
+            LOG.warn("Could not add the URI and DigestValue of a reference: referenceNode is null");
             return;
         }
 
-        final String referenceURI = getReferenceURI(referenceNode);
-        if (StringUtils.isNotBlank(referenceURI)) {
-            LOG.debug("Found URI attribute value [{}]", referenceURI);
-            result.add(referenceURI);
-        }
-
-        final String referenceDigestValue = getReferenceDigestValue(referenceNode);
-        if (StringUtils.isNotBlank(referenceDigestValue)) {
-            LOG.debug("Found DigestValue [{}]", referenceDigestValue);
-            result.add(referenceDigestValue);
-        }
+        final String referenceURI = StringUtils.trimToNull(getReferenceURI(referenceNode));
+        final String referenceDigestValue = StringUtils.trimToNull(getReferenceDigestValue(referenceNode));
+        LOG.debug("Found reference with URI [{}] and DigestValue [{}]", referenceURI, referenceDigestValue);
+        final SignatureReference signatureReference = new SignatureReference(referenceURI, referenceDigestValue);
+        result.add(signatureReference);
     }
 
     @Override
-    public boolean compareUnorderedReferenceNodeLists(final List<String> referencesFromSecurityHeader, final List<String> referencesFromNonRepudiationInformation) {
+    public boolean compareUnorderedReferenceNodeLists(final List<SignatureReference> referencesFromSecurityHeader, final List<SignatureReference> referencesFromNonRepudiationInformation) {
         final int referencesFromSecurityHeaderSize = referencesFromSecurityHeader.size();
         final int referencesFromNonRepudiationInformationSize = referencesFromNonRepudiationInformation.size();
         if (referencesFromSecurityHeaderSize != referencesFromNonRepudiationInformationSize) {
             LOG.debug("References from the Request Security header size [{}] is different than references from the Response Security header [{}]", referencesFromSecurityHeaderSize, referencesFromNonRepudiationInformationSize);
             return false;
         }
-        boolean found = false;
-        for (int i = 0; i < referencesFromSecurityHeaderSize; ++i) {
-            final String referenceFromSecurityHeader = referencesFromSecurityHeader.get(i);
-            for (int j = 0; j < referencesFromNonRepudiationInformationSize; ++j) {
-                if (referenceFromSecurityHeader.equals(referencesFromNonRepudiationInformation.get(j))) {
-                    found = true;
-                    break;
-                }
-            }
+        // each reference of the receipt can account for one reference of the request only
+        final List<SignatureReference> unmatchedReceiptReferences = new ArrayList<>(referencesFromNonRepudiationInformation);
+        for (SignatureReference referenceFromSecurityHeader : referencesFromSecurityHeader) {
+            final boolean found = unmatchedReceiptReferences.remove(referenceFromSecurityHeader);
             if (!found) {
-                LOG.error("The reference [{}] from the request Signature could not be found in the response NonRepudiationInformation", referenceFromSecurityHeader);
+                LOG.error("The reference [{}] from the request Signature could not be found, with the same digest, in the response NonRepudiationInformation", referenceFromSecurityHeader);
                 return false;
             }
-            found = false;
         }
 
         return true;

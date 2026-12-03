@@ -9,6 +9,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ClassPathResource;
+import org.w3c.dom.Element;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -43,7 +44,9 @@ public class SetPolicyInClientInterceptorIT extends AbstractTomcatTestIT {
         SoapMessage message = soapSampleUtil.createSoapMessage(PULL_RESPONSE, messageId);
         byte[] soapEnvelopeBytes = getSoapEnvelopeBytes(PULL_RESPONSE, messageId);
 
-        interceptor.saveRawMessageMessageContextIfPull(message, soapEnvelopeBytes);
+        Element soapEnvelope = interceptor.parseSoapEnvelope(message, soapEnvelopeBytes);
+
+        interceptor.saveRawMessageMessageContextIfPull(soapEnvelope, soapEnvelopeBytes);
 
         assertEquals(new String(soapEnvelopeBytes, StandardCharsets.UTF_8),
                 SetPolicyInClientInterceptor.RAW_MESSAGE_XML.get());
@@ -56,7 +59,9 @@ public class SetPolicyInClientInterceptorIT extends AbstractTomcatTestIT {
         byte[] soapEnvelopeBytes = getSoapEnvelopeBytes(PUSH_RESPONSE, messageId);
         SetPolicyInClientInterceptor.RAW_MESSAGE_XML.set("stale raw message");
 
-        interceptor.saveRawMessageMessageContextIfPull(message, soapEnvelopeBytes);
+        Element soapEnvelope = interceptor.parseSoapEnvelope(message, soapEnvelopeBytes);
+
+        interceptor.saveRawMessageMessageContextIfPull(soapEnvelope, soapEnvelopeBytes);
 
         assertNull(SetPolicyInClientInterceptor.RAW_MESSAGE_XML.get());
     }

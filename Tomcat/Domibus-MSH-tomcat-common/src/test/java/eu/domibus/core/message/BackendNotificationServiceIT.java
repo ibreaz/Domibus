@@ -168,7 +168,7 @@ public class BackendNotificationServiceIT extends DeleteMessageAbstractIT {
         ResponseResult responseResult = Mockito.mock(ResponseResult.class);
         Mockito.when(responseResult.getResponseStatus()).thenReturn(ResponseHandler.ResponseStatus.OK);
 
-        Mockito.when(reliabilityChecker.check(Mockito.any(SOAPMessage.class), Mockito.any(SOAPMessage.class), Mockito.any(ResponseResult.class), Mockito.any(Reliability.class)))
+        Mockito.when(reliabilityChecker.check(Mockito.anyString(), Mockito.any(SOAPMessage.class), Mockito.any(SOAPMessage.class), Mockito.any(ResponseResult.class), Mockito.any(Reliability.class)))
                 .thenReturn(ReliabilityChecker.CheckResult.OK);
 
         String messageId = itTestsService.sendMessageWithStatus(MessageStatus.SEND_ENQUEUED);

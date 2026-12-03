@@ -81,6 +81,7 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
     protected final SignaturePartsValidator signaturePartsValidator;
     protected final EncryptionPartsValidator encryptionPartsValidator;
     protected final PayloadIdValidator payloadIdValidator;
+    protected final VerifiedSecurityPartsValidator verifiedSecurityPartsValidator;
 
     public SetPolicyInServerInterceptor(ServerInMessageLegConfigurationFactory serverInMessageLegConfigurationFactory,
                                         TestMessageValidator testMessageValidator, Ebms3Converter ebms3Converter,
@@ -94,7 +95,8 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
                                         SoapEnvelopeValidator soapEnvelopeValidator,
                                         SignaturePartsValidator signaturePartsValidator,
                                         EncryptionPartsValidator encryptionPartsValidator,
-                                        PayloadIdValidator payloadIdValidator) {
+                                        PayloadIdValidator payloadIdValidator,
+                                        VerifiedSecurityPartsValidator verifiedSecurityPartsValidator) {
         this.serverInMessageLegConfigurationFactory = serverInMessageLegConfigurationFactory;
         this.testMessageValidator = testMessageValidator;
         this.ebms3Converter = ebms3Converter;
@@ -110,6 +112,7 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
         this.signaturePartsValidator = signaturePartsValidator;
         this.encryptionPartsValidator = encryptionPartsValidator;
         this.payloadIdValidator = payloadIdValidator;
+        this.verifiedSecurityPartsValidator = verifiedSecurityPartsValidator;
     }
 
     @Override
@@ -161,6 +164,11 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
             }
 
             message.getExchange().put(PModeConstants.SECURITY_PROFILE_CONFIGURATION, securityProfileConfiguration);
+
+            // The checks below read the raw envelope and only reject malformed messages early. The decision on what is
+            // signed and encrypted is taken after WSS4J has run, on what it verified and decrypted.
+            VerifiedSecurityPartsInterceptor verifiedSecurityPartsInterceptor = new VerifiedSecurityPartsInterceptor(verifiedSecurityPartsValidator, securityProfileConfiguration);
+            message.getInterceptorChain().add(verifiedSecurityPartsInterceptor);
 
             boolean attachmentsPresent = soapUtil.attachmentExists(message);
             final boolean soapBodyEncryptionEnabled = securityProfileHelper.isSoapBodyEncryptionEnabled(securityProfileConfiguration.getEncryptionInEncryptionParts());

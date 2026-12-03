@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import javax.persistence.*;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
@@ -105,31 +106,16 @@ public class MessagingLockDaoImpl implements MessagingLockDao {
                 return null;
             } else {
                 LOG.trace("Locking procedure executed successfully");
-                ResultSet resultSet = (ResultSet) query.getOutputParameterValue("P_ROW");
-                if (resultSet == null || !resultSet.next()) {
-                    LOG.trace("No message to lock found for mpc=[{}], initiator=[{}]", mpc, initiator);
-                    return null;
+                final MessagingLock messagingLock;
+                // The REF CURSOR result set is not closed by Hibernate when the procedure outputs are released:
+                // close it here, otherwise each call leaves an open cursor on the connection (ORA-01000).
+                try (ResultSet resultSet = (ResultSet) query.getOutputParameterValue("P_ROW")) {
+                    if (resultSet == null || !resultSet.next()) {
+                        LOG.trace("No message to lock found for mpc=[{}], initiator=[{}]", mpc, initiator);
+                        return null;
+                    }
+                    messagingLock = toMessagingLock(resultSet);
                 }
-                final MessagingLock messagingLock = new MessagingLock();
-                java.util.Calendar cal = Calendar.getInstance();
-                cal.setTimeZone(TimeZone.getTimeZone("UTC"));
-
-                messagingLock.setEntityId(resultSet.getLong("ID_PK"));
-                messagingLock.setMessageState(MessageState.valueOf(resultSet.getString("MESSAGE_STATE")));
-                messagingLock.setMessageId(resultSet.getString("MESSAGE_ID"));
-                messagingLock.setInitiator(resultSet.getString("INITIATOR"));
-                messagingLock.setMpc(resultSet.getString("MPC"));
-                messagingLock.setSendAttempts(resultSet.getInt("SEND_ATTEMPTS"));
-                messagingLock.setSendAttemptsMax(resultSet.getInt("SEND_ATTEMPTS_MAX"));
-                messagingLock.setNextAttempt(resultSet.getTimestamp("NEXT_ATTEMPT", cal));
-                messagingLock.setStaled(resultSet.getTimestamp("MESSAGE_STALED", cal));
-                messagingLock.setReceived(resultSet.getTimestamp("MESSAGE_RECEIVED", cal));
-                messagingLock.setMessageType(resultSet.getString("MESSAGE_TYPE"));
-                messagingLock.setCreatedBy(resultSet.getString("CREATED_BY"));
-                messagingLock.setCreationTime(resultSet.getTimestamp("CREATION_TIME", cal));
-                messagingLock.setModifiedBy(resultSet.getString("MODIFIED_BY"));
-                messagingLock.setModificationTime(resultSet.getTimestamp("MODIFICATION_TIME", cal));
-
                 return buildPullMessageId(messagingLock);
             }
         } catch (Exception ex) {
@@ -143,6 +129,29 @@ public class MessagingLockDaoImpl implements MessagingLockDao {
                 LOG.error("Error when releasing locking procedure outputs", ex);
             }
         }
+    }
+
+    private MessagingLock toMessagingLock(ResultSet resultSet) throws SQLException {
+        final MessagingLock messagingLock = new MessagingLock();
+        java.util.Calendar cal = Calendar.getInstance();
+        cal.setTimeZone(TimeZone.getTimeZone("UTC"));
+
+        messagingLock.setEntityId(resultSet.getLong("ID_PK"));
+        messagingLock.setMessageState(MessageState.valueOf(resultSet.getString("MESSAGE_STATE")));
+        messagingLock.setMessageId(resultSet.getString("MESSAGE_ID"));
+        messagingLock.setInitiator(resultSet.getString("INITIATOR"));
+        messagingLock.setMpc(resultSet.getString("MPC"));
+        messagingLock.setSendAttempts(resultSet.getInt("SEND_ATTEMPTS"));
+        messagingLock.setSendAttemptsMax(resultSet.getInt("SEND_ATTEMPTS_MAX"));
+        messagingLock.setNextAttempt(resultSet.getTimestamp("NEXT_ATTEMPT", cal));
+        messagingLock.setStaled(resultSet.getTimestamp("MESSAGE_STALED", cal));
+        messagingLock.setReceived(resultSet.getTimestamp("MESSAGE_RECEIVED", cal));
+        messagingLock.setMessageType(resultSet.getString("MESSAGE_TYPE"));
+        messagingLock.setCreatedBy(resultSet.getString("CREATED_BY"));
+        messagingLock.setCreationTime(resultSet.getTimestamp("CREATION_TIME", cal));
+        messagingLock.setModifiedBy(resultSet.getString("MODIFIED_BY"));
+        messagingLock.setModificationTime(resultSet.getTimestamp("MODIFICATION_TIME", cal));
+        return messagingLock;
     }
 
     protected PullMessageId buildPullMessageId(MessagingLock messagingLock) {

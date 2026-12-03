@@ -5,7 +5,6 @@ import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.core.message.TestMessageValidator;
-import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageDefaultService;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.metrics.Counter;
@@ -27,9 +26,6 @@ public class MessageSenderService {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(MessageSenderService.class);
 
     @Autowired
-    private UserMessageDao userMessageDao;
-
-    @Autowired
     UserMessageLogDao userMessageLogDao;
 
     @Autowired
@@ -41,19 +37,19 @@ public class MessageSenderService {
     @Timer(clazz = MessageSenderService.class, value = "sendUserMessage")
     @Counter(clazz = MessageSenderService.class, value = "sendUserMessage")
     public void sendUserMessage(final String messageId, Long messageEntityId) {
-        final UserMessage userMessage = userMessageDao.findByEntityId(messageEntityId);
+        LOG.debug("Searching user message log with id [{}] and entity id [{}].", messageId, messageEntityId);
+        final UserMessageLog userMessageLog = userMessageLogDao.findByEntityIdWithUserMessage(messageEntityId);
+        if (userMessageLog == null) {
+            LOG.error("User message log with id [{}] and entity id [{}] not found. Cannot send message.", messageId, messageEntityId);
+            throw new MessageNotFoundException(messageId, " when trying to send from C2 to C3");
+        }
+
+        final UserMessage userMessage = userMessageLog.getUserMessage();
         if (userMessage == null) {
             LOG.error("User message with id [{}] and entity id [{}] not found. Cannot send message.", messageId, messageEntityId);
             throw new MessageNotFoundException(messageId, " when trying to send from C2 to C3");
         }
         UserMessageDefaultService.setMDCContext(userMessage);
-
-        LOG.debug("Searching user message log with id [{}] and entity id [{}].", messageId, messageEntityId);
-        final UserMessageLog userMessageLog = userMessageLogDao.findByEntityId(messageEntityId);
-        if (userMessageLog == null) {
-            LOG.error("User message log with id [{}] and entity id [{}] not found. Cannot send message.", messageId, messageEntityId);
-            throw new MessageNotFoundException(messageId, " when trying to send from C2 to C3");
-        }
 
         final MessageSender messageSender = messageSenderFactory.getMessageSender(userMessage);
         final boolean testMessage = testMessageValidator.checkTestMessage(userMessage);

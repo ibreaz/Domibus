@@ -13,7 +13,9 @@ import java.util.List;
  */
 public interface PModeEventListener {
 
-    String getName();
+    default String getName() {
+        return this.getClass().getName();
+    }
 
     void onRefreshPMode();
 
@@ -31,9 +33,12 @@ public interface PModeEventListener {
      * @param certificateCn common name extracted from the discovered signing certificate
      * @param certificate discovered signing certificate used for retention metadata
      * @param dynamicDiscoveryValueSource source used for this resolution
-     * @param lookupKey metadata-cache key; PARTY_TO also persists it as the full context hash
+     * @param lookupKey hash of the complete lookup context, persisted as the key of the lookup for either source;
+     *                  null for a FINAL_RECIPIENT lookup without a lookup context
+     * @param lookupContext readable lookup context of a FINAL_RECIPIENT lookup, of which {@code lookupKey} is the
+     *                      digest, persisted next to the key; null for PARTY_TO
      */
-    void afterDynamicDiscoveryLookup(String finalRecipientValue,
+    default void afterDynamicDiscoveryLookup(String finalRecipientValue,
                                      String discoveredEndpointUrl,
                                      String partyName,
                                      String partyType,
@@ -41,5 +46,9 @@ public interface PModeEventListener {
                                      String certificateCn,
                                      final X509Certificate certificate,
                                      DynamicDiscoveryValueSource dynamicDiscoveryValueSource,
-                                     String lookupKey);
+                                     String lookupKey,
+                                     String lookupContext) {
+        // do nothing if not implemented
+    }
+
 }

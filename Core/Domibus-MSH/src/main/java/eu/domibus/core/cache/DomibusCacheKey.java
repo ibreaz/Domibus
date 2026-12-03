@@ -24,12 +24,18 @@ public interface DomibusCacheKey {
         }
     }
 
+    /**
+     * Key of a certificate chain validation result. The fingerprint identifies the certificate held under the alias
+     * when the result was computed, so the result of a certificate that was later replaced under the same alias
+     * is not reused. The fingerprint is null when the alias holds no certificate.
+     */
     record CertificateValidation(String domainCode,
-                                 String certificateAlias) implements DomibusCacheKey {
+                                 String certificateAlias,
+                                 String certificateFingerprint) implements DomibusCacheKey {
 
         @Override
         public String getValue() {
-            return domainCode + certificateAlias;
+            return domainCode + certificateAlias + certificateFingerprint;
         }
     }
 

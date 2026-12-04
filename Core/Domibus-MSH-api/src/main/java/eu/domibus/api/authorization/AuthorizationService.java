@@ -39,5 +39,19 @@ public interface AuthorizationService {
             String mpcValue,
             SecurityProfile securityProfile);
 
+    /**
+     * Authorize the sender of a signal (a receipt or an error) about a UserMessage that this access point sent: the
+     * signal must be signed by the party the UserMessage was sent to.
+     * @param signingCertificateTrustChain the chain of certificate of the signature of the signal.
+     * @param signingCertificate the certificate the signal was signed with.
+     * @param sentUserMessage the UserMessage the signal refers to.
+     * @param securityProfile the security profile of the incoming signal
+     */
+    void authorizeSignalSender(
+            List<X509Certificate> signingCertificateTrustChain,
+            X509Certificate signingCertificate,
+            UserMessage sentUserMessage,
+            SecurityProfile securityProfile);
+
 
 }

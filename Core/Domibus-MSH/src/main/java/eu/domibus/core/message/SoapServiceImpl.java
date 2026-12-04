@@ -1,7 +1,6 @@
 package eu.domibus.core.message;
 
 import eu.domibus.api.ebms3.model.Ebms3MessagingWithSecurityProfileMetadata;
-import eu.domibus.api.ebms3.model.ObjectFactory;
 import eu.domibus.api.util.xml.XMLUtil;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.core.ebms3.EbMS3Exception;
@@ -88,8 +87,13 @@ public class SoapServiceImpl implements SoapService {
         return getMessagingNode(soapEnvelope);
     }
 
-    private Node getMessagingNode(Element soapEnvelope) {
-        return soapEnvelope.getElementsByTagNameNS(ObjectFactory._Messaging_QNAME.getNamespaceURI(), ObjectFactory._Messaging_QNAME.getLocalPart()).item(0);
+    /**
+     * Returns the ebMS header of the envelope. The envelope is rejected when it does not have exactly one such header,
+     * so that the header processed here, before WS-Security verification, cannot be a different one from the header
+     * the signature covers.
+     */
+    private Node getMessagingNode(Element soapEnvelope) throws EbMS3Exception {
+        return messageUtil.getSingleMessagingElement(soapEnvelope);
     }
 
     @Override
@@ -166,6 +170,11 @@ public class SoapServiceImpl implements SoapService {
         }
 
         return soapBodyEmpty;
+    }
+
+    @Override
+    public boolean isUnsecuredErrorSignal(final Element soapEnvelope) throws EbMS3Exception {
+        return messageUtil.isUnsecuredErrorSignal(soapEnvelope);
     }
 }
 

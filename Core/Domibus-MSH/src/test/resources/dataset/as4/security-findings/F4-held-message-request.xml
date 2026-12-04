@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope"
+               xmlns:eb="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/"
+               xmlns:ds="http://www.w3.org/2000/09/xmldsig#">
+    <soap:Header>
+        <eb:Messaging>
+            <eb:UserMessage>
+                <eb:MessageInfo>
+                    <eb:MessageId>x-message-id</eb:MessageId>
+                </eb:MessageInfo>
+            </eb:UserMessage>
+        </eb:Messaging>
+        <ds:Signature>
+            <ds:SignedInfo>
+                <ds:CanonicalizationMethod Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"/>
+                <ds:SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"/>
+                <ds:Reference URI="#x-messaging">
+                    <ds:DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"/>
+                    <ds:DigestValue>DIGEST-X-MESSAGING</ds:DigestValue>
+                </ds:Reference>
+                <ds:Reference URI="#x-body">
+                    <ds:DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"/>
+                    <ds:DigestValue>DIGEST-X-BODY</ds:DigestValue>
+                </ds:Reference>
+            </ds:SignedInfo>
+        </ds:Signature>
+    </soap:Header>
+    <soap:Body/>
+</soap:Envelope>

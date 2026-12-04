@@ -101,10 +101,40 @@ public class DefaultAuthorizationServiceSpiImpl implements AuthorizationServiceS
                           SecurityProfileDTO securityProfileDTO,
                           UserMessagePmodeData userMessagePmodeData) throws AuthorizationException {
 
-        final SecurityProfileConfiguration securityProfileConfiguration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(securityProfileDTO.getCode());
         final String senderPartyName = userMessagePmodeData.getPartyName();
-        String alias = securityProfileService.getCertificateAliasForPurpose(senderPartyName, securityProfileConfiguration, CertificatePurpose.SIGN);
-        doAuthorize(signingCertificate, alias, senderPartyName);
+        authorizeCertificateOfParty(signingCertificate, securityProfileDTO, senderPartyName);
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * The certificate must be the one of the party the user message was sent to. It is checked the way the certificate
+     * of the sender of a user message is checked, with that party in the place of the sender.
+     */
+    @Override
+    public void authorizeSignalSender(List<X509Certificate> signingCertificateTrustChain,
+                                      X509Certificate signingCertificate,
+                                      UserMessageDTO sentUserMessageDTO,
+                                      SecurityProfileDTO securityProfileDTO,
+                                      UserMessagePmodeData userMessagePmodeData) throws AuthorizationException {
+        final String signalSenderPartyName = userMessagePmodeData.getPartyName();
+        LOG.debug("Authorizing the sender of a signal: it must be signed with the certificate of party [{}]", signalSenderPartyName);
+        authorizeCertificateOfParty(signingCertificate, securityProfileDTO, signalSenderPartyName);
+    }
+
+    /**
+     * Checks that the signing certificate is the one of the given party, for the security profile the message was
+     * signed with.
+     *
+     * @param signingCertificate the certificate the message was signed with
+     * @param securityProfileDTO the security profile of the message
+     * @param partyName          the PMode name of the party the certificate must belong to
+     * @throws AuthorizationException when the certificate is not the one of the party
+     */
+    private void authorizeCertificateOfParty(X509Certificate signingCertificate, SecurityProfileDTO securityProfileDTO, String partyName) {
+        final SecurityProfileConfiguration securityProfileConfiguration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(securityProfileDTO.getCode());
+        final String alias = securityProfileService.getCertificateAliasForPurpose(partyName, securityProfileConfiguration, CertificatePurpose.SIGN);
+        doAuthorize(signingCertificate, alias, partyName);
     }
 
     /**

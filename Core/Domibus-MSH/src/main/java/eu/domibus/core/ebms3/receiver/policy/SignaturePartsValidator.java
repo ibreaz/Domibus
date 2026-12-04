@@ -123,6 +123,12 @@ public class SignaturePartsValidator {
     protected void validateElementSigned(Element soapEnvelopeElement, ElementPart elementPart, Set<String> signatureReferenceUris, String messageId) throws EbMS3Exception {
         Element element = soapSecurityUtil.findElementByQName(soapEnvelopeElement, elementPart.getNamespace(), elementPart.getLocalName());
         if (element == null) {
+            if (!elementPart.isPartOfEveryMessage()) {
+                // a SOAP header that only some messages carry, such as the Split and Join MessageFragment header, must
+                // be signed when the message carries it
+                LOG.debug("Message [{}] does not carry the header [{}]: there is no such part to be signed", messageId, elementPart.getFormatted());
+                return;
+            }
             throw buildSignatureException("Required signature part not found in SOAP envelope: {" + elementPart.getNamespace() + "}" + elementPart.getLocalName(), messageId);
         }
         String elementId = soapSecurityUtil.getElementId(element);

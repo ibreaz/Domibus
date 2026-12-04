@@ -12,6 +12,7 @@ import eu.domibus.common.Ebms3ErrorExt;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.ErrorHandling;
 import eu.domibus.common.model.configuration.LegConfiguration;
+import eu.domibus.core.certificate.CertificateValidityPeriodFailureFinder;
 import eu.domibus.core.crypto.spi.model.AuthenticationException;
 import eu.domibus.core.cxf.CxfCurrentMessageService;
 import eu.domibus.core.ebms3.EbMS3Exception;
@@ -67,6 +68,9 @@ public class FaultInHandler extends AbstractFaultHandler {
 
     public static final String UNKNOWN_ERROR_OCCURRED = "unknown error occurred";
 
+    /** What the sender is told when the certificate it signed with, or one of its chain, has expired or is not yet valid. */
+    private static final String CERTIFICATE_OUTSIDE_ITS_VALIDITY_PERIOD = "The certificate the message is signed with, or a certificate of its chain, has expired or is not yet valid";
+
     @Autowired
     private EbMS3MessageBuilder messageBuilder;
 
@@ -102,6 +106,9 @@ public class FaultInHandler extends AbstractFaultHandler {
 
     @Autowired
     protected SecurityProfileProvider securityProfileProvider;
+
+    @Autowired
+    private CertificateValidityPeriodFailureFinder certificateValidityPeriodFailureFinder;
 
     @Override
     public Set<QName> getHeaders() {
@@ -243,26 +250,7 @@ public class FaultInHandler extends AbstractFaultHandler {
                                 .build();
                     }
                 } else if (cause instanceof WSSecurityException) {
-                    WSSecurityException wsSecurityException = (WSSecurityException) cause;
-                    ErrorCode.EbMS3ErrorCode ebMS3ErrorCode;
-                    switch (wsSecurityException.getErrorCode()) {
-                        case FAILED_CHECK:
-                            ebMS3ErrorCode = ErrorCode.EbMS3ErrorCode.EBMS_0102; //The signature or decryption was invalid
-                            break;
-                        case FAILED_AUTHENTICATION:
-                            ebMS3ErrorCode = ErrorCode.EbMS3ErrorCode.EBMS_0101;
-                            break;
-                        default:
-                            ebMS3ErrorCode = ErrorCode.EbMS3ErrorCode.EBMS_0103;
-                    }
-                    LOG.error("Security exception encountered with ebMS3 error code: [{}]", ebMS3ErrorCode);
-                    ebMS3Exception = EbMS3ExceptionBuilder.getInstance()
-                            .ebMS3ErrorCode(ebMS3ErrorCode)
-                            .message(wsSecurityException.getMessage())
-                            .refToMessageId(messageId)
-                            .cause(cause)
-                            .mshRole(MSHRole.RECEIVING)
-                            .build();
+                    ebMS3Exception = getEbMS3ExceptionForSecurityFailure((WSSecurityException) cause, messageId);
                 } else {
                     ebMS3Exception = EbMS3ExceptionBuilder.getInstance()
                             .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0004)
@@ -323,6 +311,73 @@ public class FaultInHandler extends AbstractFaultHandler {
         }
 
         return ebMS3Exception;
+    }
+
+    /**
+     * Maps a failure that WSS4J reported while it processed the security header of a received message to the ebMS
+     * error the sender is answered with.
+     * <p>
+     * A certificate that has expired or is not yet valid is answered apart from the other failures. WSS4J is the first
+     * to meet such a certificate, and it reports it in two ways: as a failed check, like an invalid signature, when the
+     * certificate itself is trusted, and as a general failure when the certificate is trusted through its issuer. Both
+     * are answered with {@code EBMS_0101} and one text that names the cause, so that the sender knows what to renew.
+     * <p>
+     * WSS4J checks the certificate before it verifies the signature, so this answer goes to whoever presents such a
+     * certificate, with or without its private key. The answer therefore names no party; the party the message claims
+     * to come from is written to the log only.
+     *
+     * @param wsSecurityException the failure reported by WSS4J
+     * @param messageId           the id of the received message, when it could be read
+     * @return the ebMS error to answer the sender with
+     */
+    private EbMS3Exception getEbMS3ExceptionForSecurityFailure(WSSecurityException wsSecurityException, String messageId) {
+        final CertificateException validityPeriodFailure = certificateValidityPeriodFailureFinder.findCertificateValidityPeriodFailure(wsSecurityException);
+        if (validityPeriodFailure != null) {
+            logCertificateOutsideItsValidityPeriod(wsSecurityException, validityPeriodFailure, messageId);
+            return EbMS3ExceptionBuilder.getInstance()
+                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0101)
+                    .message(CERTIFICATE_OUTSIDE_ITS_VALIDITY_PERIOD)
+                    .refToMessageId(messageId)
+                    .cause(wsSecurityException)
+                    .mshRole(MSHRole.RECEIVING)
+                    .build();
+        }
+
+        ErrorCode.EbMS3ErrorCode ebMS3ErrorCode;
+        switch (wsSecurityException.getErrorCode()) {
+            case FAILED_CHECK:
+                ebMS3ErrorCode = ErrorCode.EbMS3ErrorCode.EBMS_0102; //The signature or decryption was invalid
+                break;
+            case FAILED_AUTHENTICATION:
+                ebMS3ErrorCode = ErrorCode.EbMS3ErrorCode.EBMS_0101;
+                break;
+            default:
+                ebMS3ErrorCode = ErrorCode.EbMS3ErrorCode.EBMS_0103;
+        }
+        LOG.error("Security exception encountered with ebMS3 error code: [{}]", ebMS3ErrorCode);
+        return EbMS3ExceptionBuilder.getInstance()
+                .ebMS3ErrorCode(ebMS3ErrorCode)
+                .message(wsSecurityException.getMessage())
+                .refToMessageId(messageId)
+                .cause(wsSecurityException)
+                .mshRole(MSHRole.RECEIVING)
+                .build();
+    }
+
+    /**
+     * Writes to the log what the answer to the sender leaves out: the party the message claims to come from, and
+     * whether the certificate has expired or is not yet valid, with the date Java reports for it. That party is a
+     * claim: the message is rejected before its signature is verified.
+     *
+     * @param wsSecurityException   the failure reported by WSS4J, logged with its stack trace
+     * @param validityPeriodFailure the cause that reports the validity period
+     * @param messageId             the id of the received message, when it could be read
+     */
+    private void logCertificateOutsideItsValidityPeriod(WSSecurityException wsSecurityException, CertificateException validityPeriodFailure, String messageId) {
+        final String claimedSender = StringUtils.defaultIfBlank(LOG.getMDC(DomibusLogger.MDC_FROM), "unknown");
+        final String validityPeriodProblem = certificateValidityPeriodFailureFinder.describeCertificateValidityPeriodFailure(validityPeriodFailure);
+        LOG.error("Cannot receive message [{}], which claims to come from [{}]: the certificate it is signed with, or a certificate of its chain, {}. The signature was not verified, so the sender is not proven to be that party.",
+                messageId, claimedSender, validityPeriodProblem, wsSecurityException);
     }
 
     private SOAPMessage getSoapMessage(Ebms3Error ebms3Error) {

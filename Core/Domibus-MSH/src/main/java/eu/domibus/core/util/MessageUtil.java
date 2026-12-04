@@ -7,6 +7,7 @@ import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.exceptions.DomibusDateTimeException;
 import eu.domibus.api.message.UserMessageException;
 import eu.domibus.api.messaging.MessagingException;
+import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.SecurityProfileMetadata;
 import eu.domibus.api.util.xml.XMLUtil;
@@ -19,11 +20,15 @@ import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.cxf.phase.PhaseInterceptorChain;
+import org.apache.wss4j.common.ext.WSSecurityException;
+import org.apache.wss4j.dom.WSConstants;
+import org.apache.wss4j.dom.util.WSSecurityUtil;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.w3c.dom.Element;
 import org.w3c.dom.NamedNodeMap;
 import org.w3c.dom.Node;
+import org.w3c.dom.NodeList;
 
 import javax.xml.bind.JAXBContext;
 import javax.xml.bind.JAXBElement;
@@ -164,6 +169,145 @@ public class MessageUtil {
         return soapMessage.getSOAPHeader().getChildElements(ObjectFactory._Messaging_QNAME).next();
     }
 
+    /**
+     * Returns the ebMS header of the given SOAP envelope: its only {@code eb:Messaging} element, which must be a SOAP
+     * header block.
+     * <p>
+     * An envelope with a second {@code eb:Messaging} element, wherever it is, is rejected: one element could be the one
+     * a signature covers while the other is the one that gets processed. For the same reason the element must be a
+     * direct child of {@code soap:Header}, which is where a signature over the header block applies.
+     *
+     * @param soapEnvelope the SOAP envelope element
+     * @return the {@code eb:Messaging} header block, or {@code null} when the envelope has no such element
+     * @throws EbMS3Exception with error EBMS_0009 when the envelope has more than one {@code eb:Messaging} element, or
+     *                        when the element is not a SOAP header block
+     */
+    public Element getSingleMessagingElement(Element soapEnvelope) throws EbMS3Exception {
+        final NodeList messagingElements = soapEnvelope.getElementsByTagNameNS(ObjectFactory._Messaging_QNAME.getNamespaceURI(), ObjectFactory._Messaging_QNAME.getLocalPart());
+        final int messagingElementCount = messagingElements.getLength();
+        if (messagingElementCount == 0) {
+            LOG.debug("No eb:Messaging element found in the SOAP envelope");
+            return null;
+        }
+        if (messagingElementCount > 1) {
+            LOG.error("The SOAP envelope contains [{}] eb:Messaging elements; exactly one is allowed", messagingElementCount);
+            throw buildInvalidHeaderException("The SOAP envelope contains more than one eb:Messaging element", null);
+        }
+
+        final Element messagingElement = (Element) messagingElements.item(0);
+        if (!isSoapHeaderBlock(messagingElement, soapEnvelope)) {
+            LOG.error("The eb:Messaging element of the SOAP envelope is not a direct child of the SOAP header");
+            throw buildInvalidHeaderException("The eb:Messaging element is not a SOAP header block", null);
+        }
+        return messagingElement;
+    }
+
+    /**
+     * Tells whether the SOAP envelope is an ebMS error to which no WS-Security was applied: it has no
+     * {@code wsse:Security} header addressed to this access point, and its {@code eb:Messaging} header carries error
+     * signals only (see {@link #containsOnlyErrorSignals(Element)}).
+     * <p>
+     * An ebMS error does not have to be signed, so such an envelope is accepted without WS-Security when it is the
+     * response to a request. It identifies no sender: nothing that needs an authenticated sender may be decided on it.
+     *
+     * @param soapEnvelope the SOAP envelope element
+     * @return {@code true} when the envelope is an ebMS error without WS-Security
+     * @throws EbMS3Exception with error EBMS_0009 when the envelope has more than one {@code eb:Messaging} element or
+     *                        more than one security header for this access point
+     */
+    public boolean isUnsecuredErrorSignal(Element soapEnvelope) throws EbMS3Exception {
+        final Element messagingElement = getSingleMessagingElement(soapEnvelope);
+        if (messagingElement == null) {
+            LOG.debug("The SOAP envelope has no eb:Messaging header: it is not an ebMS error signal");
+            return false;
+        }
+        if (!containsOnlyErrorSignals(messagingElement)) {
+            LOG.debug("The eb:Messaging header does not carry error signals only");
+            return false;
+        }
+        // the eb:Messaging element is a SOAP header block, so its parent is the SOAP header
+        final Element soapEnvelopeHeader = (Element) messagingElement.getParentNode();
+        final Element securityHeader = getSecurityHeaderForOurRole(soapEnvelope, soapEnvelopeHeader);
+        if (securityHeader != null) {
+            LOG.debug("The SOAP envelope has a wsse:Security header: the ebMS error signal is secured");
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Tells whether the ebMS header carries error signals and nothing else.
+     * <p>
+     * The check is strict on purpose, since a message that passes it may be accepted without a signature: every child
+     * element of {@code eb:Messaging} must be an {@code eb:SignalMessage}, and every child element of each signal must
+     * be its {@code eb:MessageInfo} or an {@code eb:Error}, with at least one {@code eb:Error}. Any other element makes
+     * the answer {@code false}: a user message, a receipt, a pull request, an extension element, or an element of
+     * another namespace named like one of these, which a reading of the header by local name would take for the real
+     * one.
+     *
+     * @param messagingElement the {@code eb:Messaging} element
+     * @return {@code true} when the header carries at least one error signal and nothing but error signals
+     */
+    public boolean containsOnlyErrorSignals(Element messagingElement) {
+        final String ebmsNamespace = ObjectFactory._Messaging_QNAME.getNamespaceURI();
+        boolean errorSignalFound = false;
+        for (Node child = messagingElement.getFirstChild(); child != null; child = child.getNextSibling()) {
+            if (child.getNodeType() != Node.ELEMENT_NODE) {
+                continue;
+            }
+            if (!isElement(child, ebmsNamespace, SIGNAL_MESSAGE) || !isErrorSignal(child, ebmsNamespace)) {
+                return false;
+            }
+            errorSignalFound = true;
+        }
+        return errorSignalFound;
+    }
+
+    /**
+     * Tells whether the signal carries at least one {@code eb:Error} and, apart from its {@code eb:MessageInfo},
+     * nothing else.
+     */
+    private boolean isErrorSignal(Node signalMessage, String ebmsNamespace) {
+        boolean errorFound = false;
+        for (Node child = signalMessage.getFirstChild(); child != null; child = child.getNextSibling()) {
+            if (child.getNodeType() != Node.ELEMENT_NODE) {
+                continue;
+            }
+            if (isElement(child, ebmsNamespace, ERROR)) {
+                errorFound = true;
+            } else if (!isElement(child, ebmsNamespace, MESSAGE_INFO)) {
+                return false;
+            }
+        }
+        return errorFound;
+    }
+
+    private boolean isElement(Node node, String namespace, String localName) {
+        return localName.equals(node.getLocalName()) && StringUtils.equals(namespace, node.getNamespaceURI());
+    }
+
+    /**
+     * Tells whether the element is a direct child of the {@code Header} element of the given SOAP envelope.
+     */
+    private boolean isSoapHeaderBlock(Element element, Element soapEnvelope) {
+        final Node parent = element.getParentNode();
+        if (parent == null || parent.getParentNode() == null) {
+            return false;
+        }
+        final boolean parentIsSoapHeader = "Header".equals(parent.getLocalName())
+                && StringUtils.equals(soapEnvelope.getNamespaceURI(), parent.getNamespaceURI());
+        return parentIsSoapHeader && parent.getParentNode().isSameNode(soapEnvelope);
+    }
+
+    private EbMS3Exception buildInvalidHeaderException(String message, Throwable cause) {
+        return EbMS3ExceptionBuilder.getInstance()
+                .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0009)
+                .message(message)
+                .cause(cause)
+                .mshRole(MSHRole.RECEIVING)
+                .build();
+    }
+
     public Ebms3MessagingWithSecurityProfileMetadata getMessagingAndSecurityProfileMetadataWithDom(final Element soapEnvelope,
                                                                                                    final Node messagingNode) throws SOAPException, EbMS3Exception {
         SecurityProfileMetadata securityProfileMetadata = getSecurityProfileMetadata(soapEnvelope);
@@ -171,19 +315,37 @@ public class MessageUtil {
         return new Ebms3MessagingWithSecurityProfileMetadata(messagingWithDom, securityProfileMetadata);
     }
 
-    private SecurityProfileMetadata getSecurityProfileMetadata(Element soapEnvelope) {
+    private SecurityProfileMetadata getSecurityProfileMetadata(Element soapEnvelope) throws EbMS3Exception {
         final Node soapEnvelopeHeader = domibusDomUtil.getFirstChild(soapEnvelope, "Header");
         if (soapEnvelopeHeader == null) {
             LOG.warn("No Soap Envelope Header found in the messaging node");
             return null;
         }
 
-        final Node securityHeaderNode = domibusDomUtil.getFirstChild(soapEnvelopeHeader, "Security");
-        if (securityHeaderNode == null) {
+        final Element securityHeader = getSecurityHeaderForOurRole(soapEnvelope, (Element) soapEnvelopeHeader);
+        if (securityHeader == null) {
             LOG.warn("No Security header found in the Soap Envelope");
             return null;
         }
-        return soapElementsExtractorUtil.extractSecurityProfileMetadata(securityHeaderNode);
+        return soapElementsExtractorUtil.extractSecurityProfileMetadata(securityHeader);
+    }
+
+    /**
+     * Returns the {@code wsse:Security} header addressed to this access point, which is the one WSS4J verifies. It is
+     * found the way WSS4J finds it, so that the security profile is never derived from a security header that WSS4J
+     * does not process, such as one addressed to another SOAP role and placed first.
+     *
+     * @return the security header for our role, or {@code null} when the envelope has none
+     * @throws EbMS3Exception with error EBMS_0009 when the envelope has more than one security header for our role
+     */
+    private Element getSecurityHeaderForOurRole(Element soapEnvelope, Element soapEnvelopeHeader) throws EbMS3Exception {
+        final boolean soap12 = WSConstants.URI_SOAP12_ENV.equals(soapEnvelope.getNamespaceURI());
+        try {
+            return WSSecurityUtil.getSecurityHeader(soapEnvelopeHeader, null, soap12);
+        } catch (WSSecurityException e) {
+            LOG.error("The SOAP envelope contains more than one wsse:Security header for our role", e);
+            throw buildInvalidHeaderException("The SOAP envelope contains more than one wsse:Security header for the same role", e);
+        }
     }
 
     public Ebms3Messaging getMessagingWithDom(final Node messagingNode) throws SOAPException, EbMS3Exception {

@@ -410,6 +410,44 @@ public class DefaultAuthorizationServiceSpiImplTest {
         verify(defaultAuthorizationServiceSpi, times(1)).doAuthorize(signingCertificate, ALIAS_TEST_AUTH, ALIAS_TEST_AUTH);
     }
 
+    /**
+     * The sender of a signal is authorized like the sender of a user message, against the party the configuration data
+     * names: the party the user message was sent to.
+     */
+    @Test
+    void signalSenderIsAuthorizedAgainstThePartyTheUserMessageWasSentTo() {
+        UserMessagePmodeData userMessagePmodeData = new UserMessagePmodeData("service", "action", ALIAS_TEST_AUTH);
+        X509Certificate signingCertificate = loadCertificateFromPKCS12File(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_TEST_AUTH, TEST_KEYSTORE_PASSWORD);
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_TRUST_VALIDATION_TRUSTSTORE_ALIAS)).thenReturn(false);
+        when(domibusPropertyProvider.getRegexCommaSeparatedProperty(DOMIBUS_SENDER_TRUST_VALIDATION_EXPRESSION)).thenReturn(Collections.emptyList());
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_SUBJECT_CHECK)).thenReturn(false);
+        when(securityProfileService.getCertificateAliasForPurpose(eq(ALIAS_TEST_AUTH), any(), any())).thenReturn(ALIAS_TEST_AUTH);
+
+        defaultAuthorizationServiceSpi.authorizeSignalSender(null, signingCertificate, null, MessageTestUtility.SECURITY_PROFILE_DTO_RSA, userMessagePmodeData);
+
+        verify(defaultAuthorizationServiceSpi, times(1)).doAuthorize(signingCertificate, ALIAS_TEST_AUTH, ALIAS_TEST_AUTH);
+    }
+
+    /**
+     * A signal signed with the certificate of a party other than the one the user message was sent to is refused: here
+     * the subject check is enabled and the certificate does not carry the name of that party.
+     */
+    @Test
+    void signalSignedWithTheCertificateOfAnotherPartyIsRefused() {
+        final String partyTheUserMessageWasSentTo = "nobodywho";
+        UserMessagePmodeData userMessagePmodeData = new UserMessagePmodeData("service", "action", partyTheUserMessageWasSentTo);
+        X509Certificate certificateOfAnotherParty = loadCertificateFromPKCS12File(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_AVAILABLE, TEST_KEYSTORE_PASSWORD);
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_TRUST_VALIDATION_TRUSTSTORE_ALIAS)).thenReturn(false);
+        when(domibusPropertyProvider.getRegexCommaSeparatedProperty(DOMIBUS_SENDER_TRUST_VALIDATION_EXPRESSION)).thenReturn(Collections.emptyList());
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_SUBJECT_CHECK)).thenReturn(true);
+        when(securityProfileService.getCertificateAliasForPurpose(eq(partyTheUserMessageWasSentTo), any(), any())).thenReturn(partyTheUserMessageWasSentTo);
+
+        AuthorizationException refusal = assertThrows(AuthorizationException.class,
+                () -> defaultAuthorizationServiceSpi.authorizeSignalSender(null, certificateOfAnotherParty, null, MessageTestUtility.SECURITY_PROFILE_DTO_RSA, userMessagePmodeData));
+
+        Assertions.assertEquals(AuthorizationError.AUTHORIZATION_REJECTED, refusal.getAuthorizationError());
+    }
+
     final String testMpcName = "mpc_for_test_name";
     final String testQualifiedMpc = "qualified_mpc_for_test";
     final PullContext pullContext = new PullContext(new Party(), new Party(), testQualifiedMpc);

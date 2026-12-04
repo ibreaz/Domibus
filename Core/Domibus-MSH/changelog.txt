@@ -1,3 +1,10 @@
+Domibus 5.2.2.2
+- Strengthened the verification of the WS-Security of received messages: the certificate of the sender, the signed parts and the encrypted parts are established from what WS-Security verified and decrypted. A received message must be a SOAP 1.2 envelope; any other envelope is rejected with EBMS:0009.
+- The sender of a receipt or of an error is now authorized: the receipt or the error must be signed by the party the User Message was sent to, and the checks configured for the certificate of the sender of a User Message
+- Added the method authorizeSignalSender to the extension interface AuthorizationServiceSpi; it is called to authorize the sender of a receipt or of an error. Its default implementation performs no check: a custom authorization extension must implement it to authorize these senders.
+- The Split and Join MessageFragment header is signed by default: it was added to the default value of domibus.security.profile.rsa.out.signature.parts, which is also the default value of domibus.security.profile.rsa.in.signature.parts. A header listed in these properties, other than eb:Messaging, is signed, and must be signed in a received message, when the message contains it.
+- A receipt that the MSH endpoint receives on its own connection for a pushed User Message, and that is not a valid receipt for it, is answered with EBMS:0302 and recorded in the error log; the User Message keeps its status and its number of send attempts.
+- When a message or a response is signed with a certificate that has expired or is not yet valid, the EBMS:0101 error says so. On the sending side such a response is recorded as EBMS:0101, with the validity date, instead of EBMS:0005.
 Domibus 5.2.2
 - Updated what happens when the optional attribute asyncNotification defined in the leg configuration in the Pmode is absent: the plugin's behavior is to use asynchronous notifications to their backends.
 - Updated keystore and truststore types to PKCS12

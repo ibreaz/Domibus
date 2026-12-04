@@ -316,13 +316,15 @@ public class MessageUtil {
     }
 
     private SecurityProfileMetadata getSecurityProfileMetadata(Element soapEnvelope) throws EbMS3Exception {
-        final Node soapEnvelopeHeader = domibusDomUtil.getFirstChild(soapEnvelope, "Header");
+        // The SOAP header is the Header element in the namespace of the envelope, which is where WSS4J looks for the
+        // security header: a Header element of another namespace is not the SOAP header.
+        final Element soapEnvelopeHeader = domibusDomUtil.getChildElement(soapEnvelope, soapEnvelope.getNamespaceURI(), "Header");
         if (soapEnvelopeHeader == null) {
             LOG.warn("No Soap Envelope Header found in the messaging node");
             return null;
         }
 
-        final Element securityHeader = getSecurityHeaderForOurRole(soapEnvelope, (Element) soapEnvelopeHeader);
+        final Element securityHeader = getSecurityHeaderForOurRole(soapEnvelope, soapEnvelopeHeader);
         if (securityHeader == null) {
             LOG.warn("No Security header found in the Soap Envelope");
             return null;

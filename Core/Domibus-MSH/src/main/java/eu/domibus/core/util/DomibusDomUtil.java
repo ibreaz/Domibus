@@ -1,6 +1,5 @@
 package eu.domibus.core.util;
 
-import eu.domibus.api.exceptions.XmlProcessingException;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.collections.CollectionUtils;
@@ -63,9 +62,22 @@ public class DomibusDomUtil {
         return result;
     }
 
-    public Element getChildElementByName(Node parentNode, String nodeName) throws XmlProcessingException {
+    /**
+     * Returns the first child element of the given node that has the given namespace and local name.
+     * <p>
+     * The namespace and the local name are compared exactly, as XML security processing does: an element with the same
+     * local name in another namespace, or in another letter case, is another element.
+     *
+     * @param parentNode the node to search the children of
+     * @param namespace  the namespace of the element
+     * @param localName  the local name of the element
+     * @return the element, or {@code null} when the node has no such child
+     */
+    public Element getChildElement(Node parentNode, String namespace, String localName) {
         for (Node currentChild = parentNode.getFirstChild(); currentChild != null; currentChild = currentChild.getNextSibling()) {
-            if (Node.ELEMENT_NODE == currentChild.getNodeType() && nodeName.equalsIgnoreCase(currentChild.getLocalName())) {
+            if (Node.ELEMENT_NODE == currentChild.getNodeType()
+                    && localName.equals(currentChild.getLocalName())
+                    && StringUtils.equals(namespace, currentChild.getNamespaceURI())) {
                 return (Element) currentChild;
             }
         }

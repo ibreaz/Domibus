@@ -309,6 +309,67 @@ public class AbstractUserMessageSenderTest {
     }
 
     /**
+     * An ebMS error returned on the back channel and signed by another party, even a trusted one, is not the error of
+     * the receiver: the sender of the response is authorized before the error is read, so what gets reported for the
+     * attempt is the rejection of the authorization and not the error that the response carries.
+     */
+    @Test
+    void errorSignedByAnotherPartyIsNotReportedAsTheErrorOfTheReceiver() throws Exception {
+        UserMessage userMessage = mock(UserMessage.class, RETURNS_DEEP_STUBS);
+        UserMessageLog userMessageLog = mock(UserMessageLog.class);
+        UserMessageSender sender = prepareSender(userMessage, ReliabilityChecker.CheckResult.OK);
+        EbMS3Exception errorOfTheResponse = EbMS3ExceptionBuilder.getInstance()
+                .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0003)
+                .message("An error with severity failure, carried by the response")
+                .build();
+        when(responseHandler.verifyResponse(any(SOAPMessage.class), eq(messageId))).thenThrow(errorOfTheResponse);
+        EbMS3Exception notTheRecipient = EbMS3ExceptionBuilder.getInstance()
+                .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0004)
+                .message("A0001:Authorization to access the targeted application refused")
+                .build();
+        doThrow(notTheRecipient).when(authorizationServiceImpl).authorizeSynchronousSignalSender(any(SOAPMessage.class), eq(userMessage), any());
+
+        sender.sendMessage(userMessage, userMessageLog);
+
+        ArgumentCaptor<EbMS3Exception> reportedError = ArgumentCaptor.forClass(EbMS3Exception.class);
+        verify(reliabilityChecker).handleEbms3Exception(reportedError.capture(), eq(userMessage));
+        Assertions.assertSame(notTheRecipient, reportedError.getValue(), "The error of a response signed by another party must not be reported as the error of the receiver");
+        verify(responseHandler, never()).verifyResponse(any(), any());
+        ArgumentCaptor<ReliabilityDTO> reliability = ArgumentCaptor.forClass(ReliabilityDTO.class);
+        verify(reliabilityService).handleReliability(reliability.capture());
+        Assertions.assertEquals(ReliabilityChecker.CheckResult.SEND_FAIL, reliability.getValue().getReliabilityCheck());
+    }
+
+    /**
+     * An ebMS error returned by the receiver is still reported as it is: its sender is authorized first, and the error
+     * that the response carries is what gets reported for the attempt.
+     */
+    @Test
+    void errorOfTheReceiverIsReportedAfterItsSenderIsAuthorized() throws Exception {
+        UserMessage userMessage = mock(UserMessage.class, RETURNS_DEEP_STUBS);
+        UserMessageLog userMessageLog = mock(UserMessageLog.class);
+        UserMessageSender sender = prepareSender(userMessage, ReliabilityChecker.CheckResult.OK);
+        EbMS3Exception errorOfTheResponse = EbMS3ExceptionBuilder.getInstance()
+                .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0003)
+                .message("An error with severity failure, carried by the response")
+                .build();
+        when(responseHandler.verifyResponse(any(SOAPMessage.class), eq(messageId))).thenThrow(errorOfTheResponse);
+
+        sender.sendMessage(userMessage, userMessageLog);
+
+        InOrder inOrder = inOrder(authorizationServiceImpl, responseHandler);
+        inOrder.verify(authorizationServiceImpl).authorizeSynchronousSignalSender(any(SOAPMessage.class), eq(userMessage), any());
+        inOrder.verify(responseHandler).verifyResponse(any(SOAPMessage.class), eq(messageId));
+        ArgumentCaptor<EbMS3Exception> reportedError = ArgumentCaptor.forClass(EbMS3Exception.class);
+        verify(reliabilityChecker).handleEbms3Exception(reportedError.capture(), eq(userMessage));
+        Assertions.assertSame(errorOfTheResponse, reportedError.getValue(), "The error of the receiver is what gets reported for the attempt");
+        verify(reliabilityChecker, never()).check(any(), any(), any(), any(), any());
+        ArgumentCaptor<ReliabilityDTO> reliability = ArgumentCaptor.forClass(ReliabilityDTO.class);
+        verify(reliabilityService).handleReliability(reliability.capture());
+        Assertions.assertEquals(ReliabilityChecker.CheckResult.SEND_FAIL, reliability.getValue().getReliabilityCheck());
+    }
+
+    /**
      * When the security profile of a response is determined from the response itself, the sender of the response is
      * authorized with that profile, which may differ from the profile of the sent message.
      */

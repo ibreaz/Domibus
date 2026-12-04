@@ -358,10 +358,7 @@ public class SplitAndJoinDefaultServiceTest {
         when(pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg())).thenReturn(legConfiguration);
         when(pModeProvider.getPartyByName(exchangeConfig.getReceiverParty())).thenReturn(receiverParty);
         when(receiverParty.getEndpoint()).thenReturn(endpoint);
-        Security security = new Security();
-        security.setSecurityProfile(SecurityProfile.RSA);
-        when(legConfiguration.getSecurity()).thenReturn(security);
-        when(securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(any())).thenReturn(securityProfileConfiguration);
+        when(securityProfileProvider.getSecurityProfileConfigurationForSending(legConfiguration, receiverParty)).thenReturn(securityProfileConfiguration);
 
         splitAndJoinDefaultService.sendSignalMessage(soapMessage, exchangeConfig);
 

@@ -1,6 +1,8 @@
 package eu.domibus.core.message.pull;
 
 import eu.domibus.api.ebms3.model.Ebms3Messaging;
+import eu.domibus.api.ebms3.model.Ebms3MessagingWithSecurityProfileMetadata;
+import eu.domibus.api.security.SecurityProfileMetadata;
 import eu.domibus.api.ebms3.model.Ebms3SignalMessage;
 import eu.domibus.api.ebms3.model.Ebms3MessageInfo;
 import eu.domibus.api.ebms3.model.Ebms3UserMessage;
@@ -66,7 +68,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 /**
- * The end-to-end pull exchange (dispatch, response handling, receipt building) is covered by the integration test
+ * Pull response handling with a mocked dispatcher is covered by the integration test
  * {@code eu.domibus.message.pull.PullRequestSenderIT} (Tomcat/Domibus-MSH-tomcat-common). These unit tests cover
  * fragment recognition and propagation, receipt scheduling, and the MDC-cleanup contract.
  */
@@ -157,8 +159,9 @@ class PullRequestSenderTest {
         security.setSecurityProfile(SecurityProfile.RSA);
         legConfiguration.setSecurity(security);
         when(pModeProvider.getLegConfigurationByName("leg")).thenReturn(legConfiguration);
-        when(pModeProvider.getPartyByName("receiverParty")).thenReturn(new Party());
-        when(securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(SecurityProfile.RSA))
+        Party receiverParty = new Party();
+        when(pModeProvider.getPartyByName("receiverParty")).thenReturn(receiverParty);
+        when(securityProfileProvider.getSecurityProfileConfigurationForSending(legConfiguration, receiverParty))
                 .thenReturn(mock(SecurityProfileConfiguration.class));
 
         SOAPMessage response = mock(SOAPMessage.class);
@@ -291,10 +294,11 @@ class PullRequestSenderTest {
         security.setSecurityProfile(SecurityProfile.RSA);
         leg.setSecurity(security);
         when(pModeProvider.getLegConfigurationByName("leg")).thenReturn(leg);
-        when(pModeProvider.getPartyByName("receiverParty")).thenReturn(new Party());
+        Party receiverParty = new Party();
+        when(pModeProvider.getPartyByName("receiverParty")).thenReturn(receiverParty);
         SecurityProfileConfiguration profile = mock(SecurityProfileConfiguration.class);
         when(profile.getSecurityProfile()).thenReturn(rsaProfile);
-        when(securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(SecurityProfile.RSA)).thenReturn(profile);
+        when(securityProfileProvider.getSecurityProfileConfigurationForSending(leg, receiverParty)).thenReturn(profile);
         when(mshDispatcher.dispatch(any(), any(), eq(false), same(profile), same(leg), eq(messageExchangeConfiguration.getPmodeKey())))
                 .thenReturn(response);
     }
@@ -311,6 +315,10 @@ class PullRequestSenderTest {
 
     private UserMessage mockUserMessageResponse(SOAPMessage response, Ebms3Messaging messaging) throws Exception {
         doReturn(messaging).when(messageUtil).getMessage(response);
+        SecurityProfileMetadata metadata = new SecurityProfileMetadata();
+        doReturn(new Ebms3MessagingWithSecurityProfileMetadata(messaging, metadata))
+                .when(messageUtil).getMessagingWithSecurityProfileMetadata(response);
+        when(securityProfileProvider.determineSecurityProfile(metadata)).thenReturn(rsaProfile);
         UserMessage userMessage = new UserMessage();
         userMessage.setMessageId("pulled-message");
         userMessage.setEntityId(17L);

@@ -90,7 +90,7 @@ public class PullReceiptListenerTest {
         security.setSecurityProfile(SecurityProfile.RSA);
         legConfiguration.setSecurity(security);
         lenient().when(pModeProvider.getLegConfigurationByName("leg")).thenReturn(legConfiguration);
-        lenient().when(securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(any()))
+        lenient().when(securityProfileProvider.getSecurityProfileConfigurationForSending(any(), any()))
                 .thenReturn(mock(SecurityProfileConfiguration.class));
         // the entity id is resolved from the message id when the JMS property is absent
         eu.domibus.api.model.UserMessage pulledUserMessage = mock(eu.domibus.api.model.UserMessage.class);

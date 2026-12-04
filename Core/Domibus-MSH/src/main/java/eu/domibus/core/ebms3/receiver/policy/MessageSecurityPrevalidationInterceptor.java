@@ -83,7 +83,15 @@ public class MessageSecurityPrevalidationInterceptor extends AbstractSoapInterce
                 LOG.debug("No SOAP Header found in the message, skipping pre-validation of security elements");
                 return;
             }
-            SOAPElement messagingElement = (SOAPElement)soapHeader.getChildElements(ObjectFactory._Messaging_QNAME).next();
+            var messagingElements = soapHeader.getChildElements(ObjectFactory._Messaging_QNAME);
+            if (!messagingElements.hasNext()) {
+                if (soapEnvelopeElement.getBody() != null && soapEnvelopeElement.getBody().hasFault()) {
+                    LOG.debug("No ebMS Messaging header found in SOAP Fault response, skipping pre-validation of security elements");
+                    return;
+                }
+                throw new NoSuchElementException("No ebMS Messaging header found in SOAP response");
+            }
+            SOAPElement messagingElement = (SOAPElement) messagingElements.next();
             isUserMessage = messagingElement.getChildElements(ObjectFactory._UserMessage_QNAME).hasNext();
             isSignalMessage = messagingElement.getChildElements(ObjectFactory._SignalMessage_QNAME).hasNext();
         } catch (SOAPException | NullPointerException | NoSuchElementException e) {

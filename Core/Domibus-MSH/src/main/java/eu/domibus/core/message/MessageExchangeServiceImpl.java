@@ -17,6 +17,7 @@ import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.api.security.SecurityProfileConfiguration;
 import eu.domibus.common.model.configuration.Process;
 import eu.domibus.common.model.configuration.*;
+import eu.domibus.core.exception.ConfigurationException;
 import eu.domibus.core.ebms3.ws.policy.PolicyService;
 import eu.domibus.core.generator.id.MessageIdGenerator;
 import eu.domibus.core.message.pull.MpcService;
@@ -264,10 +265,7 @@ public class MessageExchangeServiceImpl implements MessageExchangeService, PullR
                 result.add(legConfiguration);
             } else {
                 LOG.info("More than one leg configuration found for mpc [{}] with different security profiles [{}].", mpc, legConfigurations);
-                final SecurityProfile securityProfileWithHighestPriority = securityProfileProvider.getSecurityProfileWithHighestPriority(domainProvider.getCurrentDomain());
-                final LegConfiguration legConfigurationWithTheHighestSecurityProfilePriority = getLegConfigurationWithTheHighestSecurityProfilePriority(enabledLegConfigurations, securityProfileWithHighestPriority);
-                LOG.debug("Adding leg configuration [{}] with the highest security profile [{}] to the list of leg configurations to send the pull request.", legConfigurationWithTheHighestSecurityProfilePriority, securityProfileWithHighestPriority);
-                result.add(legConfigurationWithTheHighestSecurityProfilePriority);
+                result.add(selectPullLegBySecurityProfilePriority(enabledLegConfigurations));
             }
         });
 
@@ -288,10 +286,20 @@ public class MessageExchangeServiceImpl implements MessageExchangeService, PullR
         return filteredLegs;
     }
 
-    private LegConfiguration getLegConfigurationWithTheHighestSecurityProfilePriority(List<LegConfiguration> legConfigurations, SecurityProfile securityProfileWithHighestPriority) {
-        return legConfigurations.stream()
-                .filter(legConfiguration -> StringUtils.equalsIgnoreCase(legConfiguration.getSecurity().getSecurityProfile(), securityProfileWithHighestPriority.getCode()))
-                .findFirst().orElse(null);
+    private LegConfiguration selectPullLegBySecurityProfilePriority(List<LegConfiguration> legConfigurations) {
+        List<SecurityProfile> priorities = securityProfileProvider.getSecurityProfilesPriorityList(domainProvider.getCurrentDomain());
+        for (SecurityProfile profile : priorities) {
+            Optional<LegConfiguration> matchingLeg = legConfigurations.stream()
+                    .filter(leg -> StringUtils.equalsIgnoreCase(leg.getSecurity().getSecurityProfile(), profile.getCode()))
+                    .findFirst();
+            if (matchingLeg.isPresent()) {
+                return matchingLeg.get();
+            }
+        }
+        throw new ConfigurationException("No PULL leg among ["
+                + legConfigurations.stream().map(LegConfiguration::getName).collect(Collectors.joining(","))
+                + "] matches the security profile priority list ["
+                + priorities.stream().map(SecurityProfile::getCode).collect(Collectors.joining(",")) + "]");
     }
 
     /**
@@ -435,7 +443,7 @@ public class MessageExchangeServiceImpl implements MessageExchangeService, PullR
             }
 
             // keep only candidate processes that match the security profile
-            candidateProcesses.removeIf(process -> processSecurityProfileMismatch(mpcAttribute, securityProfile, process));
+            candidateProcesses.removeIf(process -> processSecurityProfileMismatch(mpcAttribute, securityProfile, responderParty, process));
             if (candidateProcesses.isEmpty()) {
                 throw new PModeException(DomibusCoreErrorCode.DOM_003, "No pull processes found for mpc " + mpcAttribute + " with security profile " + securityProfile.getCode());
             }
@@ -501,24 +509,29 @@ public class MessageExchangeServiceImpl implements MessageExchangeService, PullR
         return BooleanUtils.isTrue(domibusPropertyProvider.getBooleanProperty(DOMIBUS_PMODE_DIAGNOSTICS_ENABLED));
     }
 
-    private boolean processSecurityProfileMismatch(String mpcAttribute, SecurityProfile securityProfile, Process process) {
+    private boolean processSecurityProfileMismatch(String mpcAttribute, SecurityProfile securityProfile, Party responderParty, Process process) {
         if (securityProfile == null) {
             LOG.warn("No security profile found in the pull request with mpc [{}]", mpcAttribute);
             return false; // no mismatch if no security profile // TODO: is this a valid use case ? EDELIVERY-14841
         }
 
         // check security profile - the pull process must have at least a leg with this security profile
-        boolean noMatch = process.getLegs().stream().noneMatch(leg -> {
-            SecurityProfile legSecurityProfile = securityProfileProvider.getSecurityProfileWithRSAAsDefault(leg.getSecurity().getSecurityProfile());
-            return legSecurityProfile != null && legSecurityProfile.equals(securityProfile);
-        });
+        boolean noMatch = process.getLegs().stream().noneMatch(leg -> legMatchesSecurityProfile(leg, responderParty, securityProfile));
 
         if (noMatch && pmodeDiagnosticsEnabled()) {
             LOG.info("Process [{}] does not have a leg with security profile [{}]", process.getName(), securityProfile.getCode());
-            process.getLegs().stream().forEach(leg -> LOG.info("Leg [{}] has security profile [{}] ([{}])", leg.getName(), leg.getSecurity().getSecurityProfile(), securityProfileProvider.getSecurityProfileWithRSAAsDefault(leg.getSecurity().getSecurityProfile())));
+            process.getLegs().stream().forEach(leg -> LOG.info("Leg [{}] has security profile [{}] ([{}])", leg.getName(), leg.getSecurity() != null ? leg.getSecurity().getSecurityProfile() : null, securityProfileProvider.getSecurityProfileWithRSAAsDefault(leg.getSecurity() != null ? leg.getSecurity().getSecurityProfile() : null)));
         }
 
         return noMatch;
+    }
+
+    private boolean legMatchesSecurityProfile(LegConfiguration leg, Party responderParty, SecurityProfile securityProfile) {
+        final String configuredSecurityProfile = securityProfileProvider.getConfiguredSecurityProfile(
+                leg.getSecurity() != null ? leg.getSecurity().getSecurityProfile() : null,
+                responderParty != null ? responderParty.getSecurityProfile() : null);
+        final SecurityProfile resolvedSecurityProfile = securityProfileProvider.getSecurityProfileWithRSAAsDefault(configuredSecurityProfile);
+        return resolvedSecurityProfile != null && resolvedSecurityProfile.equals(securityProfile);
     }
 
     private boolean processInitiatorMismatch(String mpcAttribute, Party initiatorFromPR, Process process) {

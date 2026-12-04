@@ -171,10 +171,7 @@ public class IncomingPullRequestHandler implements IncomingMessageHandler {
     }
 
     protected SOAPMessage prepareNoMessageResponse(PullContext pullContext, String refToMessageId) {
-        final Party initiator = pullContext.getInitiator();
-        final Party responder = pullContext.getResponder();
-        final MessageExchangeConfiguration exchangeConfig = new MessageExchangeConfiguration(null, initiator.getName(), responder.getName(), null, null, null);
-        PhaseInterceptorChain.getCurrentMessage().getExchange().put(PModeConstants.PMODE_KEY_CONTEXT_PROPERTY, exchangeConfig.getPmodeKey());
+        setSignalResponseExchangeContext(pullContext);
 
         return messageBuilder.getSoapMessage(EbMS3ExceptionBuilder.getInstance()
                 .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0006)
@@ -183,7 +180,15 @@ public class IncomingPullRequestHandler implements IncomingMessageHandler {
                 .build());
     }
 
+    private void setSignalResponseExchangeContext(PullContext pullContext) {
+        final Party initiator = pullContext.getInitiator();
+        final Party responder = pullContext.getResponder();
+        final MessageExchangeConfiguration exchangeConfig = new MessageExchangeConfiguration(null, initiator.getName(), responder.getName(), null, null, null);
+        PhaseInterceptorChain.getCurrentMessage().getExchange().put(PModeConstants.PMODE_KEY_CONTEXT_PROPERTY, exchangeConfig.getPmodeKey());
+    }
+
     protected SOAPMessage prepareUserMessageResponse(String messageId, PullContext pullContext) {
+        setSignalResponseExchangeContext(pullContext);
         LegConfiguration leg = null;
         ReliabilityChecker.CheckResult checkResult = ReliabilityChecker.CheckResult.PULL_FAILED;
         MessageAttemptStatus attemptStatus = MessageAttemptStatus.SUCCESS;
@@ -203,10 +208,9 @@ public class IncomingPullRequestHandler implements IncomingMessageHandler {
             final MessageExchangeConfiguration exchangeConfig = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PULL);
             leg = pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg());
             LOG.debug("Found leg [{}] for message exchange configuration [{}]", leg.getName(), exchangeConfig);
-            PhaseInterceptorChain.getCurrentMessage().getExchange().put(PModeConstants.PMODE_KEY_CONTEXT_PROPERTY, exchangeConfig.getPmodeKey());
 
             try {
-                securityProfileConfiguration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(leg.getSecurity().getSecurityProfile());
+                securityProfileConfiguration = securityProfileProvider.getSecurityProfileConfigurationForSending(leg, pullContext.getInitiator());
                 Validate.notNull(securityProfileConfiguration, "Security configuration was not found");
             } catch (final SecurityProfileException | NullPointerException e) {
                 throw EbMS3ExceptionBuilder.getInstance()
@@ -218,12 +222,14 @@ public class IncomingPullRequestHandler implements IncomingMessageHandler {
             }
             verifySecurityPolicy(messageId, pullContext, leg, securityProfileConfiguration);
 
-            PhaseInterceptorChain.getCurrentMessage().getExchange().put(MSHDispatcher.MESSAGE_TYPE_OUT, MessageType.USER_MESSAGE);
-
             final List<PartInfo> partInfoList = partInfoDao.findPartInfoByUserMessageEntityId(userMessage.getEntityId());
-            PhaseInterceptorChain.getCurrentMessage().getExchange().put(MSHDispatcher.MESSAGE_HAS_ATTACHMENTS, CollectionUtils.isNotEmpty(partInfoList));
             validateBodyPayloads(messageId, partInfoList, securityProfileConfiguration);
             soapMessage = createSOAPMessage(userMessage, partInfoList, leg);
+
+            PhaseInterceptorChain.getCurrentMessage().getExchange().put(MSHDispatcher.MESSAGE_TYPE_OUT, MessageType.USER_MESSAGE);
+            PhaseInterceptorChain.getCurrentMessage().getExchange().put(PModeConstants.PMODE_KEY_CONTEXT_PROPERTY, exchangeConfig.getPmodeKey());
+            PhaseInterceptorChain.getCurrentMessage().getExchange().put(MSHDispatcher.MESSAGE_HAS_ATTACHMENTS, CollectionUtils.isNotEmpty(partInfoList));
+            PhaseInterceptorChain.getCurrentMessage().getExchange().put(PModeConstants.SECURITY_PROFILE_CONFIGURATION, securityProfileConfiguration);
 
             if (pullRequestMatcher.matchReliableCallBack(leg.getReliability()) && leg.getReliability().isNonRepudiation()) {
                 PhaseInterceptorChain.getCurrentMessage().getExchange().put(DispatchClientDefaultProvider.MESSAGE_ID, messageId);

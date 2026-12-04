@@ -19,6 +19,8 @@ public interface SoapService {
 
     Ebms3MessagingWithSecurityProfileMetadata getMessageWithSecurityProfileMetadata(final Element soapEnvelope) throws EbMS3Exception;
 
+    boolean hasMessagingHeader(Element soapEnvelope);
+
     String getMessagingAsRAWXmlForLogging(final SoapMessage message) throws IOException, EbMS3Exception, TransformerException;
 
     Element getSoapEnvelope(SoapMessage message) throws IOException, EbMS3Exception;

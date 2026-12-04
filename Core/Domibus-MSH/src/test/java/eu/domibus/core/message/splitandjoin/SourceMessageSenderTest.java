@@ -115,9 +115,7 @@ public class SourceMessageSenderTest {
         when(party.getName()).thenReturn(senderParty);
         when(pModeProvider.getPartyByName(exchangeConfig.getSenderParty())).thenReturn(party);
         when(pModeProvider.getPartyByName(exchangeConfig.getReceiverParty())).thenReturn(party);
-        when(legConfiguration.getSecurity()).thenReturn(security);
-        when(security.getSecurityProfile()).thenReturn("RSA");
-        when(securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(anyString())).thenReturn(securityProfileConfiguration);
+        when(securityProfileProvider.getSecurityProfileConfigurationForSending(legConfiguration, party)).thenReturn(securityProfileConfiguration);
 
         sourceMessageSender.doSendMessage(userMessage, userMessageLog);
         verify(messageAttemptService).create(any());

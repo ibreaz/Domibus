@@ -12,7 +12,6 @@ import eu.domibus.api.model.ProcessingType;
 import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
-import eu.domibus.api.pki.SecurityProfileProvider;
 import eu.domibus.api.pmode.PModeConstants;
 import eu.domibus.api.pmode.PModeException;
 import eu.domibus.api.property.DomibusPropertyProvider;
@@ -20,6 +19,7 @@ import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.Process;
 import eu.domibus.common.model.configuration.*;
+import eu.domibus.api.pki.SecurityProfileProvider;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.ebms3.sender.EbMS3MessageBuilder;
@@ -305,6 +305,7 @@ public class MessageExchangeServiceImplTest {
         List<Process> processes = Lists.newArrayList(PojoInstaciatorUtil.instanciate(Process.class, "mep[name:oneway]", "mepBinding[name:pull]", "legs{[name:leg1,defaultMpc[name:test1,qualifiedName:qn1]];[name:leg2,defaultMpc[name:test2,qualifiedName:qn2]]}", "initiatorParties{[name:party1]}", "responderParties{[name:responder]}"));
         when(pModeProvider.findPullProcessByMpc("qn1")).thenReturn(processes);
         when(pModeProvider.getGatewayParty()).thenReturn(responderParty);
+        when(securityProfileProvider.getConfiguredSecurityProfile(any(), any())).thenReturn(SecurityProfile.RSA);
         when(securityProfileProvider.getSecurityProfileWithRSAAsDefault(anyString())).thenReturn(securityProfile);
 
         PullContext pullContext = messageExchangeService.extractPullContextByMpc("qn1", securityProfile);

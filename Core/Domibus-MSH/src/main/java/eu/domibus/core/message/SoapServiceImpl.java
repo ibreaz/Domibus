@@ -83,6 +83,11 @@ public class SoapServiceImpl implements SoapService {
         return soapUtil.getRawXMLMessageForLogging(messagingNode);
     }
 
+    @Override
+    public boolean hasMessagingHeader(Element soapEnvelope) {
+        return soapEnvelope != null && getMessagingNode(soapEnvelope) != null;
+    }
+
     private Node getMessagingNode(SoapMessage message) throws IOException, EbMS3Exception {
         final Element soapEnvelope = getSoapEnvelope(message);
         return getMessagingNode(soapEnvelope);

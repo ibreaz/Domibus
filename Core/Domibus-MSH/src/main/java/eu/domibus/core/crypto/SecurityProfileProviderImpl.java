@@ -131,54 +131,56 @@ public class SecurityProfileProviderImpl implements SecurityProfileProvider {
     }
 
     /**
-     * Extracted from {@code AbstractUserMessageSender} so dynamic-discovery validation and
-     * message sending use the same security-profile resolution. Preserves the existing
-     * precedence: receiver party, PMode leg, then domain/default configuration.
+     * Resolves the sending configuration for message sending and dynamic-discovery validation.
+     * With active profiles, precedence is receiver party, PMode leg, then domain/default configuration.
+     * Party overrides are ignored when security profiles are disabled.
      * Missing PMode references or profile configuration raise SecurityProfileException so callers
      * can report a configuration error without catching unrelated NullPointerExceptions.
      */
     public SecurityProfileConfiguration getSecurityProfileConfigurationForSending(LegConfiguration legConfiguration, Party receiverParty) {
         if (receiverParty == null) {
-            LOG.error("Cannot resolve sending security profile: receiver party is missing");
             throw new SecurityProfileException("Receiver party was not found when resolving the sending security profile");
         }
         if (legConfiguration == null) {
-            LOG.error("Cannot resolve sending security profile for party [{}]: PMode leg is missing", receiverParty.getName());
             throw new SecurityProfileException("PMode leg was not found when resolving the sending security profile");
         }
         final String configuredSecurityProfile = getSecurityProfileForSending(legConfiguration, receiverParty);
         final SecurityProfileConfiguration securityProfileConfiguration = getSecurityProfileConfigurationWithRSAAsDefault(configuredSecurityProfile);
         if (securityProfileConfiguration == null) {
-            LOG.error("Security profile configuration [{}] is missing for receiver party [{}]", configuredSecurityProfile, receiverParty.getName());
             throw new SecurityProfileException("Security Profile configuration was not found for security profile: " + configuredSecurityProfile);
         }
         return securityProfileConfiguration;
     }
 
     /**
-     * Moved from AbstractUserMessageSender.getSecurityProfile to share its unchanged party-before-leg
-     * precedence with discovery. Returns null when neither is configured, leaving domain/default
+     * Shares sending profile resolution with discovery. Returns null when neither is configured, leaving domain/default
      * resolution to getSecurityProfileConfigurationWithRSAAsDefault rather than selecting a second default here.
      */
     private String getSecurityProfileForSending(LegConfiguration legConfiguration, Party receiverParty) {
-        final String receiverPartySecurityProfile = receiverParty.getSecurityProfile();
-        if (StringUtils.isNotBlank(receiverPartySecurityProfile)) {
-            LOG.info("Using security profile [{}] configured in the receiver party [{}]", receiverPartySecurityProfile, receiverParty.getName());
-            return receiverPartySecurityProfile;
-        }
-
-        if (legConfiguration.getSecurity() == null) {
-            LOG.error("Cannot resolve sending security profile: PMode leg [{}] has no security configuration", legConfiguration.getName());
+        final String configuredSecurityProfile = getConfiguredSecurityProfile(legConfiguration, receiverParty);
+        if (StringUtils.isBlank(configuredSecurityProfile) && legConfiguration.getSecurity() == null) {
             throw new SecurityProfileException("PMode leg [" + legConfiguration.getName() + "] has no security configuration");
         }
-        final String legSecurityProfile = legConfiguration.getSecurity().getSecurityProfile();
-        if (StringUtils.isNotBlank(legSecurityProfile)) {
-            LOG.info("Using security profile [{}] configured in the PMode leg [{}]", legSecurityProfile, legConfiguration.getName());
-            return legSecurityProfile;
-        }
+        return configuredSecurityProfile;
+    }
 
-        LOG.debug("No security profile configured in the PMode leg [{}] or receiver party [{}]; using the domain/default profile", legConfiguration.getName(), receiverParty.getName());
-        return null;
+    public String getConfiguredSecurityProfile(LegConfiguration legConfiguration, Party party) {
+        String configuredProfile = getConfiguredSecurityProfile(
+                legConfiguration != null && legConfiguration.getSecurity() != null ? legConfiguration.getSecurity().getSecurityProfile() : null,
+                party != null ? party.getSecurityProfile() : null);
+        LOG.debug("Resolved configured security profile [{}] for PMode leg [{}] and party [{}]",
+                configuredProfile,
+                legConfiguration != null ? legConfiguration.getName() : null,
+                party != null ? party.getName() : null);
+        return configuredProfile;
+    }
+
+    @Override
+    public String getConfiguredSecurityProfile(String legSecurityProfile, String partySecurityProfile) {
+        if (StringUtils.isNotBlank(partySecurityProfile) && !areSecurityProfilesDisabled()) {
+            return partySecurityProfile;
+        }
+        return StringUtils.isNotBlank(legSecurityProfile) ? legSecurityProfile : null;
     }
 
     @Override

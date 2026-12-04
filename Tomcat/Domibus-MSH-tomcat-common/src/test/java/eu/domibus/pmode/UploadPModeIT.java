@@ -1,7 +1,10 @@
 package eu.domibus.pmode;
 
 import eu.domibus.AbstractTomcatTestIT;
+import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.pmode.PModeValidationException;
+import eu.domibus.api.pmode.ValidationIssue;
+import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.security.AuthRole;
 import eu.domibus.api.util.xml.UnmarshallerResult;
 import eu.domibus.api.util.xml.XMLUtil;
@@ -33,6 +36,7 @@ import jakarta.xml.bind.JAXBException;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.util.*;
 
@@ -83,6 +87,7 @@ public class UploadPModeIT extends AbstractTomcatTestIT {
     ConfigurationRawDAO configurationRawDAO;
 
     private Locale defaultLocale;
+    private final Map<String, String> originalSecurityProfileProperties = new LinkedHashMap<>();
 
     @BeforeEach
     public void setUp() {
@@ -94,6 +99,12 @@ public class UploadPModeIT extends AbstractTomcatTestIT {
                         "domibus",
                         Collections.singleton(new SimpleGrantedAuthority(AuthRole.ROLE_ADMIN.name()))));
         deleteCurrentPMode();
+        originalSecurityProfileProperties.put("domibus.security.profile.rsa_ski.enabled",
+                domibusPropertyProvider.getProperty("domibus.security.profile.rsa_ski.enabled"));
+        originalSecurityProfileProperties.put("domibus.security.profile.rsa_bst.enabled",
+                domibusPropertyProvider.getProperty("domibus.security.profile.rsa_bst.enabled"));
+        originalSecurityProfileProperties.put(DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_PROFILES_ACTIVE,
+                domibusPropertyProvider.getProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_PROFILES_ACTIVE));
     }
 
     @AfterEach
@@ -102,6 +113,7 @@ public class UploadPModeIT extends AbstractTomcatTestIT {
             Locale.setDefault(defaultLocale);
         }
         setAuth();
+        originalSecurityProfileProperties.forEach(domibusPropertyProvider::setProperty);
         deleteCurrentPMode();
     }
 
@@ -409,5 +421,85 @@ public class UploadPModeIT extends AbstractTomcatTestIT {
             assertEquals(0, ex.getIssues().size());
 
         }
+    }
+
+    @Test
+    public void testUploadPModeWithUnknownPartySecurityProfileReturnsWarning() throws Exception {
+        enableSecurityProfiles();
+
+        List<ValidationIssue> issues = uploadPModeWithSecurityProfiles("unknown_profile", "rsa_ski");
+
+        assertSecurityProfileWarning(issues,
+                "Security profile [unknown_profile] of party [red_gw] is not enabled or not found among configured security profiles.");
+        assertEquals("unknown_profile", pModeProvider.getPartyByName("red_gw").getSecurityProfile());
+    }
+
+    @Test
+    public void testUploadPModeWithPartySecurityProfileWhenProfilesDisabledReturnsWarning() throws Exception {
+        domibusPropertyProvider.setBooleanProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_PROFILES_ACTIVE, false);
+
+        List<ValidationIssue> issues = uploadPModeWithSecurityProfiles("rsa_bst", "rsa");
+
+        assertSecurityProfileWarning(issues,
+                "Security profile [rsa_bst] is configured on party [red_gw], but security profiles are disabled.");
+        assertEquals("rsa_bst", pModeProvider.getPartyByName("red_gw").getSecurityProfile());
+    }
+
+    @Test
+    public void testUploadPModeWithUnknownLegSecurityProfileReturnsWarning() throws Exception {
+        enableSecurityProfiles();
+
+        List<ValidationIssue> issues = uploadPModeWithSecurityProfiles("rsa_bst", "unknown_leg_profile");
+
+        assertSecurityProfileWarning(issues,
+                "Security profile [unknown_leg_profile] of leg configuration [pushTestcase1tc1Action] is not enabled or not found among configured security profiles.");
+        assertEquals("unknown_leg_profile", pModeProvider.getLegConfigurationByName("pushTestcase1tc1Action").getSecurity().getSecurityProfile());
+    }
+
+    @Test
+    public void testUploadPModeWithPartySecurityProfileAndLegacyLegSecurityReturnsWarning() throws Exception {
+        enableSecurityProfiles();
+
+        List<ValidationIssue> issues = uploadPModeWithSecurityProfiles("rsa_bst", "");
+
+        assertSecurityProfileWarning(issues,
+                "Leg configuration [pushTestcase1tc1Action] uses security [eDeliveryAS4Policy] without a security profile; the default [rsa] profile is used for sending unless overridden on the party. For receiving, this leg declares no profile for security-profile matching or validation.");
+        assertEquals("rsa_bst", pModeProvider.getPartyByName("red_gw").getSecurityProfile());
+        assertNull(pModeProvider.getLegConfigurationByName("pushTestcase1tc1Action").getSecurity().getSecurityProfile());
+    }
+
+    @Test
+    public void testUploadPModeWithValidPartyAndLegSecurityProfilesReturnsNoWarning() throws Exception {
+        enableSecurityProfiles();
+
+        List<ValidationIssue> issues = uploadPModeWithSecurityProfiles("rsa_bst", "rsa_ski");
+
+        assertTrue(issues.isEmpty(), "Valid party and leg profiles must not produce validation issues");
+        assertEquals("rsa_bst", pModeProvider.getPartyByName("red_gw").getSecurityProfile());
+        assertEquals("rsa_ski", pModeProvider.getLegConfigurationByName("pushTestcase1tc1Action").getSecurity().getSecurityProfile());
+    }
+
+    private void enableSecurityProfiles() {
+        final Domain currentDomain = domainContextProvider.getCurrentDomain();
+        domibusPropertyProvider.setBooleanProperty(currentDomain, "domibus.security.profile.rsa_ski.enabled", true);
+        domibusPropertyProvider.setBooleanProperty(currentDomain, "domibus.security.profile.rsa_bst.enabled", true);
+        domibusPropertyProvider.setBooleanProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
+    }
+
+    private List<ValidationIssue> uploadPModeWithSecurityProfiles(String partySecurityProfile, String legSecurityProfile) throws Exception {
+        try (InputStream is = getClass().getClassLoader().getResourceAsStream("dataset/pmode/PModeTemplate.xml")) {
+            String xml = new String(IOUtils.toByteArray(is), StandardCharsets.UTF_8)
+                    .replace("endpoint=\"http://localhost:8892/domibus/services/msh\"",
+                            "endpoint=\"http://localhost:8892/domibus/services/msh\" securityProfile=\"" + partySecurityProfile + "\"")
+                    .replace("profile=\"rsa\"", legSecurityProfile.isEmpty() ? "" : "profile=\"" + legSecurityProfile + "\"");
+            return pModeProvider.updatePModes(xml.getBytes(StandardCharsets.UTF_8), "security profile validation");
+        }
+    }
+
+    private void assertSecurityProfileWarning(List<ValidationIssue> issues, String expectedMessage) {
+        assertFalse(issues.isEmpty());
+        assertTrue(issues.stream().allMatch(issue -> issue.getLevel() == ValidationIssue.Level.WARNING));
+        assertTrue(issues.stream().anyMatch(issue -> expectedMessage.equals(issue.getMessage())),
+                "Expected warning: " + expectedMessage);
     }
 }

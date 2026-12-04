@@ -61,7 +61,9 @@ public class ReceiptLegConfigurationExtractor extends AbstractSignalLegConfigura
                     .build();
         }
         MessageExchangeConfiguration exchangeConfig;
-        // FIXME: EDELIVERY-14841 Check if securityProfile needs to be passed to findUserMessageExchangeContext() here
+        // Resolve the original UserMessage's processing configuration. Its destination is the receipt's
+        // sender, so passing the receipt profile here would compare against the wrong party.
+        // SetPolicyInServerInterceptor configures receipt security from the receipt's own metadata.
         if (userMessage.isSplitAndJoin()) {
             // for split and join messages, we need to retrieve the UserMessageLog to find out the processing type (PUSH or PULL)
             final UserMessageLog userMessageLog = userMessageLogDao.findByEntityId(userMessage.getEntityId());

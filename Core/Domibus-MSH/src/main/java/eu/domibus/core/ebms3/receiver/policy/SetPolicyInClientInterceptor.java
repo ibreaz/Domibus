@@ -31,6 +31,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_CLIENT_DETERMINE_INCOMING_SECURITY_PROFILE;
+import static eu.domibus.core.ebms3.sender.client.DispatchClientDefaultProvider.MESSAGING_WITH_SECURITY_PROFILE_METADATA;
 
 /**
  * @author Thomas Dussart
@@ -65,14 +66,22 @@ public class SetPolicyInClientInterceptor extends SetPolicyInInterceptor {
 
     @Override
     public void handleMessage(SoapMessage message) throws Fault {
+        RAW_MESSAGE_XML.remove();
+
         byte[] soapEnvelopeBytes = null;
         try {
             soapEnvelopeBytes = soapService.getSoapEnvelopeBytes(message);
         } catch (IOException e) {
-            throwFault(message, ErrorCode.EbMS3ErrorCode.EBMS_0009, "Could not get Soap Envelope content");
+            throwFault(message, ErrorCode.EbMS3ErrorCode.EBMS_0009, "Could not get Soap Envelope content", e);
+            return;
         }
 
-        final SecurityProfileConfiguration securityProfileConfiguration = getSecurityProfileConfiguration(message, soapEnvelopeBytes);
+        final Ebms3MessagingWithSecurityProfileMetadata responseMetadata = extractResponseMetadataIfPresent(message, soapEnvelopeBytes);
+        if (responseMetadata != null) {
+            message.put(MESSAGING_WITH_SECURITY_PROFILE_METADATA, responseMetadata);
+        }
+        final SecurityProfileConfiguration securityProfileConfiguration = getSecurityProfileConfiguration(message, responseMetadata);
+        message.getExchange().put(PModeConstants.SECURITY_PROFILE_CONFIGURATION, securityProfileConfiguration);
 
         boolean attachmentsPresent = soapUtil.attachmentExists(message);
         final boolean soapBodyEncryptionEnabled = securityProfileHelper.isSoapBodyEncryptionEnabled(securityProfileConfiguration.getEncryptionInEncryptionParts());
@@ -96,17 +105,18 @@ public class SetPolicyInClientInterceptor extends SetPolicyInInterceptor {
         message.getInterceptorChain().add(wss4JInInterceptor);
 
         try {
-            saveRawMessageMessageContextIfPull(message, soapEnvelopeBytes);
+            saveRawMessageMessageContextIfPull(responseMetadata, soapEnvelopeBytes);
         } catch (Exception e) {
             RAW_MESSAGE_XML.remove();
             LOG.warn("Could not determine whether the response is a Pull message or save its raw envelope content", e);
         }
     }
 
-    private SecurityProfileConfiguration getSecurityProfileConfiguration(SoapMessage message, byte[] soapEnvelopeBytes) {
+    private SecurityProfileConfiguration getSecurityProfileConfiguration(SoapMessage message, Ebms3MessagingWithSecurityProfileMetadata responseMetadata) {
+        final boolean pullUserMessageResponse = isPullUserMessageResponse(responseMetadata);
         final Boolean determineIncomingSecurityProfile = domibusPropertyProvider.getBooleanProperty(DOMIBUS_SECURITY_CLIENT_DETERMINE_INCOMING_SECURITY_PROFILE);
-        if (BooleanUtils.isFalse(determineIncomingSecurityProfile)) {
-            LOG.debug("Determining the incoming security profile is disabled, using the security profile configuration which was used for the outgoing message");
+        if (!pullUserMessageResponse && (BooleanUtils.isNotTrue(determineIncomingSecurityProfile) || responseMetadata == null)) {
+            LOG.debug("Determining the incoming security profile is disabled or no ebMS header is present, using the security profile configuration which was used for the outgoing message");
             SecurityProfileConfiguration securityProfileConfiguration = (SecurityProfileConfiguration) message.getExchange().get(PModeConstants.SECURITY_PROFILE_CONFIGURATION);
             if (securityProfileConfiguration == null) {
                 LOG.error("No valid security configuration found");
@@ -115,15 +125,9 @@ public class SetPolicyInClientInterceptor extends SetPolicyInInterceptor {
             return securityProfileConfiguration;
         }
 
-        //we determine the security profile from the incoming message because the outgoing and the incoming security profiles might be different eg outgoing can use ecdsa and incoming eddsa
-        SecurityProfile securityProfile = null;
-        try {
-            Ebms3MessagingWithSecurityProfileMetadata ebms3MessagingWithSecurityProfileMetadata = getMessagingWithSecurityProfileMetadata(message, soapEnvelopeBytes);
-            securityProfile = getSecurityProfile(ebms3MessagingWithSecurityProfileMetadata);
-        } catch (Exception ex) {
-            LOG.error("Could not parse Soap Envelope", ex);
-            throwFault(message, ErrorCode.EbMS3ErrorCode.EBMS_0009, "Could not parse Soap Envelope");
-        }
+        // A Pull UserMessage response is addressed to the initiator rather than the PullRequest responder,
+        // and when incoming profile detection is enabled a SignalMessage response may also use a different profile.
+        final SecurityProfile securityProfile = getSecurityProfile(responseMetadata);
 
         if (securityProfile == null) {
             LOG.error("Security profile could not be found");
@@ -144,16 +148,12 @@ public class SetPolicyInClientInterceptor extends SetPolicyInInterceptor {
      * response contains a SignalMessage (receipt or error). For non-Pull responses, any value
      * left in the current thread's raw-message context is removed to prevent stale data reuse.
      *
-     * @param message           the inbound CXF SOAP message
+     * @param messagingWithSecurityProfileMetadata metadata extracted before security processing
      * @param soapEnvelopeBytes the serialized SOAP envelope
-     * @throws EbMS3Exception if the ebMS messaging header cannot be parsed
      * @throws IOException    if the raw SOAP envelope cannot be saved
      */
-    protected void saveRawMessageMessageContextIfPull(SoapMessage message, byte[] soapEnvelopeBytes) throws EbMS3Exception, IOException {
-        Ebms3MessagingWithSecurityProfileMetadata messagingWithSecurityProfileMetadata = getMessagingWithSecurityProfileMetadata(message, soapEnvelopeBytes);
-        if (messagingWithSecurityProfileMetadata != null
-                && messagingWithSecurityProfileMetadata.getEbms3Messaging() != null
-                && messagingWithSecurityProfileMetadata.getEbms3Messaging().getUserMessage() != null) {
+    protected void saveRawMessageMessageContextIfPull(Ebms3MessagingWithSecurityProfileMetadata messagingWithSecurityProfileMetadata, byte[] soapEnvelopeBytes) throws IOException {
+        if (isPullUserMessageResponse(messagingWithSecurityProfileMetadata)) {
             saveRawMessageMessageContext(soapEnvelopeBytes);
             return;
         }
@@ -161,9 +161,23 @@ public class SetPolicyInClientInterceptor extends SetPolicyInInterceptor {
         RAW_MESSAGE_XML.remove();
     }
 
-    private Ebms3MessagingWithSecurityProfileMetadata getMessagingWithSecurityProfileMetadata(SoapMessage message, byte[] soapEnvelopeBytes) throws EbMS3Exception {
-        Element soapEnvelopeElement = soapService.getSoapEnvelope(message, soapEnvelopeBytes);
-        return soapService.getMessageWithSecurityProfileMetadata(soapEnvelopeElement);
+    private boolean isPullUserMessageResponse(Ebms3MessagingWithSecurityProfileMetadata messagingWithSecurityProfileMetadata) {
+        return messagingWithSecurityProfileMetadata != null
+                && messagingWithSecurityProfileMetadata.getEbms3Messaging() != null
+                && messagingWithSecurityProfileMetadata.getEbms3Messaging().getUserMessage() != null;
+    }
+
+    private Ebms3MessagingWithSecurityProfileMetadata extractResponseMetadataIfPresent(SoapMessage message, byte[] soapEnvelopeBytes) {
+        try {
+            Element soapEnvelopeElement = soapService.getSoapEnvelope(message, soapEnvelopeBytes);
+            if (!soapService.hasMessagingHeader(soapEnvelopeElement)) {
+                return null;
+            }
+            return soapService.getMessageWithSecurityProfileMetadata(soapEnvelopeElement);
+        } catch (EbMS3Exception | RuntimeException ex) {
+            throwFault(message, ErrorCode.EbMS3ErrorCode.EBMS_0009, "Could not parse Soap Envelope", ex);
+            return null;
+        }
     }
 
     /**
@@ -184,6 +198,10 @@ public class SetPolicyInClientInterceptor extends SetPolicyInInterceptor {
 
 
     protected void throwFault(SoapMessage message, ErrorCode.EbMS3ErrorCode ebMS3ErrorCode, String errorMessage) {
+        throwFault(message, ebMS3ErrorCode, errorMessage, null);
+    }
+
+    protected void throwFault(SoapMessage message, ErrorCode.EbMS3ErrorCode ebMS3ErrorCode, String errorMessage, Throwable cause) {
         setBindingOperation(message);
         String messageId = LOG.getMDC(DomibusLogger.MDC_MESSAGE_ID);
 
@@ -191,6 +209,7 @@ public class SetPolicyInClientInterceptor extends SetPolicyInInterceptor {
                 .ebMS3ErrorCode(ebMS3ErrorCode)
                 .message(errorMessage)
                 .refToMessageId(StringUtils.isNotBlank(messageId) ? messageId : "unknown")
+                .cause(cause)
                 .mshRole(MSHRole.SENDING)
                 .build());
     }

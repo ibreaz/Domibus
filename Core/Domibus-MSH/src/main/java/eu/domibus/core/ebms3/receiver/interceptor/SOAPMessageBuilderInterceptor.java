@@ -19,6 +19,8 @@ import java.io.IOException;
 import java.util.Collection;
 import java.util.Iterator;
 
+import static eu.domibus.core.ebms3.sender.client.DispatchClientDefaultProvider.MESSAGING_WITH_SECURITY_PROFILE_METADATA;
+
 /**
  * @author Cosmin Baciu
  * @since 4.1.2
@@ -38,6 +40,10 @@ public class SOAPMessageBuilderInterceptor extends AbstractSoapInterceptor {
         final SOAPMessage result = message.getContent(SOAPMessage.class);
         try {
             SAAJInInterceptor.replaceHeaders(result, message);
+            final Object securityProfileMetadata = message.get(MESSAGING_WITH_SECURITY_PROFILE_METADATA);
+            if (securityProfileMetadata != null) {
+                result.setProperty(MESSAGING_WITH_SECURITY_PROFILE_METADATA, securityProfileMetadata);
+            }
             result.removeAllAttachments();
             final Collection<Attachment> atts = message.getAttachments();
             if (atts != null) {

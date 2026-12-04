@@ -111,6 +111,9 @@ public abstract class PModeProvider {
     @Autowired
     protected SecurityProfileProviderImpl securityProfileProvider;
 
+    @Autowired
+    protected ReceivingLegConfigurationValidator receivingLegConfigurationValidator;
+
     protected Domain domain;
 
     protected abstract void init();
@@ -866,7 +869,7 @@ public abstract class PModeProvider {
         if (matchingLegs.isEmpty()) {
             throw new PModeMismatchException(ErrorCode.EbMS3ErrorCode.EBMS_0001, "Matching leg configurations are empty");
         }
-        return getMatchingLegConfiguration(mshRole, securityProfile, matchingLegs);
+        return getMatchingLegConfiguration(mshRole, securityProfile, receiverParty, matchingLegs);
     }
 
     private Set<LegConfiguration> findMatchingLegs(String senderParty, String receiverParty, String agreementName, String serviceName, String actionName, String mpcName,
@@ -913,55 +916,48 @@ public abstract class PModeProvider {
         return agreementName;
     }
 
-    private Optional<LegConfiguration> getMatchingLegConfiguration(MSHRole mshRole, SecurityProfile securityProfile, Set<LegConfiguration> matchingLegs) throws PModeMismatchException {
-        if (areSecurityProfilesDisabled()) { //no security profiles are used
+    private Optional<LegConfiguration> getMatchingLegConfiguration(MSHRole mshRole, SecurityProfile securityProfile, String receiverPartyName, Set<LegConfiguration> matchingLegs) throws PModeMismatchException {
+        final boolean securityProfilesDisabled = areSecurityProfilesDisabled();
+        if (securityProfilesDisabled) { //no security profiles are used
             if (matchingLegs.size() > 1) {
                 throw new PModeMismatchException(ErrorCode.EbMS3ErrorCode.EBMS_0001,
                         "Multiple leg candidates found " + getLegNamesAsString(matchingLegs));
             }
         }
 
+        final Party receiverParty = getPartyByName(receiverPartyName);
         if (matchingLegs.size() == 1) {
             final Optional<LegConfiguration> legConfiguration = matchingLegs.stream().findFirst();
 
-            //if the provided security profile is not null and the leg configuration has a security profile, check if they match
-            final String legSecurityProfile = legConfiguration.get().getSecurity().getSecurityProfile();
-            if (securityProfile != null && StringUtils.isNotBlank(legSecurityProfile)) {
-                if (!StringUtils.equalsIgnoreCase(securityProfile.getCode(), legSecurityProfile)) {
-                    throw new PModeMismatchException(ErrorCode.EbMS3ErrorCode.EBMS_0001,
-                            "The matched legConfiguration security profile [" + legSecurityProfile + "] does not match the security profile [" + securityProfile + "]");
-                }
-            }
+            final String configuredSecurityProfile = securityProfileProvider.getConfiguredSecurityProfile(
+                    legConfiguration.get(), receiverParty);
+            validateMessageSecurityProfile(securityProfile, configuredSecurityProfile, receiverPartyName, matchingLegs);
 
             LOG.debug("Returning the only leg found [{}] leg for role [{}]", legConfiguration.get().getName(), mshRole);
             return legConfiguration;
         }
 
-        //the following code treats multiple legs differing only by security profile
-
         if (MSHRole.SENDING == mshRole) {
-            LOG.debug("Multiple legs [{}] found for role [{}], selecting the one with the highest order security profile", getLegNamesAsString(matchingLegs), mshRole);
-
-            //we get the security profiles already ordered by priority, from highest priority(index 0) to lower
-            final List<SecurityProfile> securityProfilesPriorityList = securityProfileProvider.getSecurityProfilesPriorityList(domain);
-
-            //we try to find a matching leg configuration for each security profile, starting from the highest priority one; if found we return it, otherwise we continue with the next security profile in the list until we find a match or we finish the list
-            for (SecurityProfile profile : securityProfilesPriorityList) {
-                LOG.debug("Trying to find a leg configuration matching the security profile [{}]", profile);
-                final LegConfiguration legConfigurationMatchingSecurityProfile = getLegConfigurationMatchingSecurityProfile(matchingLegs, profile);
-                if (legConfigurationMatchingSecurityProfile != null) {
-                    LOG.debug("Found leg configuration [{}] matching the security profile [{}]", legConfigurationMatchingSecurityProfile.getName(), profile);
-                    return Optional.of(legConfigurationMatchingSecurityProfile);
-                }
-            }
-
-            throw new ConfigurationException("No candidate legConfigurations [" + getLegNamesAsString(matchingLegs) + "] found matching any of the security profiles in the priority list [" + securityProfilesPriorityList.stream().map(SecurityProfile::getCode).collect(Collectors.joining(",")) + "]");
+            return Optional.of(selectLegBySecurityProfilePriority(matchingLegs));
         }
 
         if (MSHRole.RECEIVING == mshRole) {
             //the security profile should not be null because it is determined from the incoming WS Security element from the incoming SoapEnvelope; if null throw exception
             if (securityProfile == null) {
                 throw new ConfigurationException("Security profile is null for receiving role and candidate legs [" + getLegNamesAsString(matchingLegs) + "]");
+            }
+
+            if (receiverParty != null && StringUtils.isNotBlank(receiverParty.getSecurityProfile())) {
+                validateMessageSecurityProfile(securityProfile, receiverParty.getSecurityProfile(), receiverPartyName, matchingLegs);
+                // The party overrides the effective security, so the message profile no longer identifies a leg.
+                Set<LegConfiguration> orderedLegs = matchingLegs.stream()
+                        .sorted(Comparator.comparing(LegConfiguration::getName, String.CASE_INSENSITIVE_ORDER)
+                                .thenComparing(LegConfiguration::getName))
+                        .collect(Collectors.toCollection(LinkedHashSet::new));
+                receivingLegConfigurationValidator.validateEquivalentProcessing(orderedLegs);
+                return Optional.of(findLegBySecurityProfilePriority(orderedLegs,
+                        securityProfileProvider.getSecurityProfilesPriorityList(domain))
+                        .orElseGet(() -> orderedLegs.iterator().next()));
             }
 
             LOG.debug("Multiple legs [{}] found for role [{}], selecting the one matching the profile configured on the leg", getLegNamesAsString(matchingLegs), mshRole);
@@ -975,6 +971,43 @@ public abstract class PModeProvider {
         throw new ConfigurationException("Could not find leg configuration for role [" + mshRole + "], security profile [" + securityProfile + "] and candidate legs [" + getLegNamesAsString(matchingLegs) + "]");
     }
 
+    private void validateMessageSecurityProfile(SecurityProfile messageSecurityProfile, String configuredSecurityProfile,
+                                                String receiverPartyName, Set<LegConfiguration> matchingLegs) throws PModeMismatchException {
+        if (messageSecurityProfile == null || StringUtils.isBlank(configuredSecurityProfile)) {
+            return;
+        }
+        if (!StringUtils.equalsIgnoreCase(messageSecurityProfile.getCode(), configuredSecurityProfile)) {
+            throw new PModeMismatchException(ErrorCode.EbMS3ErrorCode.EBMS_0001,
+                    "The configured security profile [" + configuredSecurityProfile + "] for receiver party [" + receiverPartyName
+                            + "] and candidate leg configurations [" + getLegNamesAsString(matchingLegs)
+                            + "] does not match the message security profile [" + messageSecurityProfile.getCode() + "]");
+        }
+    }
+
+    /**
+     * Preserves sending selection: at least one candidate must have an active profile in this domain's priority list.
+     */
+    private LegConfiguration selectLegBySecurityProfilePriority(Set<LegConfiguration> matchingLegs) {
+        final List<SecurityProfile> securityProfilesPriorityList = securityProfileProvider.getSecurityProfilesPriorityList(domain);
+        return findLegBySecurityProfilePriority(matchingLegs, securityProfilesPriorityList)
+                .orElseThrow(() -> new ConfigurationException("No candidate legConfigurations [" + getLegNamesAsString(matchingLegs)
+                        + "] found matching any of the security profiles in the priority list ["
+                        + securityProfilesPriorityList.stream().map(SecurityProfile::getCode).collect(Collectors.joining(",")) + "]"));
+    }
+
+    private Optional<LegConfiguration> findLegBySecurityProfilePriority(Set<LegConfiguration> matchingLegs,
+                                                                      List<SecurityProfile> securityProfilesPriorityList) {
+        for (SecurityProfile profile : securityProfilesPriorityList) {
+            LOG.debug("Trying to find a leg configuration matching the security profile [{}]", profile);
+            final LegConfiguration legConfiguration = getLegConfigurationMatchingSecurityProfile(matchingLegs, profile);
+            if (legConfiguration != null) {
+                LOG.debug("Found leg configuration [{}] matching the security profile [{}]", legConfiguration.getName(), profile);
+                return Optional.of(legConfiguration);
+            }
+        }
+        return Optional.empty();
+    }
+
     private boolean areSecurityProfilesDisabled() {
         return !domibusPropertyProvider.getBooleanProperty(DOMIBUS_SECURITY_PROFILES_ACTIVE);
     }
@@ -985,12 +1018,12 @@ public abstract class PModeProvider {
 
     private LegConfiguration getLegConfigurationMatchingSecurityProfile(Set<LegConfiguration> matchingLegs, SecurityProfile securityProfile) {
         return matchingLegs.stream()
-                .filter(legConf -> isSecurityProfileProfileEqualInsideTheLegConfiguration(securityProfile, legConf))
+                .filter(legConf -> isSecurityProfileProfileEqualInsideTheLegConfiguration(securityProfile.getCode(), legConf))
                 .findFirst()
                 .orElse(null);
     }
 
-    private Boolean isSecurityProfileProfileEqualInsideTheLegConfiguration(SecurityProfile securityProfile, LegConfiguration legConfiguration) {
+    private Boolean isSecurityProfileProfileEqualInsideTheLegConfiguration(String securityProfileCode, LegConfiguration legConfiguration) {
         final Security legSecurity = legConfiguration.getSecurity();
         if (legSecurity == null) {
             LOG.debug("No security details found in leg configuration [{}]", legConfiguration.getName());
@@ -1003,8 +1036,8 @@ public abstract class PModeProvider {
             return false;
         }
 
-        boolean matches = StringUtils.equalsIgnoreCase(legSecurityProfile, securityProfile.getCode());
-        LOG.debug("Leg [{}] security profile [{}] matches [{}]: [{}]", legConfiguration.getName(), legSecurityProfile, securityProfile.getCode(), matches);
+        boolean matches = StringUtils.equalsIgnoreCase(legSecurityProfile, securityProfileCode);
+        LOG.debug("Leg [{}] security profile [{}] matches [{}]: [{}]", legConfiguration.getName(), legSecurityProfile, securityProfileCode, matches);
         return matches;
     }
 

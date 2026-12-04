@@ -1,6 +1,7 @@
 package eu.domibus.core.message;
 
 import eu.domibus.AbstractTomcatTestIT;
+import eu.domibus.api.jms.JMSManager;
 import eu.domibus.api.jms.JmsMessage;
 import eu.domibus.api.pki.SecurityProfileProvider;
 import eu.domibus.api.pmode.PModeException;
@@ -31,7 +32,9 @@ import org.xml.sax.SAXException;
 
 import javax.xml.parsers.ParserConfigurationException;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -130,6 +133,68 @@ public class MessageExchangeServiceImplIT extends AbstractTomcatTestIT {
             Assertions.assertTrue(ex.getMessage().contains("More than one matching pull process with different initiator parties found for mpc"));
             Assertions.assertTrue(ex.getMessage().contains("processes: tc133Process, tc134Process, tc15Process"));
             Assertions.assertTrue(ex.getMessage().contains("initiators: red_gw, blue_gw") || ex.getMessage().contains("initiators: blue_gw, red_gw"));
+        }
+    }
+
+    @Test
+    public void initiatePullRequestsWhenHighestPriorityProfileHasNoLegUsesNextAvailableProfile() throws Exception {
+        Map<String, String> originalProperties = new LinkedHashMap<>();
+        for (String property : List.of(DOMIBUS_SECURITY_PROFILES_ACTIVE, DOMIBUS_PULL_MULTIPLE_LEGS,
+                "domibus.security.profile.rsa.enabled", "domibus.security.profile.rsa.order",
+                "domibus.security.profile.rsa_ski.enabled", "domibus.security.profile.rsa_ski.order",
+                "domibus.security.profile.rsa_bst.enabled", "domibus.security.profile.rsa_bst.order")) {
+            originalProperties.put(property, domibusPropertyProvider.getProperty(property));
+        }
+        List<JmsMessage> scheduledRequests = new ArrayList<>();
+        JMSManager jmsManager = Mockito.mock(JMSManager.class);
+        Mockito.doAnswer(invocation -> {
+            scheduledRequests.add(invocation.getArgument(0));
+            return null;
+        }).when(jmsManager).sendMapMessageToQueue(any(JmsMessage.class), any(Queue.class));
+        // Keep real process selection and persistence; capture only the outgoing JMS boundary.
+        ReflectionTestUtils.setField(pullMessageService, "jmsManager", jmsManager);
+        try {
+            domibusPropertyProvider.setBooleanProperty(DOMIBUS_SECURITY_PROFILES_ACTIVE, false);
+            domibusPropertyProvider.setBooleanProperty(DOMIBUS_PULL_MULTIPLE_LEGS, true);
+            domibusPropertyProvider.setBooleanProperty("domibus.security.profile.rsa.enabled", true);
+            domibusPropertyProvider.setProperty("domibus.security.profile.rsa.order", "1");
+            domibusPropertyProvider.setBooleanProperty("domibus.security.profile.rsa_ski.enabled", true);
+            domibusPropertyProvider.setProperty("domibus.security.profile.rsa_ski.order", "2");
+            domibusPropertyProvider.setBooleanProperty("domibus.security.profile.rsa_bst.enabled", true);
+            domibusPropertyProvider.setProperty("domibus.security.profile.rsa_bst.order", "3");
+            domibusPropertyProvider.setBooleanProperty(DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
+            uploadPMode(null, "dataset/pmode/PModePullSecurityProfilesMultiLeg.xml", null);
+            Assertions.assertEquals("rsa", securityProfileProvider.getSecurityProfileWithHighestPriority(
+                    domainContextProvider.getCurrentDomain()).getCode());
+            Assertions.assertEquals(0L, pullRequestDao.countPendingPullRequest());
+
+            int initiated = messageExchangeService.initiatePullRequests(
+                    "http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/pull", () -> false);
+
+            Assertions.assertEquals(2, initiated);
+            Assertions.assertEquals(2, scheduledRequests.size());
+            Assertions.assertEquals(2L, pullRequestDao.countPendingPullRequest());
+            for (JmsMessage request : scheduledRequests) {
+                MessageExchangeConfiguration configuration = MessageExchangeConfiguration.fromPmodeKey(
+                        request.getProperties().get(PullContext.PMODE_KEY));
+                Assertions.assertEquals("pullTestcase1tc1Action", configuration.getLeg());
+                Assertions.assertNotNull(request.getProperties().get(PullContext.PULL_REQUEST_ID));
+            }
+        } finally {
+            try {
+                for (JmsMessage request : scheduledRequests) {
+                    pullRequestDao.deletePullRequest(request.getProperties().get(PullContext.PULL_REQUEST_ID));
+                }
+            } finally {
+                domibusPropertyProvider.setBooleanProperty(DOMIBUS_SECURITY_PROFILES_ACTIVE, false);
+                originalProperties.forEach((property, value) -> {
+                    if (!DOMIBUS_SECURITY_PROFILES_ACTIVE.equals(property)) {
+                        domibusPropertyProvider.setProperty(property, value);
+                    }
+                });
+                domibusPropertyProvider.setProperty(DOMIBUS_SECURITY_PROFILES_ACTIVE,
+                        originalProperties.get(DOMIBUS_SECURITY_PROFILES_ACTIVE));
+            }
         }
     }
 

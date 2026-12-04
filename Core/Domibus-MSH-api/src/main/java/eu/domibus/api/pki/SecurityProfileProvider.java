@@ -23,6 +23,9 @@ public interface SecurityProfileProvider {
 
     SecurityProfile getSecurityProfileWithRSAAsDefault(String securityProfileCode);
 
+    /** Returns the party override when profiles are active, otherwise the leg profile; null leaves default resolution to the caller. */
+    String getConfiguredSecurityProfile(String legSecurityProfile, String partySecurityProfile);
+
     List<SecurityProfile> getSecurityProfilesPriorityList(Domain domain);
 
     SecurityProfile getSecurityProfileWithHighestPriority(Domain domain);

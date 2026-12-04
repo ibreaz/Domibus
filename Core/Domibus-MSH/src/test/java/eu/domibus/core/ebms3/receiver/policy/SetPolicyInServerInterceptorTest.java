@@ -18,6 +18,7 @@ import eu.domibus.core.message.SoapService;
 import eu.domibus.core.message.TestMessageValidator;
 import eu.domibus.core.message.UserMessageErrorCreator;
 import eu.domibus.core.message.UserMessageHandlerService;
+import eu.domibus.core.payload.PayloadIdValidator;
 import eu.domibus.core.property.DomibusVersionService;
 import mockit.*;
 import mockit.integration.junit4.JMockit;
@@ -68,6 +69,9 @@ public class SetPolicyInServerInterceptorTest {
 
     @Injectable
     SecurityProfileService securityProfileService;
+
+    @Injectable
+    PayloadIdValidator payloadIdValidator;
 
     @Test
     public void logIncomingMessaging(final @Injectable SoapMessage soapMessage,

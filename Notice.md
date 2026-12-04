@@ -13,7 +13,7 @@ See the Licence for the specific language governing permissions and limitations 
 This product includes dynamically linked software developed by third parties which is provided under their respective licences:
 
 
-***ch.qos.logback:logback-classic:1.3.15*** 
+***ch.qos.logback:logback-classic:1.3.16*** 
 - License: EPL-1.0
 - Url: http://www.eclipse.org/legal/epl-v10.html
 - File: license/third-party-licenses/EPL-1.0.txt
@@ -24,7 +24,7 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2005 - 2024 QOS.ch (http://www.qos.ch), Ceki Gulcu, Joern Huxhorn
 
-***ch.qos.logback:logback-core:1.3.15*** 
+***ch.qos.logback:logback-core:1.3.16*** 
 - License: EPL-1.0
 - Url: http://www.eclipse.org/legal/epl-v10.html
 - File: license/third-party-licenses/EPL-1.0.txt
@@ -35,28 +35,28 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2005 - 2024 QOS.ch (http://www.qos.ch), Ceki Gulcu, Joern Huxhorn
 
-***com.fasterxml.jackson.core:jackson-annotations:2.15.4*** 
+***com.fasterxml.jackson.core:jackson-annotations:2.21*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2008 - 2024 FasterXML (http://fasterxml.com/), Tatu Saloranta
 
-***com.fasterxml.jackson.core:jackson-databind:2.15.4*** 
+***com.fasterxml.jackson.core:jackson-databind:2.21.8*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2008 - 2024 FasterXML (http://fasterxml.com/), Tatu Saloranta
 
-***com.fasterxml.jackson.datatype:jackson-datatype-jdk8:2.15.4*** 
+***com.fasterxml.jackson.datatype:jackson-datatype-jdk8:2.21.8*** 
 - License: Apache-2.0
 - Url: http://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2024 FasterXML (http://fasterxml.com/), Tatu Saloranta
 
-***com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.15.4*** 
+***com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.21.8*** 
 - License: Apache-2.0
 - Url: http://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
@@ -98,7 +98,7 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2024 Oracle (http://www.oracle.com), Bill Shannon
 
-***com.sun.xml.bind:jaxb-impl:2.3.8*** 
+***com.sun.xml.bind:jaxb-impl:2.3.9*** 
 - License: EDL-1.0
 - Url: http://www.eclipse.org/org/documents/edl-v10.php
 - File: license/third-party-licenses/EDL-1.0.txt
@@ -334,12 +334,12 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2002 - 2024 JUnit (http://www.junit.org), David Saff, Kevin Cooney, Stefan Birkner, Marc Philipp
 
-***net.minidev:json-smart:2.4.8*** 
+***net.minidev:json-smart:2.5.2*** 
 - License: Apache-2.0
 - Url: http://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
-  - Copyright (c) 2024 Chemouni Uriel (https://urielch.github.io/), Uriel Chemouni, Eitan Raviv, ZhangJian He
+  - Copyright (c) 2024 Chemouni Uriel (https://urielch.github.io/), Uriel Chemouni, Eitan Raviv, Zhangjian He
 
 ***net.ttddyy:datasource-proxy:1.7*** 
 - License: MIT
@@ -397,7 +397,7 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2001 - 2024 The Apache Software Foundation (https://www.apache.org/), Daniel Rall, Jason van Zyl, Martin Poeschl, dIon Gillard, Henning P. Schmiedehausen, Eric Pugh, Brian E. Dunbar, Emmanuel Bourg, Oliver Heger, Jörg Schaible, Ralph Goers, Gary Gregory, Claude Warren, Rob Tompkins
 
-***org.apache.commons:commons-lang3:3.18.0*** 
+***org.apache.commons:commons-lang3:3.20.0*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
@@ -411,7 +411,7 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2002 - 2024 The Apache Software Foundation (https://www.apache.org/), Adam Murdoch, James Strachan, Mario Ivankovits, Rahul Akolkar, James Carman, Ralph Goers, Joerg Schaible, Gary Gregory, Bernd Eckenfels
 
-***org.apache.cxf:cxf-core:3.5.11-fix-CXF-9007*** 
+***org.apache.cxf:cxf-core:3.5.11-fix-CXF-9007-PR3159-3425-3430*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
@@ -516,7 +516,7 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2005 - 2024 The Apache Software Foundation (http://www.apache.org/), Ortwin Glueck, Oleg Kalnichevski, Asankha C. Perera, Sebastian Bazley, Erik Abele, Ant Elder, Paul Fremantle, Roland Weber, Sam Berlin, Sean C. Sullivan, Jonathan Moore, Gary Gregory, William Speirs, Karl Wright, Francois-Xavier Bonnet
 
-***org.apache.httpcomponents.client5:httpclient5:5.5.1*** 
+***org.apache.httpcomponents.client5:httpclient5:5.6.4*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
@@ -530,14 +530,14 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2007 - 2024 The Apache Software Foundation (http://www.apache.org), Rida Benjelloun, Mark Harwood, Ken Krugler, Chris A. Mattmann, Michael McCandless, Dave Meikle, Sami Siren, Nick Burch, Maxim Valyanskiy, Oleg Tikhonov, Ray Gauss II, Tyler Palsulich, Tim Allison, Konstantin Gribov, Tilman Hausherr, Jukka Zitting, Julien Nioche, Keith Bennett, Niall Pemberton
 
-***org.apache.tomcat.embed:tomcat-embed-core:9.0.118*** 
+***org.apache.tomcat.embed:tomcat-embed-core:9.0.123*** 
 - License: Apache-2.0
 - Url: http://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2024
 
-***org.apache.tomcat.embed:tomcat-embed-websocket:9.0.118*** 
+***org.apache.tomcat.embed:tomcat-embed-websocket:9.0.123*** 
 - License: Apache-2.0
 - Url: http://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
@@ -572,14 +572,14 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2010 - 2024, Johan Haleby
 
-***org.bouncycastle:bcpkix-jdk18on:1.84*** 
+***org.bouncycastle:bcpkix-jdk18on:1.86*** 
 - License: BCL
 - Url: https://www.bouncycastle.org/licence.html
 - File: license/third-party-licenses/BCL.txt
 - Copyright:
   - Copyright (c) 2024, The Legion of the Bouncy Castle Inc.
 
-***org.bouncycastle:bcprov-jdk18on:1.84*** 
+***org.bouncycastle:bcprov-jdk18on:1.86*** 
 - License: BCL
 - Url: https://www.bouncycastle.org/licence.html
 - File: license/third-party-licenses/BCL.txt
@@ -593,7 +593,7 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2024, Filip Jirsák
 
-***org.freemarker:freemarker:2.3.32*** 
+***org.freemarker:freemarker:2.3.35*** 
 - License: Apache-2.0
 - Url: http://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
@@ -642,12 +642,12 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2024 Hibernate.org (https://hibernate.org), The Hibernate Development Team
 
-***org.hibernate.validator:hibernate-validator:6.2.5.Final*** 
+***org.hibernate.validator:hibernate-validator:6.2.6.Final*** 
 - License: Apache-2.0
-- Url: http://www.apache.org/licenses/LICENSE-2.0.txt
+- Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
-  - Copyright (c) 2007 - 2024, Emmanuel Bernard, Hardy Ferentschik, Gunnar Morling, Kevin Pollet, Davide D'Alto, Guillaume Smet, Marko Bekhta
+  - Copyright (c) 2024, Emmanuel Bernard, Hardy Ferentschik, Gunnar Morling, Kevin Pollet, Davide D'Alto, Guillaume Smet, Marko Bekhta
 
 ***org.infinispan:infinispan-hibernate-cache-v53:13.0.18.Final*** 
 - License: Apache-2.0

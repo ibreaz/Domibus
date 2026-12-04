@@ -68,7 +68,7 @@ public class DomibusApplicationInitializer implements WebApplicationInitializer 
             throw new ServletException("Error creating property source for " + normalizedDomibusConfigLocation, e);
         }
 
-        configureLogging(normalizedDomibusConfigLocation);
+        configureLogging(servletContext, normalizedDomibusConfigLocation);
 
         PluginClassLoader pluginClassLoader = createPluginClassLoader(normalizedDomibusConfigLocation);
         Thread.currentThread().setContextClassLoader(pluginClassLoader);
@@ -141,7 +141,12 @@ public class DomibusApplicationInitializer implements WebApplicationInitializer 
         return pluginClassLoader;
     }
 
-    protected void configureLogging(String domibusConfigLocation) {
+    protected void configureLogging(ServletContext servletContext, String domibusConfigLocation) {
+        // Disable logback's automatic LogbackServletContextListener so that Domibus
+        // controls logger shutdown order via DomibusContextLoaderListener.
+        // Note: this is also declared in web.xml for Weblogic/Wildfly containers.
+        servletContext.setInitParameter("logbackDisableServletContainerInitializer", "true");
+
         try {
             //we need to initialize the logging before Spring is being initialized
             LogbackLoggingConfigurator logbackLoggingConfigurator = new LogbackLoggingConfigurator(domibusConfigLocation);

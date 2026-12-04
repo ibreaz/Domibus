@@ -211,6 +211,8 @@ public class BackendNotificationServiceIT extends DeleteMessageAbstractIT {
 
         final HashMap<String, Object> filters = new HashMap<>();
         filters.put("receivedTo", new Date());
+        // other ITs sharing the Spring context/DB may leave committed messages behind: only look for the one submitted here
+        filters.put("messageId", messageId);
         MessageLogResultRO result = messagesLogService.countAndFindPaged(MessageType.USER_MESSAGE, 0, 10, "received", false, filters, Collections.emptyList());
         assertNotNull(result);
         assertEquals(1, result.getMessageLogEntries().size());

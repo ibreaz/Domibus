@@ -7,13 +7,18 @@ import eu.domibus.api.pmode.PModeService;
 import eu.domibus.api.pmode.PModeServiceHelper;
 import eu.domibus.api.pmode.domain.LegConfiguration;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.usermessage.UserMessageService;
+import eu.domibus.common.ErrorCode;
 import eu.domibus.core.audit.AuditService;
+import eu.domibus.core.ebms3.EbMS3Exception;
+import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.message.pull.PullMessageService;
 import eu.domibus.core.message.resend.MessageResendEntity;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.scheduler.DomibusQuartzStarter;
 import mockit.*;
 import mockit.integration.junit4.JMockit;
+import org.hamcrest.Matchers;
 import org.junit.Assert;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -75,7 +80,6 @@ public class UserMessageDefaultRestoreServiceTest {
 
     @Injectable
     private PlatformTransactionManager transactionManager;
-
 
     @Test
     public void testMaxAttemptsConfigurationWhenNoLegIsFound() {
@@ -186,8 +190,42 @@ public class UserMessageDefaultRestoreServiceTest {
     }
 
     @Test
+    public void addPullMessageLockWithPmodeException(@Injectable final UserMessageLog userMessageLog,
+                                                     @Injectable final UserMessage userMessage) throws Exception {
+        final String messageId = "messageId";
+
+        MessageStatusEntity messageStatusEntity = new MessageStatusEntity();
+        messageStatusEntity.setMessageStatus(MessageStatus.READY_TO_PULL);
+
+        new Expectations() {{
+            userMessageDefaultService.getFailedMessage(messageId);
+            result = userMessageLog;
+
+            userMessage.getMshRole().getRole();
+            result = MSHRole.SENDING;
+
+            messageExchangeService.retrieveMessageRestoreStatus(messageId, userMessage.getMshRole().getRole());
+            result = messageStatusEntity;
+
+            pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, anyBoolean).getPmodeKey();
+            result = EbMS3ExceptionBuilder.getInstance()
+                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0001)
+                    .message("")
+                    .refToMessageId("")
+                    .build();
+        }};
+
+        restoreService.restoreFailedMessage(messageId);
+
+        new Verifications() {{
+            pullMessageService.addPullMessageLockInNewTransaction(userMessage, anyString, anyString, userMessageLog);
+            times = 0;
+        }};
+    }
+
+    @Test
     public void testRestorePulledMessage(@Injectable final UserMessageLog userMessageLog,
-                                         @Injectable final UserMessage userMessage) {
+                                         @Injectable final UserMessage userMessage) throws Exception {
         final String messageId = "1";
         final Integer newMaxAttempts = 5;
 
@@ -207,7 +245,6 @@ public class UserMessageDefaultRestoreServiceTest {
 
             userMessageDao.findByEntityId(userMessageLog.getEntityId());
             result = userMessage;
-
         }};
 
         restoreService.restoreFailedMessage(messageId);
@@ -231,7 +268,10 @@ public class UserMessageDefaultRestoreServiceTest {
             userMessageDao.findByEntityId(userMessageLog.getEntityId());
             times = 1;
 
-            pullMessageService.addPullMessageLock(userMessage, userMessageLog);
+            pullMessageService.addPullMessageLockInNewTransaction(userMessage,
+                    userMessage.getPartyInfo().getToParty(),
+                    pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, true).getPmodeKey(),
+                    userMessageLog);
             times = 1;
         }};
     }

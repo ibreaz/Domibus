@@ -193,29 +193,6 @@ public class PullMessageServiceImplTest {
 
     }
 
-    @Test(expected = PModeException.class)
-    public void addPullMessageLockWithPmodeException(@Mocked final UserMessage userMessage, @Mocked final UserMessageLog messageLog) throws EbMS3Exception {
-        final String partyId = "partyId";
-        final String messageId = "messageId";
-        final String mpc = "mpc";
-        new Expectations(pullMessageService) {{
-//            userMessage.getToFirstPartyId();
-//            result = partyId;
-//            messageLog.getMessageId();
-//            result = messageId;
-//            messageLog.getMpc();
-//            result = mpc;
-            pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, anyBoolean).getPmodeKey();
-            result = EbMS3ExceptionBuilder.getInstance()
-                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0001)
-                    .message("")
-                    .refToMessageId("")
-                    .build();
-        }};
-
-        pullMessageService.addPullMessageLock(userMessage, messageLog);
-    }
-
     @Test
     public void addPullMessageLock(@Injectable final UserMessage userMessage,
                                    @Injectable final UserMessageLog messageLog) throws EbMS3Exception {
@@ -238,9 +215,6 @@ public class PullMessageServiceImplTest {
             userMessage.getPartyInfo().getToParty();
             result = partyId;
 
-            pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, anyBoolean).getPmodeKey();
-            result = pmodeKey;
-
             pModeProvider.getLegConfiguration(pmodeKey);
             result = legConfiguration;
 
@@ -248,7 +222,8 @@ public class PullMessageServiceImplTest {
             result = staledDate;
         }};
 
-        pullMessageService.addPullMessageLock(userMessage, messageLog);
+        String toPartyIdentifier = userMessage.getPartyInfo().getToParty();
+        pullMessageService.addPullMessageLockInNewTransaction(userMessage, toPartyIdentifier, pmodeKey, messageLog);
 
         new Verifications() {{
             MessagingLock messagingLock = null;

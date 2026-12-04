@@ -16,9 +16,9 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!--!!Important!! Please update also the WSS4J, XmlSec and Saaj version in case you update the CXF version -->
         <cxf.version>3.5.11</cxf.version>
-        <cxf-core.version>3.5.11-fix-CXF-9007</cxf-core.version>
-        <wss4j-ws-security.version>2.4.1</wss4j-ws-security.version>
-        <xmlsec.version>2.3.4</xmlsec.version>
+        <cxf-core.version>3.5.11-fix-CXF-9007-PR3159-3425-3430</cxf-core.version>
+        <wss4j-ws-security.version>2.4.5</wss4j-ws-security.version>
+        <xmlsec.version>2.3.5</xmlsec.version>
         <messaging.saaj.version>1.5.3</messaging.saaj.version>
         <spring.version>5.3.39</spring.version>
         <spring.security.version>5.8.16</spring.security.version>
@@ -31,41 +31,45 @@
         <activemq.version>5.16.8</activemq.version>
         <aspectj.version>1.9.9.1</aspectj.version>
         <slf4j.version>2.0.9</slf4j.version>
-        <logback.version>1.3.15</logback.version>
+        <logback.version>1.3.16</logback.version>
         <httpclient.version>4.5.14</httpclient.version>
-        <httpclient5.version>5.5.1</httpclient5.version>
-        <httpcore5.version>5.3.6</httpcore5.version>
-        <commons-lang3.version>3.18.0</commons-lang3.version>
+        <httpclient5.version>5.6.4</httpclient5.version>
+        <httpcore5.version>5.4.3</httpcore5.version>
+        <commons-lang3.version>3.20.0</commons-lang3.version>
         <commons-io.version>2.17.0</commons-io.version>
         <commons-fileupload.version>1.6.0</commons-fileupload.version>
         <commons-collections4.version>4.4</commons-collections4.version>
         <commons-beanutils.version>1.11.0</commons-beanutils.version>
         <commons-codec.version>1.15</commons-codec.version>
-        <bouncycastle.version>1.84</bouncycastle.version>
+        <bouncycastle.version>1.86</bouncycastle.version>
         <quartz.version>2.3.2</quartz.version>
         <org.mapstruct.version>1.5.3.Final</org.mapstruct.version>
-        <jackson.version>2.15.4</jackson.version>
-        <!-- see project-check-exclude.xml file -->
-        <jackson-databind.version>2.15.4</jackson-databind.version>
+        <jackson.version>2.21.8</jackson.version>
+        <jackson-annotations.version>2.21</jackson-annotations.version>
+        <jackson-databind.version>2.21.8</jackson-databind.version>
         <commons-test.version>4.3</commons-test.version>
-        <freemarker.version>2.3.32</freemarker.version>
+        <freemarker.version>2.3.35</freemarker.version>
         <mail.version>1.6.2</mail.version>
         <jaxb-api.version>2.3.1</jaxb-api.version>
-        <jaxb-impl.version>2.3.8</jaxb-impl.version>
+        <jaxb-impl.version>2.3.9</jaxb-impl.version>
+        <jaxb-runtime.version>2.3.9</jaxb-runtime.version>
         <dom4j.version>2.1.4</dom4j.version>
         <tika.version>2.7.0</tika.version>
         <peppol.version>2.4.0</peppol.version>
         <dynamic.discovery.client.version>2.5-SNAPSHOT</dynamic.discovery.client.version>
+        <dnsjava.version>3.6.3</dnsjava.version>
         <javax.validation.version>2.0.1.Final</javax.validation.version>
         <javax.ws.rs-api.version>2.1.1</javax.ws.rs-api.version>
         <jaxws-rt.version>2.3.6</jaxws-rt.version>
-        <hibernate.validator.version>6.2.5.Final</hibernate.validator.version>
+        <hibernate.validator.version>6.2.6.Final</hibernate.validator.version>
         <glassfish.javax.el.version>3.0.1-b12</glassfish.javax.el.version>
         <mockito.version>4.11.0</mockito.version>
+        <!-- Transitive dependency of mockito-core, managed in order to fix CVE -->
+        <objenesis.version>3.6</objenesis.version>
         <h2.version>2.2.224</h2.version>
         <liquibase.version>4.17.0</liquibase.version>
         <mysql.connector.java.version>8.0.32</mysql.connector.java.version>
-        <wiremock.version>2.27.2</wiremock.version>
+        <wiremock.version>2.35.2</wiremock.version>
         <handlebars.version>4.3.1</handlebars.version>
         <dropwizard.metrics.version>4.2.17</dropwizard.metrics.version>
         <owasp.dependency.check.version>12.1.6</owasp.dependency.check.version>
@@ -73,15 +77,22 @@
         <hikaricp.version>4.0.3</hikaricp.version>
         <wlthint3client.version>12.1.1</wlthint3client.version>
         <com.oracle.css.weblogic.security.wls_7.0.0.0.version>12.1.2-0-0</com.oracle.css.weblogic.security.wls_7.0.0.0.version>
-        <tomcat-embed.version>9.0.118</tomcat-embed.version>
-        <json-smart.version>2.4.8</json-smart.version>
+        <tomcat-embed.version>9.0.123</tomcat-embed.version>
+        <json-smart.version>2.5.2</json-smart.version>
         <xbean-spring.version>4.22</xbean-spring.version> <!-- see ticket EDELIVERY-10294 -->
         <maven-jar-plugin.version>2.6</maven-jar-plugin.version>
+        <sonar-maven-plugin.version>3.5.0.1254</sonar-maven-plugin.version>
         <maven-surefire-plugin.version>2.18.1</maven-surefire-plugin.version>
         <maven-shade-plugin.version>2.4.3</maven-shade-plugin.version>
         <maven-source-plugin.version>2.3</maven-source-plugin.version>
         <!-- Added in order to fix CVE-2026-27727, please remove after the quartz library is updated and does not bring the vulnerable transitive demendency to mchange-commons-java versions < 0.4.0 -->
-        <mchange-commons-java.version>0.4.0</mchange-commons-java.version>
+        <mchange-commons-java.version>0.6.1</mchange-commons-java.version>
+        <!-- Added in order to fix CVE-2026-27830 and CVE-2026-55223, please remove after the quartz library is updated and does not bring the vulnerable transitive dependency to c3p0 versions < 0.14.2 -->
+        <c3p0.version>0.14.2</c3p0.version>
+        <!-- Transitive dependencies of wiremock-jre8 (test only), managed in order to fix the reported Jetty, json-path (CVE-2023-51074) and xmlunit (CVE-2024-31573) vulnerabilities -->
+        <jetty.version>9.4.58.v20250814</jetty.version>
+        <json-path.version>2.9.0</json-path.version>
+        <xmlunit.version>2.10.4</xmlunit.version>
 
         <!-- Sonar properties -->
         <sonar.binaries>target/classes</sonar.binaries>
@@ -125,7 +136,7 @@
         <!--IAM extension properties -->
         <maven-compiler-plugin.version>3.10.1</maven-compiler-plugin.version>
         <java-uuid-generator.version>4.0.1</java-uuid-generator.version>
-        <guava.version>32.0.0-jre</guava.version>
+        <guava.version>33.7.2-jre</guava.version>
         <opencsv.version>5.7.1</opencsv.version>
         <javaee-api.version>8.0.1</javaee-api.version>
         <junit.version>4.13.2</junit.version>
@@ -151,12 +162,14 @@
         <jakarta.xml.bind-api.version>4.0.0</jakarta.xml.bind-api.version>
         <geronimo-1.1_spec.version>1.1.1</geronimo-1.1_spec.version>
         <geronimo-jms_2.0_spec.version>1.0-alpha-2</geronimo-jms_2.0_spec.version>
-        <neethi.version>3.2.2</neethi.version>
+        <neethi.version>3.2.3</neethi.version>
         <geronimo-javamail_1.4_mail.version>1.8.4</geronimo-javamail_1.4_mail.version>
         <javax.activation-api.version>1.2.0</javax.activation-api.version>
         <javax.xml.soap-api.version>1.4.0</javax.xml.soap-api.version>
         <javax.servlet-api.version>4.0.1</javax.servlet-api.version>
         <javax.persistence-api.version>2.2</javax.persistence-api.version>
+        <copy-rename-maven-plugin.version>1.0.1</copy-rename-maven-plugin.version>
+        <xml-maven-plugin.version>1.1.0</xml-maven-plugin.version>
         <swagger-maven-plugin.version>2.2.4</swagger-maven-plugin.version>
         <swagger-codegen-maven-plugin.version>3.0.35</swagger-codegen-maven-plugin.version>
         <license-maven-plugin.version>2.4.0</license-maven-plugin.version>
@@ -174,11 +187,21 @@
         <maven.compiler.source>${jdk.version}</maven.compiler.source>
         <maven.compiler.target>${jdk.version}</maven.compiler.target>
         <maven-core.version>3.1.1</maven-core.version>
+        <!-- Transitive dependency of maven-core (provided scope, used only by the DuplicateDependenciesRule enforcer rule), managed in order to fix CVE-2017-1000487, CVE-2022-4244, CVE-2022-4245 and CVE-2025-67030 -->
+        <plexus-utils.version>3.6.1</plexus-utils.version>
         <javassist.version>3.28.0-GA</javassist.version>
         <project.scm.id>edelivery-scm</project.scm.id>
+        <maven-deploy-plugin.version>2.8.2</maven-deploy-plugin.version>
+        <maven-war-plugin.version>2.3</maven-war-plugin.version>
         <maven-release-plugin.version>3.0.0-M7</maven-release-plugin.version>
-        <maven-enforcer-plugin.version>3.4.1</maven-enforcer-plugin.version>
+        <maven-enforcer-plugin.version>3.6.2</maven-enforcer-plugin.version>
         <maven-resources-plugin.version>3.0.0</maven-resources-plugin.version>
+        <maven-antrun-plugin.version>3.1.0</maven-antrun-plugin.version>
+        <maven-assembly-plugin.version>2.4</maven-assembly-plugin.version>
+        <maven-clean-plugin.version>3.0.0</maven-clean-plugin.version>
+        <maven-gpg-plugin.version>3.2.8</maven-gpg-plugin.version>
+        <maven-javadoc-plugin.version>3.10.1</maven-javadoc-plugin.version>
+
         <!-- Default to compare-only mode; override-licenses-process enables updating root license files -->
         <skip.license.copy>true</skip.license.copy>
     </properties>
@@ -293,7 +316,7 @@
             <dependency>
                 <groupId>com.fasterxml.jackson.core</groupId>
                 <artifactId>jackson-annotations</artifactId>
-                <version>${jackson.version}</version>
+                <version>${jackson-annotations.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.fasterxml.jackson.datatype</groupId>
@@ -816,6 +839,33 @@
                     </exclusion>
                 </exclusions>
             </dependency>
+            <!-- align the WSS4J modules pulled transitively by CXF with the WSS4J version used above -->
+            <dependency>
+                <groupId>org.apache.wss4j</groupId>
+                <artifactId>wss4j-policy</artifactId>
+                <version>${wss4j-ws-security.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.wss4j</groupId>
+                <artifactId>wss4j-ws-security-stax</artifactId>
+                <version>${wss4j-ws-security.version}</version>
+                <exclusions>
+                    <exclusion>
+                        <groupId>org.bouncycastle</groupId>
+                        <artifactId>bcprov-jdk15on</artifactId>
+                    </exclusion>
+                </exclusions>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.wss4j</groupId>
+                <artifactId>wss4j-bindings</artifactId>
+                <version>${wss4j-ws-security.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.wss4j</groupId>
+                <artifactId>wss4j-ws-security-policy-stax</artifactId>
+                <version>${wss4j-ws-security.version}</version>
+            </dependency>
             <dependency>
                 <groupId>commons-beanutils</groupId>
                 <artifactId>commons-beanutils</artifactId>
@@ -917,6 +967,11 @@
                 <version>${jaxb-impl.version}</version>
             </dependency>
             <dependency>
+                <groupId>org.glassfish.jaxb</groupId>
+                <artifactId>jaxb-runtime</artifactId>
+                <version>${jaxb-runtime.version}</version>
+            </dependency>
+            <dependency>
                 <groupId>javax.xml.soap</groupId>
                 <artifactId>javax.xml.soap-api</artifactId>
                 <version>${javax.xml.soap-api.version}</version>
@@ -929,6 +984,12 @@
                 <groupId>eu.europa.ec.dynamic-discovery</groupId>
                 <artifactId>dynamic-discovery-client</artifactId>
                 <version>${dynamic.discovery.client.version}</version>
+            </dependency>
+            <!-- Pin transitive dependency of dynamic-discovery-client so its version is controlled by Domibus, not the client jar -->
+            <dependency>
+                <groupId>dnsjava</groupId>
+                <artifactId>dnsjava</artifactId>
+                <version>${dnsjava.version}</version>
             </dependency>
             <!-- End eDelivery SMP profile -->
 
@@ -1101,6 +1162,12 @@
                 <artifactId>mchange-commons-java</artifactId>
                 <version>${mchange-commons-java.version}</version>
             </dependency>
+            <!-- Added in order to fix CVE-2026-27830 and CVE-2026-55223, please remove after the quartz library is updated and does not bring the vulnerable transitive dependency to c3p0 versions < 0.14.2 -->
+            <dependency>
+                <groupId>com.mchange</groupId>
+                <artifactId>c3p0</artifactId>
+                <version>${c3p0.version}</version>
+            </dependency>
 
             <!-- Maven Enforcer -->
             <dependency>
@@ -1112,6 +1179,11 @@
                 <groupId>org.apache.maven</groupId>
                 <artifactId>maven-core</artifactId>
                 <version>${maven-core.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.codehaus.plexus</groupId>
+                <artifactId>plexus-utils</artifactId>
+                <version>${plexus-utils.version}</version>
             </dependency>
             <!-- Maven Enforcer -->
 
@@ -1151,6 +1223,11 @@
                 <artifactId>mockito-core</artifactId>
                 <version>${mockito.version}</version>
                 <scope>test</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.objenesis</groupId>
+                <artifactId>objenesis</artifactId>
+                <version>${objenesis.version}</version>
             </dependency>
 
             <dependency>
@@ -1193,9 +1270,42 @@
             </dependency>
             <dependency>
                 <groupId>com.github.tomakehurst</groupId>
-                <artifactId>wiremock</artifactId>
+                <artifactId>wiremock-jre8</artifactId>
                 <version>${wiremock.version}</version>
                 <scope>test</scope>
+            </dependency>
+            <!-- wiremock-jre8 transitive dependencies -->
+            <dependency>
+                <groupId>org.eclipse.jetty</groupId>
+                <artifactId>jetty-bom</artifactId>
+                <version>${jetty.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>com.jayway.jsonpath</groupId>
+                <artifactId>json-path</artifactId>
+                <version>${json-path.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>net.minidev</groupId>
+                <artifactId>json-smart</artifactId>
+                <version>${json-smart.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.xmlunit</groupId>
+                <artifactId>xmlunit-core</artifactId>
+                <version>${xmlunit.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.xmlunit</groupId>
+                <artifactId>xmlunit-legacy</artifactId>
+                <version>${xmlunit.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.xmlunit</groupId>
+                <artifactId>xmlunit-placeholders</artifactId>
+                <version>${xmlunit.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.github.jknack</groupId>
@@ -1236,7 +1346,7 @@
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-deploy-plugin</artifactId>
-                    <version>2.8.2</version>
+                    <version>${maven-deploy-plugin.version}</version>
                     <configuration>
                         <retryFailedDeploymentCount>3</retryFailedDeploymentCount>
                     </configuration>
@@ -1251,7 +1361,7 @@
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-war-plugin</artifactId>
-                    <version>2.3</version>
+                    <version>${maven-war-plugin.version}</version>
                     <configuration>
                         <failOnMissingWebXml>false</failOnMissingWebXml>
                         <warName>${project.artifactId}-${project.version}</warName>
@@ -1300,12 +1410,25 @@
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-clean-plugin</artifactId>
-                    <version>3.0.0</version>
+                    <version>${maven-clean-plugin.version}</version>
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-antrun-plugin</artifactId>
-                    <version>3.1.0</version>
+                    <version>${maven-antrun-plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-assembly-plugin</artifactId>
+                    <version>${maven-assembly-plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-gpg-plugin</artifactId>
+                    <version>${maven-gpg-plugin.version}</version>
+                    <configuration>
+                        <bestPractices>true</bestPractices>
+                    </configuration>
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
@@ -1328,7 +1451,7 @@
                 <plugin>
                     <groupId>org.sonarsource.scanner.maven</groupId>
                     <artifactId>sonar-maven-plugin</artifactId>
-                    <version>3.5.0.1254</version>
+                    <version>${sonar-maven-plugin.version}</version>
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
@@ -1399,7 +1522,7 @@
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-javadoc-plugin</artifactId>
-                    <version>3.10.1</version>
+                    <version>${maven-javadoc-plugin.version}</version>
                     <executions>
                         <execution>
                             <id>attach-javadocs</id>
@@ -1416,7 +1539,7 @@
                 <plugin>
                     <groupId>com.coderplus.maven.plugins</groupId>
                     <artifactId>copy-rename-maven-plugin</artifactId>
-                    <version>1.0.1</version>
+                    <version>${copy-rename-maven-plugin.version}</version>
                 </plugin>
                 <plugin>
                     <groupId>io.swagger.core.v3</groupId>
@@ -1432,8 +1555,6 @@
                     <groupId>org.codehaus.mojo</groupId>
                     <artifactId>license-maven-plugin</artifactId>
                     <version>${license-maven-plugin.version}</version>
-                    <!-- TODO: remove when license-maven plugin is updated and uses a higher version of velocity-tools( > 2.0),
-                    which does not bring the vulnerable struts-core 1.3.8 transitive dependency -->
                     <dependencies>
                         <dependency>
                             <groupId>org.apache.velocity</groupId>
@@ -1669,7 +1790,7 @@
                     <excludeTransitiveDependencies>true</excludeTransitiveDependencies>
                     <!--                            dynamic-discovery-client is ignored because of the SNAPSHOT version TODO 27/11/2024 5.2 : revert for release -->
                     <excludedArtifacts>
-                        dynamic-discovery-client|spring-test|h2|wiremock|mockito|junit-jupiter-api|domibus-msh-test-common
+                        dynamic-discovery-client|spring-test|h2|wiremock|wiremock-jre8|mockito|junit-jupiter-api|domibus-msh-test-common
                     </excludedArtifacts>
                     <excludedLicenses>
                         <excludedLicense>Unknown license</excludedLicense>
@@ -1679,7 +1800,7 @@
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>xml-maven-plugin</artifactId>
-                <version>1.1.0</version>
+                <version>${xml-maven-plugin.version}</version>
                 <inherited>false</inherited>
                 <executions>
                     <execution>

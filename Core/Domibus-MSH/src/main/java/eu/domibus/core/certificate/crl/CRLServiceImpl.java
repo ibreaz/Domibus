@@ -120,12 +120,12 @@ public class CRLServiceImpl implements CRLService {
         return false;
     }
 
-    private boolean isURLSupported(final String crlURL) {
+    protected boolean isURLSupported(final String crlURL) {
         if (!CRLUrlType.isURLSupported(crlURL)) {
             return false;
         }
         for (String crlProtocol : getSupportedCrlProtocols()) {
-            if (crlURL.toLowerCase().startsWith(crlProtocol)) {
+            if (crlURL.toLowerCase().startsWith(crlProtocol + ":")) { // for clarity: check if the URL starts with the protocol followed by ":", to avoid false positives (e.g. "http" in "https")
                 return true;
             }
         }

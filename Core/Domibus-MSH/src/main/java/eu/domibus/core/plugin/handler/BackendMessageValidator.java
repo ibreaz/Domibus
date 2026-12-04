@@ -8,6 +8,7 @@ import eu.domibus.common.model.configuration.Role;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.message.UserMessageLogDao;
+import eu.domibus.core.payload.PayloadIdValidator;
 import eu.domibus.core.payload.PayloadProfileValidator;
 import eu.domibus.core.pmode.validation.validators.MessagePropertyValidator;
 import eu.domibus.core.pmode.validation.validators.PropertyProfileValidator;
@@ -83,6 +84,9 @@ public class BackendMessageValidator {
 
     @Autowired
     private DomibusStringUtilImpl domibusStringUtil;
+
+    @Autowired
+    private PayloadIdValidator payloadIdValidator;
 
 
     /**
@@ -541,6 +545,7 @@ public class BackendMessageValidator {
         if(submission.getPayloads() == null){
             return;
         }
+        validateSubmissionPayloadIds(submission, mshRole);
         validateSubmissionAttachmentCount(submission, mshRole);
         for (Submission.Payload submissionPayload : submission.getPayloads()) {
             validateSubmissionPartInfoProperties(submissionPayload.getPayloadProperties(), mshRole);
@@ -581,6 +586,15 @@ public class BackendMessageValidator {
                     .message(PART_PROPERTY + DomibusStringUtilImpl.ERROR_MSG_STRING_LONGER_THAN_STRING_LENGTH_1024)
                     .mshRole(mshRole)
                     .build();
+        }
+    }
+
+    public void validateSubmissionPayloadIds(Submission submission, MSHRole mshRole) throws EbMS3Exception {
+        if (submission == null || submission.getPayloads() == null) {
+            return;
+        }
+        for (Submission.Payload payload : submission.getPayloads()) {
+            payloadIdValidator.validatePayloadId(payload.getContentId(), submission.getMessageId(), mshRole);
         }
     }
 }

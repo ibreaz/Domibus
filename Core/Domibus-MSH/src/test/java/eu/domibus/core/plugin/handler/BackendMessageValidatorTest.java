@@ -9,6 +9,7 @@ import eu.domibus.common.model.configuration.Party;
 import eu.domibus.common.model.configuration.Role;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.message.UserMessageLogDao;
+import eu.domibus.core.payload.PayloadIdValidator;
 import eu.domibus.core.payload.PayloadProfileValidator;
 import eu.domibus.core.pmode.validation.validators.MessagePropertyValidator;
 import eu.domibus.core.pmode.validation.validators.PropertyProfileValidator;
@@ -74,6 +75,9 @@ public class BackendMessageValidatorTest {
 
     @Injectable
     private DomibusStringUtilImpl domibusStringUtil;
+
+    @Injectable
+    private PayloadIdValidator payloadIdValidator;
 
     @Test
     public void validateMessageId() throws Exception {

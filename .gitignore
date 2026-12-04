@@ -44,3 +44,6 @@ dependency-reduced-pom.xml
 /.idea/
 /out/*
 **/.angular/cache/
+
+# Third-party artifacts seeded into the GitLab dependency-scanning job
+!.gitlab/m2-seed/**/*.jar

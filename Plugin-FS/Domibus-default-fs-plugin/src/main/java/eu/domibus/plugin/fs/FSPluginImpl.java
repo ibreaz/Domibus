@@ -204,7 +204,7 @@ public class FSPluginImpl extends AbstractBackendConnector<FSMessage, FSMessage>
              FileObject incomingFolderByMessageId = fsFilesManager.getEnsureChildFolder(incomingFolderByRecipient, messageIdFolder)) {
 
             //let's write the metadata file first
-            try (FileObject fileObject = incomingFolderByMessageId.resolveFile(FSSendMessagesService.METADATA_FILE_NAME);
+            try (FileObject fileObject = incomingFolderByMessageId.resolveFile(FSSendMessagesService.METADATA_FILE_NAME, NameScope.CHILD);
                  FileContent fileContent = fileObject.getContent()) {
 
                 writeMetadata(fileContent.getOutputStream(), fsMessage.getMetadata());
@@ -251,7 +251,7 @@ public class FSPluginImpl extends AbstractBackendConnector<FSMessage, FSMessage>
             String contentId = entry.getKey();
             String fileName = getFileName(contentId, fsPayload, incomingFolderByMessageId);
 
-            try (FileObject fileObject = incomingFolderByMessageId.resolveFile(fileName);
+            try (FileObject fileObject = incomingFolderByMessageId.resolveFile(sanitizeFileName(fileName), NameScope.CHILD);
                  FileContent fileContent = fileObject.getContent();
                  OutputStream outputStream = fileContent.getOutputStream()) {
                     dataHandler.writeTo(outputStream);
@@ -448,7 +448,7 @@ public class FSPluginImpl extends AbstractBackendConnector<FSMessage, FSMessage>
                     String baseName = targetFileMessage.getName().getBaseName();
                     String newName = fsFileNameHelper.stripStatusSuffix(baseName);
                     try (FileObject sentDirectory = fsFilesManager.getEnsureChildFolder(rootDir, sentDirectoryLocation);
-                         FileObject archivedFile = sentDirectory.resolveFile(newName)) {
+                         FileObject archivedFile = sentDirectory.resolveFile(newName, NameScope.CHILD)) {
 
                         fsFilesManager.moveFile(targetFileMessage, archivedFile);
 

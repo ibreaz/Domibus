@@ -128,8 +128,10 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
             } else {
                 try {
                     LOG.debug("[restoreFailedMessage]: Message [{}] adding lock", userMessage.getMessageId());
+                    String toPartyIdentifier = userMessage.getPartyInfo().getToParty();
+                    String pmodeKey = this.pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, true).getPmodeKey();
                     try {
-                        pullMessageService.addPullMessageLock(userMessage, userMessageLog);
+                        pullMessageService.addPullMessageLockInNewTransaction(userMessage, toPartyIdentifier, pmodeKey, userMessageLog);
                     } catch(DataIntegrityViolationException e) {
                         // Whenever a pull request for an expired pull messages arrives, the pull message is put into
                         // the SEND_FAILED status and its messaging lock has its message state updated to 'DEL'; if the user
@@ -143,12 +145,12 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
                         pullMessageService.deletePullMessageLock(userMessage.getMessageId());
 
                         LOG.debug("[restoreFailedMessage]: Message [{}] retry adding lock", userMessage.getMessageId());
-                        pullMessageService.addPullMessageLock(userMessage, userMessageLog);
+                        pullMessageService.addPullMessageLockInNewTransaction(userMessage, toPartyIdentifier, pmodeKey, userMessageLog);
                     }
                     LOG.businessInfo(BUS_MESSAGE_RESTORED_SUCCESS);
-                } catch (PModeException pModeException) {
+                } catch (EbMS3Exception exception) {
                     LOG.businessError(BUS_MESSAGE_RESTORED_FAILED);
-                    LOG.error("Error restoring user message to ready to pull [" + userMessage.getMessageId() + "]", pModeException);
+                    LOG.error("Error restoring user message to ready to pull [" + userMessage.getMessageId() + "]", exception);
                 }
             }
         } finally {

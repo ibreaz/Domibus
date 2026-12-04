@@ -69,6 +69,9 @@ public class UserMessageLogDefaultService implements UserMessageLogService {
         if (messageStatusEntity.getMessageStatus() == MessageStatus.READY_TO_PULL) {
             userMessageLog.setProcessingType(ProcessingType.PULL);
         }
+        if (messageStatusEntity.getMessageStatus() == MessageStatus.SEND_ENQUEUED) {
+            userMessageLog.setProcessingType(ProcessingType.PUSH);
+        }
 
         final MSHRoleEntity mshRoleEntity = mshRoleDao.findOrCreate(MSHRole.valueOf(mshRole));
         userMessageLog.setMshRole(mshRoleEntity);

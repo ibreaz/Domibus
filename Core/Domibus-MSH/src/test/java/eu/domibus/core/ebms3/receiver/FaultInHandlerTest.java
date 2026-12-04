@@ -2,6 +2,7 @@ package eu.domibus.core.ebms3.receiver;
 
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.common.ErrorCode;
+import eu.domibus.core.certificate.CertificateValidityPeriodFailureFinder;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.pmode.NoMatchingPModeFoundException;
 import org.apache.cxf.binding.soap.SoapFault;
@@ -9,12 +10,17 @@ import org.apache.cxf.common.i18n.Message;
 import org.apache.cxf.ws.policy.PolicyException;
 import org.apache.wss4j.common.ext.WSSecurityException;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import javax.xml.XMLConstants;
 import javax.xml.namespace.QName;
 import javax.xml.ws.WebServiceException;
+import java.security.cert.CertPathValidatorException;
 import java.security.cert.CertificateException;
+import java.security.cert.CertificateExpiredException;
+import java.security.cert.CertificateNotYetValidException;
 import java.util.MissingResourceException;
 import java.util.ResourceBundle;
 
@@ -26,7 +32,19 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 public class FaultInHandlerTest {
 
     public static final String MESSAGE_ID = "123";
+
+    /** What the sender is told when its certificate, or one of its chain, has expired or is not yet valid. */
+    private static final String CERTIFICATE_OUTSIDE_ITS_VALIDITY_PERIOD = "The certificate the message is signed with, or a certificate of its chain, has expired or is not yet valid";
+
     private FaultInHandler faultInHandler = new FaultInHandler();
+
+    /**
+     * The handler is built by hand: it is given the real collaborator that reads the failures of WSS4J.
+     */
+    @BeforeEach
+    void setTheCollaboratorThatReadsTheFailuresOfWss4j() {
+        ReflectionTestUtils.setField(faultInHandler, "certificateValidityPeriodFailureFinder", new CertificateValidityPeriodFailureFinder());
+    }
 
     @Test
     void testHandleFaultNullContext(){
@@ -82,6 +100,58 @@ public class FaultInHandlerTest {
     public void testGetEBMS3ExceptionWhenCauseIsWSSecurityExceptionOther(){
         WSSecurityException cause = new WSSecurityException(FAILURE);
         EbMS3Exception ebms3Exception = faultInHandler.getEBMS3Exception(new Exception(cause), MESSAGE_ID);
+        assertExceptionIsCorrect(new ExpectedFields(EBMS_0103, cause, cause.getMessage()), ebms3Exception);
+    }
+
+    /**
+     * WSS4J reports an expired certificate that is itself in the truststore as a failed check, like an invalid
+     * signature. The sender is told what is wrong with its certificate, under the error for a signature that could
+     * not be validated.
+     */
+    @Test
+    void expiredCertificateThatIsItselfTrustedIsReportedAsFailedAuthentication() {
+        WSSecurityException cause = new WSSecurityException(FAILED_CHECK, new CertificateExpiredException("NotAfter: Tue Dec 01 16:41:28 UTC 2026"), "invalidCert");
+
+        EbMS3Exception ebms3Exception = faultInHandler.getEBMS3Exception(new Exception(cause), MESSAGE_ID);
+
+        assertExceptionIsCorrect(new ExpectedFields(EBMS_0101, cause, CERTIFICATE_OUTSIDE_ITS_VALIDITY_PERIOD), ebms3Exception);
+    }
+
+    /**
+     * WSS4J reports an expired certificate that is trusted through its issuer as a failed certificate path, which is
+     * a general failure for it. The sender gets the same answer as when the certificate itself is trusted.
+     */
+    @Test
+    void expiredCertificateTrustedThroughItsIssuerIsReportedAsFailedAuthentication() {
+        CertPathValidatorException certificatePathFailure = new CertPathValidatorException("validity check failed",
+                new CertificateExpiredException("NotAfter: Tue Dec 01 16:41:28 UTC 2026"));
+        WSSecurityException cause = new WSSecurityException(FAILURE, certificatePathFailure, "certpath", new Object[]{certificatePathFailure.getMessage()});
+
+        EbMS3Exception ebms3Exception = faultInHandler.getEBMS3Exception(new Exception(cause), MESSAGE_ID);
+
+        assertExceptionIsCorrect(new ExpectedFields(EBMS_0101, cause, CERTIFICATE_OUTSIDE_ITS_VALIDITY_PERIOD), ebms3Exception);
+    }
+
+    @Test
+    void certificateThatIsNotYetValidIsReportedAsFailedAuthentication() {
+        WSSecurityException cause = new WSSecurityException(FAILED_CHECK, new CertificateNotYetValidException("NotBefore: Thu Dec 03 16:41:28 UTC 2026"), "invalidCert");
+
+        EbMS3Exception ebms3Exception = faultInHandler.getEBMS3Exception(new Exception(cause), MESSAGE_ID);
+
+        assertExceptionIsCorrect(new ExpectedFields(EBMS_0101, cause, CERTIFICATE_OUTSIDE_ITS_VALIDITY_PERIOD), ebms3Exception);
+    }
+
+    /**
+     * A certificate path that fails for a reason other than the validity period of a certificate keeps the error and
+     * the text of WSS4J.
+     */
+    @Test
+    void certificatePathThatFailsForAnotherReasonKeepsTheErrorOfWss4j() {
+        CertPathValidatorException certificatePathFailure = new CertPathValidatorException("Path does not chain with any of the trust anchors");
+        WSSecurityException cause = new WSSecurityException(FAILURE, certificatePathFailure, "certpath", new Object[]{certificatePathFailure.getMessage()});
+
+        EbMS3Exception ebms3Exception = faultInHandler.getEBMS3Exception(new Exception(cause), MESSAGE_ID);
+
         assertExceptionIsCorrect(new ExpectedFields(EBMS_0103, cause, cause.getMessage()), ebms3Exception);
     }
 

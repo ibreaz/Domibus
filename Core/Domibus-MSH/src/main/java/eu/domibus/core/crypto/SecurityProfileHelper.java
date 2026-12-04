@@ -35,11 +35,14 @@ public class SecurityProfileHelper {
     protected DomibusPropertyProvider domibusPropertyProvider;
     protected DomainContextProvider domainContextProvider;
 
-    public SecurityProfileHelper(SimpleKeystorePasswordCallback simpleKeystorePasswordCallback, MultiDomainCryptoService multiDomainCryptoService, DomibusPropertyProvider domibusPropertyProvider, DomainContextProvider domainContextProvider) {
+    protected MessageSecurityPartsParser messageSecurityPartsParser;
+
+    public SecurityProfileHelper(SimpleKeystorePasswordCallback simpleKeystorePasswordCallback, MultiDomainCryptoService multiDomainCryptoService, DomibusPropertyProvider domibusPropertyProvider, DomainContextProvider domainContextProvider, MessageSecurityPartsParser messageSecurityPartsParser) {
         this.simpleKeystorePasswordCallback = simpleKeystorePasswordCallback;
         this.multiDomainCryptoService = multiDomainCryptoService;
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.domainContextProvider = domainContextProvider;
+        this.messageSecurityPartsParser = messageSecurityPartsParser;
     }
 
     public boolean isSoapBodyEncryptionEnabled(final String encryptionParts) {
@@ -108,6 +111,18 @@ public class SecurityProfileHelper {
         return result;
     }
 
+    /**
+     * Returns the WS-Security configuration for an incoming message that is accepted without WS-Security, such as an
+     * ebMS error that the other access point returned unsigned: WSS4J requires no security action of it.
+     *
+     * @return the configuration to put on the incoming CXF message
+     */
+    public Map<String, Object> getIncomingSecurityConfigurationForUnsecuredMessageAsMap() {
+        Map<String, Object> result = new HashMap<>();
+        result.put(ConfigurationConstants.ACTION, getSecurityActions(false, false));
+        return result;
+    }
+
     public Map<String, Object> getOutgoingSecurityConfigurationAsMap(SecurityProfileConfiguration securityProfileConfiguration, boolean attachmentsOrSoapBodyPresent) {
         Map<String, Object> result = new HashMap<>();
 
@@ -123,7 +138,15 @@ public class SecurityProfileHelper {
 
             result.put(ConfigurationConstants.SIG_ALGO, securityProfileConfiguration.getSignatureOutSignatureAlgorithm());
             result.put(ConfigurationConstants.SIG_KEY_ID, securityProfileConfiguration.getSignatureOutKeyIdentifier());
-            result.put(ConfigurationConstants.SIGNATURE_PARTS, securityProfileConfiguration.getSignatureOutSignedParts());
+            // WSS4J signs the parts of both lists. They differ in what happens when a part is not in the message: WSS4J
+            // refuses to sign a message that lacks one of its SIGNATURE_PARTS, and skips a missing part of its
+            // OPTIONAL_SIGNATURE_PARTS. The SOAP body, the eb:Messaging header and the attachments are signed in every
+            // message, and a message without its body or its eb:Messaging header must not be sent. Any other
+            // configured SOAP header, such as the Split and Join MessageFragment header, is carried by some messages
+            // only, and is signed whenever the message carries it.
+            final String signedParts = securityProfileConfiguration.getSignatureOutSignedParts();
+            result.put(ConfigurationConstants.SIGNATURE_PARTS, messageSecurityPartsParser.getPartsOfEveryMessage(signedParts));
+            result.put(ConfigurationConstants.OPTIONAL_SIGNATURE_PARTS, messageSecurityPartsParser.getHeaderPartsOfSomeMessages(signedParts));
             result.put(ConfigurationConstants.SIG_DIGEST_ALGO, securityProfileConfiguration.getSignatureOutDigestAlgorithm());
             result.put(ConfigurationConstants.SIGNATURE_USER, securityProfileConfiguration.getSignaturePrivateKeyAlias());
             result.put(ConfigurationConstants.USER, securityProfileConfiguration.getSignaturePrivateKeyAlias());

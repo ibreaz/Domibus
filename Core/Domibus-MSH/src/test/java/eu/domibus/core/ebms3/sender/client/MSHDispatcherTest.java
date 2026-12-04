@@ -11,6 +11,7 @@ import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.Configuration;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.common.model.configuration.Security;
+import eu.domibus.core.certificate.CertificateValidityPeriodFailureFinder;
 import eu.domibus.core.crypto.SecurityProfileServiceImpl;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ehcache.IgnoreSizeOfWrapper;
@@ -32,6 +33,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -46,6 +48,8 @@ import javax.xml.ws.WebServiceException;
 import javax.xml.ws.soap.SOAPFaultException;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
+import java.security.cert.CertPathValidatorException;
+import java.security.cert.CertificateExpiredException;
 
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -72,6 +76,15 @@ public class MSHDispatcherTest {
     private static final String TC1ACTION = "tc1Action";
     private static final String OAE = "OAE";
     private static final String PUSH_TESTCASE1_TC1ACTION = "pushTestcase1tc1Action";
+
+    private static final String ENDPOINT = "http://localhost";
+
+    /** What is recorded for a message whose response is signed with an expired certificate. */
+    private static final String EXPIRED_CERTIFICATE_OF_THE_RESPONSE = "The certificate the response is signed with, or a certificate of its chain, "
+            + "has expired [NotAfter: Tue Dec 01 16:41:28 UTC 2026]";
+
+    private static final String RESPONSE_SIGNED_WITH_AN_EXPIRED_CERTIFICATE = EXPIRED_CERTIFICATE_OF_THE_RESPONSE
+            + ": the response from [" + ENDPOINT + "] cannot be accepted";
 
     @Mock
     PolicyService policyService;
@@ -126,6 +139,10 @@ public class MSHDispatcherTest {
 
     @Mock
     SecurityProfileProvider securityProfileProvider;
+
+    /** The real collaborator that reads the failures of WSS4J: what it finds decides the error of the dispatch. */
+    @Spy
+    CertificateValidityPeriodFailureFinder certificateValidityPeriodFailureFinder = new CertificateValidityPeriodFailureFinder();
 
     @InjectMocks
     MSHDispatcher mshDispatcher;
@@ -196,6 +213,106 @@ public class MSHDispatcherTest {
             Assertions.assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0005, ((EbMS3Exception) e).getEbMS3ErrorCode());
         }
 
+    }
+
+    /**
+     * WSS4J reports an expired certificate that is itself in the truststore as a failed check, like an invalid
+     * signature. The error recorded for the message names the cause and the date.
+     */
+    @Test
+    void responseSignedWithAnExpiredCertificateThatIsItselfTrustedIsRecordedAsSuch(@Mock final SOAPMessage requestSoapMessage,
+                                                                                   @Mock final Dispatch<SOAPMessage> dispatch,
+                                                                                   @Mock SOAPFault soapFault,
+                                                                                   @Mock SecurityProfileConfiguration securityProfileConfiguration) {
+        WSSecurityException expiredCertificate = new WSSecurityException(WSSecurityException.ErrorCode.FAILED_CHECK,
+                new CertificateExpiredException("NotAfter: Tue Dec 01 16:41:28 UTC 2026"), "invalidCert");
+
+        EbMS3Exception dispatchFailure = dispatchFailingWith(expiredCertificate, requestSoapMessage, dispatch, soapFault, securityProfileConfiguration);
+
+        Assertions.assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0101, dispatchFailure.getEbMS3ErrorCode());
+        Assertions.assertEquals(RESPONSE_SIGNED_WITH_AN_EXPIRED_CERTIFICATE, dispatchFailure.getErrorDetail());
+    }
+
+    /**
+     * WSS4J reports an expired certificate that is trusted through its issuer as a failed certificate path. The error
+     * recorded for the message is the same as when the certificate itself is trusted.
+     */
+    @Test
+    void responseSignedWithAnExpiredCertificateTrustedThroughItsIssuerIsRecordedAsSuch(@Mock final SOAPMessage requestSoapMessage,
+                                                                                       @Mock final Dispatch<SOAPMessage> dispatch,
+                                                                                       @Mock SOAPFault soapFault,
+                                                                                       @Mock SecurityProfileConfiguration securityProfileConfiguration) {
+        CertPathValidatorException certificatePathFailure = new CertPathValidatorException("validity check failed",
+                new CertificateExpiredException("NotAfter: Tue Dec 01 16:41:28 UTC 2026"));
+        WSSecurityException expiredCertificate = new WSSecurityException(WSSecurityException.ErrorCode.FAILURE,
+                certificatePathFailure, "certpath", new Object[]{certificatePathFailure.getMessage()});
+
+        EbMS3Exception dispatchFailure = dispatchFailingWith(expiredCertificate, requestSoapMessage, dispatch, soapFault, securityProfileConfiguration);
+
+        Assertions.assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0101, dispatchFailure.getEbMS3ErrorCode());
+        Assertions.assertEquals(RESPONSE_SIGNED_WITH_AN_EXPIRED_CERTIFICATE, dispatchFailure.getErrorDetail());
+    }
+
+    /**
+     * The detail of an error is stored shortened to 255 characters, and the address of an endpoint can be longer than
+     * that. The cause and the date come first, so that they are what is kept.
+     */
+    @Test
+    void expiredCertificateIsStillNamedInTheRecordedErrorWhenTheEndpointIsLong(@Mock final SOAPMessage requestSoapMessage,
+                                                                               @Mock final Dispatch<SOAPMessage> dispatch,
+                                                                               @Mock SOAPFault soapFault,
+                                                                               @Mock SecurityProfileConfiguration securityProfileConfiguration) {
+        final String longEndpoint = "https://access-point.example.org/" + "a-long-path-segment/".repeat(15) + "domibus/services/msh";
+        WSSecurityException expiredCertificate = new WSSecurityException(WSSecurityException.ErrorCode.FAILED_CHECK,
+                new CertificateExpiredException("NotAfter: Tue Dec 01 16:41:28 UTC 2026"), "invalidCert");
+
+        EbMS3Exception dispatchFailure = dispatchFailingWith(expiredCertificate, longEndpoint, requestSoapMessage, dispatch, soapFault, securityProfileConfiguration);
+
+        Assertions.assertTrue(longEndpoint.length() > 255, "The endpoint of this test must be longer than what is stored of the detail");
+        Assertions.assertTrue(dispatchFailure.getErrorDetail().startsWith(EXPIRED_CERTIFICATE_OF_THE_RESPONSE),
+                "The recorded detail must still say that the certificate has expired, and when: " + dispatchFailure.getErrorDetail());
+    }
+
+    /**
+     * A response that WSS4J rejects for another reason keeps the general security error.
+     */
+    @Test
+    void responseRejectedByWss4jForAnotherReasonKeepsTheGeneralSecurityError(@Mock final SOAPMessage requestSoapMessage,
+                                                                             @Mock final Dispatch<SOAPMessage> dispatch,
+                                                                             @Mock SOAPFault soapFault,
+                                                                             @Mock SecurityProfileConfiguration securityProfileConfiguration) {
+        WSSecurityException invalidSignature = new WSSecurityException(WSSecurityException.ErrorCode.FAILED_CHECK);
+
+        EbMS3Exception dispatchFailure = dispatchFailingWith(invalidSignature, requestSoapMessage, dispatch, soapFault, securityProfileConfiguration);
+
+        Assertions.assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0103, dispatchFailure.getEbMS3ErrorCode());
+        Assertions.assertEquals("Security Error dispatching message to " + ENDPOINT, dispatchFailure.getErrorDetail());
+    }
+
+    /**
+     * Dispatches a message whose response WSS4J rejects with the given failure, the way the CXF client reports it: a
+     * SOAP fault exception caused by a CXF fault that is caused by the failure of WSS4J.
+     *
+     * @return what the dispatch failed with
+     */
+    private EbMS3Exception dispatchFailingWith(WSSecurityException wsSecurityException, SOAPMessage requestSoapMessage, Dispatch<SOAPMessage> dispatch,
+                                               SOAPFault soapFault, SecurityProfileConfiguration securityProfileConfiguration) {
+        return dispatchFailingWith(wsSecurityException, ENDPOINT, requestSoapMessage, dispatch, soapFault, securityProfileConfiguration);
+    }
+
+    private EbMS3Exception dispatchFailingWith(WSSecurityException wsSecurityException, String endpoint, SOAPMessage requestSoapMessage, Dispatch<SOAPMessage> dispatch,
+                                               SOAPFault soapFault, SecurityProfileConfiguration securityProfileConfiguration) {
+        final String pModeKey = "myPmodeKey";
+        final Domain domain = new Domain("default", "Default");
+        when(domainContextProvider.getCurrentDomain()).thenReturn(domain);
+        when(dispatchClientProvider.getClient(domain.getCode(), endpoint, false, securityProfileConfiguration, pModeKey, false))
+                .thenReturn(new IgnoreSizeOfWrapper<>(dispatch));
+        SOAPFaultException responseRejected = new SOAPFaultException(soapFault);
+        responseRejected.initCause(new SoapFault(wsSecurityException.getMessage(), wsSecurityException, null));
+        when(dispatch.invoke(requestSoapMessage)).thenThrow(responseRejected);
+
+        return Assertions.assertThrows(EbMS3Exception.class,
+                () -> mshDispatcher.dispatch(requestSoapMessage, endpoint, false, securityProfileConfiguration, legConfiguration, pModeKey));
     }
 
     @Disabled //TODO: to be fixed with EDELIVERY-11863

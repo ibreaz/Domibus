@@ -2,14 +2,25 @@ package eu.domibus.core.ebms3.receiver.interceptor;
 
 import eu.domibus.api.model.MessageType;
 import eu.domibus.api.pki.CertificateService;
+import eu.domibus.core.certificate.CertificateExchangeType;
 import eu.domibus.core.crypto.Wss4JMultiDomainCryptoProvider;
-import eu.domibus.core.ebms3.receiver.token.BinarySecurityTokenReference;
-import eu.domibus.core.ebms3.receiver.token.TokenReferenceExtractor;
 import eu.domibus.core.ebms3.sender.interceptor.SoapInterceptorTest;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.test.common.PKIUtil;
 import eu.domibus.test.common.SoapSampleUtil;
 import org.apache.cxf.binding.soap.SoapMessage;
+import org.apache.cxf.binding.soap.interceptor.AbstractSoapInterceptor;
+import org.apache.cxf.interceptor.Fault;
+import org.apache.cxf.interceptor.Interceptor;
+import org.apache.cxf.message.Message;
+import org.apache.cxf.phase.Phase;
+import org.apache.cxf.phase.PhaseInterceptorChain;
+import org.apache.cxf.bus.managers.PhaseManagerImpl;
+import org.apache.cxf.staxutils.StaxUtils;
+import org.apache.cxf.ws.security.wss4j.WSS4JInInterceptor;
+import org.apache.wss4j.dom.WSConstants;
+import org.apache.wss4j.dom.engine.WSSecurityEngineResult;
+import org.apache.wss4j.dom.str.STRParser;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -17,17 +28,18 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.w3c.dom.Document;
-import org.w3c.dom.Element;
 
 import javax.xml.bind.JAXBContext;
-import javax.xml.soap.SOAPException;
 import java.io.IOException;
+import java.io.StringReader;
 import java.math.BigInteger;
 import java.security.cert.Certificate;
 import java.security.cert.X509Certificate;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 
@@ -35,7 +47,6 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_SENDER_CERTIFICATE_VALIDATION_ONRECEIVING;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_SENDER_TRUST_DYNAMIC_RECEIVER_VALIDATION_EXPRESSION;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_SENDER_TRUST_VALIDATION_ONRECEIVING;
-import static eu.domibus.core.ebms3.receiver.interceptor.TrustSenderInterceptor.X_509_V_3;
 import static org.apache.wss4j.common.ConfigurationConstants.SIG_SUBJECT_CERT_CONSTRAINTS;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
@@ -55,7 +66,7 @@ public class TrustSenderInterceptorTest extends SoapInterceptorTest {
     protected JAXBContext jaxbContextEBMS;
 
     @Mock
-    TokenReferenceExtractor tokenReferenceExtractor;
+    VerifiedSecurityResultsProvider verifiedSecurityResultsProvider;
 
     @Mock
     Wss4JMultiDomainCryptoProvider wss4JMultiDomainCryptoProvider;
@@ -72,76 +83,208 @@ public class TrustSenderInterceptorTest extends SoapInterceptorTest {
 
     private static final String SENDER_PARTY_NAME = "domibus-blue";
 
+    private static final String MESSAGE_ID = "message-id";
+
+    private static final String SERIALIZED_CHAIN = "serialized-certificate-chain";
+
+    /**
+     * Before WSS4J has verified the signature, the interceptor neither validates nor publishes any certificate: it only
+     * schedules the validation for later in the chain.
+     */
     @Test
-    public void testHandleMessageBinaryToken() throws Exception {
-        Document doc = readDocument("dataset/as4/SoapRequestBinaryToken.xml");
-        Element securityHeader = mock(Element.class);
-        BinarySecurityTokenReference binarySecurityTokenReference = mock(BinarySecurityTokenReference.class);
-        X509Certificate x509Certificate = mock(X509Certificate.class);
-        when(tokenReferenceExtractor.extractTokenReference(any())).thenReturn(binarySecurityTokenReference);
-        when(binarySecurityTokenReference.getUri()).thenReturn("#X509-99bde7b7-932f-4dbd-82dd-3539ba51791b");
-        when(binarySecurityTokenReference.getValueType()).thenReturn("http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-x509-token-profile-1.0#" + X_509_V_3);
-        when(certificateService.extractLeafCertificateFromChain(anyList())).thenReturn(x509Certificate);
-        testHandleMessage(doc);
+    public void testHandleMessageSchedulesTheCertificateValidation() throws Exception {
+        SoapMessage soapMessage = getSoapMessageForDom(readDocument("dataset/as4/SoapRequestBinaryToken.xml"));
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_TRUST_VALIDATION_ONRECEIVING)).thenReturn(true);
+
+        trustSenderInterceptor.handleMessage(soapMessage);
+
+        Assertions.assertTrue(isCertificateValidationScheduled(soapMessage), "The certificate validation should be scheduled for after WSS4J");
+        Assertions.assertNull(soapMessage.get(CertificateExchangeType.getValue()), "No certificate should be published before WSS4J has verified the signature");
+        verify(certificateService, never()).isCertificateChainValid(anyList());
+        verifyNoInteractions(verifiedSecurityResultsProvider);
+    }
+
+    /**
+     * Whether a message is secured is not decided before WSS4J has processed it, on a reading of the envelope that can
+     * differ from the one of WSS4J: the validation is scheduled also when no security header is found in the envelope,
+     * and nothing is published about the security of the message yet.
+     */
+    @Test
+    public void testHandleMessageSchedulesTheCertificateValidationForAnEnvelopeWithoutSecurityHeader() throws Exception {
+        Document envelopeWithoutSecurityHeader = StaxUtils.read(new StringReader(
+                "<env:Envelope xmlns:env=\"http://www.w3.org/2003/05/soap-envelope\"><env:Header/><env:Body/></env:Envelope>"));
+        SoapMessage soapMessage = getSoapMessageForDom(envelopeWithoutSecurityHeader);
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_TRUST_VALIDATION_ONRECEIVING)).thenReturn(true);
+
+        trustSenderInterceptor.handleMessage(soapMessage);
+
+        Assertions.assertTrue(isCertificateValidationScheduled(soapMessage), "The certificate validation should be scheduled for after WSS4J");
+        Assertions.assertNull(soapMessage.get(CertificateExchangeType.getKey()), "Whether the message is secured must not be decided before WSS4J has processed it");
+        verifyNoInteractions(verifiedSecurityResultsProvider);
+    }
+
+    /**
+     * Runs the real CXF chain with a stand-in for WSS4J: whatever the order in which the two interceptors are added,
+     * the certificate is validated and published only after WSS4J has run.
+     */
+    @Test
+    public void testCertificateValidationRunsAfterWss4j() throws Exception {
+        assertCertificateIsPublishedAfterWss4j(true);
+        assertCertificateIsPublishedAfterWss4j(false);
+    }
+
+    private void assertCertificateIsPublishedAfterWss4j(boolean trustSenderInterceptorAddedFirst) throws Exception {
+        SoapMessage soapMessage = getSoapMessageForDom(readDocument("dataset/as4/SoapRequestBinaryToken.xml"));
+        PhaseInterceptorChain interceptorChain = new PhaseInterceptorChain(new PhaseManagerImpl().getInPhases());
+        soapMessage.setInterceptorChain(interceptorChain);
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_TRUST_VALIDATION_ONRECEIVING)).thenReturn(true);
+        final X509Certificate certificate = pkiUtil.createCertificate(BigInteger.ONE, null);
+        final WSSecurityEngineResult signatureResult = new WSSecurityEngineResult(WSConstants.SIGN);
+        final List<String> events = new ArrayList<>();
+        // stands in for WSS4JInInterceptor: same id and phase; "verifies" the signature when it runs
+        AbstractSoapInterceptor wss4jStandIn = new AbstractSoapInterceptor(WSS4JInInterceptor.class.getName(), Phase.PRE_PROTOCOL) {
+            @Override
+            public void handleMessage(SoapMessage message) throws Fault {
+                events.add("wss4j");
+                when(verifiedSecurityResultsProvider.getVerifiedSignatureResults(message)).thenReturn(Collections.singletonList(signatureResult));
+                when(verifiedSecurityResultsProvider.getSigningCertificateChain(signatureResult)).thenReturn(Collections.singletonList(certificate));
+            }
+        };
+        when(certificateService.serializeCertificateChainIntoPemFormat(anyList())).thenAnswer(invocation -> {
+            events.add("certificate published");
+            return SERIALIZED_CHAIN;
+        });
+
+        if (trustSenderInterceptorAddedFirst) {
+            interceptorChain.add(trustSenderInterceptor);
+            interceptorChain.add(wss4jStandIn);
+        } else {
+            interceptorChain.add(wss4jStandIn);
+            interceptorChain.add(trustSenderInterceptor);
+        }
+        interceptorChain.doIntercept(soapMessage);
+
+        Assertions.assertEquals(Arrays.asList("wss4j", "certificate published"), events,
+                "The sender certificate must be published only after WSS4J has verified the signature");
+        Assertions.assertEquals(SERIALIZED_CHAIN, soapMessage.get(CertificateExchangeType.getValue()));
+    }
+
+    @Test
+    public void testValidateVerifiedSenderCertificatePublishesTheVerifiedChain() throws Exception {
+        SoapMessage soapMessage = getSoapMessageForDom(readDocument("dataset/as4/SoapRequestBinaryToken.xml"));
+        final X509Certificate certificate = pkiUtil.createCertificate(BigInteger.ONE, null);
+        final WSSecurityEngineResult signatureResult = verifiedSignature(soapMessage, certificate);
+        signatureResult.put(WSSecurityEngineResult.TAG_X509_REFERENCE_TYPE, STRParser.REFERENCE_TYPE.DIRECT_REF);
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_VALIDATION_ONRECEIVING)).thenReturn(true);
+        when(certificateService.isCertificateChainValid(Collections.singletonList(certificate))).thenReturn(true);
+        when(certificateService.serializeCertificateChainIntoPemFormat(Collections.singletonList(certificate))).thenReturn(SERIALIZED_CHAIN);
+
+        trustSenderInterceptor.validateVerifiedSenderCertificate(soapMessage, SENDER_PARTY_NAME, false, MESSAGE_ID);
+
+        Assertions.assertEquals(SERIALIZED_CHAIN, soapMessage.get(CertificateExchangeType.getValue()),
+                "The chain WSS4J verified the signature with should be published for the authorization");
+        Assertions.assertEquals(CertificateExchangeType.BINARY_SECURITY_TOKEN.name(), soapMessage.get(CertificateExchangeType.getKey()));
+        verify(certificateService).isCertificateChainValid(Collections.singletonList(certificate));
+    }
+
+    @Test
+    public void testValidateVerifiedSenderCertificateForOtherReferenceTypes() throws Exception {
+        SoapMessage soapMessage = getSoapMessageForDom(readDocument("dataset/as4/SoapRequestBinaryToken.xml"));
+        final X509Certificate certificate = pkiUtil.createCertificate(BigInteger.ONE, null);
+        final WSSecurityEngineResult signatureResult = verifiedSignature(soapMessage, certificate);
+        signatureResult.put(WSSecurityEngineResult.TAG_X509_REFERENCE_TYPE, STRParser.REFERENCE_TYPE.ISSUER_SERIAL);
+        when(certificateService.serializeCertificateChainIntoPemFormat(anyList())).thenReturn(SERIALIZED_CHAIN);
+
+        trustSenderInterceptor.validateVerifiedSenderCertificate(soapMessage, SENDER_PARTY_NAME, false, MESSAGE_ID);
+
+        Assertions.assertEquals(CertificateExchangeType.KEY_INFO.name(), soapMessage.get(CertificateExchangeType.getKey()));
     }
 
     @Test
     void testSenderTrustFault() throws Exception {
-        Document doc = readDocument("dataset/as4/SoapRequestBinaryToken.xml");
-        Element securityHeader = mock(Element.class);
-        BinarySecurityTokenReference binarySecurityTokenReference = mock(BinarySecurityTokenReference.class);
-        X509Certificate x509Certificate = mock(X509Certificate.class);
-        when(tokenReferenceExtractor.extractTokenReference(any())).thenReturn(binarySecurityTokenReference);
-        when(binarySecurityTokenReference.getUri()).thenReturn("#X509-99bde7b7-932f-4dbd-82dd-3539ba51791b");
-        when(binarySecurityTokenReference.getValueType()).thenReturn("http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-x509-token-profile-1.0#" + X_509_V_3);
+        SoapMessage soapMessage = getSoapMessageForDom(readDocument("dataset/as4/SoapRequestBinaryToken.xml"));
+        final X509Certificate certificate = pkiUtil.createCertificate(BigInteger.ONE, null);
+        verifiedSignature(soapMessage, certificate);
         when(certificateService.isCertificateChainValid(anyList())).thenReturn(false);
         when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_VALIDATION_ONRECEIVING)).thenReturn(true);
-        when(certificateService.extractLeafCertificateFromChain(anyList())).thenReturn(x509Certificate);
-        Assertions.assertThrows(org.apache.cxf.interceptor.Fault.class, () -> testHandleMessage(doc));
+
+        Assertions.assertThrows(Fault.class,
+                () -> trustSenderInterceptor.validateVerifiedSenderCertificate(soapMessage, SENDER_PARTY_NAME, false, MESSAGE_ID));
     }
 
     @Test
     public void testSenderTrustNoSenderVerification() throws Exception {
-        Document doc = readDocument("dataset/as4/SoapRequestBinaryToken.xml");
-        Element securityHeader = mock(Element.class);
-        BinarySecurityTokenReference binarySecurityTokenReference = mock(BinarySecurityTokenReference.class);
-        X509Certificate x509Certificate = mock(X509Certificate.class);
-        when(tokenReferenceExtractor.extractTokenReference(any())).thenReturn(binarySecurityTokenReference);
-        when(binarySecurityTokenReference.getUri()).thenReturn("#X509-99bde7b7-932f-4dbd-82dd-3539ba51791b");
-        when(binarySecurityTokenReference.getValueType()).thenReturn("http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-x509-token-profile-1.0#" + X_509_V_3);
+        SoapMessage soapMessage = getSoapMessageForDom(readDocument("dataset/as4/SoapRequestBinaryToken.xml"));
+        final X509Certificate certificate = pkiUtil.createCertificate(BigInteger.ONE, null);
+        verifiedSignature(soapMessage, certificate);
         when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_VALIDATION_ONRECEIVING)).thenReturn(false);
-        when(certificateService.extractLeafCertificateFromChain(anyList())).thenReturn(x509Certificate);
-        testHandleMessage(doc);
+        when(certificateService.serializeCertificateChainIntoPemFormat(anyList())).thenReturn(SERIALIZED_CHAIN);
+
+        trustSenderInterceptor.validateVerifiedSenderCertificate(soapMessage, SENDER_PARTY_NAME, false, MESSAGE_ID);
+
+        verify(certificateService, never()).isCertificateChainValid(anyList());
+        Assertions.assertEquals(SERIALIZED_CHAIN, soapMessage.get(CertificateExchangeType.getValue()),
+                "The verified chain is still published for the authorization when its validation is disabled");
+    }
+
+    /**
+     * A message is without security when WSS4J verified no signature for it, whatever its envelope looks like: there is
+     * then no sender certificate to validate or to publish, and the message is published as one without security, whose
+     * sender is not authorized. Whether a message may come without a signature is not decided here.
+     */
+    @Test
+    public void testValidateVerifiedSenderCertificateWithoutVerifiedSignaturePublishesAMessageWithoutSecurity() throws Exception {
+        SoapMessage soapMessage = getSoapMessageForDom(readDocument("dataset/as4/SoapRequestBinaryToken.xml"));
+        when(verifiedSecurityResultsProvider.getVerifiedSignatureResults(soapMessage)).thenReturn(Collections.emptyList());
+
+        trustSenderInterceptor.validateVerifiedSenderCertificate(soapMessage, SENDER_PARTY_NAME, false, MESSAGE_ID);
+
+        Assertions.assertEquals(CertificateExchangeType.NONE.name(), soapMessage.get(CertificateExchangeType.getKey()));
+        Assertions.assertNull(soapMessage.get(CertificateExchangeType.getValue()));
         verify(certificateService, never()).isCertificateChainValid(anyList());
     }
 
     @Test
-    public void testGetCertificateFromBinarySecurityTokenX509v3() throws Exception {
-        BinarySecurityTokenReference binarySecurityTokenReference = mock(BinarySecurityTokenReference.class);
-        when(binarySecurityTokenReference.getUri()).thenReturn("#X509-9973d6a2-7819-4de2-a3d2-1bbdb2506df8");
-        when(binarySecurityTokenReference.getValueType()).thenReturn("http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-x509-token-profile-1.0#" + X_509_V_3);
-        Document doc = readDocument("dataset/as4/RawXMLMessageWithSpaces.xml");
-        final List<? extends Certificate> xc = trustSenderInterceptor.getCertificateFromBinarySecurityToken(doc.getDocumentElement(), binarySecurityTokenReference);
-        Assertions.assertNotNull(xc.get(0));
-        Assertions.assertNotNull(((X509Certificate) xc.get(0)).getIssuerDN());
+    public void testValidateVerifiedSenderCertificateWithMoreThanOneVerifiedSignature() throws Exception {
+        SoapMessage soapMessage = getSoapMessageForDom(readDocument("dataset/as4/SoapRequestBinaryToken.xml"));
+        final WSSecurityEngineResult firstSignatureResult = new WSSecurityEngineResult(WSConstants.SIGN);
+        final WSSecurityEngineResult secondSignatureResult = new WSSecurityEngineResult(WSConstants.SIGN);
+        when(verifiedSecurityResultsProvider.getVerifiedSignatureResults(soapMessage)).thenReturn(Arrays.asList(firstSignatureResult, secondSignatureResult));
+
+        Assertions.assertThrows(Fault.class,
+                () -> trustSenderInterceptor.validateVerifiedSenderCertificate(soapMessage, SENDER_PARTY_NAME, false, MESSAGE_ID));
+        Assertions.assertNull(soapMessage.get(CertificateExchangeType.getValue()));
     }
 
     @Test
-    public void testGetCertificateFromBinarySecurityTokenX509PKIPathv1() throws Exception {
-        BinarySecurityTokenReference binarySecurityTokenReference = mock(BinarySecurityTokenReference.class);
-        when(binarySecurityTokenReference.getUri()).thenReturn("#X509-9973d6a2-7819-4de2-a3d2-1bbdb2506df8");
-        when(binarySecurityTokenReference.getValueType()).thenReturn("http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-x509-token-profile-1.0#X509PKIPathv1");
-        Document doc = readDocument("dataset/as4/RawXMLMessageWithSpacesAndPkiPath.xml");
-        final List<? extends Certificate> certificateFromBinarySecurityToken = trustSenderInterceptor.getCertificateFromBinarySecurityToken(doc.getDocumentElement(), binarySecurityTokenReference);
-        Assertions.assertNotNull(certificateFromBinarySecurityToken.get(0));
-        Assertions.assertNotNull(((X509Certificate) certificateFromBinarySecurityToken.get(0)).getIssuerDN());
+    public void testValidateVerifiedSenderCertificateWhenSignatureWasNotMadeWithACertificate() throws Exception {
+        SoapMessage soapMessage = getSoapMessageForDom(readDocument("dataset/as4/SoapRequestBinaryToken.xml"));
+        final WSSecurityEngineResult signatureResult = new WSSecurityEngineResult(WSConstants.SIGN);
+        when(verifiedSecurityResultsProvider.getVerifiedSignatureResults(soapMessage)).thenReturn(Collections.singletonList(signatureResult));
+        when(verifiedSecurityResultsProvider.getSigningCertificateChain(signatureResult)).thenReturn(Collections.emptyList());
+
+        Assertions.assertThrows(Fault.class,
+                () -> trustSenderInterceptor.validateVerifiedSenderCertificate(soapMessage, SENDER_PARTY_NAME, false, MESSAGE_ID));
+        Assertions.assertNull(soapMessage.get(CertificateExchangeType.getValue()));
     }
 
+    /**
+     * Makes WSS4J's results for the message be one verified signature made with the given certificate.
+     */
+    private WSSecurityEngineResult verifiedSignature(SoapMessage soapMessage, X509Certificate certificate) {
+        final WSSecurityEngineResult signatureResult = new WSSecurityEngineResult(WSConstants.SIGN);
+        when(verifiedSecurityResultsProvider.getVerifiedSignatureResults(soapMessage)).thenReturn(Collections.singletonList(signatureResult));
+        when(verifiedSecurityResultsProvider.getSigningCertificateChain(signatureResult)).thenReturn(Collections.singletonList(certificate));
+        return signatureResult;
+    }
 
-    protected void testHandleMessage(Document doc) throws SOAPException {
-        SoapMessage soapMessage = getSoapMessageForDom(doc);
-        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_TRUST_VALIDATION_ONRECEIVING)).thenReturn(true);
-        trustSenderInterceptor.handleMessage(soapMessage);
+    private boolean isCertificateValidationScheduled(SoapMessage soapMessage) {
+        for (Interceptor<? extends Message> interceptor : soapMessage.getInterceptorChain()) {
+            if (interceptor instanceof TrustSenderInterceptor.VerifiedSenderCertificateInterceptor) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Test

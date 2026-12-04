@@ -4,12 +4,15 @@ import eu.domibus.api.ebms3.model.*;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.security.SecurityProfile;
+import eu.domibus.api.security.SecurityProfileConfiguration;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.core.crypto.SecurityProfileHelper;
 import eu.domibus.core.crypto.SecurityProfileProviderImpl;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.mapper.Ebms3Converter;
 import eu.domibus.core.ebms3.receiver.interceptor.HeaderLoggingInterceptor;
+import eu.domibus.core.ebms3.receiver.leg.LegConfigurationExtractor;
 import eu.domibus.core.ebms3.receiver.leg.ServerInMessageLegConfigurationFactory;
 import eu.domibus.core.message.SoapEnvelopeValidator;
 import eu.domibus.core.message.SoapService;
@@ -34,7 +37,12 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.isA;
 import static org.mockito.Mockito.when;
 
 /**
@@ -81,6 +89,9 @@ public class SetPolicyInServerInterceptorTest {
     EncryptionPartsValidator encryptionPartsValidator;
     @Mock
     PayloadIdValidator payloadIdValidator;
+
+    @Mock
+    VerifiedSecurityPartsValidator verifiedSecurityPartsValidator;
 
     @BeforeEach
     public void setUp() {
@@ -146,6 +157,37 @@ public class SetPolicyInServerInterceptorTest {
         Assertions.assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0010, ((EbMS3Exception) fault.getCause()).getEbMS3ErrorCode());
 
         Mockito.verify(payloadIdValidator).validatePayloadId("cid:../traversal", "messageId", MSHRole.RECEIVING);
+    }
+
+    /**
+     * The checks made before WSS4J only reject malformed messages early: for a message that passes them, the interceptor
+     * schedules the validation of the parts WSS4J will have verified and decrypted.
+     */
+    @Test
+    public void testHandleMessage_schedulesTheVerifiedSecurityPartsValidation() throws Exception {
+        Ebms3MessagingWithSecurityProfileMetadata metadata = Mockito.mock(Ebms3MessagingWithSecurityProfileMetadata.class);
+        InterceptorChain interceptorChain = Mockito.mock(InterceptorChain.class);
+        SoapMessage soapMessage = new SoapMessage(new MessageImpl());
+        soapMessage.setInterceptorChain(interceptorChain);
+        soapMessage.setExchange(new org.apache.cxf.message.ExchangeImpl());
+        soapMessage.setContent(InputStream.class, new ByteArrayInputStream("<soap/>".getBytes(StandardCharsets.UTF_8)));
+        Ebms3Messaging ebms3Messaging = createMessaging("cid:message");
+        LegConfigurationExtractor legConfigurationExtractor = Mockito.mock(LegConfigurationExtractor.class);
+        SecurityProfile securityProfile = Mockito.mock(SecurityProfile.class);
+        SecurityProfileConfiguration securityProfileConfiguration = new SecurityProfileConfiguration();
+
+        when(soapService.getSoapEnvelope(soapMessage)).thenReturn(null);
+        when(soapService.getMessageWithSecurityProfileMetadata(any())).thenReturn(metadata);
+        when(metadata.getEbms3Messaging()).thenReturn(ebms3Messaging);
+        when(serverInMessageLegConfigurationFactory.getConfigurationExtractor(soapMessage, ebms3Messaging)).thenReturn(legConfigurationExtractor);
+        when(securityProfileProvider.determineSecurityProfile(any())).thenReturn(securityProfile);
+        when(securityProfile.getCode()).thenReturn("RSA");
+        when(securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault("RSA")).thenReturn(securityProfileConfiguration);
+
+        setPolicyInServerInterceptor.handleMessage(soapMessage);
+
+        Mockito.verify(interceptorChain).add(wss4JInInterceptor);
+        Mockito.verify(interceptorChain).add(isA(VerifiedSecurityPartsInterceptor.class));
     }
 
     private Ebms3Messaging createMessaging(String... hrefs) {

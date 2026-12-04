@@ -55,32 +55,32 @@ public class NonRepudiationCheckerImplTest {
 
     @Test
     public void testGetNonRepudiationNodeListFromRequest() throws Exception {
-        final List<String> referencesFromSecurityHeader = getNonRepudiationNodeListFromRequest("dataset/as4/MSHAS4Request.xml");
-        assertEquals(referencesFromSecurityHeader.size(), 6);
+        final List<SignatureReference> referencesFromSecurityHeader = getNonRepudiationNodeListFromRequest("dataset/as4/MSHAS4Request.xml");
+        assertEquals(referencesFromSecurityHeader.size(), 3);
     }
 
     @Test
     public void testGetNonRepudiationNodeListFromResponse() throws Exception {
-        final List<String> referencesFromNonRepudiationInformation = getNonRepudiationListFromResponse("dataset/as4/MSHAS4Response.xml");
-        assertEquals(referencesFromNonRepudiationInformation.size(), 6);
+        final List<SignatureReference> referencesFromNonRepudiationInformation = getNonRepudiationListFromResponse("dataset/as4/MSHAS4Response.xml");
+        assertEquals(referencesFromNonRepudiationInformation.size(), 3);
     }
 
     @Test
     public void testGetNonRepudiationNodeListFromRequestSignOnly() throws Exception {
-        final List<String> referencesFromSecurityHeader = getNonRepudiationNodeListFromRequest("dataset/as4/MSHAS4Request-signOnly.xml");
-        assertEquals(referencesFromSecurityHeader.size(), 6);
+        final List<SignatureReference> referencesFromSecurityHeader = getNonRepudiationNodeListFromRequest("dataset/as4/MSHAS4Request-signOnly.xml");
+        assertEquals(referencesFromSecurityHeader.size(), 3);
     }
 
     @Test
     public void testGetNonRepudiationNodeListFromResponseSignOnly() throws Exception {
-        final List<String> referencesFromNonRepudiationInformation = getNonRepudiationListFromResponse("dataset/as4/MSHAS4Response-signOnly.xml");
-        assertEquals(referencesFromNonRepudiationInformation.size(), 6);
+        final List<SignatureReference> referencesFromNonRepudiationInformation = getNonRepudiationListFromResponse("dataset/as4/MSHAS4Response-signOnly.xml");
+        assertEquals(referencesFromNonRepudiationInformation.size(), 3);
     }
 
     @Test
     public void compareUnorderedReferenceNodeLists() throws Exception {
-        final List<String> referencesFromSecurityHeader = getNonRepudiationNodeListFromRequest("dataset/as4/MSHAS4Request.xml");
-        final List<String> referencesFromNonRepudiationInformation = getNonRepudiationListFromResponse("dataset/as4/MSHAS4Response.xml");
+        final List<SignatureReference> referencesFromSecurityHeader = getNonRepudiationNodeListFromRequest("dataset/as4/MSHAS4Request.xml");
+        final List<SignatureReference> referencesFromNonRepudiationInformation = getNonRepudiationListFromResponse("dataset/as4/MSHAS4Response.xml");
         final boolean compareUnorderedReferenceNodeListsResult = nonRepudiationChecker.compareUnorderedReferenceNodeLists(referencesFromSecurityHeader, referencesFromNonRepudiationInformation);
         Assertions.assertTrue(compareUnorderedReferenceNodeListsResult);
     }
@@ -93,18 +93,18 @@ public class NonRepudiationCheckerImplTest {
 
     @Test
     public void compareUnorderedReferenceNodeListsSignOnly() throws Exception {
-        final List<String> referencesFromSecurityHeader = getNonRepudiationNodeListFromRequest("dataset/as4/MSHAS4Request-signOnly.xml");
-        final List<String> referencesFromNonRepudiationInformation = getNonRepudiationListFromResponse("dataset/as4/MSHAS4Response-signOnly.xml");
+        final List<SignatureReference> referencesFromSecurityHeader = getNonRepudiationNodeListFromRequest("dataset/as4/MSHAS4Request-signOnly.xml");
+        final List<SignatureReference> referencesFromNonRepudiationInformation = getNonRepudiationListFromResponse("dataset/as4/MSHAS4Response-signOnly.xml");
         final boolean compareUnorderedReferenceNodeListsResult = nonRepudiationChecker.compareUnorderedReferenceNodeLists(referencesFromSecurityHeader, referencesFromNonRepudiationInformation);
         Assertions.assertTrue(compareUnorderedReferenceNodeListsResult);
     }
 
-    protected List<String> getNonRepudiationNodeListFromRequest(String path) throws Exception {
+    protected List<SignatureReference> getNonRepudiationNodeListFromRequest(String path) throws Exception {
         SOAPMessage request = getSoapUtil().createSOAPMessage(IOUtils.toString(new ClassPathResource(path).getInputStream()));
         return nonRepudiationChecker.getNonRepudiationDetailsFromSecurityInfoNode(request.getSOAPHeader().getElementsByTagNameNS(WSConstants.SIG_NS, WSConstants.SIG_INFO_LN).item(0));
     }
 
-    protected List<String> getNonRepudiationListFromResponse(String path) throws Exception {
+    protected List<SignatureReference> getNonRepudiationListFromResponse(String path) throws Exception {
         SOAPMessage response = getSoapUtil().createSOAPMessage(IOUtils.toString(new ClassPathResource(path).getInputStream(), StandardCharsets.UTF_8));
         return nonRepudiationChecker.getNonRepudiationDetailsFromReceipt(response.getSOAPHeader().getElementsByTagNameNS(NonRepudiationConstants.NS_NRR, NonRepudiationConstants.NRR_LN).item(0));
     }

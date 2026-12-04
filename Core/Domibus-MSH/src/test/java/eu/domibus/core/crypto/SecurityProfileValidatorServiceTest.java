@@ -39,7 +39,7 @@ class SecurityProfileValidatorServiceTest {
     protected SecurityProfileService securityProfileService;
 
     protected SecurityProfileHelper securityProfileHelper =
-            spy(new SecurityProfileHelper(null, null, null, null));
+            spy(new SecurityProfileHelper(null, null, null, null, new MessageSecurityPartsParser()));
 
     protected X509Certificate certificate;
     protected SecurityProfile securityProfile;

@@ -1,12 +1,10 @@
 package eu.domibus.core.message.pull;
 
-import eu.domibus.api.ebms3.model.Ebms3Messaging;
-import eu.domibus.api.ebms3.model.Ebms3MessagingWithSecurityProfileMetadata;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
-import eu.domibus.api.messaging.MessageNotFoundException;
 import eu.domibus.api.model.*;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.reliability.ReliabilityException;
+import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
@@ -20,6 +18,7 @@ import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.reliability.ReliabilityChecker;
 import eu.domibus.core.message.reliability.ReliabilityMatcher;
 import eu.domibus.core.pmode.provider.PModeProvider;
+import eu.domibus.core.security.AuthorizationServiceImpl;
 import eu.domibus.core.util.SoapUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -60,6 +59,8 @@ public class IncomingPullReceiptHandler {
     protected final PartInfoDao partInfoDao;
     protected final DomibusPropertyProvider domibusPropertyProvider;
 
+    private final AuthorizationServiceImpl authorizationServiceImpl;
+
     public IncomingPullReceiptHandler(
             ReliabilityChecker reliabilityChecker,
             ReliabilityMatcher pullReceiptMatcher,
@@ -70,7 +71,8 @@ public class IncomingPullReceiptHandler {
             UserMessageDao userMessageDao,
             SoapUtil soapUtil,
             PartInfoDao partInfoDao,
-            DomibusPropertyProvider domibusPropertyProvider) {
+            DomibusPropertyProvider domibusPropertyProvider,
+            AuthorizationServiceImpl authorizationServiceImpl) {
         this.reliabilityChecker = reliabilityChecker;
         this.pullReceiptMatcher = pullReceiptMatcher;
         this.pullMessageService = pullMessageService;
@@ -81,9 +83,24 @@ public class IncomingPullReceiptHandler {
         this.soapUtil = soapUtil;
         this.partInfoDao = partInfoDao;
         this.domibusPropertyProvider = domibusPropertyProvider;
+        this.authorizationServiceImpl = authorizationServiceImpl;
     }
 
-    public SOAPMessage handlePullRequestReceipt(SOAPMessage request, String messageId, final UserMessageLog userMessageLog) {
+    /**
+     * Handles the receipt of a message that was pulled.
+     * <p>
+     * The sender of the receipt is authorized before anything else: only the party the message was sent to may
+     * acknowledge it. A receipt from any other party, even a trusted one that pulled the message, is rejected without
+     * touching the message or its lock.
+     *
+     * @param request         the SOAP message carrying the receipt
+     * @param messageId       the id of the pulled message the receipt refers to
+     * @param userMessageLog  the log of the pulled message
+     * @param securityProfile the security profile the receipt was signed with
+     * @return an error signal when the receipt is refused, or {@code null} when it is accepted
+     * @throws EbMS3Exception when the receipt is not signed by the party the message was sent to
+     */
+    public SOAPMessage handlePullRequestReceipt(SOAPMessage request, String messageId, final UserMessageLog userMessageLog, SecurityProfile securityProfile) throws EbMS3Exception {
         ReliabilityChecker.CheckResult reliabilityCheckResult = ReliabilityChecker.CheckResult.PULL_FAILED;
         ResponseHandler.ResponseStatus isOk = null;
         LegConfiguration legConfiguration = null;
@@ -100,6 +117,7 @@ public class IncomingPullReceiptHandler {
         LOG.putMDC(DomibusLogger.MDC_TO, userMessage.getPartyInfo().getToParty());
         LOG.putMDC(DomibusLogger.MDC_CONVERSATION_ID, userMessage.getConversationId());
         LOG.debug("Handle PULL receipt [{}]", userMessage);
+        authorizationServiceImpl.authorizeAsynchronousSignalSender(request, userMessage, securityProfile);
 
         if (MessageStatus.WAITING_FOR_RECEIPT != userMessageLog.getMessageStatus()) {
             LOG.error("[PULL_RECEIPT]:Message:[{}] received a pull acknowledgement but its status is [{}]", messageId, userMessageLog.getMessageStatus());
@@ -132,7 +150,7 @@ public class IncomingPullReceiptHandler {
             responseResult = responseHandler.verifyResponse(request, messageId);
             isOk = responseResult.getResponseStatus();
 
-            reliabilityCheckResult = reliabilityChecker.check(soapMessage, request, responseResult, legConfiguration.getReliability(), pullReceiptMatcher);
+            reliabilityCheckResult = reliabilityChecker.check(userMessage.getMessageId(), soapMessage, request, responseResult, legConfiguration.getReliability(), pullReceiptMatcher);
         } catch (final SOAPFaultException soapFEx) {
             throwable = soapFEx;
             LOG.error("A SOAP fault occurred when handling pull receipt for message with ID [{}]", messageId, soapFEx);

@@ -27,4 +27,14 @@ public interface SoapService {
     byte [] getSoapEnvelopeBytes(SoapMessage message) throws IOException;
 
     boolean isSoapBodyEmptyOrNull(Element soapEnvelope);
+
+    /**
+     * Tells whether the SOAP envelope is an ebMS error to which no WS-Security was applied: it has no security header
+     * addressed to this access point and its ebMS header carries error signals only.
+     *
+     * @param soapEnvelope the SOAP envelope element
+     * @return {@code true} when the envelope is an ebMS error without WS-Security
+     * @throws EbMS3Exception when the ebMS header or the security header of the envelope is not valid
+     */
+    boolean isUnsecuredErrorSignal(Element soapEnvelope) throws EbMS3Exception;
 }

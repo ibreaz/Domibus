@@ -6,9 +6,13 @@ import eu.domibus.api.ebms3.model.Ebms3MessagingWithSecurityProfileMetadata;
 import eu.domibus.api.ebms3.model.Ebms3SignalMessage;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.UserMessage;
+import eu.domibus.api.pki.SecurityProfileProvider;
+import eu.domibus.api.security.SecurityProfile;
+import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageDefaultService;
 import eu.domibus.core.message.splitandjoin.SplitAndJoinService;
+import eu.domibus.core.security.AuthorizationServiceImpl;
 import eu.domibus.core.util.MessageUtil;
 import eu.domibus.core.util.SoapUtil;
 import eu.domibus.logging.DomibusLogger;
@@ -43,8 +47,14 @@ public class IncomingSignalErrorHandler implements IncomingMessageHandler {
     @Autowired
     protected SoapUtil soapUtil;
 
+    @Autowired
+    protected AuthorizationServiceImpl authorizationServiceImpl;
+
+    @Autowired
+    protected SecurityProfileProvider securityProfileProvider;
+
     @Override
-    public SOAPMessage processMessage(SOAPMessage request, Ebms3MessagingWithSecurityProfileMetadata ebms3MessagingWithSecurityProfileMetadata) {
+    public SOAPMessage processMessage(SOAPMessage request, Ebms3MessagingWithSecurityProfileMetadata ebms3MessagingWithSecurityProfileMetadata) throws EbMS3Exception {
         Ebms3Messaging messaging = ebms3MessagingWithSecurityProfileMetadata.getEbms3Messaging();
         final Ebms3SignalMessage signalMessage = messaging.getSignalMessage();
         if (CollectionUtils.isEmpty(signalMessage.getError())) {
@@ -69,6 +79,9 @@ public class IncomingSignalErrorHandler implements IncomingMessageHandler {
         UserMessageDefaultService.setMDCContext(userMessage);
 
         if (userMessage.isSourceMessage()) {
+            // Only the party the source message was sent to may report an error about it: the error stops its sending.
+            final SecurityProfile securityProfile = securityProfileProvider.determineSecurityProfile(ebms3MessagingWithSecurityProfileMetadata.getSecurityProfileMetadata());
+            authorizationServiceImpl.authorizeAsynchronousSignalSender(request, userMessage, securityProfile);
             processSourceMessageSignalError(userMessage);
         } else {
             LOG.warn("Could not process the Signal for message [{}]: not yet supported", refToMessageId);

@@ -48,6 +48,58 @@ public class MessageSecurityPartsParser {
         return result;
     }
 
+    /**
+     * Returns, from the configured parts, the SOAP headers that only some messages carry: the element parts other than
+     * the SOAP body and the ebMS {@code Messaging} header, such as the Split and Join {@code MessageFragment} header.
+     * A message may not carry such a header, so these parts apply when the message contains them.
+     *
+     * @param partsValue the configured parts, separated by a semicolon
+     * @return the header parts of some messages, in the configured syntax and order; empty when there is none
+     */
+    public String getHeaderPartsOfSomeMessages(String partsValue) {
+        return selectParts(partsValue, true);
+    }
+
+    /**
+     * Returns, from the configured parts, those that every message has: the SOAP body, the ebMS {@code Messaging}
+     * header and the attachments, together with any part this parser does not recognize, which is left as it is.
+     *
+     * @param partsValue the configured parts, separated by a semicolon
+     * @return the parts of every message, in the configured syntax and order; empty when there is none
+     */
+    public String getPartsOfEveryMessage(String partsValue) {
+        return selectParts(partsValue, false);
+    }
+
+    /**
+     * Keeps the configured parts that are headers of some messages, or those that are not, without changing how they
+     * are written.
+     */
+    private String selectParts(String partsValue, boolean headerPartsOfSomeMessages) {
+        if (StringUtils.isBlank(partsValue)) {
+            return StringUtils.EMPTY;
+        }
+        final StringBuilder selectedParts = new StringBuilder();
+        for (String rawPart : partsValue.split(SIGNATURE_PARTS_SEPARATOR)) {
+            final String part = StringUtils.trimToEmpty(rawPart);
+            if (part.isEmpty()) {
+                continue;
+            }
+            if (isHeaderPartOfSomeMessages(part) == headerPartsOfSomeMessages) {
+                selectedParts.append(part).append(SIGNATURE_PARTS_SEPARATOR);
+            }
+        }
+        return selectedParts.toString();
+    }
+
+    private boolean isHeaderPartOfSomeMessages(String part) {
+        if (StringUtils.containsIgnoreCase(part, ATTACHMENTS_SIGNATURE_PART)) {
+            return false;
+        }
+        final ElementPart elementPart = parseElementPart(part);
+        return elementPart != null && !elementPart.isPartOfEveryMessage();
+    }
+
     protected ElementPart parseElementPart(String part) {
         String prefix;
         if (StringUtils.startsWith(part, "{Element}{")) {

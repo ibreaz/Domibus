@@ -30,6 +30,8 @@ import static org.mockito.Mockito.verify;
  * choose the security profile of an incoming message, finds the security header the way WSS4J finds it:
  * <ul>
  *   <li>a header addressed to another role is ignored: the security profile comes from the header WSS4J verifies;</li>
+ *   <li>a header placed in a {@code Header} element that is not in the SOAP namespace is ignored, for the same
+ *   reason;</li>
  *   <li>two headers for the same role are rejected, as they are by WSS4J.</li>
  * </ul>
  * The envelope is built from {@code dataset/as4/security-findings/F2-sender-certificate-confusion.xml} by duplicating
@@ -47,6 +49,7 @@ public class MessageUtilF2DuplicateSecurityHeaderTest {
     private static final String EBMS_NS = "http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/";
 
     private static final String OTHER_ROLE = "urn:other-role";
+    private static final String OTHER_NAMESPACE = "urn:other-namespace";
 
     private SoapElementsExtractorUtilImpl soapElementsExtractorUtil;
 
@@ -72,6 +75,23 @@ public class MessageUtilF2DuplicateSecurityHeaderTest {
 
         assertSame(ourSecurityHeader, securityHeaderUsedForTheSecurityProfile(document),
                 "The security profile must be derived from the wsse:Security header WSS4J verifies, not from one for another role");
+    }
+
+    @Test
+    void securityHeaderInAHeaderElementOfAnotherNamespace_placedFirst_isIgnored() throws Exception {
+        Document document = loadEnvelope();
+        Element ourSecurityHeader = securityHeader(document);
+        Element envelope = document.getDocumentElement();
+        Element headerOfAnotherNamespace = document.createElementNS(OTHER_NAMESPACE, "other:Header");
+        headerOfAnotherNamespace.appendChild(ourSecurityHeader.cloneNode(true));
+        envelope.insertBefore(headerOfAnotherNamespace, envelope.getFirstChild());
+
+        // WSS4J looks for the security header in the Header element of the SOAP namespace.
+        assertSame(soapHeader(document), WSSecurityUtil.getSOAPHeader(document),
+                "WSS4J's lookup selects the Header element of the SOAP namespace");
+
+        assertSame(ourSecurityHeader, securityHeaderUsedForTheSecurityProfile(document),
+                "The security profile must be derived from the wsse:Security header of the SOAP header, not from one in a Header element of another namespace");
     }
 
     @Test

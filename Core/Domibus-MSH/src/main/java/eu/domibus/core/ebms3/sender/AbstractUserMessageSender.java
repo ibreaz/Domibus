@@ -231,8 +231,10 @@ public abstract class AbstractUserMessageSender implements MessageSender {
             signalMessageSoapEnvelopeSpiDelegate.afterReceiving(responseSoapMessage);
 
             requestRawXMLMessage = soapUtil.getRawXMLMessage(requestSoapMessage);
-            responseResult = responseHandler.verifyResponse(responseSoapMessage, messageId);
+            // The sender of the response is authorized before the response is read: reading it throws the ebMS error
+            // that the response carries, which is the error of the receiver only when the receiver signed it.
             authorizeResponseSender(responseSoapMessage, userMessage, securityProfileConfiguration);
+            responseResult = responseHandler.verifyResponse(responseSoapMessage, messageId);
 
             reliabilityCheckResult = reliabilityChecker.check(messageId, requestSoapMessage, responseSoapMessage, responseResult, legConfiguration.getReliability());
         } catch (final SOAPFaultException soapFEx) {
@@ -303,7 +305,8 @@ public abstract class AbstractUserMessageSender implements MessageSender {
 
     /**
      * Requires the response to the sent message to be signed by the party the message was sent to. The receipt of any
-     * other party, even a trusted one, does not acknowledge the message.
+     * other party, even a trusted one, does not acknowledge the message, and the ebMS error of any other party is not
+     * reported as the error of the receiver.
      * <p>
      * A response without security, such as an unsigned ebMS error, identifies no sender and is not authorized here: it
      * can only make the sending attempt fail.

@@ -87,9 +87,6 @@ public class CRLUtil {
         return callProvider(valueProvider).getValue();
     }
 
-    /**
-     * @return the cached entry, or null when it is missing or cannot be read (an unreadable entry is evicted)
-     */
     private TimedRevocationResultCacheEntry getCachedEntry(Cache cache, Object cacheKey) {
         try {
             return cache.get(cacheKey, TimedRevocationResultCacheEntry.class);
